@@ -66,8 +66,8 @@ File CV chứa thông tin nhạy cảm của ứng viên (họ tên, ngày sinh,
 - File PDF chỉ được phục vụ thông qua các route có phân quyền:
   - Phía Nhà tuyển dụng: `/employer/cvs/:id/pdf` (Kiểm tra công ty sở hữu job).
   - Phía Ứng viên: `/candidate/applied-jobs/:id/pdf` (Kiểm tra ứng viên sở hữu hồ sơ).
-- Khi stream file, thiết lập các header bảo vệ:
-  `Content-Type: application/pdf`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
+- Khi stream file, thiết lập các header bảo vệ (`src/services/storage.service.js`):
+  `Content-Type: application/pdf`, `Content-Disposition: inline`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy` (`frame-ancestors 'self'`), `Cache-Control: private, max-age=300`.
 
 ---
 
@@ -96,9 +96,8 @@ Không bao giờ tin tưởng MIME type hoặc đuôi file do người dùng g�
 
 ---
 
-## 8. Tự động Khởi tạo In-Memory MongoDB Fallback
+## 8. Kết nối MongoDB Trực tiếp & Cô lập Kiểm thử bằng `mongodb-memory-server`
 
 ### Quyết định
-Nhằm đảm bảo trải nghiệm phát triển và kiểm thử mượt mà nhất (Zero-friction developer experience):
-- Nếu máy tính của nhà phát triển chưa chạy dịch vụ MongoDB cục bộ ở cổng 27017, hệ thống kết nối trong `src/config/db.js` sẽ tự động khởi động một instance **MongoDB In-Memory** ngầm qua `mongodb-memory-server`.
-- Toàn bộ quá trình chạy test (`npm test`) hoặc benchmark diễn ra độc lập, sạch sẽ, không để lại rác dữ liệu và không đòi hỏi cài đặt MongoDB server phức tạp.
+- Ở runtime (`development` / `production`), `src/config/db.js` kết nối trực tiếp tới `env.MONGODB_URI` (MongoDB cục bộ, container `mongo:7.0` trong Docker Compose, hoặc MongoDB Atlas) với connection pool tối ưu (`maxPoolSize: 10`, `bufferCommands: false` cho môi trường Serverless) — không tự động fallback sang In-Memory DB khi chạy ứng dụng.
+- Thư viện `mongodb-memory-server` chỉ được sử dụng riêng trong bộ kiểm thử tự động (`npm test` / Jest) để mỗi test suite chạy độc lập, sạch dữ liệu mà không ảnh hưởng đến cơ sở dữ liệu thật.
