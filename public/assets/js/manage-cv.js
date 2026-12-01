@@ -1,0 +1,119 @@
+// public/assets/js/manage-cv.js
+(function () {
+  "use strict";
+
+  function initManageCv() {
+    const $id = (id) => (window.$id ? window.$id(id) : document.getElementById(id));
+    const toast = (msg, type = "error") => {
+      if (typeof window.showToast === "function") {
+        window.showToast(msg, type);
+      }
+    };
+
+    const modal = $id("modalRejectCv");
+    const form = $id("formRejectCv");
+    const info = $id("rejectModalCandidateInfo");
+    const emailNotice = $id("rejectEmailNoticeLabel");
+    const reasonInput = $id("rejectReason");
+    const noteTextarea = $id("rejectNote");
+    const btnClose = $id("btnCloseRejectModal");
+    const btnCancel = $id("btnCancelRejectModal");
+    const btnAiDraft = $id("btnAiDraftReject");
+    const aiSpin = $id("aiDraftRejectSpin");
+    const chipButtons = document.querySelectorAll("#rejectReasonChips .chip-reason");
+    let currentAppId = "";
+
+    function openModal(btn) {
+      currentAppId = btn.getAttribute("data-id") || "";
+      const name = btn.getAttribute("data-name") || "Ứng viên";
+      const email = btn.getAttribute("data-email") || "";
+      const job = btn.getAttribute("data-job") || "";
+      const reason =
+        btn.getAttribute("data-reason") || "Chưa đáp ứng đủ số năm kinh nghiệm theo yêu cầu";
+      const note = btn.getAttribute("data-note") || "";
+
+      if (form) form.action = "/employer/cvs/" + encodeURIComponent(currentAppId) + "/status";
+      if (info) {
+        info.textContent = "Ứng viên: " + name + (email ? " (" + email + ")" : "") + (job ? " - " + job : "");
+      }
+      if (emailNotice) {
+        emailNotice.textContent =
+          "Gửi email thông báo kết quả & lý do từ chối đến ứng viên" + (email ? " (" + email + ")" : "");
+      }
+      if (reasonInput) reasonInput.value = reason;
+      if (noteTextarea) noteTextarea.value = note;
+
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    }
+
+    function closeModal() {
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    document.querySelectorAll(".btn-open-reject").forEach((btn) => {
+      btn.addEventListener("click", () => openModal(btn));
+    });
+
+    if (btnClose) btnClose.addEventListener("click", closeModal);
+    if (btnCancel) btnCancel.addEventListener("click", closeModal);
+
+    chipButtons.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const val = chip.getAttribute("data-reason");
+        if (reasonInput) reasonInput.value = val;
+        chipButtons.forEach((c) => {
+          c.classList.remove("bg-[#FF5100]", "text-white", "border-[#FF5100]");
+          c.classList.add("bg-gray-100", "text-gray-700", "border-gray-200");
+        });
+        chip.classList.remove("bg-gray-100", "text-gray-700", "border-gray-200");
+        chip.classList.add("bg-[#FF5100]", "text-white", "border-[#FF5100]");
+      });
+    });
+
+    if (btnAiDraft) {
+      btnAiDraft.addEventListener("click", async () => {
+        if (!currentAppId) return;
+        btnAiDraft.disabled = true;
+        if (aiSpin) aiSpin.classList.remove("hidden");
+
+        try {
+          const data = await window.itjFetchJson(
+            "/employer/cvs/" + encodeURIComponent(currentAppId) + "/ai-draft-rejection",
+            {
+              method: "POST",
+              body: JSON.stringify({
+                reasonType: reasonInput ? reasonInput.value : "",
+                customNote: noteTextarea ? noteTextarea.value : "",
+              }),
+            }
+          );
+          if (data.success) {
+            if (data.reason && reasonInput) reasonInput.value = data.reason;
+            if (data.content && noteTextarea) noteTextarea.value = data.content;
+            toast("Đã soạn lời nhắn từ chối lịch sự bằng AI.", "success");
+          } else {
+            toast(data.message || "Không thể tạo lời nhắn bằng AI.", "error");
+          }
+        } catch (err) {
+          console.error(err);
+          toast((err && err.message) || "Có lỗi xảy ra khi tạo lời nhắn bằng AI.", "error");
+        } finally {
+          btnAiDraft.disabled = false;
+          if (aiSpin) aiSpin.classList.add("hidden");
+        }
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initManageCv);
+  } else {
+    initManageCv();
+  }
+})();

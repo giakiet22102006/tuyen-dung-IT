@@ -1,108 +1,13 @@
 // public/assets/js/main.js
 
-/**
- * Helper chống DOM XSS: escape HTML entities & kiểm tra URL an toàn (chỉ cho phép / hoặc http(s)://)
- */
-window.itjEscapeHtml = function (str) {
-  if (str === null || str === undefined) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-};
-
-window.itjSafeHref = function (rawUrl) {
-  if (!rawUrl || typeof rawUrl !== "string") return "#";
-  const trimmed = rawUrl.trim();
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.href;
-    }
-  } catch {
-    // ignore invalid URL
-  }
-  return "#";
-};
-
-/**
- * =========================================================================
- * TOAST NOTIFICATION SYSTEM (Hệ thống thông báo Toast Popup nhẹ nhàng)
- * =========================================================================
- */
-window.showToast = function (message, type = "success", duration = 3500) {
-  let container = document.getElementById("itj-toast-container");
-  if (!container) {
-    container = document.createElement("div");
-    container.id = "itj-toast-container";
-    container.className =
-      "fixed top-5 right-5 z-[99999] flex flex-col gap-2.5 pointer-events-none max-w-[calc(100vw-32px)] w-[360px]";
-    document.body.appendChild(container);
-  }
-
-  const toast = document.createElement("div");
-  toast.className =
-    "pointer-events-auto flex items-start gap-3 p-3.5 sm:p-4 rounded-xl border shadow-xl backdrop-blur-md bg-white/95 text-slate-800 transition-all duration-300 transform translate-x-full opacity-0";
-
-  let iconHtml = '<i class="fa-solid fa-circle-check text-emerald-500 text-[18px] shrink-0 mt-0.5"></i>';
-  let borderClass = "border-emerald-200/90 shadow-emerald-500/10";
-
-  if (type === "info") {
-    iconHtml = '<i class="fa-solid fa-circle-info text-blue-500 text-[18px] shrink-0 mt-0.5"></i>';
-    borderClass = "border-blue-200/90 shadow-blue-500/10";
-  } else if (type === "warning") {
-    iconHtml = '<i class="fa-solid fa-triangle-exclamation text-amber-500 text-[18px] shrink-0 mt-0.5"></i>';
-    borderClass = "border-amber-200/90 shadow-amber-500/10";
-  } else if (type === "error") {
-    iconHtml = '<i class="fa-solid fa-circle-xmark text-rose-500 text-[18px] shrink-0 mt-0.5"></i>';
-    borderClass = "border-rose-200/90 shadow-rose-500/10";
-  }
-
-  toast.className += ` ${borderClass}`;
-  toast.innerHTML = `
-    ${iconHtml}
-    <div class="flex-1 text-[13.5px] sm:text-[14px] font-[500] leading-snug break-words">
-      ${window.itjEscapeHtml(message)}
-    </div>
-    <button type="button" class="text-gray-400 hover:text-gray-700 p-0.5 ml-1 cursor-pointer transition-colors" aria-label="Đóng">
-      <i class="fa-solid fa-xmark text-[14px]"></i>
-    </button>
-  `;
-
-  const closeBtn = toast.querySelector("button");
-  function dismiss() {
-    toast.classList.add("translate-x-full", "opacity-0");
-    setTimeout(() => {
-      if (toast.parentElement) toast.parentElement.removeChild(toast);
-    }, 300);
-  }
-
-  if (closeBtn) {
-    closeBtn.addEventListener("click", dismiss);
-  }
-
-  container.appendChild(toast);
-
-  // Trigger animation vào
-  requestAnimationFrame(() => {
-    toast.classList.remove("translate-x-full", "opacity-0");
-    toast.classList.add("translate-x-0", "opacity-100");
-  });
-
-  const timer = setTimeout(dismiss, duration);
-  toast.addEventListener("mouseenter", () => clearTimeout(timer));
-  toast.addEventListener("mouseleave", () => setTimeout(dismiss, 1500));
-};
-
 document.addEventListener("DOMContentLoaded", () => {
+  const $id = window.$id || ((id) => document.getElementById(id));
+  const esc = window.escapeHtml || ((str) => String(str ?? ""));
+  const safeHref = window.itjSafeHref || ((url) => url || "#");
+  const fetchJson = window.itjFetchJson;
+
   // 1. Đồng bộ phân trang (pagination-select)
-  const paginationSelects = document.querySelectorAll(".pagination-select");
-  paginationSelects.forEach((select) => {
+  document.querySelectorAll(".pagination-select").forEach((select) => {
     select.addEventListener("change", (e) => {
       const page = e.target.value;
       if (!page) return;
@@ -113,51 +18,25 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // 2. Bộ lọc tìm kiếm nhanh Cấp bậc, Hình thức làm việc & Đãi ngộ IT
-  const filterPosition = document.getElementById("filterPosition");
-  const filterWorkingForm = document.getElementById("filterWorkingForm");
-  const filterBenefit = document.getElementById("filterBenefit");
-
-  if (filterPosition) {
-    filterPosition.addEventListener("change", (e) => {
+  [
+    { id: "filterPosition", param: "position" },
+    { id: "filterWorkingForm", param: "workingForm" },
+    { id: "filterBenefit", param: "benefit" },
+  ].forEach(({ id, param }) => {
+    const el = $id(id);
+    if (!el) return;
+    el.addEventListener("change", (e) => {
       const val = e.target.value;
       const url = new URL(window.location.href);
       if (val) {
-        url.searchParams.set("position", val);
+        url.searchParams.set(param, val);
       } else {
-        url.searchParams.delete("position");
+        url.searchParams.delete(param);
       }
-      url.searchParams.delete("page"); // reset về trang 1
+      url.searchParams.delete("page");
       window.location.href = url.toString();
     });
-  }
-
-  if (filterWorkingForm) {
-    filterWorkingForm.addEventListener("change", (e) => {
-      const val = e.target.value;
-      const url = new URL(window.location.href);
-      if (val) {
-        url.searchParams.set("workingForm", val);
-      } else {
-        url.searchParams.delete("workingForm");
-      }
-      url.searchParams.delete("page"); // reset về trang 1
-      window.location.href = url.toString();
-    });
-  }
-
-  if (filterBenefit) {
-    filterBenefit.addEventListener("change", (e) => {
-      const val = e.target.value;
-      const url = new URL(window.location.href);
-      if (val) {
-        url.searchParams.set("benefit", val);
-      } else {
-        url.searchParams.delete("benefit");
-      }
-      url.searchParams.delete("page"); // reset về trang 1
-      window.location.href = url.toString();
-    });
-  }
+  });
 
   // 2.1 Xử lý Bookmark / Lưu việc làm yêu thích (AJAX Toggle + đồng bộ mọi nút cùng job)
   const applyBookmarkState = (jobId, saved) => {
@@ -196,35 +75,19 @@ document.addEventListener("DOMContentLoaded", () => {
       const jobId = btn.getAttribute("data-job-id");
       if (!jobId) return;
 
-      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-      const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
-
       try {
         btn.disabled = true;
-        const res = await fetch(`/candidate/saved-jobs/${encodeURIComponent(jobId)}/toggle`, {
+        const data = await fetchJson(`/candidate/saved-jobs/${encodeURIComponent(jobId)}/toggle`, {
           method: "POST",
-          credentials: "same-origin",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-            "x-csrf-token": csrfToken,
-          },
         });
 
-        // Chưa đăng nhập / hết phiên / sai vai trò: báo rõ và chuyển tới trang đăng nhập Ứng viên
-        const contentType = res.headers.get("content-type") || "";
-        if (res.status === 401 || res.status === 403 || res.redirected || !contentType.includes("application/json")) {
-          redirectToCandidateLogin("Bạn cần đăng nhập tài khoản Ứng viên để lưu việc làm.");
-          return;
-        }
-
-        const data = await res.json();
         if (data.success) {
           applyBookmarkState(jobId, Boolean(data.saved));
           if (typeof window.showToast === "function") {
             window.showToast(
-              data.saved ? "⭐ Đã lưu việc làm vào danh sách yêu thích của bạn!" : "Đã xóa việc làm khỏi danh sách đã lưu.",
+              data.saved
+                ? "⭐ Đã lưu việc làm vào danh sách yêu thích của bạn!"
+                : "Đã xóa việc làm khỏi danh sách đã lưu.",
               data.saved ? "success" : "info"
             );
           }
@@ -232,9 +95,13 @@ document.addEventListener("DOMContentLoaded", () => {
           window.showToast(data.message || "Không thể thực hiện thao tác lúc này.", "error");
         }
       } catch (err) {
+        if (err && (err.status === 401 || err.status === 403 || err.redirected || err.isJson === false)) {
+          redirectToCandidateLogin("Bạn cần đăng nhập tài khoản Ứng viên để lưu việc làm.");
+          return;
+        }
         console.error("Lỗi khi lưu việc làm:", err);
         if (typeof window.showToast === "function") {
-          window.showToast("Mất kết nối mạng, vui lòng thử lại.", "error");
+          window.showToast((err && err.message) || "Mất kết nối mạng, vui lòng thử lại.", "error");
         }
       } finally {
         btn.disabled = false;
@@ -243,18 +110,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // 3. Mobile navigation menu toggle
-  const mobileMenuBtn = document.querySelector("#mobileMenuBtn");
-  const mobileNav = document.querySelector("#mobileNav");
+  const mobileMenuBtn = $id("mobileMenuBtn");
+  const mobileNav = $id("mobileNav");
   if (mobileMenuBtn && mobileNav) {
     mobileMenuBtn.addEventListener("click", () => {
       const isHidden = mobileNav.classList.toggle("hidden");
       const icon = mobileMenuBtn.querySelector("i");
       if (icon) {
-        if (isHidden) {
-          icon.className = "fa-solid fa-bars";
-        } else {
-          icon.className = "fa-solid fa-xmark";
-        }
+        icon.className = isHidden ? "fa-solid fa-bars" : "fa-solid fa-xmark";
       }
     });
   }
@@ -281,9 +144,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // 4. Live Search Suggestions & Typo Tolerance ("Có phải bạn muốn tìm...")
-  const searchInput = document.getElementById("searchKeywordInput");
-  const suggestionsBox = document.getElementById("searchSuggestionsDropdown");
-  const searchForm = document.getElementById("headerSearchForm");
+  const searchInput = $id("searchKeywordInput");
+  const suggestionsBox = $id("searchSuggestionsDropdown");
+  const searchForm = $id("headerSearchForm");
 
   if (searchInput && suggestionsBox) {
     let debounceTimer = null;
@@ -300,10 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       debounceTimer = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(query)}`);
-          if (!res.ok) return;
-          const data = await res.json();
-
+          const data = await fetchJson(`/api/search/suggestions?q=${encodeURIComponent(query)}`);
           const hasSuggestions = data.suggestions && data.suggestions.length > 0;
           const hasDidYouMean = data.didYouMean && data.didYouMean.displayText;
 
@@ -315,10 +175,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
           let html = "";
 
-          // Mục "Có phải bạn muốn tìm..." nếu gõ sai chính tả
           if (hasDidYouMean) {
-            const safeSug = window.itjEscapeHtml(data.didYouMean.suggestion);
-            const safeDisp = window.itjEscapeHtml(data.didYouMean.displayText);
+            const safeSug = esc(data.didYouMean.suggestion);
+            const safeDisp = esc(data.didYouMean.displayText);
             html += `
               <div class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 cursor-pointer border-b border-gray-100 flex items-center gap-2 suggestion-item" data-query="${safeSug}">
                 <i class="fa-regular fa-lightbulb text-amber-500 text-sm"></i>
@@ -330,11 +189,10 @@ document.addEventListener("DOMContentLoaded", () => {
             `;
           }
 
-          // Danh sách từ khóa khớp / bắt đầu bằng tiền tố
           if (hasSuggestions) {
             html += `<div class="py-1">`;
             data.suggestions.forEach((item) => {
-              const safeText = window.itjEscapeHtml(item.text);
+              const safeText = esc(item.text);
               html += `
                 <div class="px-4 py-2.5 hover:bg-blue-50 cursor-pointer flex items-center justify-between text-sm text-gray-800 suggestion-item transition-colors" data-query="${safeText}">
                   <div class="flex items-center gap-2.5">
@@ -351,7 +209,6 @@ document.addEventListener("DOMContentLoaded", () => {
           suggestionsBox.innerHTML = html;
           suggestionsBox.classList.remove("hidden");
 
-          // Bắt sự kiện click vào từng gợi ý
           suggestionsBox.querySelectorAll(".suggestion-item").forEach((el) => {
             el.addEventListener("click", () => {
               const selectedQuery = el.getAttribute("data-query");
@@ -362,20 +219,18 @@ document.addEventListener("DOMContentLoaded", () => {
               }
             });
           });
-        } catch (err) {
+        } catch {
           // im lặng khi có lỗi mạng
         }
       }, 200);
     });
 
-    // Ẩn dropdown khi click ra ngoài
     document.addEventListener("click", (e) => {
       if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
         suggestionsBox.classList.add("hidden");
       }
     });
 
-    // Hiện lại nếu người dùng focus vào ô đang có nội dung
     searchInput.addEventListener("focus", () => {
       if (suggestionsBox.innerHTML.trim() !== "") {
         suggestionsBox.classList.remove("hidden");
@@ -383,13 +238,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 6. Interactive Hero Feature Carousel (Phương án A)
-  const heroCarousel = document.getElementById("heroCarousel");
+  // 6. Interactive Hero Feature Carousel
+  const heroCarousel = $id("heroCarousel");
   if (heroCarousel) {
     const slides = heroCarousel.querySelectorAll(".hero-carousel-slide");
     const dots = heroCarousel.querySelectorAll(".carousel-dot");
-    const prevBtn = document.getElementById("carouselPrevBtn");
-    const nextBtn = document.getElementById("carouselNextBtn");
+    const prevBtn = $id("carouselPrevBtn");
+    const nextBtn = $id("carouselNextBtn");
     let currentIndex = 0;
     let autoPlayTimer = null;
     const totalSlides = slides.length;
@@ -404,11 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       slides.forEach((slide, idx) => {
-        if (idx === currentIndex) {
-          slide.classList.add("active");
-        } else {
-          slide.classList.remove("active");
-        }
+        slide.classList.toggle("active", idx === currentIndex);
       });
 
       dots.forEach((dot, idx) => {
@@ -424,18 +275,8 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     };
 
-    const nextSlide = () => {
-      showSlide(currentIndex + 1);
-    };
-
-    const prevSlide = () => {
-      showSlide(currentIndex - 1);
-    };
-
-    const startAutoPlay = () => {
-      stopAutoPlay();
-      autoPlayTimer = setInterval(nextSlide, 7000);
-    };
+    const nextSlide = () => showSlide(currentIndex + 1);
+    const prevSlide = () => showSlide(currentIndex - 1);
 
     const stopAutoPlay = () => {
       if (autoPlayTimer) {
@@ -444,7 +285,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
 
-    // Navigation Buttons
+    const startAutoPlay = () => {
+      stopAutoPlay();
+      autoPlayTimer = setInterval(nextSlide, 7000);
+    };
+
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
         nextSlide();
@@ -459,7 +304,6 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    // Dot indicators click
     dots.forEach((dot) => {
       dot.addEventListener("click", (e) => {
         const targetIndex = parseInt(e.currentTarget.getAttribute("data-index"), 10);
@@ -470,17 +314,13 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    // Pause auto-play on hover / focus
     heroCarousel.addEventListener("mouseenter", stopAutoPlay);
     heroCarousel.addEventListener("mouseleave", startAutoPlay);
     heroCarousel.addEventListener("focusin", stopAutoPlay);
     heroCarousel.addEventListener("focusout", startAutoPlay);
 
-    // Touch Swipe Support for Mobile/Tablet (Cảm ứng lướt mượt mà trên điện thoại)
     let touchStartX = 0;
     let touchStartY = 0;
-    let touchEndX = 0;
-    let touchEndY = 0;
 
     heroCarousel.addEventListener(
       "touchstart",
@@ -497,17 +337,14 @@ document.addEventListener("DOMContentLoaded", () => {
       "touchend",
       (e) => {
         if (!e.changedTouches || !e.changedTouches[0]) return;
-        touchEndX = e.changedTouches[0].clientX;
-        touchEndY = e.changedTouches[0].clientY;
-        const diffX = touchEndX - touchStartX;
-        const diffY = touchEndY - touchStartY;
+        const diffX = e.changedTouches[0].clientX - touchStartX;
+        const diffY = e.changedTouches[0].clientY - touchStartY;
 
-        // Chỉ chuyển slide khi thao tác lướt ngang rõ rệt (tránh nhầm lẫn với cuộn trang dọc)
         if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 35) {
           if (diffX > 0) {
-            prevSlide(); // Lướt sang phải -> Xem slide trước
+            prevSlide();
           } else {
-            nextSlide(); // Lướt sang trái -> Xem slide tiếp theo
+            nextSlide();
           }
         }
         startAutoPlay();
@@ -515,26 +352,23 @@ document.addEventListener("DOMContentLoaded", () => {
       { passive: true }
     );
 
-    // Khởi động chạy tự động
     startAutoPlay();
   }
 
   // 7. In-App Notification Bell System
-  const notifBellBtn = document.getElementById("notifBellBtn");
-  const notifDropdownMenu = document.getElementById("notifDropdownMenu");
-  const notifBadge = document.getElementById("notifBadge");
-  const notifListContainer = document.getElementById("notifListContainer");
-  const notifMarkAllReadBtn = document.getElementById("notifMarkAllReadBtn");
+  const notifBellBtn = $id("notifBellBtn");
+  const notifDropdownMenu = $id("notifDropdownMenu");
+  const notifBadge = $id("notifBadge");
+  const notifListContainer = $id("notifListContainer");
+  const notifMarkAllReadBtn = $id("notifMarkAllReadBtn");
 
   if (notifBellBtn && notifDropdownMenu) {
-    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    const csrfToken = window.getCsrfToken ? window.getCsrfToken() : "";
 
     const formatRelativeTime = (dateStr) => {
       const now = new Date();
       const date = new Date(dateStr);
-      const diffMs = now - date;
-      const diffSec = Math.floor(diffMs / 1000);
+      const diffSec = Math.floor((now - date) / 1000);
       const diffMin = Math.floor(diffSec / 60);
       const diffHours = Math.floor(diffMin / 60);
       const diffDays = Math.floor(diffHours / 24);
@@ -562,20 +396,22 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
 
+    const updateNotifBadge = (unreadCount) => {
+      if (!notifBadge) return;
+      if (unreadCount > 0) {
+        notifBadge.textContent = unreadCount > 99 ? "99+" : unreadCount;
+        notifBadge.classList.remove("hidden");
+      } else {
+        notifBadge.classList.add("hidden");
+      }
+    };
+
     const loadNotifications = async () => {
       try {
-        const res = await fetch("/api/notifications", { headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await fetchJson("/api/notifications");
         if (!data.success) return;
 
-        // Cập nhật badge
-        if (data.unreadCount > 0) {
-          notifBadge.textContent = data.unreadCount > 99 ? "99+" : data.unreadCount;
-          notifBadge.classList.remove("hidden");
-        } else {
-          notifBadge.classList.add("hidden");
-        }
+        updateNotifBadge(data.unreadCount);
 
         if (!data.notifications || data.notifications.length === 0) {
           notifListContainer.innerHTML = `
@@ -589,18 +425,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         notifListContainer.innerHTML = data.notifications
           .map((n) => {
-            const safeLink = window.itjEscapeHtml(window.itjSafeHref(n.link || "#"));
-            const safeId = window.itjEscapeHtml(n._id || "");
-            const safeTitle = window.itjEscapeHtml(n.title || "");
-            const safeMessage = window.itjEscapeHtml(n.message || "");
-            const safeTime = window.itjEscapeHtml(formatRelativeTime(n.createdAt));
+            const safeLink = esc(safeHref(n.link || "#"));
+            const safeId = esc(n._id || "");
+            const safeTitle = esc(n.title || "");
+            const safeMessage = esc(n.message || "");
+            const safeTime = esc(formatRelativeTime(n.createdAt));
             return `
-            <a href="${safeLink}" class="notif-item flex items-start gap-3 p-3.5 hover:bg-gray-50 transition-colors ${!n.isRead ? 'bg-blue-50/50' : ''}" data-id="${safeId}">
+            <a href="${safeLink}" class="notif-item flex items-start gap-3 p-3.5 hover:bg-gray-50 transition-colors ${!n.isRead ? "bg-blue-50/50" : ""}" data-id="${safeId}">
               ${getIconForType(n.type)}
               <div class="flex-1 min-w-0">
                 <div class="text-[13px] font-[600] text-gray-900 leading-snug flex items-center justify-between">
                   <span class="truncate">${safeTitle}</span>
-                  ${!n.isRead ? '<span class="w-2 h-2 rounded-full bg-blue-600 shrink-0 ml-1"></span>' : ''}
+                  ${!n.isRead ? '<span class="w-2 h-2 rounded-full bg-blue-600 shrink-0 ml-1"></span>' : ""}
                 </div>
                 <div class="text-[12px] text-gray-600 mt-0.5 line-clamp-2 leading-relaxed">${safeMessage}</div>
                 <div class="text-[10.5px] text-gray-400 mt-1">${safeTime}</div>
@@ -610,26 +446,28 @@ document.addEventListener("DOMContentLoaded", () => {
           })
           .join("");
 
-        // Bắt sự kiện click vào từng thông báo để đánh dấu đã đọc
         notifListContainer.querySelectorAll(".notif-item").forEach((item) => {
-          item.addEventListener("click", async (e) => {
+          item.addEventListener("click", () => {
             const notifId = item.getAttribute("data-id");
             if (notifId) {
-              // keepalive: request vẫn hoàn tất khi trình duyệt chuyển trang ngay sau click
               fetch(`/api/notifications/${encodeURIComponent(notifId)}/read`, {
                 method: "POST",
                 keepalive: true,
-                headers: { "Content-Type": "application/json", Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "x-csrf-token": csrfToken },
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                  "X-Requested-With": "XMLHttpRequest",
+                  "x-csrf-token": csrfToken,
+                },
               }).catch(() => {});
             }
           });
         });
-      } catch (err) {
+      } catch {
         // im lặng nếu có lỗi mạng
       }
     };
 
-    // Toggle dropdown
     notifBellBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const isHidden = notifDropdownMenu.classList.contains("hidden");
@@ -641,43 +479,34 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    // Click outside to close
     document.addEventListener("click", (e) => {
       if (!notifDropdownMenu.contains(e.target) && !notifBellBtn.contains(e.target)) {
         notifDropdownMenu.classList.add("hidden");
       }
     });
 
-    // Mark all as read
     if (notifMarkAllReadBtn) {
       notifMarkAllReadBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
         try {
-          await fetch("/api/notifications/read-all", {
+          await fetchJson("/api/notifications/read-all", {
             method: "POST",
             keepalive: true,
-            headers: { "Content-Type": "application/json", Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "x-csrf-token": csrfToken },
           });
-          notifBadge.classList.add("hidden");
+          if (notifBadge) notifBadge.classList.add("hidden");
           loadNotifications();
-        } catch (_) {}
+        } catch {
+          // ignore
+        }
       });
     }
 
-    // Polling định kỳ mỗi 60s để nhận thông báo mới
-    // Không polling khi tab đang ẩn (tiết kiệm request & tránh ghi đè cookie CSRF vô ích)
     setInterval(() => {
       if (document.hidden) return;
-      fetch("/api/notifications", { headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } })
-        .then((r) => (r.ok ? r.json() : { success: false }))
+      fetchJson("/api/notifications")
         .then((d) => {
-          if (d.success && notifBadge) {
-            if (d.unreadCount > 0) {
-              notifBadge.textContent = d.unreadCount > 99 ? "99+" : d.unreadCount;
-              notifBadge.classList.remove("hidden");
-            } else {
-              notifBadge.classList.add("hidden");
-            }
+          if (d && d.success) {
+            updateNotifBadge(d.unreadCount);
           }
         })
         .catch(() => {});
@@ -693,7 +522,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const targetId = btn.getAttribute("data-target");
     if (!targetId) return;
 
-    const input = document.getElementById(targetId);
+    const input = $id(targetId);
     if (!input) return;
 
     const icon = btn.querySelector("i");
@@ -717,8 +546,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // 13. Kiểm tra khớp mật khẩu tại Client cho Form Đăng ký (Signup Forms)
-  const signupForms = document.querySelectorAll('form[action="/candidate/signup"], form[action="/employer/signup"]');
-  signupForms.forEach((form) => {
+  document.querySelectorAll('form[action="/candidate/signup"], form[action="/employer/signup"]').forEach((form) => {
     const passwordInput = form.querySelector("#password");
     const confirmInput = form.querySelector("#confirmPassword");
     const errorBox = form.querySelector("#confirmPasswordClientError");
@@ -729,11 +557,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (errorBox) errorBox.classList.remove("hidden");
         confirmInput.classList.add("border-red-500");
         return false;
-      } else {
-        if (errorBox) errorBox.classList.add("hidden");
-        confirmInput.classList.remove("border-red-500");
-        return true;
       }
+      if (errorBox) errorBox.classList.add("hidden");
+      confirmInput.classList.remove("border-red-500");
+      return true;
     }
 
     if (confirmInput) {
@@ -755,17 +582,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // 14. Quản lý Quick-Apply Modal (Modal Ứng tuyển nhanh mượt mà)
   window.initQuickApplyModal = function () {
-    const modal = document.getElementById("modalQuickApply");
-    const container = document.getElementById("modalQuickApplyContainer");
+    const modal = $id("modalQuickApply");
+    const container = $id("modalQuickApplyContainer");
     const openBtns = document.querySelectorAll(".btn-open-quick-apply");
-    const closeBtn = document.getElementById("btnCloseQuickApply");
-    const form = document.getElementById("formQuickApply");
-    const submitBtn = document.getElementById("btnSubmitQuickApply");
+    const closeBtn = $id("btnCloseQuickApply");
+    const form = $id("formQuickApply");
+    const submitBtn = $id("btnSubmitQuickApply");
 
     if (!modal) return;
     if (modal.parentElement !== document.body) {
       document.body.appendChild(modal);
     }
+    if (modal.dataset.bound === "true") return;
+    modal.dataset.bound = "true";
 
     function openModal() {
       modal.classList.remove("hidden");
@@ -804,13 +633,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    // Xử lý kéo thả & upload CV trực quan
-    const dropzone = document.getElementById("dropzoneCvQuickApply");
-    const cvInput = document.getElementById("quickApplyCvInput");
-    const filePreview = document.getElementById("quickApplyFilePreview");
-    const fileNameSpan = document.getElementById("quickApplyFileName");
-    const fileSizeSpan = document.getElementById("quickApplyFileSize");
-    const dropzonePrompt = document.getElementById("dropzonePrompt");
+    const dropzone = $id("dropzoneCvQuickApply");
+    const cvInput = $id("quickApplyCvInput");
+    const filePreview = $id("quickApplyFilePreview");
+    const fileNameSpan = $id("quickApplyFileName");
+    const fileSizeSpan = $id("quickApplyFileSize");
+    const dropzonePrompt = $id("dropzonePrompt");
 
     function formatFileSize(bytes) {
       if (bytes < 1024) return bytes + " B";
@@ -823,8 +651,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
         if (typeof window.showToast === "function") {
           window.showToast("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.", "warning");
-        } else {
-          alert("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.");
         }
         if (cvInput) cvInput.value = "";
         return;
@@ -832,8 +658,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (file.size > 5 * 1024 * 1024) {
         if (typeof window.showToast === "function") {
           window.showToast("Kích thước file PDF không được vượt quá 5MB.", "error");
-        } else {
-          alert("Kích thước file PDF không được vượt quá 5MB.");
         }
         if (cvInput) cvInput.value = "";
         return;
@@ -879,11 +703,10 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    // Toggle Apply Method trong Modal
-    const radioFile = document.getElementById("quickApplyTypeFile");
-    const radioProfile = document.getElementById("quickApplyTypeProfile");
-    const boxUploadCv = document.getElementById("boxQuickUploadCv");
-    const boxItProfile = document.getElementById("boxQuickItProfile");
+    const radioFile = $id("quickApplyTypeFile");
+    const radioProfile = $id("quickApplyTypeProfile");
+    const boxUploadCv = $id("boxQuickUploadCv");
+    const boxItProfile = $id("boxQuickItProfile");
 
     function updateMethod() {
       if (radioProfile && radioProfile.checked) {
@@ -900,7 +723,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (radioFile) radioFile.addEventListener("change", updateMethod);
     if (radioProfile) radioProfile.addEventListener("change", updateMethod);
 
-    // Form submit loading
     if (form && submitBtn) {
       form.addEventListener("submit", () => {
         submitBtn.disabled = true;
