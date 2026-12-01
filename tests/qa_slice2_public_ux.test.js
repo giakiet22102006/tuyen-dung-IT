@@ -574,10 +574,11 @@ describe("QA-P07 / QA-P06 / QA-m01: 500 page, widget & flash", () => {
 
   test("feedback widget: Escape, click ngoài, hủy timer 2.2s, reset sao, maxlength", () => {
     const src = read("views/partials/feedback-widget.pug");
-    expect(src).toContain('e.key === "Escape"');
-    expect(src).toContain("e.target === modal");
-    expect(src).toContain("clearTimeout(successTimer)");
-    expect(src).toContain("resetStars");
+    const jsSrc = read("public/assets/js/feedback-widget.js");
+    expect(jsSrc).toContain('e.key === "Escape"');
+    expect(jsSrc).toContain("e.target === modal");
+    expect(jsSrc).toContain("clearTimeout(successTimer)");
+    expect(jsSrc).toContain("resetStars");
     expect(src).toContain('maxlength="3000"');
     expect(src).toContain('maxlength="150"');
   });
