@@ -143,14 +143,6 @@ block main
                                 td(colspan="6" class="py-[36px] text-center text-[#6B7280]") Chưa có phản hồi hoặc báo cáo sự cố nào được ghi nhận.
 
         //- Phân trang
-        if pagination && pagination.totalPages > 1
-            - const fbQuerySuffix = (filter.type ? "&type=" + encodeURIComponent(filter.type) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "")
-            div(class="mt-[20px] flex flex-col sm:flex-row items-center justify-between gap-[12px]")
-                div(class="text-[13px] text-[#6B7280]") Hiển thị trang #{pagination.currentPage} / #{pagination.totalPages} (Tổng #{pagination.totalItems} phản hồi)
-                div(class="flex items-center gap-[6px] flex-wrap")
-                    if pagination.hasPrevPage
-                        a(href=`/${adminPath}/feedbacks?page=${pagination.prevPage}${fbQuerySuffix}` class="px-[12px] py-[6px] bg-white border border-[#D1D5DB] rounded-[6px] text-[13px] font-[500] text-[#374151] hover:bg-gray-50") Trước
-                    - for (let p = 1; p <= pagination.totalPages; p++)
-                        a(href=`/${adminPath}/feedbacks?page=${p}${fbQuerySuffix}` class="px-[12px] py-[6px] border rounded-[6px] text-[13px] " + (pagination.currentPage === p ? "bg-[#0088FF] text-white border-[#0088FF] font-[600]" : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-gray-50")) #{p}
-                    if pagination.hasNextPage
-                        a(href=`/${adminPath}/feedbacks?page=${pagination.nextPage}${fbQuerySuffix}` class="px-[12px] py-[6px] bg-white border border-[#D1D5DB] rounded-[6px] text-[13px] font-[500] text-[#374151] hover:bg-gray-50") Sau
+        include ../../partials/admin-pagination.pug
+        - const fbQuerySuffix = (filter.type ? "&type=" + encodeURIComponent(filter.type) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "")
+        +adminPagination(pagination, `/${adminPath}/feedbacks`, fbQuerySuffix, "phản hồi")

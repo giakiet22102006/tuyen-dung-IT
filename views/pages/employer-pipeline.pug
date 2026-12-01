@@ -153,6 +153,16 @@ block main
                             each app in colRejected
                                 +kanbanCard(app, "rejected")
 
+    //- Modal nhập lý do từ chối ứng viên (thay thế window.prompt)
+    div(id="pipelineRejectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-[16px]")
+        div(class="bg-white rounded-[12px] shadow-xl max-w-[440px] w-full p-[24px]")
+            h3(class="font-[700] text-[17px] text-[#111827] mb-[6px]") Xác nhận từ chối ứng viên
+            p(class="text-[13px] text-[#6B7280] mb-[14px]") Nhập lý do từ chối (sẽ gửi email thông báo kết quả cho ứng viên).
+            textarea(id="pipelineRejectReasonInput" rows="3" class="w-full border border-[#D1D5DB] rounded-[8px] px-[12px] py-[10px] text-[14px] focus:outline-none focus:border-[#0088FF]") Chưa phù hợp với yêu cầu vị trí tại thời điểm này
+            div(class="flex items-center justify-end gap-[10px] mt-[16px]")
+                button(type="button" id="btnCancelPipelineReject" class="px-[16px] py-[8px] rounded-[6px] border border-[#D1D5DB] text-[#374151] text-[13px] font-[500] hover:bg-gray-50 cursor-pointer") Hủy
+                button(type="button" id="btnConfirmPipelineReject" class="px-[16px] py-[8px] rounded-[6px] bg-red-600 hover:bg-red-700 text-white text-[13px] font-[600] cursor-pointer") Xác nhận từ chối
+
     //- Script xử lý kéo thả Drag & Drop & Quick Select (có xác nhận khi Từ chối + rollback DOM khi hủy/lỗi)
     script.
         document.addEventListener('DOMContentLoaded', () => {
@@ -163,8 +173,6 @@ block main
             function notify(message, type) {
                 if (typeof window.showToast === 'function') {
                     window.showToast(message, type);
-                } else if (type === 'error') {
-                    alert(message);
                 }
             }
 
@@ -191,14 +199,40 @@ block main
 
             // Kéo sang "Từ chối": bắt buộc xác nhận + nhập lý do (gửi kèm email thông báo)
             function askRejection() {
-                const reason = window.prompt('Nhập lý do từ chối ứng viên (sẽ gửi email thông báo kết quả). Bấm Hủy để hoàn tác:', 'Chưa phù hợp với yêu cầu vị trí tại thời điểm này');
-                if (reason === null) return null;
-                const trimmed = reason.trim();
-                if (!trimmed) {
-                    notify('Vui lòng nhập lý do từ chối.', 'warning');
-                    return null;
-                }
-                return trimmed;
+                return new Promise((resolve) => {
+                    const modal = document.getElementById('pipelineRejectModal');
+                    const input = document.getElementById('pipelineRejectReasonInput');
+                    const btnCancel = document.getElementById('btnCancelPipelineReject');
+                    const btnConfirm = document.getElementById('btnConfirmPipelineReject');
+                    if (!modal || !input || !btnCancel || !btnConfirm) {
+                        resolve(null);
+                        return;
+                    }
+                    input.value = 'Chưa phù hợp với yêu cầu vị trí tại thời điểm này';
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                    input.focus();
+
+                    function cleanup(result) {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                        btnCancel.removeEventListener('click', onCancel);
+                        btnConfirm.removeEventListener('click', onConfirm);
+                        resolve(result);
+                    }
+                    function onCancel() { cleanup(null); }
+                    function onConfirm() {
+                        const trimmed = input.value.trim();
+                        if (!trimmed) {
+                            notify('Vui lòng nhập lý do từ chối.', 'warning');
+                            input.focus();
+                            return;
+                        }
+                        cleanup(trimmed);
+                    }
+                    btnCancel.addEventListener('click', onCancel);
+                    btnConfirm.addEventListener('click', onConfirm);
+                });
             }
 
             async function moveCard(card, targetStatus) {
@@ -209,7 +243,7 @@ block main
 
                 let extra = {};
                 if (targetStatus === 'rejected') {
-                    const reason = askRejection();
+                    const reason = await askRejection();
                     if (!reason) {
                         rollback(card, snap);
                         return;

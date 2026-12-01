@@ -316,27 +316,28 @@ block main
                         if (data.followed) {
                             followBtn.classList.remove('bg-white', 'border-gray-300', 'text-gray-700');
                             followBtn.classList.add('bg-red-50', 'border-red-300', 'text-red-600');
-                            icon.classList.remove('text-gray-400');
-                            icon.classList.add('text-red-500');
-                            text.textContent = 'Đang theo dõi';
+                            if (icon) {
+                                icon.classList.remove('text-gray-400');
+                                icon.classList.add('text-red-500');
+                            }
+                            if (text) text.textContent = 'Đang theo dõi';
                         } else {
                             followBtn.classList.add('bg-white', 'border-gray-300', 'text-gray-700');
                             followBtn.classList.remove('bg-red-50', 'border-red-300', 'text-red-600');
-                            icon.classList.add('text-gray-400');
-                            icon.classList.remove('text-red-500');
-                            text.textContent = 'Theo dõi';
+                            if (icon) {
+                                icon.classList.add('text-gray-400');
+                                icon.classList.remove('text-red-500');
+                            }
+                            if (text) text.textContent = 'Theo dõi';
                         }
                         if (badge && data.followersCount !== undefined) {
                             badge.textContent = data.followersCount;
                         }
                     } else if (window.showToast) {
                         window.showToast(data.message || 'Lỗi thao tác', 'error');
-                    } else {
-                        alert(data.message || 'Lỗi thao tác');
                     }
                 } catch (err) {
                     if (window.showToast) window.showToast('Lỗi kết nối máy chủ', 'error');
-                    else alert('Lỗi kết nối máy chủ');
                 } finally {
                     followBtn.disabled = false;
                 }

@@ -190,46 +190,4 @@ block main
                     button(type="button" onclick="document.getElementById('banModal').classList.add('hidden')" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy bỏ
                     button(type="submit" class="px-[16px] py-[8px] bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận khóa
 
-    script.
-        (function () {
-            var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-            var csrfVal = csrfMeta ? csrfMeta.getAttribute("content") : "";
-            document.querySelectorAll(".btn-ai-moderate-job").forEach(function (btn) {
-                btn.addEventListener("click", async function () {
-                    var jobId = btn.getAttribute("data-job-id");
-                    var box = document.getElementById("aiModResult-" + jobId);
-                    if (!jobId || !box) return;
-                    btn.disabled = true;
-                    box.className = "mt-[8px] p-[10px] rounded-[6px] text-[12.5px] border bg-blue-50 border-blue-200 text-blue-800";
-                    box.textContent = "🤖 AI đang phân tích mức độ an toàn của tin tuyển dụng...";
-                    try {
-                        var resp = await fetch("/api/ai/moderate-job/" + encodeURIComponent(jobId), {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "Accept": "application/json",
-                                "x-csrf-token": csrfVal
-                            },
-                            body: JSON.stringify({})
-                        });
-                        var json = await resp.json();
-                        if (!resp.ok || !json.success || !json.data) {
-                            throw new Error((json && json.message) || "Không thể kiểm duyệt tin tuyển dụng lúc này.");
-                        }
-                        var d = json.data;
-                        var isSafe = Boolean(d.isSafe);
-                        var score = typeof d.score === "number" ? d.score : (isSafe ? 95 : 30);
-                        var flags = Array.isArray(d.flags) && d.flags.length ? " • Cảnh báo: " + d.flags.join(", ") : "";
-                        box.className = isSafe
-                            ? "mt-[8px] p-[10px] rounded-[6px] text-[12.5px] border bg-emerald-50 border-emerald-200 text-emerald-900"
-                            : "mt-[8px] p-[10px] rounded-[6px] text-[12.5px] border bg-rose-50 border-rose-200 text-rose-900";
-                        box.textContent = (isSafe ? "✅ An toàn" : "⚠️ Nghi vấn rủi ro") + " (Điểm: " + score + "/100)" + flags + " — " + (d.assessment || "");
-                    } catch (err) {
-                        box.className = "mt-[8px] p-[10px] rounded-[6px] text-[12.5px] border bg-amber-50 border-amber-200 text-amber-900";
-                        box.textContent = "Lỗi AI Kiểm duyệt: " + (err.message || "Vui lòng thử lại sau.");
-                    } finally {
-                        btn.disabled = false;
-                    }
-                });
-            });
-        })();
+    script(src="/assets/js/admin-employer-detail.js?v=1.0" defer)

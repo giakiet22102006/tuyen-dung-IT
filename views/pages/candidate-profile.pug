@@ -10,7 +10,7 @@ block main
             div(class="border border-[#DEDEDE] rounded-[8px] p-[20px]")
                 h1(class="font-[700] text-[20px] mb-[20px]") Thông tin cá nhân
 
-                form(action="/candidate/profile" method="POST" enctype="multipart/form-data" class="") 
+                form(action="/candidate/profile" method="POST" enctype="multipart/form-data" class="" onsubmit="const b=this.querySelector('button[type=submit]');if(b){if(b.disabled)return false;b.disabled=true;b.classList.add('opacity-60','cursor-not-allowed');}") 
                     input(type="hidden" name="_csrf" value=csrfToken)
 
                     div(class="")

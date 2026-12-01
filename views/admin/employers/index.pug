@@ -117,17 +117,9 @@ block main
                                 td(colspan="8" class="py-[36px] text-center text-[#6B7280]") Không tìm thấy Nhà tuyển dụng nào phù hợp với điều kiện tìm kiếm.
 
         //- Phân trang
-        if pagination && pagination.totalPages > 1
-            - const empQuerySuffix = (filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "") + (filter.city ? "&city=" + encodeURIComponent(filter.city) : "") + (filter.sort ? "&sort=" + encodeURIComponent(filter.sort) : "")
-            div(class="mt-[20px] flex flex-col sm:flex-row items-center justify-between gap-[12px]")
-                div(class="text-[13px] text-[#6B7280]") Hiển thị trang #{pagination.currentPage} / #{pagination.totalPages} (Tổng #{pagination.totalItems} NTD)
-                div(class="flex gap-[6px] flex-wrap")
-                    if pagination.hasPrevPage
-                        a(href=`/${adminPath}/employers?page=${pagination.prevPage}${empQuerySuffix}` class="px-[12px] py-[6px] border border-[#D1D5DB] rounded bg-white text-[13px] hover:bg-gray-50") Trước
-                    - for (let p = 1; p <= pagination.totalPages; p++)
-                        a(href=`/${adminPath}/employers?page=${p}${empQuerySuffix}` class="px-[12px] py-[6px] border rounded text-[13px] " + (pagination.currentPage === p ? "bg-[#0088FF] text-white border-[#0088FF] font-[600]" : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-gray-50")) #{p}
-                    if pagination.hasNextPage
-                        a(href=`/${adminPath}/employers?page=${pagination.nextPage}${empQuerySuffix}` class="px-[12px] py-[6px] border border-[#D1D5DB] rounded bg-white text-[13px] hover:bg-gray-50") Sau
+        include ../../partials/admin-pagination.pug
+        - const empQuerySuffix = (filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "") + (filter.city ? "&city=" + encodeURIComponent(filter.city) : "") + (filter.sort ? "&sort=" + encodeURIComponent(filter.sort) : "")
+        +adminPagination(pagination, `/${adminPath}/employers`, empQuerySuffix, "NTD")
 
     script.
         const selectAll = document.getElementById('selectAll');

@@ -98,17 +98,9 @@ block main
                                 td(colspan="8" class="py-[36px] text-center text-[#6B7280]") Không tìm thấy Ứng viên nào phù hợp với điều kiện tìm kiếm.
 
         //- Phân trang
-        if pagination && pagination.totalPages > 1
-            - const candQuerySuffix = (filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "") + (filter.sort ? "&sort=" + encodeURIComponent(filter.sort) : "")
-            div(class="mt-[20px] flex flex-col sm:flex-row items-center justify-between gap-[12px]")
-                div(class="text-[13px] text-[#6B7280]") Hiển thị trang #{pagination.currentPage} / #{pagination.totalPages} (Tổng #{pagination.totalItems} Ứng viên)
-                div(class="flex gap-[6px] flex-wrap")
-                    if pagination.hasPrevPage
-                        a(href=`/${adminPath}/candidates?page=${pagination.prevPage}${candQuerySuffix}` class="px-[12px] py-[6px] border border-[#D1D5DB] rounded bg-white text-[13px] hover:bg-gray-50") Trước
-                    - for (let p = 1; p <= pagination.totalPages; p++)
-                        a(href=`/${adminPath}/candidates?page=${p}${candQuerySuffix}` class="px-[12px] py-[6px] border rounded text-[13px] " + (pagination.currentPage === p ? "bg-[#0088FF] text-white border-[#0088FF] font-[600]" : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-gray-50")) #{p}
-                    if pagination.hasNextPage
-                        a(href=`/${adminPath}/candidates?page=${pagination.nextPage}${candQuerySuffix}` class="px-[12px] py-[6px] border border-[#D1D5DB] rounded bg-white text-[13px] hover:bg-gray-50") Sau
+        include ../../partials/admin-pagination.pug
+        - const candQuerySuffix = (filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "") + (filter.sort ? "&sort=" + encodeURIComponent(filter.sort) : "")
+        +adminPagination(pagination, `/${adminPath}/candidates`, candQuerySuffix, "Ứng viên")
 
     script.
         const selectAllCand = document.getElementById('selectAllCandidates');

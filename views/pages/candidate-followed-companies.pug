@@ -101,10 +101,10 @@ block main
                                 setTimeout(() => card.remove(), 300);
                             }
                         } else {
-                            alert(data.message || 'Lỗi xử lý');
+                            if (window.showToast) window.showToast(data.message || 'Lỗi xử lý', 'error');
                         }
                     } catch (err) {
-                        alert('Không thể kết nối đến máy chủ.');
+                        if (window.showToast) window.showToast('Không thể kết nối đến máy chủ.', 'error');
                     }
                 });
             });

@@ -14,7 +14,7 @@ block main
                     h1(class="font-[700] text-[20px]") Chỉnh sửa công việc
                     a(href="/employer/jobs" class="font-[400] text-[14px] text-[#0088FF] underline") Quay lại danh sách 
 
-                form(action="/employer/jobs/" + job._id + "/edit" method="POST" enctype="multipart/form-data" class="mt-[20px]")
+                form(action="/employer/jobs/" + job._id + "/edit" method="POST" enctype="multipart/form-data" class="mt-[20px]" onsubmit="const b=this.querySelector('button[type=submit]');if(b){if(b.disabled)return false;b.disabled=true;b.classList.add('opacity-60','cursor-not-allowed');}")
                     input(type="hidden" name="_csrf" value=csrfToken)
 
                     div(class="mb-[15px]")
@@ -93,16 +93,4 @@ block main
   
                     div(class="")
                         button(type="submit" class="bg-[#0088FF] rounded-[4px] py-[14px] px-[20px] font-[700] text-[16px] text-white cursor-pointer") Cập nhật
-
-    script.
-        (function() {
-            function runInit() {
-                if (window.initAiJdGenerator) window.initAiJdGenerator();
-            }
-            if (document.readyState === "loading") {
-                document.addEventListener("DOMContentLoaded", runInit);
-            } else {
-                runInit();
-            }
-        })();
     //- Hết Chỉnh sửa công việc

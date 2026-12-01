@@ -198,7 +198,6 @@ block main
     script.
         (function() {
             function runInit() {
-                if (window.initQuickApplyModal) window.initQuickApplyModal();
                 if (window.initAiCvMatch) window.initAiCvMatch("#{job._id}");
                 if (window.initAiInterviewPrep) window.initAiInterviewPrep("#{job._id}");
 
@@ -211,8 +210,6 @@ block main
                             navigator.clipboard.writeText(shareUrl).then(function() {
                                 if (window.showToast) {
                                     window.showToast("Đã sao chép liên kết việc làm vào bộ nhớ tạm.", "success");
-                                } else {
-                                    alert("Đã sao chép liên kết việc làm!");
                                 }
                             }).catch(function() {
                                 if (window.showToast) window.showToast("Không thể sao chép liên kết.", "error");

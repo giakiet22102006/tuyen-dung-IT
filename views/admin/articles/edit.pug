@@ -21,7 +21,7 @@ block main
 
         //- FORM CHỈNH SỬA
         div(class="bg-white rounded-[12px] p-[24px] sm:p-[32px] shadow-xs border border-gray-200")
-            form(action=`/${adminPath}/articles/${article._id}/edit` method="POST" enctype="multipart/form-data" class="space-y-[20px]")
+            form(action=`/${adminPath}/articles/${article._id}/edit` method="POST" enctype="multipart/form-data" class="space-y-[20px]" onsubmit="const b=this.querySelector('button[type=submit]');if(b){if(b.disabled)return false;b.disabled=true;b.classList.add('opacity-60','cursor-not-allowed');}")
                 input(type="hidden" name="_csrf" value=csrfToken)
 
                 //- Tiêu đề & Slug
@@ -137,72 +137,4 @@ block main
                         <i class="fa-solid fa-floppy-disk"></i>
                         span Cập Nhật Cẩm Nang
 
-    script.
-        document.addEventListener("DOMContentLoaded", function () {
-            const $id = (id) => document.getElementById(id);
-
-            // Xử lý chọn tệp ảnh Thumbnail từ máy & preview
-            const inputEditThumbnailFile = $id("inputEditThumbnailFile");
-            const editThumbnailPreview   = $id("editThumbnailPreview");
-            const editFormThumbnail      = $id("editFormThumbnail");
-            const selectedEditFileName   = $id("selectedEditFileName");
-
-            if (inputEditThumbnailFile) {
-                inputEditThumbnailFile.addEventListener("change", function () {
-                    const file = inputEditThumbnailFile.files[0];
-                    if (file) {
-                        selectedEditFileName.textContent = file.name;
-                        const reader = new FileReader();
-                        reader.onload = function (e) {
-                            editThumbnailPreview.src = e.target.result;
-                        };
-                        reader.readAsDataURL(file);
-                    } else {
-                        selectedEditFileName.textContent = "Chưa chọn tệp";
-                    }
-                });
-            }
-
-            if (editFormThumbnail) {
-                editFormThumbnail.addEventListener("input", function () {
-                    const val = editFormThumbnail.value.trim();
-                    if (val) {
-                        editThumbnailPreview.src = val;
-                    }
-                });
-            }
-
-            const radioTrue  = $id("radioEditOriginalTrue");
-            const radioFalse = $id("radioEditOriginalFalse");
-            const group      = $id("editSourceFieldsGroup");
-
-            function toggleFields() {
-                if (radioFalse.checked) {
-                    group.classList.remove("hidden");
-                } else {
-                    group.classList.add("hidden");
-                }
-            }
-
-            radioTrue.addEventListener("change", toggleFields);
-            radioFalse.addEventListener("change", toggleFields);
-
-            // Xử lý ẩn/hiện điều khiển Khóa bài viết theo Đối tượng
-            const editAudience   = $id("editFormTargetAudience");
-            const editGatedGroup = $id("editGatedControlGroup");
-            const editGatedText  = $id("editGatedTargetText");
-            const editIsGated    = $id("editFormIsGated");
-
-            if (editAudience && editGatedGroup) {
-                editAudience.addEventListener("change", function () {
-                    const val = editAudience.value;
-                    if (val === "all") {
-                        editGatedGroup.classList.add("hidden");
-                        editIsGated.checked = false;
-                    } else {
-                        editGatedGroup.classList.remove("hidden");
-                        editGatedText.textContent = val === "employer" ? "Nhà tuyển dụng" : "Ứng viên IT";
-                    }
-                });
-            }
-        });
+    script(src="/assets/js/admin-article-editor.js?v=1.0" defer)
