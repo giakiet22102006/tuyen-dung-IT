@@ -233,9 +233,9 @@
     openBtn.dataset.boundAi = "true";
 
     function closeInterviewModal() {
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-      document.body.style.overflow = "";
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
     }
 
     openBtn.addEventListener("click", async () => {
@@ -249,7 +249,7 @@
     });
 
     if (closeBtn) {
-      closeBtn.addEventListener("click", closeInterviewModal);
+      closeBtn.addEventListener('click', closeInterviewModal);
     }
 
     modal.addEventListener("click", (e) => {
@@ -258,8 +258,8 @@
       }
     });
 
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
         closeInterviewModal();
       }
     });
