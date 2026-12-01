@@ -515,7 +515,6 @@ window.initAiCvScreening = function (applicationId) {
 // 5. Admin: AI Market Insights Report (GLOBAL)
 // =========================================================================
 window.openAiMarketInsights = async function () {
-  console.log('[AI Market Insights] Opening report modal...');
   const modal = document.getElementById('modalAiMarketInsights');
   if (!modal) {
     console.error('Không tìm thấy #modalAiMarketInsights');

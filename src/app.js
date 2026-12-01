@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const compression = require("compression");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
+const hpp = require("hpp");
 const env = require("./config/env");
 
 const flashMiddleware = require("./middlewares/flash.middleware");
@@ -149,9 +150,15 @@ app.use(async (req, res, next) => {
     next();
   } catch (err) {
     console.error("❌ Database connection failure:", err.message);
-    const displayError = env.NODE_ENV === "production"
-      ? "Lỗi kết nối cơ sở dữ liệu. Vui lòng liên hệ ban quản trị hệ thống."
-      : String(err.message || "").replace(/[&<>"']/g, (s) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s] || s));
+    if (env.NODE_ENV === "production") {
+      return res.status(500).send(`
+        <div style="font-family: sans-serif; padding: 40px; text-align: center;">
+          <h2 style="color: #dc2626;">Hệ thống tạm thời gián đoạn</h2>
+          <p>Không thể xử lý yêu cầu vào lúc này. Vui lòng thử lại sau ít phút.</p>
+        </div>
+      `);
+    }
+    const displayError = String(err.message || "").replace(/[&<>"']/g, (s) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s] || s));
     return res.status(500).send(`
       <div style="font-family: sans-serif; padding: 40px; text-align: center;">
         <h2 style="color: #dc2626;">❌ Không thể kết nối cơ sở dữ liệu MongoDB</h2>
@@ -171,10 +178,11 @@ app.use(async (req, res, next) => {
   }
 });
 
-// Body parsing & NoSQL operator sanitization
+// Body parsing, NoSQL operator sanitization & HTTP Parameter Pollution (HPP) protection
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(noSqlSanitizeMiddleware);
+app.use(hpp({ whitelist: ["skill", "city", "position", "workingForm", "benefit", "benefits", "ids"] }));
 app.use(cookieParser(env.COOKIE_SECRET));
 
 // Static files với maxAge tối ưu

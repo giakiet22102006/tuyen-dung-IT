@@ -99,6 +99,14 @@ const startServer = async () => {
 
   process.on("SIGINT", () => handleExit("SIGINT"));
   process.on("SIGTERM", () => handleExit("SIGTERM"));
+  process.on("unhandledRejection", (reason) => {
+    console.error("❌ Unhandled Promise Rejection:", reason);
+    handleExit("unhandledRejection");
+  });
+  process.on("uncaughtException", (err) => {
+    console.error("❌ Uncaught Exception:", err);
+    handleExit("uncaughtException");
+  });
 
   return server;
 };

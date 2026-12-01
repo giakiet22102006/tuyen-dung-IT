@@ -13,7 +13,10 @@ const { getGeminiFunctionDeclarations, executeTool } = require("./aiTools.servic
 
 let aiClient = null;
 const cleanApiKey = (env.GEMINI_API_KEY || "").replace(/[\uFEFF\u200B-\u200D\s]/g, "");
-if (cleanApiKey) {
+const isMockedGenAi = Boolean(
+  GoogleGenAI && (GoogleGenAI._isMockFunction || (typeof jest !== "undefined" && jest.isMockFunction(GoogleGenAI)))
+);
+if ((process.env.NODE_ENV !== "test" || isMockedGenAi) && cleanApiKey) {
   try {
     aiClient = new GoogleGenAI({ apiKey: cleanApiKey });
     console.log("🤖 Google Gemini AI Client initialized successfully.");

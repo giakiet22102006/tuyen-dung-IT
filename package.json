@@ -24,6 +24,9 @@
     "lint": "eslint .",
     "format": "prettier --write ."
   },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "dependencies": {
     "@google/genai": "^2.30.0",
     "bcryptjs": "^3.0.3",
@@ -32,7 +35,6 @@
     "csrf-csrf": "^4.0.3",
     "dotenv": "^17.3.1",
     "express": "^4.21.2",
-    "express-mongo-sanitize": "^2.2.0",
     "express-rate-limit": "^8.3.1",
     "file-type": "^19.6.0",
     "helmet": "^8.1.0",
@@ -44,17 +46,16 @@
     "nodemailer": "^10.2.0",
     "pdf-parse": "^1.1.1",
     "pdfkit": "^0.20.2",
-    "pino": "^9.6.0",
-    "pino-http": "^10.4.0",
     "pug": "^3.0.3",
     "sanitize-html": "^2.14.0",
     "sharp": "^0.33.5",
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/cli": "^4.1.2",
-    "docx": "^9.13.0",
     "eslint": "^9.22.0",
+    "globals": "^14.0.0",
     "jest": "^29.7.0",
     "mongodb-memory-server": "^10.1.4",
     "nodemon": "^3.1.9",
