@@ -14,7 +14,7 @@ Kiểm chuẩn được thực thi tự động qua script `npm run benchmark` (
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **01** | Tìm kiếm đa chiều (Bộ lọc nâng cao) | `city` + `position` + `workingForm` + `employerActive` + `moderation` + `deletedAt`, Sort `createdAt: -1` | `IXSCAN`<br>`idx_jobs_filter` | 0 - 9 | **0 ms** | **4.78 ms** | **ZERO (Hoàn toàn không có)** |
 | **02** | Lọc theo Kỹ năng công nghệ | `skills.slug` + `employerActive` + `moderation` + `deletedAt`, Sort `createdAt: -1` | `IXSCAN`<br>`idx_jobs_skill` | 9 - 10.000 | **61 ms** | **64.73 ms** | **ZERO (Hoàn toàn không có)** |
-| **03** | Tìm kiếm từ khóa tiếng Việt không dấu | `searchText` (Regex) + `employerActive` + `moderation` + `deletedAt`, Sort `createdAt: -1` | `IXSCAN`<br>`idx_jobs_search` | 9 - 10.000 | **26 ms** | **28.65 ms** | **ZERO (Hoàn toàn không có)** |
+| **03** | Tìm kiếm từ khóa tiếng Việt không dấu | `$text` trên `searchText` (hoặc lọc kết hợp) + `employerActive` + `moderation` + `deletedAt`, Sort `createdAt: -1` | `IXSCAN`<br>`searchText_text` | 9 - 10.000 | **26 ms** | **28.65 ms** | **ZERO (Hoàn toàn không có)** |
 | **04** | Quản lý tin đăng Nhà tuyển dụng | `employerId` + `deletedAt: null`, Sort `createdAt: -1` | `IXSCAN`<br>`idx_jobs_employer` | 9 | **0 ms** | **1.77 ms** | **ZERO (Hoàn toàn không có)** |
 | **05** | Quản lý CV đã nộp của Ứng viên | `candidateId` + `hiddenByCandidate: false`, Sort `createdAt: -1` | `IXSCAN`<br>`idx_app_candidate` | 9 | **0 ms** | **1.19 ms** | **ZERO (Hoàn toàn không có)** |
 
@@ -30,9 +30,10 @@ Hệ thống thiết lập các chỉ mục phức hợp phủ đúng hướng l
 ### 2.1. Collection `jobs`
 - `{ slug: 1 }` (Unique): Truy vấn chi tiết việc làm tức thì $O(1)$.
 - `{ employerActive: 1, moderation: 1, deletedAt: 1, city: 1, position: 1, workingForm: 1, createdAt: -1 }`: Chỉ mục chính cho trang tìm kiếm công khai `/search`.
-- `{ "skills.slug": 1, employerActive: 1, moderation: 1, deletedAt: 1, createdAt: -1 }`: Chỉ mục đa khóa (multikey index) tối ưu tìm kiếm theo công nghệ.
 - `{ employerId: 1, deletedAt: 1, createdAt: -1 }`: Dành cho trang quản lý việc làm phía nhà tuyển dụng.
-- `{ searchText: 1, employerActive: 1, moderation: 1, deletedAt: 1, createdAt: -1 }`: Tìm kiếm từ khóa chuẩn hóa.
+- `{ "skills.slug": 1, employerActive: 1, moderation: 1, deletedAt: 1, createdAt: -1 }`: Chỉ mục đa khóa (multikey index) tối ưu tìm kiếm theo công nghệ.
+- `{ employerActive: 1, moderation: 1, deletedAt: 1, employerId: 1 }`: Tối ưu đếm và lọc việc làm công khai theo nhà tuyển dụng.
+- `{ searchText: "text" }`: Text index (`src/models/job.model.js`) phục vụ tìm kiếm từ khóa chuẩn hóa tiếng Việt không dấu.
 
 ### 2.2. Collection `applications`
 - `{ jobId: 1, candidateId: 1 }` (Unique): Ngăn chặn triệt để việc nộp trùng hồ sơ ở cấp độ database.

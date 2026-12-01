@@ -4,7 +4,7 @@ services:
     container_name: vn_itjobs_mongodb
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
     environment:
@@ -33,12 +33,26 @@ services:
       PORT: 3000
       TRUST_PROXY: ${TRUST_PROXY:-false}
       MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongodb:27017/vn_itjobs}
+      # Lưu ý: Các fallback secret bên dưới CHỈ dành cho local dev/test, BẮT BUỘC truyền secret thật qua .env khi deploy production
       COOKIE_SECRET: ${COOKIE_SECRET:-docker_local_dev_cookie_secret_change_in_prod_32c}
       JWT_SECRET: ${JWT_SECRET:-docker_local_dev_jwt_secret_change_in_prod_32c}
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-docker_local_dev_admin_jwt_secret_change_prod_32c}
       ADMIN_PATH: ${ADMIN_PATH:-admin}
       EMPLOYER_REQUIRE_APPROVAL: ${EMPLOYER_REQUIRE_APPROVAL:-true}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-VN.ITJobs <noreply@vnitjobs.vn>}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-}
     volumes:
       - app_uploads:/app/public/uploads
       - app_private_cv:/app/storage/private/cv

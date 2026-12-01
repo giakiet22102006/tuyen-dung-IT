@@ -1,7 +1,7 @@
 # VN.ITJobs — Nền Tảng Tuyển Dụng IT, ATS & Cổng Quản Trị Chuyên Biệt
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-tuyen--dung--it.vercel.app-0f172a?style=flat&logo=vercel)](https://tuyen-dung-it.vercel.app/)
-[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18.0.0-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20.0.0-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-4.21-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![TailwindCSS v4](https://img.shields.io/badge/TailwindCSS-v4.1-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![MongoDB & Mongoose](https://img.shields.io/badge/Mongoose-8.13-47a248?logo=mongodb&logoColor=white)](https://mongoosejs.com/)
@@ -21,7 +21,7 @@
 ```mermaid
 flowchart TB
     Client["Trình duyệt / Mobile / AI Agent"] --> Edge["Vercel Serverless / Docker Container"]
-    Edge --> Sec["Security Pipeline<br/>Helmet · Rate Limit (IPv6 /64) · CSRF Double-Submit · HPP · Mongo Sanitize"]
+    Edge --> Sec["Security Pipeline<br/>Helmet · Rate Limit (IPv6 /64) · CSRF Double-Submit · HPP · NoSQL Sanitize"]
     Sec --> Auth["Auth & RBAC<br/>HttpOnly JWT · TokenVersion · 2FA/OTP · Google OAuth"]
 
     Auth --> M1["Public Portal<br/>Fuzzy Search · Salary Benchmark · Blog"]
@@ -58,7 +58,7 @@ flowchart TB
   - Chống CSRF chuẩn hiện đại bằng **`csrf-csrf` (Double Submit Cookie)** tương thích cả form thường lẫn `multipart/form-data`.
   - **Rate Limiting đa lớp** (`express-rate-limit`): gom nhóm IPv6 `/64` chống xoay IP, kết hợp giới hạn theo cặp `IP + Email` chống Credential Stuffing & OTP Bombing.
   - **Kiểm tra Magic Bytes nhị phân khi Upload:** Không tin tưởng `Content-Type` hay đuôi file; kiểm tra chữ ký nhị phân (JPEG/PNG/WebP/`%PDF-` + `%%EOF`), chặn PDF polyglot/JS độc hại, xử lý lại ảnh qua `sharp` sang **WebP**, và lưu CV ở thư mục riêng tư `storage/private/cv/` chỉ stream khi xác thực đúng quyền sở hữu.
-  - Chống XSS (`sanitize-html`), NoSQL Injection (`express-mongo-sanitize`), HTTP Parameter Pollution (`hpp`), và cấu hình HTTP security headers (`helmet`, `X-Robots-Tag: noindex, nofollow` cho trang Admin).
+  - Chống XSS (`sanitize-html`), NoSQL Injection (custom `noSqlSanitizeMiddleware`), HTTP Parameter Pollution (`hpp`), và cấu hình HTTP security headers (`helmet`, `X-Robots-Tag: noindex, nofollow` cho trang Admin).
 - **Tối ưu Database (Zero COLLSCAN & Zero N+1):** Thiết kế Compound Index theo quy tắc **ESR (Equality → Sort → Range)**, Multikey Index cho kỹ năng, TTL Index cho Audit Log/OTP, và dùng MongoDB Aggregation (`$group`) khử hoàn toàn N+1 query ở các trang danh sách.
 - **Production-Ready DevOps:** `Dockerfile` multi-stage 3 tầng (non-root user `node`, `HEALTHCHECK` dùng `fetch` nội bộ, exec-form PID 1 nhận `SIGTERM` graceful shutdown) kèm GitHub Actions CI chạy matrix Node 20/22 + container smoke test.
 
@@ -74,14 +74,14 @@ docker compose up --build -d
 ```
 Truy cập ứng dụng tại `http://localhost:3000` (cổng quản trị: `http://localhost:3000/admin`).
 
-### Cách 2: Chạy Local (Node.js ≥ 18)
+### Cách 2: Chạy Local (Node.js ≥ 20.0.0)
 
 1. **Cài đặt thư viện & cấu hình môi trường:**
    ```bash
    npm install
    cp .env.example .env
    ```
-   *(Nếu chưa cài MongoDB cục bộ, ứng dụng sẽ tự động kích hoạt **MongoDB In-Memory** để chạy thử ngay lập tức).*
+   *(Yêu cầu dịch vụ MongoDB đang chạy cục bộ theo `MONGODB_URI`, hoặc khởi động nhanh MongoDB bằng `docker compose up -d mongodb`. Thư viện `mongodb-memory-server` chỉ được dùng trong bộ kiểm thử Jest `npm test`).*
 
 2. **Biên dịch CSS (Tailwind CSS v4) & nạp dữ liệu mẫu:**
    ```bash
@@ -100,10 +100,11 @@ Truy cập ứng dụng tại `http://localhost:3000` (cổng quản trị: `htt
 
 | Vai trò | Email đăng nhập | Mật khẩu | Mô tả |
 | :--- | :--- | :--- | :--- |
-| **Superadmin** | `superadmin@admin.vn` | `AdminPass123` | Quản trị toàn hệ thống, duyệt NTD, Audit Logs, CMS |
-| **Nhà tuyển dụng (Active)** | `lgcns@gmail.com` | `Password123` | Đăng tin, ATS duyệt CV, đặt lịch phỏng vấn, Analytics |
-| **Nhà tuyển dụng (Pending)** | `contact@nexttech.vn` | `Password123` | Tài khoản chờ duyệt (bị chặn đăng tin mới) |
-| **Ứng viên** | `levana@gmail.com` | `Password123` | Hồ sơ IT, xuất CV PDF, nộp đơn, lưu việc & Job Alert |
+| **Nhà tuyển dụng (Active)** | `employer1@lg-cns-viet-nam.vn` | `12345678aA` | Đăng tin, ATS duyệt CV, đặt lịch phỏng vấn, Analytics |
+| **Nhà tuyển dụng (Pending)** | `employer2@fpt-software.vn` | `12345678aA` | Tài khoản chờ duyệt (bị chặn đăng tin mới) |
+| **Ứng viên** | `candidate1@gmail.com` .. `candidate15@gmail.com` | `12345678aA` | Hồ sơ IT, xuất CV PDF, nộp đơn, lưu việc & Job Alert |
+
+> **Tài khoản Superadmin:** Không tạo mật khẩu cứng trong `seed.js`. Chạy `npm run create-admin` (hỗ trợ nhập tương tác qua CLI hoặc qua biến môi trường `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`) để khởi tạo tài khoản Superadmin.
 
 ---
 
@@ -127,7 +128,7 @@ Truy cập ứng dụng tại `http://localhost:3000` (cổng quản trị: `htt
 ## 6. Kiểm Thử Tự Động & Hiệu Năng
 
 - **Automated Testing:** **326/326 test cases vượt qua (100%) trên 25 test suites** — bao phủ unit, integration, phân quyền RBAC, phiên đăng nhập đồng thời, bảo mật red-team (`tests/redteam_security.test.js`, `tests/security_audit.test.js`), và hồi quy QA 4 phân hệ.
-- **Database Benchmark (10.000 việc làm):** Các truy vấn lọc đa chiều, quản lý tin NTD và quản lý CV ứng viên đều đạt **`IXSCAN` 100% (ZERO COLLSCAN)** với độ trễ **1–5 ms** (chi tiết trong [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).
+- **Database Benchmark (10.000 việc làm):** Các truy vấn lọc đa chiều, quản lý tin NTD và quản lý CV ứng viên đều đạt **`IXSCAN` 100% (ZERO COLLSCAN)** với độ trễ **1–5 ms** cho các truy vấn lọc cốt lõi và **~28–65 ms** cho tìm kiếm từ khóa / kỹ năng (chi tiết trong [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).
 - **CI/CD Pipeline:** Tự động chạy ESLint, build CSS, toàn bộ Jest suites trên **Node 20.x & 22.x**, build Docker image, kiểm tra `/healthz` + `/health` và xác minh container thoát sạch mã `0` khi nhận tín hiệu `SIGTERM` ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
 ---
