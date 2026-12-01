@@ -139,11 +139,13 @@ block main
 
     script.
         document.addEventListener("DOMContentLoaded", function () {
+            const $id = (id) => document.getElementById(id);
+
             // Xử lý chọn tệp ảnh Thumbnail từ máy & preview
-            const inputEditThumbnailFile = document.getElementById("inputEditThumbnailFile");
-            const editThumbnailPreview = document.getElementById("editThumbnailPreview");
-            const editFormThumbnail = document.getElementById("editFormThumbnail");
-            const selectedEditFileName = document.getElementById("selectedEditFileName");
+            const inputEditThumbnailFile = $id("inputEditThumbnailFile");
+            const editThumbnailPreview   = $id("editThumbnailPreview");
+            const editFormThumbnail      = $id("editFormThumbnail");
+            const selectedEditFileName   = $id("selectedEditFileName");
 
             if (inputEditThumbnailFile) {
                 inputEditThumbnailFile.addEventListener("change", function () {
@@ -170,9 +172,9 @@ block main
                 });
             }
 
-            const radioTrue = document.getElementById("radioEditOriginalTrue");
-            const radioFalse = document.getElementById("radioEditOriginalFalse");
-            const group = document.getElementById("editSourceFieldsGroup");
+            const radioTrue  = $id("radioEditOriginalTrue");
+            const radioFalse = $id("radioEditOriginalFalse");
+            const group      = $id("editSourceFieldsGroup");
 
             function toggleFields() {
                 if (radioFalse.checked) {
@@ -186,10 +188,10 @@ block main
             radioFalse.addEventListener("change", toggleFields);
 
             // Xử lý ẩn/hiện điều khiển Khóa bài viết theo Đối tượng
-            const editAudience = document.getElementById("editFormTargetAudience");
-            const editGatedGroup = document.getElementById("editGatedControlGroup");
-            const editGatedText = document.getElementById("editGatedTargetText");
-            const editIsGated = document.getElementById("editFormIsGated");
+            const editAudience   = $id("editFormTargetAudience");
+            const editGatedGroup = $id("editGatedControlGroup");
+            const editGatedText  = $id("editGatedTargetText");
+            const editIsGated    = $id("editFormIsGated");
 
             if (editAudience && editGatedGroup) {
                 editAudience.addEventListener("change", function () {
