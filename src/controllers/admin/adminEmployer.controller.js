@@ -173,7 +173,7 @@ const postCreate = async (req, res) => {
     slug,
     email: cleanEmail,
     password: passwordHash,
-    city: city || "ha-noi",
+    city: typeof city === "string" && ALLOWED_CITY_VALUES.has(city) ? city : "ha-noi",
     address: (address || "").trim(),
     phone: (phone || "").trim(),
     companyModel: (companyModel || "").trim(),
@@ -242,7 +242,9 @@ const postEdit = async (req, res) => {
   }
 
   employer.companyName = companyName.trim();
-  employer.city = city || employer.city;
+  if (typeof city === "string" && ALLOWED_CITY_VALUES.has(city)) {
+    employer.city = city;
+  }
   employer.address = (address || "").trim();
   employer.phone = (phone || "").trim();
   employer.companyModel = (companyModel || "").trim();

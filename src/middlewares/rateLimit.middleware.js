@@ -128,7 +128,7 @@ function otpLimitHandler(req, res) {
 function apiLimitHandler(_req, res) {
   res.setHeader("Retry-After", 60);
   return res.status(429).json({
-    type: "https://tuyen-dung-it.vercel.app/docs/errors#rate-limited",
+    type: `${env.APP_URL}/docs/errors#rate-limited`,
     title: "Too Many Requests",
     status: 429,
     detail: "Bạn đã vượt quá hạn mức yêu cầu API (Rate limit exceeded). Vui lòng thử lại sau.",

@@ -3,8 +3,10 @@ const { Candidate } = require("../../models");
 const { uploadAvatar, deleteFile, setPdfInlineHeaders } = require("../../services/storage.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { CITIES, POSITIONS } = require("../../config/constants");
+const { safeUrl } = require("../../utils/securityHelpers");
 
 const VALID_CITY_VALUES = new Set(CITIES.map((c) => c.value));
+const safeStr = (val, maxLen = 500) => (typeof val === "string" ? val.trim().slice(0, maxLen) : "");
 
 const renderProfile = async (req, res) => {
   const candidate = await Candidate.findById(req.user._id).lean();
@@ -24,7 +26,7 @@ const postProfile = async (req, res) => {
   const { fullName, phone } = req.body;
   const errors = {};
 
-  if (!fullName || !fullName.trim()) {
+  if (typeof fullName !== "string" || !fullName.trim()) {
     errors.fullName = "Họ tên không được để trống";
   }
 
@@ -36,8 +38,8 @@ const postProfile = async (req, res) => {
     });
   }
 
-  candidate.fullName = fullName.trim();
-  candidate.phone = (phone || "").trim();
+  candidate.fullName = fullName.trim().slice(0, 120);
+  candidate.phone = safeStr(phone, 30);
 
   // Xử lý upload Avatar nếu có
   if (req.file) {
@@ -106,9 +108,13 @@ const postItProfile = async (req, res) => {
   // Parse skills
   let skillList = [];
   if (typeof skills === "string") {
-    skillList = skills.split(",").map((s) => s.trim()).filter(Boolean);
+    skillList = skills.split(",").map((s) => s.trim().slice(0, 60)).filter(Boolean).slice(0, 50);
   } else if (Array.isArray(skills)) {
-    skillList = skills.map((s) => String(s).trim()).filter(Boolean);
+    skillList = skills
+      .filter((s) => typeof s === "string")
+      .map((s) => s.trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 50);
   }
 
   function safeParseArray(data) {
@@ -124,18 +130,41 @@ const postItProfile = async (req, res) => {
     return [];
   }
 
-  const workList = safeParseArray(workExperience).filter(
-    (w) => w && (w.company || w.position || w.description)
-  );
-  const projectList = safeParseArray(projects).filter(
-    (p) => p && (p.name || p.role || p.techStack || p.description)
-  );
-  const eduList = safeParseArray(education).filter(
-    (e) => e && (e.school || e.major || e.gradYear)
-  );
-  const certList = safeParseArray(certificates).filter(
-    (c) => c && (c.name || c.organization || c.year)
-  );
+  const workList = safeParseArray(workExperience)
+    .filter((w) => w && typeof w === "object" && (w.company || w.position || w.description))
+    .slice(0, 20)
+    .map((w) => ({
+      company: safeStr(w.company, 150),
+      position: safeStr(w.position, 150),
+      duration: safeStr(w.duration, 100),
+      description: safeStr(w.description, 2000),
+    }));
+  const projectList = safeParseArray(projects)
+    .filter((p) => p && typeof p === "object" && (p.name || p.role || p.techStack || p.description))
+    .slice(0, 20)
+    .map((p) => ({
+      name: safeStr(p.name, 150),
+      role: safeStr(p.role, 120),
+      techStack: safeStr(p.techStack, 300),
+      link: safeUrl(p.link),
+      description: safeStr(p.description, 2000),
+    }));
+  const eduList = safeParseArray(education)
+    .filter((e) => e && typeof e === "object" && (e.school || e.major || e.gradYear))
+    .slice(0, 20)
+    .map((e) => ({
+      school: safeStr(e.school, 150),
+      major: safeStr(e.major, 150),
+      gradYear: safeStr(e.gradYear, 30),
+    }));
+  const certList = safeParseArray(certificates)
+    .filter((c) => c && typeof c === "object" && (c.name || c.organization || c.year))
+    .slice(0, 20)
+    .map((c) => ({
+      name: safeStr(c.name, 150),
+      organization: safeStr(c.organization, 150),
+      year: safeStr(c.year, 30),
+    }));
 
   const isOpenToWork =
     openToWork === "true" ||
@@ -148,22 +177,23 @@ const postItProfile = async (req, res) => {
   const existingCity = candidate.itProfile?.preferredCity || "ha-noi";
   const rawCity = typeof preferredCity === "string" ? preferredCity.trim() : "";
   const resolvedCity = rawCity && VALID_CITY_VALUES.has(rawCity) ? rawCity : existingCity;
+  const resolvedLevel = safeStr(level, 50) || "junior";
 
   const parsedSalary = Number(expectedSalary);
   const parsedYears = Number(yearsOfExperience);
 
   candidate.itProfile = {
-    title: (title || "").trim(),
-    level: level || "junior",
+    title: safeStr(title, 200),
+    level: resolvedLevel,
     yearsOfExperience: Number.isFinite(parsedYears) && parsedYears >= 0 ? Math.min(50, parsedYears) : 0,
     openToWork: isOpenToWork,
     expectedSalary: Number.isFinite(parsedSalary) && parsedSalary >= 0 ? parsedSalary : 0,
     preferredCity: resolvedCity,
-    hideFromCurrentCompany: (hideFromCurrentCompany || "").trim(),
-    bio: (bio || "").trim(),
-    githubUrl: (githubUrl || "").trim(),
-    linkedinUrl: (linkedinUrl || "").trim(),
-    portfolioUrl: (portfolioUrl || "").trim(),
+    hideFromCurrentCompany: safeStr(hideFromCurrentCompany, 200),
+    bio: safeStr(bio, 5000),
+    githubUrl: safeUrl(githubUrl),
+    linkedinUrl: safeUrl(linkedinUrl),
+    portfolioUrl: safeUrl(portfolioUrl),
     skills: skillList,
     workExperience: workList,
     projects: projectList,
@@ -192,6 +222,8 @@ const streamItProfilePdf = async (req, res) => {
       .slice(0, 80) || "IT_Profile";
 
   setPdfInlineHeaders(res, `CV_${safeBase}.pdf`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   return res.send(pdfBuffer);
 };
 

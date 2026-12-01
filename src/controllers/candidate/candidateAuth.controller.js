@@ -1,11 +1,15 @@
 // src/controllers/candidate/candidateAuth.controller.js
-const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
 const { z } = require("zod");
 const { Candidate, Otp } = require("../../models");
 const { CANDIDATE_STATUS } = require("../../config/constants");
-const { hashPassword, comparePassword, signUserToken } = require("../../services/auth.service");
+const {
+  AUTH_COOKIE_OPTIONS,
+  hashPassword,
+  comparePassword,
+  signUserToken,
+} = require("../../services/auth.service");
 const { sendRegistrationOtpEmail, sendSecurityAlertEmail } = require("../../services/mail.service");
+const { issueOtp, verifyOtp } = require("../../services/otp.service");
 const {
   candidateSignupSchema,
   loginSchema,
@@ -117,17 +121,10 @@ const postSignup = async (req, res) => {
     }
 
     // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè mật khẩu/họ tên trước khi xác minh quyền sở hữu OTP
-    const otpCode = crypto.randomInt(100000, 999999).toString();
-    const salt = await bcrypt.genSalt(10);
-    const otpHash = await bcrypt.hash(otpCode, salt);
-
-    await Otp.deleteMany({ email: cleanEmail, userType: "candidate", type: "register" });
-    const createdOtp = await Otp.create({
+    const { otpCode, record: createdOtp } = await issueOtp({
       email: cleanEmail,
-      otpHash,
       userType: "candidate",
       type: "register",
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
     try {
@@ -158,17 +155,10 @@ const postSignup = async (req, res) => {
   });
 
   // Tạo mã OTP xác thực
-  const otpCode = crypto.randomInt(100000, 999999).toString();
-  const salt = await bcrypt.genSalt(10);
-  const otpHash = await bcrypt.hash(otpCode, salt);
-
-  await Otp.deleteMany({ email: cleanEmail, userType: "candidate", type: "register" });
-  const createdOtp = await Otp.create({
+  const { otpCode, record: createdOtp } = await issueOtp({
     email: cleanEmail,
-    otpHash,
     userType: "candidate",
     type: "register",
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
 
   try {
@@ -192,7 +182,7 @@ const postSignup = async (req, res) => {
 
 // Giao diện nhập mã OTP kích hoạt tài khoản
 const renderVerifyRegistration = (req, res) => {
-  const email = (req.query.email || "").toLowerCase().trim();
+  const email = (typeof req.query.email === "string" ? req.query.email : "").toLowerCase().trim();
   const nextUrl = getSafeNext(req.query.next || req.cookies?.[SIGNUP_NEXT_COOKIE]);
   if (!email) {
     return res.redirect(nextUrl ? `/candidate/signup?next=${encodeURIComponent(nextUrl)}` : "/candidate/signup");
@@ -212,8 +202,8 @@ const renderVerifyRegistration = (req, res) => {
 // Xử lý xác thực mã OTP kích hoạt
 const postVerifyRegistration = async (req, res) => {
   const { email, otp } = req.body;
-  const cleanEmail = (email || "").toLowerCase().trim();
-  const cleanOtp = (otp || "").trim();
+  const cleanEmail = (typeof email === "string" ? email : "").toLowerCase().trim();
+  const cleanOtp = (typeof otp === "string" ? otp : "").trim();
   const nextUrl = getSafeNext(req.body.next || req.query.next || req.cookies?.[SIGNUP_NEXT_COOKIE]);
 
   if (!cleanOtp || cleanOtp.length !== 6 || !/^\d{6}$/.test(cleanOtp)) {
@@ -226,54 +216,26 @@ const postVerifyRegistration = async (req, res) => {
     });
   }
 
-  // Tăng attempts nguyên tử TRƯỚC khi chạy bcrypt.compare để chống Race Condition brute-force
-  const otpRecord = await Otp.findOneAndUpdate(
-    {
-      email: cleanEmail,
-      userType: "candidate",
-      type: "register",
-      expiresAt: { $gt: new Date() },
-      attempts: { $lt: 5 },
-    },
-    { $inc: { attempts: 1 } },
-    { new: true }
-  );
+  const verifyResult = await verifyOtp({
+    email: cleanEmail,
+    otp: cleanOtp,
+    userType: "candidate",
+    type: "register",
+  });
 
-  if (!otpRecord) {
-    await Otp.deleteMany({
-      email: cleanEmail,
-      userType: "candidate",
-      type: "register",
-      attempts: { $gte: 5 },
-    });
+  if (!verifyResult.ok) {
+    const errorMsg =
+      verifyResult.reason === "expired_or_exhausted"
+        ? "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng bấm 'Gửi lại mã OTP'."
+        : verifyResult.reason === "max_attempts"
+          ? "Bạn đã nhập sai mã quá 5 lần. Vui lòng bấm gửi lại mã mới."
+          : `Mã OTP không chính xác. Bạn còn ${verifyResult.remaining} lần thử.`;
     return res.status(400).render("pages/verify-registration", {
       title: "Xác thực Email đăng ký (Ứng viên)",
       userRole: "candidate",
       email: cleanEmail,
       next: nextUrl,
-      errors: { otp: "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng bấm 'Gửi lại mã OTP'." },
-    });
-  }
-
-  const isMatch = await bcrypt.compare(cleanOtp, otpRecord.otpHash);
-  if (!isMatch) {
-    if (otpRecord.attempts >= 5) {
-      await Otp.deleteOne({ _id: otpRecord._id });
-      return res.status(400).render("pages/verify-registration", {
-        title: "Xác thực Email đăng ký (Ứng viên)",
-        userRole: "candidate",
-        email: cleanEmail,
-        next: nextUrl,
-        errors: { otp: "Bạn đã nhập sai mã quá 5 lần. Vui lòng bấm gửi lại mã mới." },
-      });
-    }
-    const remaining = Math.max(0, 5 - otpRecord.attempts);
-    return res.status(400).render("pages/verify-registration", {
-      title: "Xác thực Email đăng ký (Ứng viên)",
-      userRole: "candidate",
-      email: cleanEmail,
-      next: nextUrl,
-      errors: { otp: `Mã OTP không chính xác. Bạn còn ${remaining} lần thử.` },
+      errors: { otp: errorMsg },
     });
   }
 
@@ -288,18 +250,11 @@ const postVerifyRegistration = async (req, res) => {
   candidate.tokenVersion = (candidate.tokenVersion || 0) + 1;
   await candidate.save();
 
-  // Xóa mã OTP đã dùng và cookie next tạm
-  await Otp.deleteMany({ email: cleanEmail, userType: "candidate", type: "register" });
   clearSignupNextCookie(res);
 
   // Tự động đăng nhập
   const token = signUserToken(candidate, "candidate");
-  res.cookie("itj_token", token, {
-    httpOnly: true,
-    secure: env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+  res.cookie("itj_token", token, AUTH_COOKIE_OPTIONS);
 
   req.flash("success", "Xác thực email thành công! Chào mừng bạn gia nhập VN.ITJobs.");
   res.redirect(nextUrl || "/");
@@ -308,7 +263,7 @@ const postVerifyRegistration = async (req, res) => {
 // Gửi lại mã OTP đăng ký
 const postResendRegistrationOtp = async (req, res) => {
   const { email } = req.body;
-  const cleanEmail = (email || "").toLowerCase().trim();
+  const cleanEmail = (typeof email === "string" ? email : "").toLowerCase().trim();
   const nextUrl = getSafeNext(req.body.next || req.query.next || req.cookies?.[SIGNUP_NEXT_COOKIE]);
 
   const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
@@ -317,17 +272,10 @@ const postResendRegistrationOtp = async (req, res) => {
     return res.redirect(nextUrl ? `/candidate/login?next=${encodeURIComponent(nextUrl)}` : "/candidate/login");
   }
 
-  const otpCode = crypto.randomInt(100000, 999999).toString();
-  const salt = await bcrypt.genSalt(10);
-  const otpHash = await bcrypt.hash(otpCode, salt);
-
-  await Otp.deleteMany({ email: cleanEmail, userType: "candidate", type: "register" });
-  const createdOtp = await Otp.create({
+  const { otpCode, record: createdOtp } = await issueOtp({
     email: cleanEmail,
-    otpHash,
     userType: "candidate",
     type: "register",
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
 
   try {

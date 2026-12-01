@@ -65,28 +65,6 @@ async function localsMiddleware(req, res, next) {
   res.locals.adminPath = env.ADMIN_PATH || "admin";
   res.locals.currentPath = req.path;
 
-  // Lấy danh sách ID các việc làm đã lưu nếu là Candidate
-  res.locals.savedJobIds = new Set();
-  if (req.role === "candidate" && req.user && req.user._id) {
-    try {
-      const savedDocs = await SavedJob.find({ candidateId: req.user._id }).select("jobId").lean();
-      res.locals.savedJobIds = new Set(savedDocs.map((s) => s.jobId.toString()));
-    } catch (_) {
-      res.locals.savedJobIds = new Set();
-    }
-  }
-
-  // Đếm thông báo chưa đọc cho Candidate hoặc Employer
-  res.locals.unreadNotificationCount = 0;
-  if (req.user && req.user._id && (req.role === "candidate" || req.role === "employer")) {
-    try {
-      const { getUnreadCount } = require("../services/notification.service");
-      res.locals.unreadNotificationCount = await getUnreadCount(req.user._id, req.role);
-    } catch (_) {
-      res.locals.unreadNotificationCount = 0;
-    }
-  }
-
   // Helpers
   res.locals.formatSalary = formatSalary;
   res.locals.formatJobDescription = formatJobDescription;
@@ -110,20 +88,41 @@ async function localsMiddleware(req, res, next) {
     res.locals.csrfToken = "";
   }
 
-  // Cached menu data
-  try {
-    res.locals.menuData = await getMenuData();
-  } catch (err) {
+  // Bỏ qua các truy vấn view-only trên request non-GET (POST/PUT/DELETE) để giảm latency
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.locals.savedJobIds = new Set();
+    res.locals.unreadNotificationCount = 0;
     res.locals.menuData = { skills: [], topEmployers: [], cities: [] };
+    res.locals.siteSetting = {};
+    return next();
   }
 
-  // Cached site settings (About, contact, address in Footer)
-  try {
-    const settings = await Setting.getSettings();
-    res.locals.siteSetting = settings.about || {};
-  } catch (err) {
-    res.locals.siteSetting = {};
-  }
+  const isCandidate = req.role === "candidate" && req.user && req.user._id;
+  const hasNotificationUser = req.user && req.user._id && (req.role === "candidate" || req.role === "employer");
+
+  const [savedJobIds, unreadNotificationCount, menuData, siteSetting] = await Promise.all([
+    isCandidate
+      ? SavedJob.find({ candidateId: req.user._id })
+          .select("jobId")
+          .lean()
+          .then((docs) => new Set(docs.map((s) => s.jobId.toString())))
+          .catch(() => new Set())
+      : Promise.resolve(new Set()),
+    hasNotificationUser
+      ? require("../services/notification.service")
+          .getUnreadCount(req.user._id, req.role)
+          .catch(() => 0)
+      : Promise.resolve(0),
+    getMenuData().catch(() => ({ skills: [], topEmployers: [], cities: [] })),
+    Setting.getSettings()
+      .then((s) => s.about || {})
+      .catch(() => ({})),
+  ]);
+
+  res.locals.savedJobIds = savedJobIds;
+  res.locals.unreadNotificationCount = unreadNotificationCount;
+  res.locals.menuData = menuData;
+  res.locals.siteSetting = siteSetting;
 
   next();
 }

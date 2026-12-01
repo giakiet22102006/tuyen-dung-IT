@@ -9,42 +9,41 @@ const {
   pickFirstString,
   normalizeFilterArray,
 } = require("../../services/job.service");
-const { getSafeBackRedirect } = require("../../utils/securityHelpers");
+const {
+  getSafeBackRedirect,
+  escapeHtml,
+  wantsJson: checkWantsJson,
+  wantsMarkdown,
+} = require("../../utils/securityHelpers");
 const { getAutocompleteSuggestions } = require("../../services/fuzzySearch.service");
 const { CITIES, POSITIONS, WORKING_FORMS, BENEFITS, JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
 const { Job, Application, Review, Employer, Feedback, Candidate, CompanyFollow, Setting } = require("../../models");
-const { uploadCV, saveCvBuffer } = require("../../services/storage.service");
+const { uploadCV, saveCvBuffer, deleteCV } = require("../../services/storage.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { getCompanyMapData } = require("../../utils/googleMaps");
 const { chatWithSupportAssistant } = require("../../services/ai.service");
 const env = require("../../config/env");
 
-const wantsMarkdown = (req) => {
-  const accept = req.get("accept") || "";
-  if (!accept.includes("text/markdown")) return false;
-  if (!accept.includes("text/html")) return true;
-  return req.accepts(["text/markdown", "text/html"]) === "text/markdown";
-};
-
 const renderIndex = async (req, res) => {
   res.vary("Accept");
 
-  const [totalPublicJobs, topEmployers, marqueeEmployers] = await Promise.all([
+  const [totalPublicJobs, marqueeEmployers] = await Promise.all([
     getTotalPublicJobsCount(),
-    getTopEmployers(9),
     getTopEmployers(16),
   ]);
+  const topEmployers = (marqueeEmployers || []).slice(0, 9);
+  const baseUrl = env.APP_URL;
 
   if (wantsMarkdown(req)) {
     res.setHeader("Content-Type", "text/markdown; charset=utf-8");
-    const employersList = (topEmployers || [])
-      .map((e) => `- [${e.companyName}](https://tuyen-dung-it.vercel.app/companies/${e.slug}) (${e.jobCount || 0} việc làm mở)`)
+    const employersList = topEmployers
+      .map((e) => `- [${e.companyName}](${baseUrl}/companies/${e.slug}) (${e.jobCount || 0} việc làm mở)`)
       .join("\n");
 
     return res.send(
 `# VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam
 
-> VN.ITJobs (https://tuyen-dung-it.vercel.app) là nền tảng tuyển dụng công nghệ thông tin chuyên biệt tại Việt Nam. Nền tảng kết nối trực tiếp lập trình viên với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, tra cứu lương IT và đánh giá môi trường làm việc minh bạch.
+> VN.ITJobs (${baseUrl}) là nền tảng tuyển dụng công nghệ thông tin chuyên biệt tại Việt Nam. Nền tảng kết nối trực tiếp lập trình viên với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, tra cứu lương IT và đánh giá môi trường làm việc minh bạch.
 
 Hiện có **${totalPublicJobs}** việc làm IT đang mở tại Hà Nội, TP. Hồ Chí Minh, Đà Nẵng và Remote.
 
@@ -60,13 +59,13 @@ ${employersList || "- FPT Software, Techcombank, MoMo, VNG, Viettel"}
 - **Quản lý dự án & QA/QC**: Automation Test, Manual Test, Scrum Master, Product Owner.
 
 ## Dành cho AI Agents & Nhà phát triển
-- **Model Context Protocol (MCP) Server**: [https://tuyen-dung-it.vercel.app/mcp](https://tuyen-dung-it.vercel.app/mcp)
-- **MCP Manifest**: [https://tuyen-dung-it.vercel.app/.well-known/mcp](https://tuyen-dung-it.vercel.app/.well-known/mcp)
-- **Developer Documentation & Portal**: [https://tuyen-dung-it.vercel.app/docs](https://tuyen-dung-it.vercel.app/docs)
-- **OpenAPI 3.1 Spec**: [https://tuyen-dung-it.vercel.app/openapi.json](https://tuyen-dung-it.vercel.app/openapi.json)
-- **Agent Instructions (when to use)**: [https://tuyen-dung-it.vercel.app/.well-known/agent-instructions.md](https://tuyen-dung-it.vercel.app/.well-known/agent-instructions.md)
-- **LLM Context File**: [https://tuyen-dung-it.vercel.app/llms.txt](https://tuyen-dung-it.vercel.app/llms.txt)
-- **Sitemap**: [https://tuyen-dung-it.vercel.app/sitemap.xml](https://tuyen-dung-it.vercel.app/sitemap.xml)
+- **Model Context Protocol (MCP) Server**: [${baseUrl}/mcp](${baseUrl}/mcp)
+- **MCP Manifest**: [${baseUrl}/.well-known/mcp](${baseUrl}/.well-known/mcp)
+- **Developer Documentation & Portal**: [${baseUrl}/docs](${baseUrl}/docs)
+- **OpenAPI 3.1 Spec**: [${baseUrl}/openapi.json](${baseUrl}/openapi.json)
+- **Agent Instructions (when to use)**: [${baseUrl}/.well-known/agent-instructions.md](${baseUrl}/.well-known/agent-instructions.md)
+- **LLM Context File**: [${baseUrl}/llms.txt](${baseUrl}/llms.txt)
+- **Sitemap**: [${baseUrl}/sitemap.xml](${baseUrl}/sitemap.xml)
 
 ## Điều hướng chính
 - [Tìm kiếm việc làm IT](/search)
@@ -218,6 +217,7 @@ VN.ITJobs cam kết bảo vệ dữ liệu cá nhân của người dùng theo N
 const renderDocs = (req, res) => {
   res.vary("Accept");
   if (wantsMarkdown(req)) {
+    const baseUrl = env.APP_URL;
     res.setHeader("Content-Type", "text/markdown; charset=utf-8");
     return res.send(
 `# VN.ITJobs Developer Portal & AI Integration
@@ -225,13 +225,13 @@ const renderDocs = (req, res) => {
 Tài liệu lập trình viên, OpenAPI Specification và Model Context Protocol (MCP) Server cho AI Agents.
 
 ## 1. Model Context Protocol (MCP) Server
-- Streamable HTTP Transport Endpoint: \`POST https://tuyen-dung-it.vercel.app/mcp\`
+- Streamable HTTP Transport Endpoint: \`POST ${baseUrl}/mcp\`
 - Protocol Version: 2024-11-05
-- Discovery Manifest: \`https://tuyen-dung-it.vercel.app/.well-known/mcp\`
+- Discovery Manifest: \`${baseUrl}/.well-known/mcp\`
 - Available Tools (6): \`search_jobs\`, \`get_job_details\`, \`get_company_details\`, \`calculate_salary\`, \`list_companies\`, \`get_platform_info\`.
 
 ## 2. OpenAPI 3.1 Spec
-- URL: [https://tuyen-dung-it.vercel.app/openapi.json](https://tuyen-dung-it.vercel.app/openapi.json)
+- URL: [${baseUrl}/openapi.json](${baseUrl}/openapi.json)
 
 ## 3. Markdown Content Negotiation (acceptmarkdown.com)
 - Supply header \`Accept: text/markdown\` to any public page (\`/\`, \`/about\`, \`/contact\`, \`/privacy\`, \`/docs\`).
@@ -276,15 +276,6 @@ const renderSearch = async (req, res) => {
     suggestedKeyword,
     didYouMean,
   } = searchResult;
-
-  const escapeHtml = (str) =>
-    String(str || "").replace(/[&<>"']/g, (s) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    }[s] || s));
 
   // Xác định tiêu đề hiển thị an toàn chống Reflected XSS
   let searchTitle = `${pagination.totalItems} việc làm IT`;
@@ -498,7 +489,15 @@ const postCompanyReview = async (req, res) => {
     isApproved: !hasToxic,
   });
 
-  await review.save();
+  try {
+    await review.save();
+  } catch (err) {
+    if (err.code === 11000) {
+      req.flash("error", "Bạn đã gửi đánh giá cho công ty này trước đó rồi.");
+      return res.redirect(`/companies/${slug}#review-section`);
+    }
+    throw err;
+  }
 
   if (hasToxic) {
     req.flash("success", "Đánh giá của bạn đã được ghi nhận và đang chờ quản trị viên duyệt nội dung.");
@@ -515,8 +514,7 @@ const postSubmitFeedback = async (req, res) => {
   // Form HTML truyền thống (vd: /contact) => flash + redirect thay vì in JSON thô (QA-B01)
   // (Body JSON = API client / widget fetch => luôn trả JSON)
   const wantsJson =
-    Boolean(req.xhr) ||
-    (req.headers.accept || "").includes("application/json") ||
+    checkWantsJson(req) ||
     Boolean(req.is && req.is("application/json"));
   const respond = (status, success, message) => {
     if (wantsJson) return res.status(status).json({ success, message });
@@ -754,6 +752,9 @@ const postApplyJob = async (req, res) => {
       type: "application_new",
     }).catch(() => {});
   } catch (err) {
+    if (cvData && cvData.key) {
+      deleteCV(cvData.key);
+    }
     if (err.code === 11000) {
       req.flash("error", "Bạn đã ứng tuyển công việc này rồi.");
       return res.redirect(`/jobs/${slug}`);

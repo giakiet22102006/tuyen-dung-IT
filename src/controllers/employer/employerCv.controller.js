@@ -9,16 +9,12 @@ const { generateIcsEvent } = require("../../utils/calendar");
 const sanitizeHtml = require("../../utils/sanitizeHtml");
 const paginate = require("../../utils/pagination");
 const env = require("../../config/env");
-const { escapeRegex, isValidObjectId, safeUrl, getSafeBackRedirect } = require("../../utils/securityHelpers");
+const { escapeRegex, isValidObjectId, safeUrl, getSafeBackRedirect, wantsJson } = require("../../utils/securityHelpers");
 
 const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
-
-function wantsJson(req) {
-  return Boolean(req.xhr || req.headers.accept?.includes("application/json"));
-}
 
 /**
  * Danh tính người thao tác: Chuyên viên (teamMember) đang đăng nhập hoặc Chủ công ty.

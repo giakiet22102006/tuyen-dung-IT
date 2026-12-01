@@ -18,23 +18,12 @@ const {
 } = require("../middlewares/rateLimit.middleware");
 const { uploadAvatarMiddleware } = require("../middlewares/upload.middleware");
 const asyncHandler = require("../utils/asyncHandler");
-const { isValidObjectId } = require("../utils/securityHelpers");
+const { createValidateObjectIdParam } = require("../utils/securityHelpers");
 
 const sendOtpLimiter = otpSendRateLimiter || otpRateLimiter;
 const verifyOtpLimiter = otpVerifyRateLimiter || otpRateLimiter;
 
-function rejectInvalidParam(req, res, next, val) {
-  if (!isValidObjectId(val)) {
-    if (req.xhr || req.headers.accept?.includes("application/json")) {
-      return res.status(400).json({ success: false, message: "Mã định danh (ID) không hợp lệ." });
-    }
-    if (req.flash) {
-      req.flash("error", "Mã định danh (ID) không hợp lệ.");
-    }
-    return res.redirect("/");
-  }
-  next();
-}
+const rejectInvalidParam = createValidateObjectIdParam("/");
 
 router.param("id", rejectInvalidParam);
 router.param("jobId", rejectInvalidParam);

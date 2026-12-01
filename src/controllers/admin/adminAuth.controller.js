@@ -7,6 +7,7 @@ const { ADMIN_STATUS } = require("../../config/constants");
 const { signAdminToken } = require("../../services/auth.service");
 const { logAdminAction } = require("../../services/audit.service");
 const mailService = require("../../services/mail.service");
+const { issueOtp, verifyOtp } = require("../../services/otp.service");
 const env = require("../../config/env");
 
 const isProd = env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
@@ -83,7 +84,7 @@ const postLogin = async (req, res) => {
   const { email, password } = req.body;
   const adminPath = env.ADMIN_PATH || "admin";
 
-  if (!email || !password) {
+  if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
     return res.status(400).render("admin/login", {
       title: "Đăng nhập Quản trị viên - VN.ITJobs",
       errors: { general: "Vui lòng nhập đầy đủ Email và Mật khẩu" },
@@ -141,20 +142,12 @@ const postLogin = async (req, res) => {
     return res.redirect(`/${adminPath}`);
   }
 
-  // Tạo mã xác thực 2 bước (2FA) 6 số
-  const otpCode = crypto.randomInt(100000, 999999).toString();
-  const otpHash = await bcrypt.hash(otpCode, 10);
-
-  // Xóa các mã 2FA cũ của admin này
-  await Otp.deleteMany({ email: admin.email, userType: "admin", type: "admin_login_2fa" });
-
-  // Lưu OTP có hiệu lực 5 phút
-  await Otp.create({
+  // Tạo mã xác thực 2 bước (2FA) 6 số có hiệu lực 5 phút
+  const { otpCode, record: createdOtp } = await issueOtp({
     email: admin.email,
-    otpHash,
     userType: "admin",
     type: "admin_login_2fa",
-    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    ttlMs: 5 * 60 * 1000,
   });
 
   // Gửi email 2FA (không nuốt lỗi SMTP và báo thành công giả)
@@ -164,7 +157,7 @@ const postLogin = async (req, res) => {
       throw new Error(mailResult.error || "Không thể gửi email xác thực 2FA.");
     }
   } catch (err) {
-    await Otp.deleteMany({ email: admin.email, userType: "admin", type: "admin_login_2fa" }).catch(() => {});
+    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
     return res.status(500).render("admin/login", {
       title: "Đăng nhập Quản trị viên - VN.ITJobs",
       errors: { general: "Không thể gửi email xác thực 2FA lúc này. Vui lòng thử lại sau." },
@@ -226,59 +219,30 @@ const postVerify2Fa = async (req, res) => {
     });
   }
 
-  // Tăng attempts nguyên tử TRƯỚC khi chạy bcrypt.compare để chặn Race Condition brute-force (TOCTOU)
-  const otpRecord = await Otp.findOneAndUpdate(
-    {
-      email: cleanEmail,
-      userType: "admin",
-      type: "admin_login_2fa",
-      expiresAt: { $gt: new Date() },
-      attempts: { $lt: 5 },
-    },
-    { $inc: { attempts: 1 } },
-    { new: true }
-  );
+  const verifyResult = await verifyOtp({
+    email: cleanEmail,
+    otp: cleanOtp,
+    userType: "admin",
+    type: "admin_login_2fa",
+  });
 
-  if (!otpRecord) {
-    await Otp.deleteMany({
-      email: cleanEmail,
-      userType: "admin",
-      type: "admin_login_2fa",
-      attempts: { $gte: 5 },
-    });
+  if (!verifyResult.ok) {
+    const errorMsg =
+      verifyResult.reason === "expired_or_exhausted"
+        ? "Mã xác thực đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng gửi lại mã mới."
+        : verifyResult.reason === "max_attempts"
+          ? "Bạn đã nhập sai quá 5 lần. Vui lòng bấm gửi lại mã mới."
+          : `Mã OTP không chính xác. Bạn còn ${verifyResult.remaining} lần thử.`;
     return res.status(400).render("admin/verify-2fa", {
       title: "Xác thực 2 bước (2FA) - VN.ITJobs Admin",
       adminPath,
       email: cleanEmail,
       maskedEmail: maskEmail(cleanEmail),
-      errors: { otp: "Mã xác thực đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng gửi lại mã mới." },
+      errors: { otp: errorMsg },
     });
   }
 
-  const isMatch = await bcrypt.compare(cleanOtp, otpRecord.otpHash);
-  if (!isMatch) {
-    if (otpRecord.attempts >= 5) {
-      await Otp.deleteOne({ _id: otpRecord._id });
-      return res.status(400).render("admin/verify-2fa", {
-        title: "Xác thực 2 bước (2FA) - VN.ITJobs Admin",
-        adminPath,
-        email: cleanEmail,
-        maskedEmail: maskEmail(cleanEmail),
-        errors: { otp: "Bạn đã nhập sai quá 5 lần. Vui lòng bấm gửi lại mã mới." },
-      });
-    }
-    const remaining = Math.max(0, 5 - otpRecord.attempts);
-    return res.status(400).render("admin/verify-2fa", {
-      title: "Xác thực 2 bước (2FA) - VN.ITJobs Admin",
-      adminPath,
-      email: cleanEmail,
-      maskedEmail: maskEmail(cleanEmail),
-      errors: { otp: `Mã OTP không chính xác. Bạn còn ${remaining} lần thử.` },
-    });
-  }
-
-  // OTP chính xác -> Xóa OTP và xóa challenge cookie
-  await Otp.deleteOne({ _id: otpRecord._id });
+  // OTP chính xác -> xóa challenge cookie
   res.clearCookie(ADMIN_2FA_COOKIE, { ...ADMIN_2FA_COOKIE_OPTIONS, maxAge: undefined });
 
   const admin = await Admin.findOne({ _id: challenge.adminId, email: cleanEmail, status: ADMIN_STATUS.ACTIVE });
@@ -335,8 +299,12 @@ const postResend2Fa = async (req, res) => {
     return res.redirect(`/${adminPath}/login`);
   }
 
-  const otpCode = crypto.randomInt(100000, 999999).toString();
-  const otpHash = await bcrypt.hash(otpCode, 10);
+  const { otpCode, record: createdOtp } = await issueOtp({
+    email: admin.email,
+    userType: "admin",
+    type: "admin_login_2fa",
+    ttlMs: 5 * 60 * 1000,
+  });
 
   try {
     const mailResult = await mailService.sendAdmin2faOtpEmail(admin.email, otpCode, admin.fullName);
@@ -344,18 +312,10 @@ const postResend2Fa = async (req, res) => {
       throw new Error(mailResult.error || "Không thể gửi email xác thực 2FA.");
     }
   } catch (err) {
+    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
     req.flash("error", "Không thể gửi email xác thực 2FA lúc này. Vui lòng thử lại sau.");
     return res.redirect(`/${adminPath}/verify-2fa`);
   }
-
-  await Otp.deleteMany({ email: admin.email, userType: "admin", type: "admin_login_2fa" });
-  await Otp.create({
-    email: admin.email,
-    otpHash,
-    userType: "admin",
-    type: "admin_login_2fa",
-    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-  });
 
   // Gia hạn challenge cookie mới khớp với mã OTP mới
   res.cookie(ADMIN_2FA_COOKIE, signAdmin2faChallenge(admin), ADMIN_2FA_COOKIE_OPTIONS);

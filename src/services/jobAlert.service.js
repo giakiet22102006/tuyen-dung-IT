@@ -86,16 +86,30 @@ async function notifyMatchingSubscribers(job, employer = null) {
 
     // Gửi email cho từng subscriber (giới hạn tối đa 50 email mỗi lần để tránh rate limit)
     const targets = matchingAlerts.slice(0, 50);
-    for (const alert of targets) {
-      await sendJobAlertEmail({
-        toEmail: alert.email,
-        alert,
-        job,
-        companyName,
-      });
+    const sentAt = new Date();
+    const bulkOps = [];
 
-      // Cập nhật lastSentAt
-      await JobAlert.updateOne({ _id: alert._id }, { lastSentAt: new Date() });
+    for (const alert of targets) {
+      try {
+        await sendJobAlertEmail({
+          toEmail: alert.email,
+          alert,
+          job,
+          companyName,
+        });
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: alert._id },
+            update: { $set: { lastSentAt: sentAt } },
+          },
+        });
+      } catch (sendErr) {
+        console.error(`❌ Lỗi gửi Job Alert tới ${alert.email}:`, sendErr.message);
+      }
+    }
+
+    if (bulkOps.length > 0) {
+      await JobAlert.bulkWrite(bulkOps);
     }
   } catch (err) {
     console.error("❌ Lỗi trong notifyMatchingSubscribers:", err.message);

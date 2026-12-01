@@ -1,8 +1,9 @@
 // src/controllers/sitemap.controller.js
 const { Job, Employer, Article } = require("../models");
 const { JOB_MODERATION, EMPLOYER_STATUS } = require("../config/constants");
+const env = require("../config/env");
 
-const BASE_URL = "https://tuyen-dung-it.vercel.app";
+const BASE_URL = env.APP_URL;
 
 function escapeXml(str) {
   return String(str || "")

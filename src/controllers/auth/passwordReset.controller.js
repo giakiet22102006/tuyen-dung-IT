@@ -1,9 +1,9 @@
 // src/controllers/auth/passwordReset.controller.js
 const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
 const { Candidate, Employer, Otp } = require("../../models");
 const { hashPassword } = require("../../services/auth.service");
 const { sendOtpEmail } = require("../../services/mail.service");
+const { issueOtp, verifyOtp } = require("../../services/otp.service");
 
 // Helper lấy tên hiển thị role
 const getRoleLabel = (userType) => (userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên");
@@ -63,27 +63,18 @@ const postForgotPassword = (userType) => async (req, res) => {
     });
   }
 
-  // Sinh mã OTP 6 số ngẫu nhiên
-  const otpCode = crypto.randomInt(100000, 999999).toString();
-  const salt = await bcrypt.genSalt(10);
-  const otpHash = await bcrypt.hash(otpCode, salt);
-
-  // Xóa các OTP quên mật khẩu cũ của email này (không đụng OTP mục đích khác)
-  await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
-
-  // Lưu OTP mới với hạn sử dụng 10 phút
-  await Otp.create({
+  // Sinh mã OTP 6 số ngẫu nhiên và lưu DB
+  const { otpCode, record: createdOtp } = await issueOtp({
     email: cleanEmail,
-    otpHash,
     userType,
     type: "forgot_password",
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 phút
   });
 
   // Gửi email qua Nodemailer / Gmail SMTP
   try {
     await sendOtpEmail(cleanEmail, otpCode, userType);
   } catch (err) {
+    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
     return res.status(500).render("pages/forgot-password", {
       title: `Quên mật khẩu (${getRoleLabel(userType)})`,
       userRole: userType,
@@ -126,57 +117,33 @@ const postVerifyOtp = (userType) => async (req, res) => {
     });
   }
 
-  // Tăng attempts nguyên tử TRƯỚC khi chạy bcrypt.compare để chống Race Condition brute-force
-  const otpRecord = await Otp.findOneAndUpdate(
-    {
-      email: cleanEmail,
-      userType,
-      type: "forgot_password",
-      isVerified: { $ne: true },
-      expiresAt: { $gt: new Date() },
-      attempts: { $lt: 5 },
-    },
-    { $inc: { attempts: 1 } },
-    { new: true }
-  );
+  const verifyResult = await verifyOtp({
+    email: cleanEmail,
+    otp: cleanOtp,
+    userType,
+    type: "forgot_password",
+    consumeOnSuccess: false,
+    extraFilter: { isVerified: { $ne: true } },
+  });
 
-  if (!otpRecord) {
-    await Otp.deleteMany({
-      email: cleanEmail,
-      userType,
-      type: "forgot_password",
-      attempts: { $gte: 5 },
-    });
+  if (!verifyResult.ok) {
+    const errorMsg =
+      verifyResult.reason === "expired_or_exhausted"
+        ? "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng yêu cầu mã mới."
+        : verifyResult.reason === "max_attempts"
+          ? "Bạn đã nhập sai mã quá 5 lần. Vui lòng yêu cầu gửi mã mới."
+          : `Mã OTP không chính xác. Bạn còn ${verifyResult.remaining} lần thử.`;
     return res.status(400).render("pages/verify-otp", {
       title: `Xác thực mã OTP (${getRoleLabel(userType)})`,
       userRole: userType,
       email: cleanEmail,
-      errors: { otp: "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng yêu cầu mã mới." },
-    });
-  }
-
-  const isMatch = await bcrypt.compare(cleanOtp, otpRecord.otpHash);
-  if (!isMatch) {
-    if (otpRecord.attempts >= 5) {
-      await Otp.deleteOne({ _id: otpRecord._id });
-      return res.status(400).render("pages/verify-otp", {
-        title: `Xác thực mã OTP (${getRoleLabel(userType)})`,
-        userRole: userType,
-        email: cleanEmail,
-        errors: { otp: "Bạn đã nhập sai mã quá 5 lần. Vui lòng yêu cầu gửi mã mới." },
-      });
-    }
-    const remaining = Math.max(0, 5 - otpRecord.attempts);
-    return res.status(400).render("pages/verify-otp", {
-      title: `Xác thực mã OTP (${getRoleLabel(userType)})`,
-      userRole: userType,
-      email: cleanEmail,
-      errors: { otp: `Mã OTP không chính xác. Bạn còn ${remaining} lần thử.` },
+      errors: { otp: errorMsg },
     });
   }
 
   // Khớp OTP thành công -> Tạo resetToken ngẫu nhiên 256-bit và lưu dạng SHA-256 hash vào DB
   const resetToken = crypto.randomBytes(32).toString("hex");
+  const { otpRecord } = verifyResult;
   otpRecord.isVerified = true;
   otpRecord.resetToken = hashResetToken(resetToken);
   await otpRecord.save();

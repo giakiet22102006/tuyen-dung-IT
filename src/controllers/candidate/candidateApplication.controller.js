@@ -4,26 +4,7 @@ const { APPLICATION_STATUS } = require("../../config/constants");
 const { ensureCVBuffer, setPdfInlineHeaders, deleteCV } = require("../../services/storage.service");
 const { generateIcsEvent } = require("../../utils/calendar");
 const paginate = require("../../utils/pagination");
-
-/**
- * Chuyển đổi văn bản chứa thẻ HTML thô (<p>, <br>, &amp;...) thành plain-text sạch khi hiển thị
- */
-function htmlToPlainText(input) {
-  if (!input || typeof input !== "string") return "";
-  return input
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/\s*(p|div|li|h[1-6]|tr)\s*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&#x27;/gi, "'")
-    .replace(/\r\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
+const { htmlToPlainText } = require("../../utils/securityHelpers");
 
 const renderAppliedJobs = async (req, res) => {
   const page = req.query.page || 1;
@@ -121,6 +102,8 @@ const streamCandidateCv = async (req, res) => {
   }
 
   setPdfInlineHeaders(res, application.cv.originalName || "CV.pdf");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   return res.send(pdfBuffer);
 };
 

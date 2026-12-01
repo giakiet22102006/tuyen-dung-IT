@@ -6,7 +6,7 @@ const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { setPdfInlineHeaders } = require("../../services/storage.service");
 const paginate = require("../../utils/pagination");
 const normalizeVi = require("../../utils/normalizeVi");
-const { escapeRegex, isValidObjectId, getSafeBackRedirect, safeUrl } = require("../../utils/securityHelpers");
+const { escapeRegex, isValidObjectId, getSafeBackRedirect, safeUrl, wantsJson } = require("../../utils/securityHelpers");
 
 const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const ALLOWED_POSITION_VALUES = new Set(POSITIONS.map((p) => p.value));
@@ -245,9 +245,9 @@ const renderCandidateProfile = async (req, res) => {
     "fullName email phone avatar itProfile createdAt"
   );
 
-  const wantsJson = req.xhr || req.headers.accept?.includes("application/json");
+  const isJson = wantsJson(req);
   if (!candidate) {
-    if (wantsJson) {
+    if (isJson) {
       return res.status(404).json({ success: false, message: "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ." });
     }
     req.flash("error", "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ.");
@@ -279,7 +279,7 @@ const renderCandidateProfile = async (req, res) => {
     pdfUrl: `/employer/candidates/${candidate._id}/pdf`,
   };
 
-  if (wantsJson) {
+  if (isJson) {
     return res.json({ success: true, candidate: profile });
   }
 

@@ -33,6 +33,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_CALLBACK_URL: z.string().optional(),
+  APP_URL: z.string().url().default("https://tuyen-dung-it.vercel.app"),
 });
 
 const parsed = envSchema.safeParse(process.env);

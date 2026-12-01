@@ -255,6 +255,7 @@ app.use((req, res) => {
     (!accept.includes("text/html") || req.accepts(["text/markdown", "text/html"]) === "text/markdown");
 
   if (wantsMarkdown) {
+    const baseUrl = env.APP_URL;
     res.setHeader("Content-Type", "text/markdown; charset=utf-8");
     return res.send(
 `# 404 - Not Found
@@ -263,13 +264,13 @@ The requested resource was not found on VN.ITJobs.
 Địa chỉ hoặc tài nguyên bạn yêu cầu không tồn tại trên hệ thống VN.ITJobs.
 
 Please refer to the following available resources:
-- AI Agent Discovery Index: [https://tuyen-dung-it.vercel.app/llms.txt](https://tuyen-dung-it.vercel.app/llms.txt)
-- Agent Instructions: [https://tuyen-dung-it.vercel.app/.well-known/agent-instructions.md](https://tuyen-dung-it.vercel.app/.well-known/agent-instructions.md)
-- Developer Portal & API Docs: [https://tuyen-dung-it.vercel.app/docs](https://tuyen-dung-it.vercel.app/docs)
-- OpenAPI Specification: [https://tuyen-dung-it.vercel.app/openapi.json](https://tuyen-dung-it.vercel.app/openapi.json)
-- Model Context Protocol (MCP) Server: [https://tuyen-dung-it.vercel.app/mcp](https://tuyen-dung-it.vercel.app/mcp)
-- XML Sitemap: [https://tuyen-dung-it.vercel.app/sitemap.xml](https://tuyen-dung-it.vercel.app/sitemap.xml)
-- Homepage: [https://tuyen-dung-it.vercel.app/](https://tuyen-dung-it.vercel.app/)
+- AI Agent Discovery Index: [${baseUrl}/llms.txt](${baseUrl}/llms.txt)
+- Agent Instructions: [${baseUrl}/.well-known/agent-instructions.md](${baseUrl}/.well-known/agent-instructions.md)
+- Developer Portal & API Docs: [${baseUrl}/docs](${baseUrl}/docs)
+- OpenAPI Specification: [${baseUrl}/openapi.json](${baseUrl}/openapi.json)
+- Model Context Protocol (MCP) Server: [${baseUrl}/mcp](${baseUrl}/mcp)
+- XML Sitemap: [${baseUrl}/sitemap.xml](${baseUrl}/sitemap.xml)
+- Homepage: [${baseUrl}/](${baseUrl}/)
 `
     );
   }

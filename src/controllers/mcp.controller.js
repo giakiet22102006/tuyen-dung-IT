@@ -1,3 +1,5 @@
+const env = require("../config/env");
+
 // src/controllers/mcp.controller.js
 const { TOOLS_MANIFEST, executeTool } = require("../services/aiTools.service");
 
@@ -121,6 +123,7 @@ async function handleJsonRpc(reqBody) {
         },
       };
     } catch (err) {
+      console.error(`MCP tool error (${params.name}):`, err.message);
       return {
         jsonrpc: "2.0",
         id: id !== undefined ? id : null,
@@ -129,7 +132,10 @@ async function handleJsonRpc(reqBody) {
           content: [
             {
               type: "text",
-              text: `Lỗi thực thi công cụ (${params.name}): ${err.message}`,
+              text:
+                env.NODE_ENV === "production"
+                  ? `Lỗi thực thi công cụ (${params.name}).`
+                  : `Lỗi thực thi công cụ (${params.name}): ${err.message}`,
             },
           ],
         },
@@ -247,7 +253,7 @@ const getMcpManifest = (req, res) => {
     description: SERVER_INFO.description,
     transport: {
       type: "http",
-      url: "https://tuyen-dung-it.vercel.app/mcp",
+      url: `${env.APP_URL}/mcp`,
       endpoint: "/mcp",
     },
     capabilities: {

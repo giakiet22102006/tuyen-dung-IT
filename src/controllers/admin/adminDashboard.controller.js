@@ -2,10 +2,25 @@
 const { Candidate, Employer, Job, Application } = require("../../models");
 const { EMPLOYER_STATUS } = require("../../config/constants");
 
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function getVnDateParts(date = new Date()) {
+  const vn = new Date(date.getTime() + VN_OFFSET_MS);
+  const year = vn.getUTCFullYear();
+  const month = vn.getUTCMonth() + 1;
+  const day = vn.getUTCDate();
+  return {
+    dateStr: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+    displayLabel: `${day}/${month}`,
+  };
+}
+
 const renderDashboard = async (req, res) => {
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  thirtyDaysAgo.setHours(0, 0, 0, 0);
+  const nowMs = Date.now();
+  const vnStart = new Date(nowMs + VN_OFFSET_MS);
+  vnStart.setUTCHours(0, 0, 0, 0);
+  vnStart.setUTCDate(vnStart.getUTCDate() - 30);
+  const thirtyDaysAgo = new Date(vnStart.getTime() - VN_OFFSET_MS);
 
   const [
     totalCandidates,
@@ -62,22 +77,16 @@ const renderDashboard = async (req, res) => {
   const empMap = new Map(employerRegistrations.map((r) => [r._id, r.count]));
 
   for (let i = 29; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    const dateStr = `${year}-${month}-${day}`;
-    const displayLabel = `${d.getDate()}/${d.getMonth() + 1}`;
+    const d = new Date(nowMs - i * 24 * 60 * 60 * 1000);
+    const { dateStr, displayLabel } = getVnDateParts(d);
 
     dates.push(displayLabel);
     candidateCounts.push(candMap.get(dateStr) || 0);
     employerCounts.push(empMap.get(dateStr) || 0);
   }
 
-  // Số lượng đăng ký hôm nay
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  // Số lượng đăng ký hôm nay (theo giờ Việt Nam +07:00)
+  const { dateStr: todayStr } = getVnDateParts(new Date(nowMs));
   const todayCandidates = candMap.get(todayStr) || 0;
   const todayEmployers = empMap.get(todayStr) || 0;
 

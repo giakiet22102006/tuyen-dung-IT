@@ -67,6 +67,14 @@ const reviewSchema = new mongoose.Schema(
 );
 
 reviewSchema.index({ employerId: 1, isApproved: 1, createdAt: -1 });
+reviewSchema.index(
+  { employerId: 1, authorCandidateId: 1 },
+  { unique: true, partialFilterExpression: { authorCandidateId: { $type: "objectId" } } }
+);
+reviewSchema.index(
+  { employerId: 1, authorEmployerId: 1 },
+  { unique: true, partialFilterExpression: { authorEmployerId: { $type: "objectId" } } }
+);
 
 const Review = mongoose.model("Review", reviewSchema);
 

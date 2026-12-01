@@ -24,25 +24,14 @@ const {
 } = require("../middlewares/rateLimit.middleware");
 const { uploadLogoMiddleware, uploadJobImagesMiddleware } = require("../middlewares/upload.middleware");
 const asyncHandler = require("../utils/asyncHandler");
-const { isValidObjectId } = require("../utils/securityHelpers");
+const { createValidateObjectIdParam } = require("../utils/securityHelpers");
 
 // QA-M06: tách bộ giới hạn GỬI mã (chặt) và NHẬP mã / đặt mật khẩu (nới hơn) — fallback an toàn trước khi merge Slice 1
 const sendOtpLimiter = otpSendRateLimiter || otpRateLimiter;
 const verifyOtpLimiter = otpVerifyRateLimiter || otpRateLimiter;
 
 // Validate ObjectId cho mọi tham số :id trên các route Nhà tuyển dụng (tránh CastError 500)
-router.param("id", (req, res, next, id) => {
-  if (!isValidObjectId(id)) {
-    if (req.xhr || req.headers.accept?.includes("application/json")) {
-      return res.status(400).json({ success: false, message: "Mã định danh (ID) không hợp lệ." });
-    }
-    if (req.flash) {
-      req.flash("error", "Mã định danh (ID) không hợp lệ.");
-    }
-    return res.redirect("/employer/jobs");
-  }
-  next();
-});
+router.param("id", createValidateObjectIdParam("/employer/jobs"));
 
 // Guest routes
 router.get("/signup", requireGuest, employerAuth.renderSignup);

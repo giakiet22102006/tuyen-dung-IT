@@ -32,7 +32,11 @@ async function postToggleFollowCompany(req, res) {
       await CompanyFollow.deleteOne({ _id: existing._id });
       followed = false;
     } else {
-      await CompanyFollow.create({ candidateId, employerId: employer._id });
+      try {
+        await CompanyFollow.create({ candidateId, employerId: employer._id });
+      } catch (createErr) {
+        if (createErr.code !== 11000) throw createErr;
+      }
       followed = true;
     }
 

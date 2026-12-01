@@ -10,40 +10,13 @@ const sanitizeHtml = require("../../utils/sanitizeHtml");
 const slugify = require("../../utils/slugify");
 const paginate = require("../../utils/pagination");
 const { getCompanyMapData, sanitizeGoogleMapsInput } = require("../../utils/googleMaps");
+const { escapeHtml, htmlToPlainText, wantsJson } = require("../../utils/securityHelpers");
 
 const MAX_SALARY = 1000000000;
 const FOLLOWER_NOTIFY_LIMIT = 2000;
-
-/**
- * Chuyển HTML mô tả công ty (đã sanitize) thành văn bản thuần dễ đọc cho <textarea>
- * (<p>/<br>/<li> → xuống dòng / gạch đầu dòng, giải mã &amp; &lt; ...) — QA-m04
- */
-function htmlToPlainText(html) {
-  if (!html || typeof html !== "string") return "";
-  return html
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\s*li[^>]*>/gi, "- ")
-    .replace(/<\/\s*(p|div|li|h[1-6]|ul|ol|blockquote)\s*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, "\"")
-    .replace(/&#39;|&#x27;/gi, "'")
-    .replace(/&amp;/gi, "&")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function escapeHtmlText(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
+const ALLOWED_POSITION_VALUES = new Set(POSITIONS.map((p) => p.value));
+const ALLOWED_WORKING_FORM_VALUES = new Set(WORKING_FORMS.map((w) => w.value));
 
 /**
  * Văn bản thuần từ <textarea> → HTML an toàn (đoạn <p>, xuống dòng <br>).
@@ -58,7 +31,7 @@ function plainTextToHtml(text) {
   }
   const html = trimmed
     .split(/\r?\n\s*\r?\n/)
-    .map((para) => `<p>${escapeHtmlText(para.trim()).replace(/\r?\n/g, "<br>")}</p>`)
+    .map((para) => `<p>${escapeHtml(para.trim()).replace(/\r?\n/g, "<br>")}</p>`)
     .join("");
   return sanitizeHtml(html);
 }
@@ -165,7 +138,7 @@ const renderCompanyProfile = async (req, res) => {
 const postCompanyProfile = async (req, res) => {
   const company = await Employer.findById(req.user._id);
   if (!company) {
-    return res.status(404).redirect("/employer/login");
+    return res.redirect("/employer/login");
   }
 
   const {
@@ -193,7 +166,9 @@ const postCompanyProfile = async (req, res) => {
   }
 
   company.companyName = companyName.trim();
-  company.city = city || company.city;
+  if (typeof city === "string" && ALLOWED_CITY_VALUES.has(city)) {
+    company.city = city;
+  }
   company.address = (address || "").trim();
   company.googleMapsUrl = sanitizeGoogleMapsInput(googleMapsUrl || "");
   company.companyModel = (companyModel || "").trim();
@@ -301,11 +276,11 @@ const postCreateJob = async (req, res) => {
   if (typeof title !== "string" || !title.trim()) {
     errors.title = "Tên công việc không được để trống";
   }
-  if (!position) {
-    errors.position = "Vui lòng chọn cấp bậc";
+  if (typeof position !== "string" || !ALLOWED_POSITION_VALUES.has(position)) {
+    errors.position = "Cấp bậc không hợp lệ";
   }
-  if (!workingForm) {
-    errors.workingForm = "Vui lòng chọn hình thức làm việc";
+  if (typeof workingForm !== "string" || !ALLOWED_WORKING_FORM_VALUES.has(workingForm)) {
+    errors.workingForm = "Hình thức làm việc không hợp lệ";
   }
 
   const { minVal, maxVal } = validateSalaryRange(salaryMin, salaryMax, errors);
@@ -402,7 +377,7 @@ const renderEditJob = async (req, res) => {
 
   if (!job) {
     req.flash("error", "Không tìm thấy công việc yêu cầu.");
-    return res.status(404).redirect("/employer/jobs");
+    return res.redirect("/employer/jobs");
   }
 
   const skillString = (job.skills || []).map((s) => s.name).join(", ");
@@ -427,7 +402,7 @@ const postEditJob = async (req, res) => {
 
   if (!job) {
     req.flash("error", "Không tìm thấy công việc yêu cầu.");
-    return res.status(404).redirect("/employer/jobs");
+    return res.redirect("/employer/jobs");
   }
 
   const {
@@ -445,11 +420,11 @@ const postEditJob = async (req, res) => {
   if (typeof title !== "string" || !title.trim()) {
     errors.title = "Tên công việc không được để trống";
   }
-  if (!position) {
-    errors.position = "Vui lòng chọn cấp bậc";
+  if (typeof position !== "string" || !ALLOWED_POSITION_VALUES.has(position)) {
+    errors.position = "Cấp bậc không hợp lệ";
   }
-  if (!workingForm) {
-    errors.workingForm = "Vui lòng chọn hình thức làm việc";
+  if (typeof workingForm !== "string" || !ALLOWED_WORKING_FORM_VALUES.has(workingForm)) {
+    errors.workingForm = "Hình thức làm việc không hợp lệ";
   }
 
   const { minVal, maxVal } = validateSalaryRange(salaryMin, salaryMax, errors);
@@ -487,6 +462,13 @@ const postEditJob = async (req, res) => {
       } catch (err) {}
     }
     if (newImages.length > 0) {
+      if (Array.isArray(job.images)) {
+        for (const oldImg of job.images) {
+          if (oldImg && oldImg.key) {
+            deleteFile(oldImg.key, "jobs");
+          }
+        }
+      }
       job.images = newImages; // thay thế bộ ảnh mới
     }
   }
@@ -518,7 +500,7 @@ const postDeleteJob = async (req, res) => {
 
   if (!job) {
     req.flash("error", "Không tìm thấy công việc để xóa.");
-    return res.status(404).redirect("/employer/jobs");
+    return res.redirect("/employer/jobs");
   }
 
   job.deletedAt = new Date();
@@ -538,13 +520,13 @@ const postToggleJobActive = async (req, res) => {
     deletedAt: null,
   });
 
-  const wantsJson = req.xhr || req.headers.accept?.includes("application/json");
+  const isJson = wantsJson(req);
   if (!job) {
-    if (wantsJson) {
+    if (isJson) {
       return res.status(404).json({ success: false, message: "Không tìm thấy công việc yêu cầu." });
     }
     req.flash("error", "Không tìm thấy công việc yêu cầu.");
-    return res.status(404).redirect("/employer/jobs");
+    return res.redirect("/employer/jobs");
   }
 
   job.employerActive = !job.employerActive;
@@ -556,7 +538,7 @@ const postToggleJobActive = async (req, res) => {
   const message = job.employerActive
     ? `Đã mở lại tin tuyển dụng "${job.title}".`
     : `Đã tạm dừng tin tuyển dụng "${job.title}". Ứng viên sẽ không còn thấy tin này.`;
-  if (wantsJson) {
+  if (isJson) {
     return res.json({ success: true, employerActive: job.employerActive, message });
   }
   req.flash("success", message);

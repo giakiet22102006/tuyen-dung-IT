@@ -26,26 +26,14 @@ const {
   aiRateLimiter,
 } = require("../middlewares/rateLimit.middleware");
 const asyncHandler = require("../utils/asyncHandler");
-const { isValidObjectId } = require("../utils/securityHelpers");
+const { createValidateObjectIdParam } = require("../utils/securityHelpers");
 const env = require("../config/env");
 
 // Áp dụng header bảo mật chống robot cho toàn bộ trang Admin
 router.use(adminSecurityHeaders);
 
 // Validate ObjectId cho mọi tham số :id trên trang Admin (tránh CastError 500)
-router.param("id", (req, res, next, id) => {
-  if (!isValidObjectId(id)) {
-    if (req.xhr || req.headers.accept?.includes("application/json")) {
-      return res.status(400).json({ success: false, message: "Mã định danh (ID) không hợp lệ." });
-    }
-    const adminPath = env.ADMIN_PATH || "admin";
-    if (req.flash) {
-      req.flash("error", "Mã định danh (ID) không hợp lệ.");
-    }
-    return res.redirect(`/${adminPath}`);
-  }
-  next();
-});
+router.param("id", createValidateObjectIdParam(() => `/${env.ADMIN_PATH || "admin"}`));
 
 // Auth routes
 router.get("/login", adminAuth.renderLogin);

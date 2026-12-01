@@ -149,6 +149,7 @@ employerSchema.pre("save", function (next) {
 // Indexes bắt buộc
 employerSchema.index({ status: 1, deletedAt: 1, createdAt: -1 });
 employerSchema.index({ status: 1, city: 1 });
+employerSchema.index({ "teamMembers.email": 1 }, { sparse: true });
 employerSchema.index({ searchText: "text" });
 
 const Employer = mongoose.model("Employer", employerSchema);

@@ -22,7 +22,11 @@ const toggleSaveJob = async (req, res) => {
       });
     }
 
-    await SavedJob.create({ candidateId, jobId });
+    try {
+      await SavedJob.create({ candidateId, jobId });
+    } catch (createErr) {
+      if (createErr.code !== 11000) throw createErr;
+    }
     return res.json({
       success: true,
       saved: true,

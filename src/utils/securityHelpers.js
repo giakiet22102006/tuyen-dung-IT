@@ -158,6 +158,71 @@ function safeJsonForScript(data) {
     .replace(/\u2029/g, "\\u2029");
 }
 
+/**
+ * Chuyển đổi HTML thô thành plain-text sạch khi hiển thị trong text/textarea.
+ */
+function htmlToPlainText(html) {
+  if (!html || typeof html !== "string") return "";
+  return html
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\s*li[^>]*>/gi, "- ")
+    .replace(/<\/\s*(p|div|li|h[1-6]|tr|ul|ol|blockquote)\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&amp;/gi, "&")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Kiểm tra request có yêu cầu trả về JSON hay không.
+ */
+function wantsJson(req) {
+  return Boolean(
+    req &&
+      (req.xhr ||
+        (req.headers &&
+          typeof req.headers.accept === "string" &&
+          req.headers.accept.includes("application/json")))
+  );
+}
+
+/**
+ * Kiểm tra request có yêu cầu trả về Markdown (AI Agent negotiation) hay không.
+ */
+function wantsMarkdown(req) {
+  const accept = (req && req.headers && req.headers.accept) || "";
+  return (
+    (req && req.query && req.query.format === "md") ||
+    (accept.includes("text/markdown") && !accept.includes("text/html"))
+  );
+}
+
+/**
+ * Middleware factory cho router.param("id" / "jobId") kiểm tra ObjectId 24-hex.
+ */
+function createValidateObjectIdParam(redirectPath) {
+  return (req, res, next, val) => {
+    if (!isValidObjectId(val)) {
+      if (wantsJson(req)) {
+        return res.status(400).json({ success: false, message: "Mã định danh (ID) không hợp lệ." });
+      }
+      if (req.flash) {
+        req.flash("error", "Mã định danh (ID) không hợp lệ.");
+      }
+      const target = typeof redirectPath === "function" ? redirectPath(req) : redirectPath;
+      return res.redirect(target);
+    }
+    next();
+  };
+}
+
 module.exports = {
   escapeRegex,
   isValidObjectId,
@@ -168,4 +233,8 @@ module.exports = {
   sanitizeSingleLine,
   escapeHtml,
   safeJsonForScript,
+  htmlToPlainText,
+  wantsJson,
+  wantsMarkdown,
+  createValidateObjectIdParam,
 };

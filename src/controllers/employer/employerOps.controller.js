@@ -144,6 +144,10 @@ const postAddTeamMember = async (req, res) => {
 
   const cleanEmail = email.trim().toLowerCase();
   const employer = await Employer.findById(req.user._id);
+  if (!employer) {
+    req.flash("error", "Không tìm thấy thông tin công ty.");
+    return res.redirect("/employer/login");
+  }
 
   if ((employer.teamMembers || []).length >= 50) {
     req.flash("error", "Đã đạt giới hạn tối đa 50 thành viên trong nhóm tuyển dụng.");
@@ -191,6 +195,10 @@ const postRemoveTeamMember = async (req, res) => {
   }
 
   const employer = await Employer.findById(req.user._id);
+  if (!employer) {
+    req.flash("error", "Không tìm thấy thông tin công ty.");
+    return res.redirect("/employer/login");
+  }
   const target = (employer.teamMembers || []).find((m) => m._id.toString() === memberId);
   if (!target) {
     req.flash("error", "Không tìm thấy thành viên cần xóa.");

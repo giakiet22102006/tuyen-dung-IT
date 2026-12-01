@@ -1,10 +1,14 @@
 // src/controllers/employer/employerAuth.controller.js
-const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
 const { Employer, Otp } = require("../../models");
 const { EMPLOYER_STATUS } = require("../../config/constants");
-const { hashPassword, comparePassword, signUserToken } = require("../../services/auth.service");
+const {
+  AUTH_COOKIE_OPTIONS,
+  hashPassword,
+  comparePassword,
+  signUserToken,
+} = require("../../services/auth.service");
 const { sendRegistrationOtpEmail, sendSecurityAlertEmail } = require("../../services/mail.service");
+const { issueOtp, verifyOtp } = require("../../services/otp.service");
 const {
   employerSignupSchema,
   loginSchema,
@@ -13,13 +17,6 @@ const {
 const slugify = require("../../utils/slugify");
 const env = require("../../config/env");
 const isSafeRedirect = require("../../utils/sanitizeRedirect");
-
-const AUTH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: env.NODE_ENV === "production",
-  sameSite: "lax",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
 
 /**
  * Chỉ giữ lại `next` nếu là đường dẫn nội bộ an toàn (chống Open Redirect)
@@ -84,31 +81,27 @@ const postSignup = async (req, res) => {
       return renderSignupError({ email: "Email này đã được sử dụng. Vui lòng chọn email khác hoặc Đăng nhập." });
     }
 
-    // Cập nhật lại thông tin nếu chưa xác thực email
-    existing.companyName = companyName;
-    existing.password = await hashPassword(password);
-    await existing.save();
-
-    const otpCode = crypto.randomInt(100000, 999999).toString();
-    const salt = await bcrypt.genSalt(10);
-    const otpHash = await bcrypt.hash(otpCode, salt);
-
-    await Otp.deleteMany({ email: cleanEmail, userType: "employer", type: "register" });
-    await Otp.create({
+    // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè companyName/password trước khi xác minh quyền sở hữu OTP
+    const { otpCode, record: createdOtp } = await issueOtp({
       email: cleanEmail,
-      otpHash,
       userType: "employer",
       type: "register",
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
     try {
       await sendRegistrationOtpEmail(cleanEmail, otpCode, "employer");
     } catch (err) {
       console.error("Lỗi gửi email đăng ký NTD:", err.message);
+      await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+      return res.status(503).render("pages/employer-signup", {
+        title: "Đăng ký (Nhà tuyển dụng)",
+        errors: { general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." },
+        old: req.body,
+        next: nextUrl,
+      });
     }
 
-    req.flash("success", "Tài khoản công ty đã được cập nhật. Vui lòng nhập mã OTP gửi về Gmail để kích hoạt!");
+    req.flash("success", "Email này đang chờ xác thực. Chúng tôi đã gửi lại mã OTP mới tới hòm thư của bạn!");
     return res.redirect(verifyUrl);
   }
 
@@ -116,7 +109,7 @@ const postSignup = async (req, res) => {
   const status = env.EMPLOYER_REQUIRE_APPROVAL ? EMPLOYER_STATUS.PENDING : EMPLOYER_STATUS.ACTIVE;
   const slug = slugify(companyName, true);
 
-  await Employer.create({
+  const createdEmployer = await Employer.create({
     companyName,
     slug,
     email: cleanEmail,
@@ -127,23 +120,24 @@ const postSignup = async (req, res) => {
   });
 
   // Tạo mã OTP xác thực đăng ký
-  const otpCode = crypto.randomInt(100000, 999999).toString();
-  const salt = await bcrypt.genSalt(10);
-  const otpHash = await bcrypt.hash(otpCode, salt);
-
-  await Otp.deleteMany({ email: cleanEmail, userType: "employer", type: "register" });
-  await Otp.create({
+  const { otpCode, record: createdOtp } = await issueOtp({
     email: cleanEmail,
-    otpHash,
     userType: "employer",
     type: "register",
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
 
   try {
     await sendRegistrationOtpEmail(cleanEmail, otpCode, "employer");
   } catch (err) {
     console.error("Lỗi gửi email đăng ký NTD:", err.message);
+    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+    await Employer.deleteOne({ _id: createdEmployer._id }).catch(() => {});
+    return res.status(503).render("pages/employer-signup", {
+      title: "Đăng ký (Nhà tuyển dụng)",
+      errors: { general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." },
+      old: req.body,
+      next: nextUrl,
+    });
   }
 
   req.flash("success", "Đăng ký thành công! Vui lòng nhập mã xác thực OTP gửi về Gmail để kích hoạt tài khoản công ty.");
@@ -152,7 +146,7 @@ const postSignup = async (req, res) => {
 
 // Giao diện nhập mã OTP kích hoạt tài khoản nhà tuyển dụng
 const renderVerifyRegistration = (req, res) => {
-  const email = (req.query.email || "").toLowerCase().trim();
+  const email = (typeof req.query.email === "string" ? req.query.email : "").toLowerCase().trim();
   if (!email) {
     return res.redirect("/employer/signup");
   }
@@ -180,51 +174,25 @@ const postVerifyRegistration = async (req, res) => {
     });
   }
 
-  // Tăng attempts nguyên tử TRƯỚC khi chạy bcrypt.compare để chống Race Condition brute-force
-  const otpRecord = await Otp.findOneAndUpdate(
-    {
-      email: cleanEmail,
-      userType: "employer",
-      type: "register",
-      expiresAt: { $gt: new Date() },
-      attempts: { $lt: 5 },
-    },
-    { $inc: { attempts: 1 } },
-    { new: true }
-  );
+  const verifyResult = await verifyOtp({
+    email: cleanEmail,
+    otp: cleanOtp,
+    userType: "employer",
+    type: "register",
+  });
 
-  if (!otpRecord) {
-    await Otp.deleteMany({
-      email: cleanEmail,
-      userType: "employer",
-      type: "register",
-      attempts: { $gte: 5 },
-    });
+  if (!verifyResult.ok) {
+    const errorMsg =
+      verifyResult.reason === "expired_or_exhausted"
+        ? "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng bấm 'Gửi lại mã OTP'."
+        : verifyResult.reason === "max_attempts"
+          ? "Bạn đã nhập sai mã quá 5 lần. Vui lòng bấm gửi lại mã mới."
+          : `Mã OTP không chính xác. Bạn còn ${verifyResult.remaining} lần thử.`;
     return res.status(400).render("pages/verify-registration", {
       title: "Xác thực Email đăng ký (Nhà tuyển dụng)",
       userRole: "employer",
       email: cleanEmail,
-      errors: { otp: "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng bấm 'Gửi lại mã OTP'." },
-    });
-  }
-
-  const isMatch = await bcrypt.compare(cleanOtp, otpRecord.otpHash);
-  if (!isMatch) {
-    if (otpRecord.attempts >= 5) {
-      await Otp.deleteOne({ _id: otpRecord._id });
-      return res.status(400).render("pages/verify-registration", {
-        title: "Xác thực Email đăng ký (Nhà tuyển dụng)",
-        userRole: "employer",
-        email: cleanEmail,
-        errors: { otp: "Bạn đã nhập sai mã quá 5 lần. Vui lòng bấm gửi lại mã mới." },
-      });
-    }
-    const remaining = Math.max(0, 5 - otpRecord.attempts);
-    return res.status(400).render("pages/verify-registration", {
-      title: "Xác thực Email đăng ký (Nhà tuyển dụng)",
-      userRole: "employer",
-      email: cleanEmail,
-      errors: { otp: `Mã OTP không chính xác. Bạn còn ${remaining} lần thử.` },
+      errors: { otp: errorMsg },
     });
   }
 
@@ -239,9 +207,6 @@ const postVerifyRegistration = async (req, res) => {
   employer.tokenVersion = (employer.tokenVersion || 0) + 1;
   await employer.save();
 
-  // Xóa mã OTP đã dùng
-  await Otp.deleteMany({ email: cleanEmail, userType: "employer", type: "register" });
-
   // Tự động đăng nhập
   const token = signUserToken(employer, "employer");
   res.cookie("itj_token", token, AUTH_COOKIE_OPTIONS);
@@ -253,36 +218,33 @@ const postVerifyRegistration = async (req, res) => {
 // Gửi lại mã OTP đăng ký nhà tuyển dụng
 const postResendRegistrationOtp = async (req, res) => {
   const { email } = req.body;
-  const cleanEmail = (email || "").toLowerCase().trim();
+  const cleanEmail = (typeof email === "string" ? email : "").toLowerCase().trim();
+  const resendNext = getSafeNext(req.body.next, req.query.next);
+  const verifyUrl = `/employer/verify-registration?email=${encodeURIComponent(cleanEmail)}${resendNext ? `&next=${encodeURIComponent(resendNext)}` : ""}`;
 
-  const employer = await Employer.findOne({ email: cleanEmail });
+  const employer = await Employer.findOne({ email: cleanEmail, deletedAt: null });
   if (!employer || employer.isEmailVerified) {
     req.flash("error", "Tài khoản không tồn tại hoặc đã được xác thực trước đó.");
     return res.redirect("/employer/login");
   }
 
-  const otpCode = crypto.randomInt(100000, 999999).toString();
-  const salt = await bcrypt.genSalt(10);
-  const otpHash = await bcrypt.hash(otpCode, salt);
-
-  await Otp.deleteMany({ email: cleanEmail, userType: "employer", type: "register" });
-  await Otp.create({
+  const { otpCode, record: createdOtp } = await issueOtp({
     email: cleanEmail,
-    otpHash,
     userType: "employer",
     type: "register",
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
 
   try {
     await sendRegistrationOtpEmail(cleanEmail, otpCode, "employer");
   } catch (err) {
     console.error("Lỗi gửi lại mã OTP NTD:", err.message);
+    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+    req.flash("error", "Không thể gửi lại email xác thực OTP lúc này. Vui lòng thử lại sau.");
+    return res.redirect(verifyUrl);
   }
 
   req.flash("success", `Đã gửi lại mã OTP mới tới hòm thư ${cleanEmail}. Vui lòng kiểm tra email!`);
-  const resendNext = getSafeNext(req.body.next, req.query.next);
-  res.redirect(`/employer/verify-registration?email=${encodeURIComponent(cleanEmail)}${resendNext ? `&next=${encodeURIComponent(resendNext)}` : ""}`);
+  res.redirect(verifyUrl);
 };
 
 const renderLogin = (req, res) => {

@@ -135,6 +135,13 @@ candidateSchema.pre("save", function (next) {
 
 // Indexes bắt buộc
 candidateSchema.index({ status: 1, deletedAt: 1, createdAt: -1 });
+candidateSchema.index({
+  status: 1,
+  deletedAt: 1,
+  "itProfile.openToWork": 1,
+  "itProfile.updatedAt": -1,
+  createdAt: -1,
+});
 candidateSchema.index({ searchText: "text" });
 
 const Candidate = mongoose.model("Candidate", candidateSchema);
