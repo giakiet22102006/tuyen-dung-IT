@@ -29,6 +29,17 @@ function getTransporter() {
 }
 
 /**
+ * Fail-closed guard in production when SMTP credentials are missing,
+ * ensuring OTP/2FA codes are never logged in plaintext.
+ */
+function failClosedIfProductionMissingSmtp(contextLabel) {
+  if (env.NODE_ENV === "production") {
+    console.warn(`⚠️ [SMTP] Thiếu cấu hình SMTP_USER/SMTP_PASS trong production (${contextLabel}). Từ chối gửi để bảo mật.`);
+    throw new Error("Hệ thống email chưa được cấu hình. Không thể gửi mã xác thực.");
+  }
+}
+
+/**
  * Gửi email chứa mã OTP đặt lại mật khẩu
  * @param {string} toEmail 
  * @param {string} otpCode 
@@ -89,6 +100,7 @@ async function sendOtpEmail(toEmail, otpCode, userType = "candidate") {
       throw new Error("Không thể gửi email xác thực. Vui lòng thử lại sau.");
     }
   } else {
+    failClosedIfProductionMissingSmtp("sendOtpEmail");
     // Chế độ mô phỏng khi chưa điền thông tin SMTP (Development / Test)
     console.log("=================================================");
     console.log(`📧 [MÔ PHỎNG EMAIL] Đã gửi OTP tới: ${toEmail}`);
@@ -155,6 +167,7 @@ async function sendRegistrationOtpEmail(toEmail, otpCode, userType = "candidate"
       throw new Error("Không thể gửi email xác thực lúc này. Vui lòng thử lại sau.");
     }
   } else {
+    failClosedIfProductionMissingSmtp("sendRegistrationOtpEmail");
     console.log("=================================================");
     console.log(`📧 [MÔ PHỎNG EMAIL ĐĂNG KÝ] Đã gửi OTP tới: ${toEmail}`);
     console.log(`🔑 MÃ KÍCH HOẠT: ${otpCode} (Hết hạn sau 10 phút)`);
@@ -609,6 +622,7 @@ async function sendAdmin2faOtpEmail(toEmail, otpCode, adminName) {
       return { success: false, error: err.message };
     }
   } else {
+    failClosedIfProductionMissingSmtp("sendAdmin2faOtpEmail");
     console.log("=================================================");
     console.log(`🔐 [MÔ PHỎNG 2FA ADMIN OTP] Đã gửi tới: ${toEmail}`);
     console.log(`🔑 MÃ 2FA QUẢN TRỊ VIÊN: ${otpCode} (Hết hạn sau 5 phút)`);

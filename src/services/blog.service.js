@@ -61,7 +61,7 @@ const SEED_ARTICLES = [
       <ol>
         <li><strong>Xác định yêu cầu (Scope & Requirements):</strong> Phân chia rõ ràng Functional vs Non-Functional requirements (Latency, Availability, Consistency - Định lý CAP).</li>
         <li><strong>Ước lượng quy mô (Back-of-the-envelope estimation):</strong> Tính toán DAU, QPS (Queries Per Second), dung lượng lưu trữ cần thiết trong 5 năm.</li>
-        <li><strong>Thiết kế sơ đồ tổng quan (High-Level Design):</strong> Client $\rightarrow$ DNS/CDN $\rightarrow$ Load Balancer $\rightarrow$ API Gateway $\rightarrow$ Microservices $\rightarrow$ DB & Cache.</li>
+        <li><strong>Thiết kế sơ đồ tổng quan (High-Level Design):</strong> Client &rarr; DNS/CDN &rarr; Load Balancer &rarr; API Gateway &rarr; Microservices &rarr; DB &amp; Cache.</li>
         <li><strong>Đi sâu vào chi tiết (Deep Dive & Bottlenecks):</strong> Giải quyết bài toán Database Sharding, Read/Write Replica, Message Queue (Kafka/RabbitMQ) và Failover.</li>
       </ol>
     `,
@@ -108,7 +108,7 @@ const SEED_ARTICLES = [
       <ul>
         <li><strong>Bước 1:</strong> Đặt câu hỏi làm rõ các trường hợp biên (Edge Cases: mảng rỗng, giá trị âm, số cực lớn, null/undefined).</li>
         <li><strong>Bước 2:</strong> Trình bày ý tưởng giải pháp sơ khai (Brute Force) và phân tích Time/Space Complexity.</li>
-        <li><strong>Bước 3:</strong> Đề xuất phương án tối ưu (ví dụ: dùng Hash Map, Two Pointers hoặc Sliding Window để giảm từ $O(N^2)$ xuống $O(N)$).</li>
+        <li><strong>Bước 3:</strong> Đề xuất phương án tối ưu (ví dụ: dùng Hash Map, Two Pointers hoặc Sliding Window để giảm từ O(N&sup2;) xuống O(N)).</li>
         <li><strong>Bước 4:</strong> Viết code mạch lạc, đặt tên biến có nghĩa và tuân thủ Clean Code.</li>
         <li><strong>Bước 5:</strong> Tự chạy Dry Run với test case mẫu trước khi thông báo đã hoàn thành.</li>
       </ul>
