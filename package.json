@@ -21,6 +21,9 @@
     "benchmark": "node src/scripts/benchmark.js",
     "generate:og": "node src/scripts/generate-og-image.js",
     "test": "jest --runInBand --detectOpenHandles --forceExit",
+    "test:unit": "jest --testPathPattern=\"tests/(utils\\.test\\.js|.*\\.unit\\.test\\.js)$\"",
+    "test:integration": "jest --runInBand --testPathIgnorePatterns=\"tests/(utils\\.test\\.js|.*\\.unit\\.test\\.js)$\"",
+    "test:coverage": "jest --runInBand --coverage",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

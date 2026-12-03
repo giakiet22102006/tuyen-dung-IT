@@ -9,6 +9,14 @@ function sanitizeEmailHeader(addr) {
   return sanitizeSingleLine(addr, 254).replace(/[<>,"']/g, "").trim();
 }
 
+function logMail(...args) {
+  const isTest = process.env.NODE_ENV === "test" || env.NODE_ENV === "test";
+  const isSpied = Boolean(console.log && console.log._isMockFunction);
+  if (!isTest || isSpied) {
+    console.log(...args);
+  }
+}
+
 let transporter = null;
 
 function getTransporter() {
@@ -95,7 +103,7 @@ async function sendOtpEmail(toEmail, otpCode, userType = "candidate") {
         text: `Mã xác thực OTP của bạn là: ${safeOtpCode}. Mã này có hiệu lực trong 10 phút.`,
         html: htmlContent,
       });
-      console.log(`📧 Đã gửi email OTP tới ${toEmail}: ${info.messageId}`);
+      logMail(`📧 Đã gửi email OTP tới ${toEmail}: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       console.error(`❌ Lỗi gửi email qua SMTP: ${err.message}`);
@@ -105,10 +113,10 @@ async function sendOtpEmail(toEmail, otpCode, userType = "candidate") {
   } else {
     failClosedIfProductionMissingSmtp("sendOtpEmail");
     // Chế độ mô phỏng khi chưa điền thông tin SMTP (Development / Test)
-    console.log("=================================================");
-    console.log(`📧 [MÔ PHỎNG EMAIL] Đã gửi OTP tới: ${toEmail}`);
-    console.log(`🔑 MÃ OTP: ${otpCode} (Hết hạn sau 10 phút)`);
-    console.log("=================================================");
+    logMail("=================================================");
+    logMail(`📧 [MÔ PHỎNG EMAIL] Đã gửi OTP tới: ${toEmail}`);
+    logMail(`🔑 MÃ OTP: ${otpCode} (Hết hạn sau 10 phút)`);
+    logMail("=================================================");
     return { success: true, simulated: true };
   }
 }
@@ -163,7 +171,7 @@ async function sendRegistrationOtpEmail(toEmail, otpCode, userType = "candidate"
         text: `Mã xác thực đăng ký tài khoản của bạn là: ${safeOtpCode}. Mã này có hiệu lực trong 10 phút.`,
         html: htmlContent,
       });
-      console.log(`📧 Đã gửi email kích hoạt tới ${toEmail}: ${info.messageId}`);
+      logMail(`📧 Đã gửi email kích hoạt tới ${toEmail}: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       console.error(`❌ Lỗi gửi email kích hoạt qua SMTP: ${err.message}`);
@@ -171,10 +179,10 @@ async function sendRegistrationOtpEmail(toEmail, otpCode, userType = "candidate"
     }
   } else {
     failClosedIfProductionMissingSmtp("sendRegistrationOtpEmail");
-    console.log("=================================================");
-    console.log(`📧 [MÔ PHỎNG EMAIL ĐĂNG KÝ] Đã gửi OTP tới: ${toEmail}`);
-    console.log(`🔑 MÃ KÍCH HOẠT: ${otpCode} (Hết hạn sau 10 phút)`);
-    console.log("=================================================");
+    logMail("=================================================");
+    logMail(`📧 [MÔ PHỎNG EMAIL ĐĂNG KÝ] Đã gửi OTP tới: ${toEmail}`);
+    logMail(`🔑 MÃ KÍCH HOẠT: ${otpCode} (Hết hạn sau 10 phút)`);
+    logMail("=================================================");
     return { success: true, simulated: true };
   }
 }
@@ -294,19 +302,19 @@ async function sendInterviewInvitationEmail({
       }
 
       const info = await mailTransporter.sendMail(mailOptions);
-      console.log(`📧 Đã gửi thư mời phỏng vấn tới ${toEmail}: ${info.messageId}`);
+      logMail(`📧 Đã gửi thư mời phỏng vấn tới ${toEmail}: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       console.error(`❌ Lỗi gửi email thư mời phỏng vấn: ${err.message}`);
       throw new Error("Không thể gửi email thư mời phỏng vấn lúc này: " + err.message);
     }
   } else {
-    console.log("=================================================");
-    console.log(`📧 [MÔ PHỎNG EMAIL THƯ MỜI PHỎNG VẤN] Tới: ${toEmail}`);
-    console.log(`🏢 Công ty: ${companyName} | Vị trí: ${jobTitle}`);
-    console.log(`📅 Thời gian: ${interviewDate} | 📍 Địa điểm: ${location}`);
-    console.log(`✉️ Tiêu đề: ${safeSubject}`);
-    console.log("=================================================");
+    logMail("=================================================");
+    logMail(`📧 [MÔ PHỎNG EMAIL THƯ MỜI PHỎNG VẤN] Tới: ${toEmail}`);
+    logMail(`🏢 Công ty: ${companyName} | Vị trí: ${jobTitle}`);
+    logMail(`📅 Thời gian: ${interviewDate} | 📍 Địa điểm: ${location}`);
+    logMail(`✉️ Tiêu đề: ${safeSubject}`);
+    logMail("=================================================");
     return { success: true, simulated: true };
   }
 }
@@ -402,20 +410,20 @@ async function sendRejectionEmail({
         text: `Chào ${candidateName}, Công ty ${companyName} cảm ơn bạn đã ứng tuyển vị trí ${jobTitle}. Sau khi xem xét, rất tiếc hồ sơ của bạn chưa phù hợp ở thời điểm này: ${defaultReason}. Lời nhắn: ${note || ""}`,
         html: htmlContent,
       });
-      console.log(`📧 Đã gửi email từ chối tới ${toEmail}: ${info.messageId}`);
+      logMail(`📧 Đã gửi email từ chối tới ${toEmail}: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       console.error(`❌ Lỗi gửi email thông báo từ chối: ${err.message}`);
       return { success: false, error: err.message };
     }
   } else {
-    console.log("=================================================");
-    console.log(`📧 [MÔ PHỎNG EMAIL THÔNG BÁO TỪ CHỐI CV] Tới: ${toEmail}`);
-    console.log(`🏢 Công ty: ${companyName} | Vị trí: ${jobTitle}`);
-    console.log(`❌ Lý do: ${defaultReason}`);
-    console.log(`📝 Lời nhắn: ${note || "Không có"}`);
-    console.log(`✉️ Tiêu đề: ${safeSubject}`);
-    console.log("=================================================");
+    logMail("=================================================");
+    logMail(`📧 [MÔ PHỎNG EMAIL THÔNG BÁO TỪ CHỐI CV] Tới: ${toEmail}`);
+    logMail(`🏢 Công ty: ${companyName} | Vị trí: ${jobTitle}`);
+    logMail(`❌ Lý do: ${defaultReason}`);
+    logMail(`📝 Lời nhắn: ${note || "Không có"}`);
+    logMail(`✉️ Tiêu đề: ${safeSubject}`);
+    logMail("=================================================");
     return { success: true, simulated: true };
   }
 }
@@ -489,19 +497,19 @@ async function sendJobAlertEmail({ toEmail, alert, job, companyName }) {
         subject: sanitizeSingleLine(`[VN.ITJobs] Việc làm IT mới: ${safeTitle} - ${companyName || ""}`, 200),
         html: htmlContent,
       });
-      console.log(`📧 Đã gửi Job Alert tới ${toEmail}: ${info.messageId}`);
+      logMail(`📧 Đã gửi Job Alert tới ${toEmail}: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       console.error(`❌ Lỗi gửi Job Alert: ${err.message}`);
       return { success: false, error: err.message };
     }
   } else {
-    console.log("=================================================");
-    console.log(`📧 [MÔ PHỎNG JOB ALERT EMAIL] Tới: ${toEmail}`);
-    console.log(`💼 Job: ${safeTitle} | Công ty: ${companyName}`);
-    console.log(`💰 Lương: ${salaryDisplay}`);
-    console.log(`🔗 Link: ${jobUrl}`);
-    console.log("=================================================");
+    logMail("=================================================");
+    logMail(`📧 [MÔ PHỎNG JOB ALERT EMAIL] Tới: ${toEmail}`);
+    logMail(`💼 Job: ${safeTitle} | Công ty: ${companyName}`);
+    logMail(`💰 Lương: ${salaryDisplay}`);
+    logMail(`🔗 Link: ${jobUrl}`);
+    logMail("=================================================");
     return { success: true, simulated: true };
   }
 }
@@ -557,19 +565,19 @@ async function sendSecurityAlertEmail({ toEmail, fullName, userType, ip, userAge
         subject: sanitizeSingleLine(`[Cảnh báo bảo mật VN.ITJobs] Phát hiện đăng nhập mới cho tài khoản ${fullName || safeToEmail}`, 200),
         html: htmlContent,
       });
-      console.log(`📧 Đã gửi cảnh báo đăng nhập tới ${toEmail}: ${info.messageId}`);
+      logMail(`📧 Đã gửi cảnh báo đăng nhập tới ${toEmail}: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       console.error(`❌ Lỗi gửi email cảnh báo bảo mật: ${err.message}`);
       return { success: false, error: err.message };
     }
   } else {
-    console.log("=================================================");
-    console.log(`📧 [MÔ PHỎNG EMAIL CẢNH BÁO BẢO MẬT] Tới: ${toEmail}`);
-    console.log(`👤 Người dùng: ${fullName} (${title}) | IP: ${ip}`);
-    console.log(`💻 Thiết bị: ${userAgent}`);
-    console.log(`⏰ Thời gian: ${formattedTime}`);
-    console.log("=================================================");
+    logMail("=================================================");
+    logMail(`📧 [MÔ PHỎNG EMAIL CẢNH BÁO BẢO MẬT] Tới: ${toEmail}`);
+    logMail(`👤 Người dùng: ${fullName} (${title}) | IP: ${ip}`);
+    logMail(`💻 Thiết bị: ${userAgent}`);
+    logMail(`⏰ Thời gian: ${formattedTime}`);
+    logMail("=================================================");
     return { success: true, simulated: true };
   }
 }
@@ -618,7 +626,7 @@ async function sendAdmin2faOtpEmail(toEmail, otpCode, adminName) {
         subject: sanitizeSingleLine(`[VN.ITJobs Admin] Mã xác thực 2 bước (2FA): ${safeOtpCode}`, 200),
         html: htmlContent,
       });
-      console.log(`📧 Đã gửi mã 2FA tới Admin ${toEmail}: ${info.messageId}`);
+      logMail(`📧 Đã gửi mã 2FA tới Admin ${toEmail}: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       console.error(`❌ Lỗi gửi mã 2FA Admin: ${err.message}`);
@@ -626,10 +634,10 @@ async function sendAdmin2faOtpEmail(toEmail, otpCode, adminName) {
     }
   } else {
     failClosedIfProductionMissingSmtp("sendAdmin2faOtpEmail");
-    console.log("=================================================");
-    console.log(`🔐 [MÔ PHỎNG 2FA ADMIN OTP] Đã gửi tới: ${toEmail}`);
-    console.log(`🔑 MÃ 2FA QUẢN TRỊ VIÊN: ${otpCode} (Hết hạn sau 5 phút)`);
-    console.log("=================================================");
+    logMail("=================================================");
+    logMail(`🔐 [MÔ PHỎNG 2FA ADMIN OTP] Đã gửi tới: ${toEmail}`);
+    logMail(`🔑 MÃ 2FA QUẢN TRỊ VIÊN: ${otpCode} (Hết hạn sau 5 phút)`);
+    logMail("=================================================");
     return { success: true, simulated: true };
   }
 }
