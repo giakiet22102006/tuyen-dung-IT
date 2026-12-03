@@ -26,6 +26,8 @@ build/
 # Testing & Coverage
 coverage/
 .nyc_output/
+test-results/
+playwright-report/
 
 # Logs
 logs/

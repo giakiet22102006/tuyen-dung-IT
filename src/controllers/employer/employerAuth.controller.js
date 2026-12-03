@@ -1,4 +1,5 @@
 // src/controllers/employer/employerAuth.controller.js
+const crypto = require("crypto");
 const { Employer, Otp } = require("../../models");
 const { EMPLOYER_STATUS } = require("../../config/constants");
 const {

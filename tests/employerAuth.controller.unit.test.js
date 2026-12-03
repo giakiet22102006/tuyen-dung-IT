@@ -280,5 +280,28 @@ describe("employerAuth.controller unit tests", () => {
     expect(existingEmp.save).toHaveBeenCalled();
     expect(resExistingGoogle.cookie).toHaveBeenCalled();
     expect(resExistingGoogle.redirect).toHaveBeenCalledWith("/employer/company-profile");
+
+    // Regression test: first-time Google OAuth employer signup must generate a random password via Node crypto
+    mockEmployer.findOne.mockResolvedValue(null);
+    mockEmployer.create.mockResolvedValueOnce({
+      _id: "e-new-google",
+      email: "newco@gmail.com",
+      companyName: "Công ty NewCo",
+      authProvider: "google",
+      lastLoginAt: new Date(),
+    });
+    const resNewGoogle = makeRes();
+    await controller.handleGoogleCallback(makeReq({ query: { code: "c", state: "s" } }), resNewGoogle);
+    expect(mockAuthService.hashPassword).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f]{64}$/));
+    expect(mockEmployer.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "newco@gmail.com",
+        googleId: "g1",
+        authProvider: "google",
+        isEmailVerified: true,
+      })
+    );
+    expect(resNewGoogle.cookie).toHaveBeenCalledWith("itj_token", "signed-jwt", expect.any(Object));
+    expect(resNewGoogle.redirect).toHaveBeenCalledWith("/employer/company-profile");
   });
 });

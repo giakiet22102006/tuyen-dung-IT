@@ -1,4 +1,5 @@
 // src/controllers/candidate/candidateAuth.controller.js
+const crypto = require("crypto");
 const { z } = require("zod");
 const { Candidate, Otp } = require("../../models");
 const { CANDIDATE_STATUS } = require("../../config/constants");
