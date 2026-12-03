@@ -40,7 +40,7 @@ module.exports = defineConfig({
     command: "node e2e/test-server.js",
     url: `${BASE_URL}/healthz`,
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: process.env.CI ? 120_000 : 60_000,
     env: {
       E2E_PORT: String(E2E_PORT),
     },
