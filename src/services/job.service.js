@@ -8,6 +8,8 @@ const slugify = require("../utils/slugify");
 const { findDidYouMean, clearVocabCache } = require("./fuzzySearch.service");
 
 const statsCache = new NodeCache({ stdTTL: 600, checkperiod: 120 });
+// Short-TTL bounded cache for public /search queries to absorb burst traffic on Atlas free tier
+const searchCache = new NodeCache({ stdTTL: 30, checkperiod: 60, maxKeys: 200 });
 const TOTAL_JOBS_KEY = "total_public_jobs";
 const TOP_EMPLOYERS_KEY = "top_employers_list";
 
@@ -26,6 +28,7 @@ async function getTotalPublicJobsCount() {
 
 function clearStatsCache() {
   statsCache.flushAll(); // Xóa sạch cache thống kê, top employers để đồng bộ tức thì
+  searchCache.flushAll(); // Xóa cache tìm kiếm /search để tin mới/ẩn hiện ngay lập tức
   clearVocabCache();
 }
 
@@ -149,6 +152,28 @@ async function searchJobs(query = {}) {
     .filter(Boolean);
   const keyword = pickFirstString(query.keyword);
   const company = pickFirstString(query.company);
+  const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+
+  const useSearchCache =
+    process.env.NODE_ENV !== "test" || process.env.ENABLE_SEARCH_CACHE_IN_TEST === "1";
+  const cacheKey = useSearchCache
+    ? JSON.stringify({
+        c: [...cities].sort(),
+        p: [...positions].sort(),
+        w: [...workingForms].sort(),
+        b: [...benefits].sort(),
+        s: [...new Set(skillSlugs)].sort(),
+        k: keyword.slice(0, 100).toLowerCase(),
+        co: company.toLowerCase(),
+        pg: pageNum,
+        ex: exact === "true" || exact === true,
+      })
+    : null;
+
+  if (cacheKey) {
+    const cachedResult = searchCache.get(cacheKey);
+    if (cachedResult !== undefined) return cachedResult;
+  }
 
   const baseFilter = {
     employerActive: true,
@@ -198,7 +223,6 @@ async function searchJobs(query = {}) {
     }
   }
 
-  const pageNum = Math.max(parseInt(page, 10) || 1, 1);
   let effectivePage = pageNum;
 
   const runQuery = (queryFilter, pageToLoad) =>
@@ -267,7 +291,7 @@ async function searchJobs(query = {}) {
 
   const pagination = paginate(total, effectivePage, JOBS_PER_PAGE);
 
-  return {
+  const result = {
     jobs,
     pagination,
     isFuzzyApplied,
@@ -275,6 +299,16 @@ async function searchJobs(query = {}) {
     suggestedKeyword,
     didYouMean,
   };
+
+  if (cacheKey) {
+    try {
+      searchCache.set(cacheKey, result);
+    } catch {
+      // Ignore ECACHEFULL when maxKeys cap is hit under query-string bursts
+    }
+  }
+
+  return result;
 }
 
 /**

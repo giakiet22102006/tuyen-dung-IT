@@ -405,17 +405,27 @@ select.appearance-none::-ms-expand {
   opacity: 1;
 }
 
-/* Dots: Clean Capsule Indicator */
+/* Dots: Clean Capsule Indicator (WCAG 24x24px touch target) */
 .carousel-dot {
-  width: 8px;
-  height: 8px;
-  transition: transform 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
-  will-change: background-color, opacity;
+  min-width: 24px;
+  min-height: 24px;
+  background-color: transparent !important;
 }
 
-.carousel-dot.active {
-  width: 24px !important;
-  background-color: #FFFFFF !important;
+.carousel-dot-pill {
+  width: 8px;
+  height: 8px;
+  background-color: rgba(255, 255, 255, 0.45);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.carousel-dot:hover .carousel-dot-pill {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.carousel-dot.active .carousel-dot-pill {
+  width: 20px;
+  background-color: #FFFFFF;
 }
 
 /* Carousel Nav Buttons */

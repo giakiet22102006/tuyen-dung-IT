@@ -40,11 +40,11 @@ div(class="bg-[#F8FAFC] py-[20px] sm:py-[28px] border-y border-[#E2E8F0] overflo
                             if hasValidLogo
                                 img(src=emp.logo.url alt=emp.companyName class="w-full h-full object-contain" loading="lazy")
                             else
-                                div(class="w-full h-full rounded-[6px] bg-[#0088FF] text-white flex items-center justify-center font-[600] text-[14px]")
+                                div(class="w-full h-full rounded-[6px] bg-[#0066CC] text-white flex items-center justify-center font-[600] text-[14px]")
                                     | #{emp.companyName ? emp.companyName.charAt(0).toUpperCase() : 'IT'}
                         div(class="text-left")
-                            div(class="font-[600] text-[13.5px] sm:text-[14px] text-[#1E293B] group-hover:text-[#0088FF] transition-colors leading-tight max-w-[170px] truncate") #{emp.companyName}
+                            div(class="font-[600] text-[13.5px] sm:text-[14px] text-[#1E293B] group-hover:text-[#0066CC] transition-colors leading-tight max-w-[170px] truncate") #{emp.companyName}
                             div(class="flex items-center gap-[6px] mt-[3px]")
                                 span(class="text-[12px] text-[#64748B] max-w-[120px] truncate") #{emp.companyModel || (labels ? labels.getCityLabel(emp.city) : emp.city) || 'Công nghệ IT'}
                                 if emp.jobCount > 0
-                                    span(class="text-[11px] font-[500] bg-blue-50 text-[#0088FF] border border-blue-100 px-[6px] py-[1px] rounded-full tabular-nums") #{emp.jobCount} việc
+                                    span(class="text-[11px] font-[500] bg-blue-50 text-[#0066CC] border border-blue-100 px-[6px] py-[1px] rounded-full tabular-nums") #{emp.jobCount} việc

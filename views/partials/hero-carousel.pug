@@ -14,7 +14,7 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                         p(class="text-white/80 text-[14px] sm:text-[15.5px] max-w-[540px] mb-[20px] leading-relaxed font-[400]")
                             | Tự động phân tích CV, so khớp kỹ năng thực tế với mô tả công việc (JD) và gợi ý cơ hội việc làm IT phù hợp với trình độ của bạn.
                         div(class="flex items-center gap-[12px] flex-wrap")
-                            a(href="/candidate/it-profile" class="inline-flex items-center gap-[8px] bg-[#0088FF] hover:bg-[#0070D6] text-white font-[600] text-[14px] sm:text-[15px] px-[20px] py-[10px] sm:py-[12px] rounded-[8px] transition-colors cursor-pointer")
+                            a(href="/candidate/it-profile" class="inline-flex items-center gap-[8px] bg-[#0066CC] hover:bg-[#0055AA] text-white font-[600] text-[14px] sm:text-[15px] px-[20px] py-[10px] sm:py-[12px] rounded-[8px] transition-colors cursor-pointer")
                                 <i class="fa-solid fa-file-code"></i>
                                 span Tạo Hồ Sơ IT Profile
                                 <i class="fa-solid fa-arrow-right text-[12px]"></i>
@@ -56,7 +56,7 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                         p(class="text-white/80 text-[14px] sm:text-[15.5px] max-w-[540px] mb-[20px] leading-relaxed font-[400]")
                             | Tham khảo dữ liệu thu nhập theo vị trí, cấp bậc (Junior - Middle - Senior - Lead) và từng công nghệ cốt lõi trên hệ thống.
                         div(class="flex items-center gap-[12px] flex-wrap")
-                            a(href="/salary" class="inline-flex items-center gap-[8px] bg-[#0088FF] hover:bg-[#0070D6] text-white font-[600] text-[14px] sm:text-[15px] px-[20px] py-[10px] sm:py-[12px] rounded-[8px] transition-colors cursor-pointer")
+                            a(href="/salary" class="inline-flex items-center gap-[8px] bg-[#0066CC] hover:bg-[#0055AA] text-white font-[600] text-[14px] sm:text-[15px] px-[20px] py-[10px] sm:py-[12px] rounded-[8px] transition-colors cursor-pointer")
                                 <i class="fa-solid fa-magnifying-glass-chart"></i>
                                 span Tra cứu lương ngay
                                 <i class="fa-solid fa-arrow-right text-[12px]"></i>
@@ -104,7 +104,7 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                         p(class="text-white/80 text-[14px] sm:text-[15.5px] max-w-[540px] mb-[20px] leading-relaxed font-[400]")
                             | Khám phá môi trường làm việc linh hoạt Remote / Hybrid, chế độ đãi ngộ rõ ràng và các dự án phần mềm quy mô lớn.
                         div(class="flex items-center gap-[12px] flex-wrap")
-                            a(href="/companies" class="inline-flex items-center gap-[8px] bg-[#0088FF] hover:bg-[#0070D6] text-white font-[600] text-[14px] sm:text-[15px] px-[20px] py-[10px] sm:py-[12px] rounded-[8px] transition-colors cursor-pointer")
+                            a(href="/companies" class="inline-flex items-center gap-[8px] bg-[#0066CC] hover:bg-[#0055AA] text-white font-[600] text-[14px] sm:text-[15px] px-[20px] py-[10px] sm:py-[12px] rounded-[8px] transition-colors cursor-pointer")
                                 <i class="fa-solid fa-building"></i>
                                 span Khám phá công ty
                                 <i class="fa-solid fa-arrow-right text-[12px]"></i>
@@ -123,24 +123,24 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                                             if hasValidLogo
                                                 img(src=emp.logo.url alt=emp.companyName class="w-full h-full object-contain")
                                             else
-                                                div(class="w-full h-full rounded-[6px] bg-[#0088FF] text-white flex items-center justify-center font-[600] text-[13px]") #{emp.companyName ? emp.companyName.charAt(0).toUpperCase() : 'IT'}
+                                                div(class="w-full h-full rounded-[6px] bg-[#0066CC] text-white flex items-center justify-center font-[600] text-[13px]") #{emp.companyName ? emp.companyName.charAt(0).toUpperCase() : 'IT'}
                                         div(class="flex-1 min-w-0")
                                             div(class="font-[600] text-[13px] text-white truncate") #{emp.companyName}
                                             div(class="text-[11px] text-white/70 truncate tabular-nums") #{emp.jobCount > 0 ? (emp.jobCount + ' vị trí đang tuyển') : (emp.companyModel || (labels ? labels.getCityLabel(emp.city) : emp.city) || 'Đang mở tuyển')}
                                         <i class="fa-solid fa-chevron-right text-[11px] text-white/50"></i>
                             else
                                 div(class="flex items-center gap-[12px] py-[10px] first:pt-0")
-                                    div(class="w-[38px] h-[38px] rounded-[8px] bg-[#0088FF] text-white flex items-center justify-center font-[600] text-[13px] shrink-0") FPT
+                                    div(class="w-[38px] h-[38px] rounded-[8px] bg-[#0066CC] text-white flex items-center justify-center font-[600] text-[13px] shrink-0") FPT
                                     div(class="flex-1 min-w-0")
                                         div(class="font-[600] text-[13px] text-white truncate") FPT Software
                                         div(class="text-[11px] text-white/70") Outsourcing &amp; Dịch vụ
                                 div(class="flex items-center gap-[12px] py-[10px]")
-                                    div(class="w-[38px] h-[38px] rounded-[8px] bg-[#0088FF] text-white flex items-center justify-center font-[600] text-[13px] shrink-0") MM
+                                    div(class="w-[38px] h-[38px] rounded-[8px] bg-[#0066CC] text-white flex items-center justify-center font-[600] text-[13px] shrink-0") MM
                                     div(class="flex-1 min-w-0")
                                         div(class="font-[600] text-[13px] text-white truncate") MoMo Fintech
                                         div(class="text-[11px] text-white/70") Sản phẩm (Fintech)
                                 div(class="flex items-center gap-[12px] py-[10px] last:pb-0")
-                                    div(class="w-[38px] h-[38px] rounded-[8px] bg-[#0088FF] text-white flex items-center justify-center font-[600] text-[13px] shrink-0") TCB
+                                    div(class="w-[38px] h-[38px] rounded-[8px] bg-[#0066CC] text-white flex items-center justify-center font-[600] text-[13px] shrink-0") TCB
                                     div(class="flex-1 min-w-0")
                                         div(class="font-[600] text-[13px] text-white truncate") Techcombank
                                         div(class="text-[11px] text-white/70") Ngân hàng số
@@ -151,8 +151,11 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
             button(type="button" id="carouselNextBtn" class="carousel-nav-btn next-btn absolute right-[10px] sm:right-[16px] top-1/2 -translate-y-1/2 w-[36px] sm:w-[40px] h-[36px] sm:h-[40px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center border border-white/20 hover:border-white/40 transition-colors cursor-pointer z-20" aria-label="Slide tiếp theo")
                 <i class="fa-solid fa-chevron-right text-[13px] sm:text-[14px] text-white"></i>
 
-            //- Chấm tròn chỉ báo (Pagination Dots)
-            div(id="carouselDots" class="absolute bottom-[12px] sm:bottom-[14px] left-1/2 -translate-x-1/2 flex items-center gap-[8px] z-20 px-[10px] py-[5px] rounded-full bg-black/30 border border-white/15")
-                button(type="button" class="carousel-dot active w-[24px] h-[8px] rounded-full bg-white transition-colors cursor-pointer" data-index="0" aria-label="Slide 1")
-                button(type="button" class="carousel-dot w-[8px] h-[8px] rounded-full bg-white/40 hover:bg-white/80 transition-colors cursor-pointer" data-index="1" aria-label="Slide 2")
-                button(type="button" class="carousel-dot w-[8px] h-[8px] rounded-full bg-white/40 hover:bg-white/80 transition-colors cursor-pointer" data-index="2" aria-label="Slide 3")
+            //- Chấm tròn chỉ báo (Pagination Dots - WCAG 24x24px touch target)
+            div(id="carouselDots" class="absolute bottom-[6px] sm:bottom-[8px] left-1/2 -translate-x-1/2 flex items-center gap-[4px] z-20 px-[6px] py-[2px] rounded-full bg-black/30 border border-white/15")
+                button(type="button" class="carousel-dot active inline-flex items-center justify-center min-w-[24px] min-h-[24px] rounded-full cursor-pointer" data-index="0" aria-label="Slide 1")
+                    span(class="carousel-dot-pill block rounded-full")
+                button(type="button" class="carousel-dot inline-flex items-center justify-center min-w-[24px] min-h-[24px] rounded-full cursor-pointer" data-index="1" aria-label="Slide 2")
+                    span(class="carousel-dot-pill block rounded-full")
+                button(type="button" class="carousel-dot inline-flex items-center justify-center min-w-[24px] min-h-[24px] rounded-full cursor-pointer" data-index="2" aria-label="Slide 3")
+                    span(class="carousel-dot-pill block rounded-full")
