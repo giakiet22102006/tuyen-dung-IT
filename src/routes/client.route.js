@@ -5,6 +5,7 @@ const router = express.Router();
 const clientController = require("../controllers/client/client.controller");
 const salaryController = require("../controllers/client/salary.controller");
 const jobAlertController = require("../controllers/client/jobAlert.controller");
+const cronController = require("../controllers/client/cron.controller");
 const candidateCompanyFollow = require("../controllers/candidate/candidateCompanyFollow.controller");
 const blogController = require("../controllers/client/blog.controller");
 const notificationController = require("../controllers/client/notification.controller");
@@ -90,6 +91,10 @@ router.get("/api/v1/salary/calculate", asyncHandler(salaryController.getSalaryAp
 // Đăng ký nhận thông báo việc làm mới (Job Alert)
 router.post("/job-alerts", apiRateLimiter, doubleCsrfProtection, asyncHandler(jobAlertController.postSubscribeJobAlert));
 router.get("/job-alerts/unsubscribe/:token", asyncHandler(jobAlertController.getUnsubscribeJobAlert));
+
+// Cron endpoint chạy lịch gửi Job Alert (Vercel Cron gọi GET + Authorization: Bearer $CRON_SECRET)
+router.get("/api/cron/job-alerts", asyncHandler(cronController.triggerJobAlertsCron));
+router.post("/api/cron/job-alerts", asyncHandler(cronController.triggerJobAlertsCron));
 
 // IT Blog & Cẩm nang nghề nghiệp lập trình viên
 router.get("/blog", asyncHandler(blogController.renderBlogList));

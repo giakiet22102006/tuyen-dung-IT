@@ -1,12 +1,15 @@
 // src/services/jobAlert.service.js
-const { JobAlert, Employer } = require("../models");
-const { sendJobAlertEmail } = require("./mail.service");
+const { JobAlert, Employer, Job } = require("../models");
+const { JOB_MODERATION } = require("../config/constants");
+const mailService = require("./mail.service");
 
 const FREQUENCY_COOLDOWN_MS = {
   instant: 0,
   daily: 24 * 60 * 60 * 1000,
   weekly: 7 * 24 * 60 * 60 * 1000,
 };
+
+const MAX_ALERTS_PER_RUN = 50;
 
 /**
  * Kiểm tra xem thông báo việc làm đã đủ chu kỳ gửi tiếp theo (instant / daily / weekly) hay chưa
@@ -20,6 +23,39 @@ function isAlertEligibleByFrequency(alert, nowMs = Date.now()) {
   const lastSentMs = new Date(alert.lastSentAt).getTime();
   if (Number.isNaN(lastSentMs)) return true;
   return nowMs - lastSentMs >= cooldownMs;
+}
+
+/**
+ * Kiểm tra một job cụ thể có khớp với tiêu chí (city, position, keyword) của alert hay không
+ */
+function doesJobMatchAlert(job, alert) {
+  const jobCity = job.city || "";
+  const jobPosition = job.position || "";
+
+  if (alert.city && alert.city !== jobCity) {
+    return false;
+  }
+
+  if (alert.position && alert.position !== jobPosition) {
+    return false;
+  }
+
+  if (alert.keyword) {
+    const kw = alert.keyword.toLowerCase().trim();
+    if (kw) {
+      const jobTitleLower = (job.title || "").toLowerCase();
+      const jobSkills = (job.skills || []).map((s) =>
+        (typeof s === "string" ? s : s.name || s.slug || "").toLowerCase()
+      );
+      const matchesTitle = jobTitleLower.includes(kw);
+      const matchesSkill = jobSkills.some((s) => s.includes(kw));
+      if (!matchesTitle && !matchesSkill) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -38,19 +74,19 @@ async function notifyMatchingSubscribers(job, employer = null) {
       companyName = emp ? emp.companyName : "Công ty IT";
     }
 
+    const jobCity = job.city || "";
+    const jobPosition = job.position || "";
+
+    // Đẩy bộ lọc isActive, city, position xuống MongoDB (tận dụng compound index) thay vì full-scan vào RAM
     const query = {
       isActive: true,
+      city: { $in: Array.from(new Set(["", jobCity])) },
+      position: { $in: Array.from(new Set(["", jobPosition])) },
     };
 
     const alerts = await JobAlert.find(query).lean();
     if (!alerts || alerts.length === 0) return;
 
-    const jobTitleLower = (job.title || "").toLowerCase();
-    const jobCity = job.city || "";
-    const jobPosition = job.position || "";
-    const jobSkills = (job.skills || []).map((s) =>
-      (typeof s === "string" ? s : s.name || s.slug || "").toLowerCase()
-    );
     const nowMs = Date.now();
 
     const matchingAlerts = alerts.filter((alert) => {
@@ -59,50 +95,32 @@ async function notifyMatchingSubscribers(job, employer = null) {
         return false;
       }
 
-      // Nếu có cài đặt city mà khác city của job -> skip
-      if (alert.city && alert.city !== jobCity) {
-        return false;
-      }
-
-      // Nếu có cài đặt position mà khác position của job -> skip
-      if (alert.position && alert.position !== jobPosition) {
-        return false;
-      }
-
-      // Nếu có keyword, kiểm tra xem có xuất hiện trong title hoặc skills không
-      if (alert.keyword) {
-        const kw = alert.keyword.toLowerCase().trim();
-        const matchesTitle = jobTitleLower.includes(kw);
-        const matchesSkill = jobSkills.some((s) => s.includes(kw));
-        if (!matchesTitle && !matchesSkill) {
-          return false;
-        }
-      }
-
-      return true;
+      return doesJobMatchAlert(job, alert);
     });
 
     console.log(`🔔 Tìm thấy ${matchingAlerts.length} ứng viên phù hợp với job "${job.title}" để gửi Alert.`);
 
     // Gửi email cho từng subscriber (giới hạn tối đa 50 email mỗi lần để tránh rate limit)
-    const targets = matchingAlerts.slice(0, 50);
+    const targets = matchingAlerts.slice(0, MAX_ALERTS_PER_RUN);
     const sentAt = new Date();
     const bulkOps = [];
 
     for (const alert of targets) {
       try {
-        await sendJobAlertEmail({
+        const result = await mailService.sendJobAlertEmail({
           toEmail: alert.email,
           alert,
           job,
           companyName,
         });
-        bulkOps.push({
-          updateOne: {
-            filter: { _id: alert._id },
-            update: { $set: { lastSentAt: sentAt } },
-          },
-        });
+        if (result?.success !== false) {
+          bulkOps.push({
+            updateOne: {
+              filter: { _id: alert._id },
+              update: { $set: { lastSentAt: sentAt } },
+            },
+          });
+        }
       } catch (sendErr) {
         console.error(`❌ Lỗi gửi Job Alert tới ${alert.email}:`, sendErr.message);
       }
@@ -116,7 +134,94 @@ async function notifyMatchingSubscribers(job, employer = null) {
   }
 }
 
+/**
+ * Chạy cron gửi Job Alert theo lịch (daily / weekly):
+ * - Lấy các job đã duyệt & đang hiển thị trong 24h (daily) hoặc 7d (weekly)
+ * - Truy vấn các alert đủ điều kiện (isActive, frequency, cooldown lastSentAt) tận dụng compound index
+ * - Gửi tối đa 50 email mỗi đợt và cập nhật hàng loạt lastSentAt qua bulkWrite
+ */
+async function runScheduledJobAlerts(frequency = "daily") {
+  if (frequency !== "daily" && frequency !== "weekly") {
+    throw new Error(`Invalid scheduled job alert frequency: ${frequency}`);
+  }
+
+  const nowMs = Date.now();
+  const windowMs = FREQUENCY_COOLDOWN_MS[frequency];
+  const windowStart = new Date(nowMs - windowMs);
+
+  const recentJobs = await Job.find({
+    employerActive: true,
+    moderation: JOB_MODERATION.VISIBLE,
+    deletedAt: null,
+    createdAt: { $gte: windowStart },
+  })
+    .populate("employerId", "companyName")
+    .sort({ createdAt: -1 })
+    .lean();
+
+  if (!recentJobs || recentJobs.length === 0) {
+    return { frequency, matchedAlerts: 0, emailsSent: 0 };
+  }
+
+  const eligibleAlerts = await JobAlert.find({
+    isActive: true,
+    frequency,
+    $or: [{ lastSentAt: null }, { lastSentAt: { $lte: windowStart } }],
+  }).lean();
+
+  if (!eligibleAlerts || eligibleAlerts.length === 0) {
+    return { frequency, matchedAlerts: 0, emailsSent: 0 };
+  }
+
+  const matchedPairs = [];
+  for (const alert of eligibleAlerts) {
+    const matchedJob = recentJobs.find((job) => doesJobMatchAlert(job, alert));
+    if (matchedJob) {
+      matchedPairs.push({ alert, job: matchedJob });
+    }
+  }
+
+  const targets = matchedPairs.slice(0, MAX_ALERTS_PER_RUN);
+  const sentAt = new Date();
+  const bulkOps = [];
+
+  for (const { alert, job } of targets) {
+    const companyName =
+      (job.employerId && typeof job.employerId === "object" && job.employerId.companyName) ||
+      "Công ty IT";
+    try {
+      const result = await mailService.sendJobAlertEmail({
+        toEmail: alert.email,
+        alert,
+        job,
+        companyName,
+      });
+      if (result?.success !== false) {
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: alert._id },
+            update: { $set: { lastSentAt: sentAt } },
+          },
+        });
+      }
+    } catch (sendErr) {
+      console.error(`❌ Lỗi gửi Scheduled Job Alert (${frequency}) tới ${alert.email}:`, sendErr.message);
+    }
+  }
+
+  if (bulkOps.length > 0) {
+    await JobAlert.bulkWrite(bulkOps);
+  }
+
+  return {
+    frequency,
+    matchedAlerts: matchedPairs.length,
+    emailsSent: bulkOps.length,
+  };
+}
+
 module.exports = {
   notifyMatchingSubscribers,
   isAlertEligibleByFrequency,
+  runScheduledJobAlerts,
 };
