@@ -386,7 +386,47 @@
   // =========================================================================
   // 2. Candidate: AI Interview Prep
   // =========================================================================
-  async function loadInterviewQuestions(jobId, loading, container) {
+  window.initAiInterviewPrep = function (jobId) {
+    const modal = $id("modalAiInterview");
+    const openBtn = $id("btnOpenAiInterview");
+    const closeBtn = $id("btnCloseAiInterview");
+    const loading = $id("aiInterviewLoading");
+    const container = $id("aiInterviewQuestions");
+
+    if (!modal || !openBtn) return;
+    ensureModalInBody(modal);
+    if (openBtn.dataset.boundAi === "true") return;
+    openBtn.dataset.boundAi = "true";
+
+    function closeInterviewModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    openBtn.addEventListener("click", async () => {
+      openFlexModal(modal, false);
+      if (container && container.dataset.loaded !== "true") {
+        await loadQuestions(jobId, loading, container);
+      }
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', closeInterviewModal);
+    }
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeInterviewModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        closeInterviewModal();
+      }
+    });
+  };
+
+  async function loadQuestions(jobId, loading, container) {
     if (loading) loading.classList.remove("hidden");
     if (container) container.innerHTML = "";
 
@@ -415,40 +455,6 @@
       }
     }
   }
-
-  window.initAiInterviewPrep = function (jobId) {
-    const modal = $id("modalAiInterview");
-    const openBtn = $id("btnOpenAiInterview");
-    const closeBtn = $id("btnCloseAiInterview");
-    const loading = $id("aiInterviewLoading");
-    const container = $id("aiInterviewQuestions");
-
-    if (!modal || !openBtn) return;
-    ensureModalInBody(modal);
-    if (openBtn.dataset.boundAi === "true") return;
-    openBtn.dataset.boundAi = "true";
-
-    openBtn.addEventListener("click", async () => {
-      openFlexModal(modal, false);
-      if (container && container.dataset.loaded !== "true") {
-        await loadInterviewQuestions(jobId, loading, container);
-      }
-    });
-
-    if (closeBtn) {
-      closeBtn.addEventListener("click", () => closeFlexModal(modal, false));
-    }
-
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) closeFlexModal(modal, false);
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
-        closeFlexModal(modal, false);
-      }
-    });
-  };
 
   // =========================================================================
   // 3. Employer: AI Smart Job Description Generator
