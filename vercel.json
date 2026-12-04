@@ -65,6 +65,12 @@
       ]
     }
   ],
+  "crons": [
+    {
+      "path": "/api/cron/job-alerts?frequency=daily",
+      "schedule": "0 1 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

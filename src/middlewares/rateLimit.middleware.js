@@ -1,6 +1,7 @@
 // src/middlewares/rateLimit.middleware.js
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const env = require("../config/env");
+const UpstashRateLimitStore = require("../utils/upstashRateLimitStore");
 
 const MAX_EMAIL_KEY_LENGTH = 254;
 
@@ -153,6 +154,22 @@ function createRateLimiters(options = {}) {
   const enforceInTest = Boolean(options.enforceLimits);
   const isTest = process.env.NODE_ENV === "test" && !enforceInTest;
   const maxCfg = options.maxOverrides || {};
+  const useUpstash = Boolean(
+    env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN && !isTest
+  );
+
+  // Mỗi limiter gắn một instance UpstashRateLimitStore riêng với prefix riêng để tránh trùng key
+  // và tuân thủ ràng buộc express-rate-limit v8 (không dùng chung 1 store instance).
+  const buildStoreOption = (name) =>
+    useUpstash
+      ? {
+          store: new UpstashRateLimitStore({
+            url: env.UPSTASH_REDIS_REST_URL,
+            token: env.UPSTASH_REDIS_REST_TOKEN,
+            prefix: `rl:${name}:`,
+          }),
+        }
+      : {};
 
   // 1. Login: Lớp IP+Email (10 lần/15p) + Trần cứng theo IP (25 lần/15p chống xoay email Credential Stuffing)
   const loginAccountLimiter = rateLimit({
@@ -162,6 +179,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `login_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
     handler: loginLimitHandler,
+    ...buildStoreOption("login_acc"),
   });
 
   const loginIpLimiter = rateLimit({
@@ -171,6 +189,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `login_ip_${normalizeClientIp(req)}`,
     handler: loginLimitHandler,
+    ...buildStoreOption("login_ip"),
   });
 
   // 2. Admin Login: Lớp IP+Email (5 lần/15p) + Trần cứng theo IP (10 lần/15p)
@@ -181,6 +200,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `admin_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
     handler: adminLoginLimitHandler,
+    ...buildStoreOption("admin_acc"),
   });
 
   const adminIpLimiter = rateLimit({
@@ -190,6 +210,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `admin_ip_${normalizeClientIp(req)}`,
     handler: adminLoginLimitHandler,
+    ...buildStoreOption("admin_ip"),
   });
 
   // 2b. Admin 2FA Verify: tách bộ đếm riêng khỏi bước nhập mật khẩu (10 lần/15p theo IP)
@@ -200,6 +221,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `admin_2fa_verify_ip_${normalizeClientIp(req)}`,
     handler: admin2faVerifyLimitHandler,
+    ...buildStoreOption("admin_2fa_verify"),
   });
 
   // 3. OTP Legacy (giữ tương thích đầy đủ với suite kiểm thử bảo mật): 5 lần/15p email, 10 lần/15p IP
@@ -210,6 +232,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `otp_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
     handler: otpLimitHandler,
+    ...buildStoreOption("otp_acc"),
   });
 
   const otpIpLimiter = rateLimit({
@@ -219,6 +242,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `otp_ip_${normalizeClientIp(req)}`,
     handler: otpLimitHandler,
+    ...buildStoreOption("otp_ip"),
   });
 
   // 3b. OTP Send (gửi/gửi lại mã OTP): 5 lần/15p email, 10 lần/15p IP chống SMTP OTP Bombing
@@ -229,6 +253,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `otp_send_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
     handler: otpLimitHandler,
+    ...buildStoreOption("otp_send_acc"),
   });
 
   const otpSendIpLimiter = rateLimit({
@@ -238,6 +263,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `otp_send_ip_${normalizeClientIp(req)}`,
     handler: otpLimitHandler,
+    ...buildStoreOption("otp_send_ip"),
   });
 
   // 3c. OTP Verify & Reset Password (nhập mã OTP / lưu mật khẩu mới): 15 lần/15p email, 30 lần/15p IP
@@ -248,6 +274,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `otp_verify_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
     handler: otpLimitHandler,
+    ...buildStoreOption("otp_verify_acc"),
   });
 
   const otpVerifyIpLimiter = rateLimit({
@@ -257,6 +284,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `otp_verify_ip_${normalizeClientIp(req)}`,
     handler: otpLimitHandler,
+    ...buildStoreOption("otp_verify_ip"),
   });
 
   // 4. REST & MCP API: 120 req/phút theo IP chuẩn hóa
@@ -267,6 +295,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: true,
     keyGenerator: (req) => `api_${normalizeClientIp(req)}`,
     handler: apiLimitHandler,
+    ...buildStoreOption("api"),
   });
 
   // 5. AI Endpoints: Lớp IP+VerifiedPrincipal (12 lần/10p) + Trần cứng theo IP (30 lần/10p)
@@ -277,6 +306,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: buildAiRateLimitKey,
     handler: aiLimitHandler,
+    ...buildStoreOption("ai_principal"),
   });
 
   const aiIpLimiter = rateLimit({
@@ -286,6 +316,7 @@ function createRateLimiters(options = {}) {
     legacyHeaders: false,
     keyGenerator: (req) => `ai_ip_${normalizeClientIp(req)}`,
     handler: aiLimitHandler,
+    ...buildStoreOption("ai_ip"),
   });
 
   return {
