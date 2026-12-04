@@ -11,7 +11,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -149,3 +149,62 @@ jobs:
           echo "Container exit code after SIGTERM: $EXIT_CODE"
           docker logs ci-smoke
           test "$EXIT_CODE" -eq 0
+
+  deploy:
+    name: Deploy Production (Vercel)
+    runs-on: ubuntu-latest
+    needs: [test, e2e, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build CSS assets
+        run: npm run build:css
+
+      - name: Install Vercel CLI (pinned)
+        run: npm install -g vercel@64.5.0
+
+      - name: Pull Vercel production environment & settings
+        run: vercel pull --yes --environment=production
+
+      - name: Build Vercel production artifact
+        run: vercel build --prod --yes
+
+      - name: Deploy prebuilt artifact to Vercel Production
+        id: deploy
+        run: |
+          DEPLOY_URL=$(vercel deploy --prebuilt --prod --yes)
+          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $DEPLOY_URL"
+
+      - name: Post-deploy production health check
+        run: |
+          for i in $(seq 1 5); do
+            if curl -fsS --max-time 15 "https://tuyen-dung-it.vercel.app/healthz"; then
+              echo ""
+              echo "Production /healthz OK"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Production /healthz failed after 5 attempts"
+          exit 1
