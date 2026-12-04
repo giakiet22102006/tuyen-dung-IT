@@ -4,6 +4,7 @@ const { JOB_MODERATION } = require("../../config/constants");
 const aiService = require("../../services/ai.service");
 const { checkPdf, ensureCVBuffer } = require("../../services/storage.service");
 const { isValidObjectId } = require("../../utils/securityHelpers");
+const logger = require("../../utils/logger");
 const env = require("../../config/env");
 const { parseWithSchema } = require("../../validators/validate.middleware");
 const {
@@ -67,7 +68,7 @@ const postMatchCv = async (req, res) => {
     const result = await aiService.matchCvWithJob(cvText, job);
     return res.status(200).json({ success: true, data: result });
   } catch (err) {
-    console.error("AI postMatchCv error:", err);
+    logger.error({ err }, "AI postMatchCv error");
     return res.status(500).json({ success: false, message: formatAiError(err) });
   }
 };
@@ -96,7 +97,7 @@ const postInterviewPrep = async (req, res) => {
     const result = await aiService.generateInterviewPrep(job);
     return res.status(200).json({ success: true, data: result });
   } catch (err) {
-    console.error("AI postInterviewPrep error:", err);
+    logger.error({ err }, "AI postInterviewPrep error");
     return res.status(500).json({ success: false, message: formatAiError(err) });
   }
 };
@@ -115,7 +116,7 @@ const postGenerateJobDescription = async (req, res) => {
 
     return res.status(200).json({ success: true, data: result });
   } catch (err) {
-    console.error("AI postGenerateJobDescription error:", err);
+    logger.error({ err }, "AI postGenerateJobDescription error");
     return res.status(500).json({ success: false, message: formatAiError(err) });
   }
 };
@@ -158,7 +159,7 @@ const postScreenCv = async (req, res) => {
     try {
       cvText = (await aiService.extractTextFromPdf(buffer)) || "";
     } catch (parseErr) {
-      console.warn("AI postScreenCv: không trích xuất được text PDF:", parseErr.message);
+      logger.warn({ err: parseErr, applicationId }, "AI postScreenCv: không trích xuất được text PDF");
       cvText = "";
     }
 
@@ -173,7 +174,7 @@ const postScreenCv = async (req, res) => {
     const result = await aiService.screenAndSummarizeCv(cvText.slice(0, 20000), application.jobId);
     return res.status(200).json({ success: true, data: result });
   } catch (err) {
-    console.error("AI postScreenCv error:", err);
+    logger.error({ err }, "AI postScreenCv error");
     return res.status(500).json({ success: false, message: formatAiError(err) });
   }
 };
@@ -214,7 +215,7 @@ const postModerateJob = async (req, res) => {
     const result = await aiService.moderateJobContent(jobData);
     return res.status(200).json({ success: true, data: result });
   } catch (err) {
-    console.error("AI postModerateJob error:", err);
+    logger.error({ err }, "AI postModerateJob error");
     return res.status(500).json({ success: false, message: formatAiError(err) });
   }
 };
@@ -270,7 +271,7 @@ const getMarketInsights = async (req, res) => {
       },
     });
   } catch (err) {
-    console.error("AI getMarketInsights error:", err);
+    logger.error({ err }, "AI getMarketInsights error");
     return res.status(500).json({ success: false, message: formatAiError(err) });
   }
 };

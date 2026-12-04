@@ -2,6 +2,7 @@
 const { Job, Employer, Article } = require("../models");
 const { JOB_MODERATION, EMPLOYER_STATUS } = require("../config/constants");
 const env = require("../config/env");
+const logger = require("../utils/logger");
 
 const BASE_URL = env.APP_URL;
 
@@ -88,7 +89,7 @@ async function renderSitemap(req, res) {
       });
     });
   } catch (err) {
-    console.warn("⚠️ Sitemap database query fallback:", err.message);
+    logger.warn({ err }, "Sitemap database query fallback");
   }
 
   const allUrls = [...staticUrls, ...dynamicUrls];

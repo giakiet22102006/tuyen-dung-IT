@@ -1,6 +1,7 @@
 // src/services/ai/aiChat.js
 const { getGeminiFunctionDeclarations, executeTool } = require("../aiTools.service");
 const { callGeminiWithTools } = require("./aiClient");
+const logger = require("../../utils/logger");
 
 /**
  * Guardrails: Phát hiện Prompt Injection hoặc yêu cầu truy xuất PII / CV ứng viên khác
@@ -58,8 +59,8 @@ async function buildRuntimePageContext(pageContext) {
       lines.push(
         `- Việc làm người dùng ĐANG XEM trực tiếp trên màn hình:\n  + Tiêu đề: ${preloadedJob.title}\n  + Công ty: ${preloadedJob.company?.name || "Ẩn danh"}\n  + Mức lương: ${preloadedJob.salaryFormatted}\n  + Cấp bậc: ${preloadedJob.position}\n  + Hình thức: ${preloadedJob.workingForm}\n  + Thành phố: ${preloadedJob.city}\n  + Địa chỉ: ${preloadedJob.address || "Đang cập nhật"}\n  + Kỹ năng yêu cầu: ${(preloadedJob.skills || []).join(", ") || "Không ghi rõ"}\n  + Đãi ngộ: ${(preloadedJob.benefits || []).join(", ") || "Theo chính sách công ty"}\n  + Tóm tắt mô tả: ${(preloadedJob.description || "").slice(0, 600)}\n  + Link: ${preloadedJob.url}`
       );
-    } catch (_) {
-      // Bỏ qua nếu slug không tồn tại
+    } catch (err) {
+      logger.debug({ err, activeJobSlug }, "[Chatbot AI] Bỏ qua lỗi tải chi tiết job theo slug");
     }
   } else if (activeCompanySlug) {
     try {
@@ -74,7 +75,9 @@ async function buildRuntimePageContext(pageContext) {
           `- Công ty người dùng ĐANG XEM:\n  + Tên: ${compRes.company.name}\n  + Địa chỉ: ${compRes.company.address || compRes.company.city}\n  + Số việc làm mở: ${compRes.openJobsCount}\n${jobLines}`
         );
       }
-    } catch (_) {}
+    } catch (err) {
+      logger.debug({ err, activeCompanySlug }, "[Chatbot AI] Bỏ qua lỗi tải chi tiết công ty theo slug");
+    }
   }
 
   const activeFilters = Object.entries(query)
@@ -140,7 +143,9 @@ async function buildDbBackedChatFallback({ cleanMsg, userGreetingName, preloaded
       if (matchedKw) {
         return `Hiện tại trên hệ thống **VN.ITJobs** chưa có việc làm nào đang mở khớp với từ khóa **"${matchedKw}"**. Bạn có thể thử từ khóa khác trên trang **/search** hoặc đăng ký nhận thông báo việc làm mới nhé!`;
       }
-    } catch (_) {}
+    } catch (err) {
+      logger.debug({ err, keyword: matchedKw || "" }, "[Chatbot AI] Bỏ qua lỗi tra cứu việc làm fallback");
+    }
   }
 
   if (lower.includes("cv") || lower.includes("hồ sơ") || lower.includes("nộp đơn") || lower.includes("ứng tuyển")) {
@@ -210,7 +215,7 @@ QUY TẮC CỐT LÕI (BẮT BUỘC TUÂN THỦ):
       return reply;
     }
   } catch (err) {
-    console.warn("⚠️ [Chatbot AI] Lỗi gọi Gemini Function Calling, chuyển sang DB-backed fallback:", err.message);
+    logger.warn({ err }, "[Chatbot AI] Lỗi gọi Gemini Function Calling, chuyển sang DB-backed fallback");
   }
 
   return buildDbBackedChatFallback({

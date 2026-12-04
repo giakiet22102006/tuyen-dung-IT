@@ -1,5 +1,6 @@
 // src/services/notification.service.js
 const { Notification } = require("../models");
+const logger = require("../utils/logger");
 
 /**
  * Tạo thông báo mới trong hệ thống
@@ -20,7 +21,7 @@ async function createNotification({ recipientId, recipientType, title, message, 
     });
     return notif;
   } catch (err) {
-    console.error("❌ Lỗi tạo thông báo:", err.message);
+    logger.error({ err }, "Lỗi tạo thông báo");
     return null;
   }
 }
@@ -38,7 +39,7 @@ async function getNotifications(recipientId, recipientType, limit = 15) {
       .limit(limit)
       .lean();
   } catch (err) {
-    console.error("❌ Lỗi lấy thông báo:", err.message);
+    logger.error({ err }, "Lỗi lấy thông báo");
     return [];
   }
 }

@@ -1,9 +1,13 @@
 // src/services/ai/aiClient.js
 const dns = require("dns");
+const logger = require("../../utils/logger");
+
 if (dns && typeof dns.setDefaultResultOrder === "function") {
   try {
     dns.setDefaultResultOrder("ipv4first");
-  } catch (e) {}
+  } catch (err) {
+    logger.debug({ err }, "Không thể thiết lập dns.setDefaultResultOrder ipv4first");
+  }
 }
 
 const { GoogleGenAI, createPartFromFunctionResponse } = require("@google/genai");
@@ -18,9 +22,9 @@ const isMockedGenAi = Boolean(
 if ((process.env.NODE_ENV !== "test" || isMockedGenAi) && cleanApiKey) {
   try {
     aiClient = new GoogleGenAI({ apiKey: cleanApiKey });
-    console.log("🤖 Google Gemini AI Client initialized successfully.");
+    logger.info("Google Gemini AI Client initialized successfully.");
   } catch (err) {
-    console.error("Lỗi khởi tạo Gemini AI:", err.message);
+    logger.error({ err }, "Lỗi khởi tạo Gemini AI");
   }
 }
 
@@ -62,9 +66,9 @@ async function callGemini(prompt, systemInstruction = "", timeoutMs = 28000) {
         return response.text;
       }
     } catch (err) {
-      console.warn(`⚠️ Gemini API (${modelName}) không phản hồi: ${err.message}.`);
+      logger.warn({ err, modelName }, "Gemini API không phản hồi");
       if (i === modelsToTry.length - 1) {
-        console.error("❌ Tất cả các model Gemini đều không phản hồi, chuyển sang phân tích thông minh nội bộ.");
+        logger.error("Tất cả các model Gemini đều không phản hồi, chuyển sang phân tích thông minh nội bộ.");
       }
     } finally {
       if (timeoutHandle) clearTimeout(timeoutHandle);
@@ -137,7 +141,7 @@ async function callGeminiWithTools({ contents, systemInstruction, functionDeclar
         break;
       } catch (err) {
         if (timeoutHandle) clearTimeout(timeoutHandle);
-        console.warn(`⚠️ Gemini Tool-Chat (${modelName}, round ${round + 1}) lỗi: ${err.message}`);
+        logger.warn({ err, modelName, round: round + 1 }, "Gemini Tool-Chat lỗi");
         break;
       }
     }
@@ -163,7 +167,7 @@ async function extractTextFromPdf(pdfBuffer) {
       return data.text.trim();
     }
   } catch (parseErr) {
-    console.warn("⚠️ [PDF Extractor] pdf-parse cảnh báo:", parseErr.message);
+    logger.warn({ err: parseErr }, "[PDF Extractor] pdf-parse cảnh báo");
   }
 
   if (aiClient) {
@@ -193,7 +197,7 @@ async function extractTextFromPdf(pdfBuffer) {
         return response.text.trim();
       }
     } catch (geminiOcrErr) {
-      console.warn("⚠️ [PDF Extractor] Gemini Multimodal OCR không đọc được:", geminiOcrErr.message);
+      logger.warn({ err: geminiOcrErr }, "[PDF Extractor] Gemini Multimodal OCR không đọc được");
     }
   }
 
@@ -216,7 +220,9 @@ function parseJsonFromLlm(text) {
     if (match) {
       try {
         return JSON.parse(match[0]);
-      } catch (e2) {}
+      } catch (parseErr) {
+        logger.debug({ err: parseErr }, "Không thể parse JSON trích xuất từ phản hồi LLM");
+      }
     }
     return null;
   }

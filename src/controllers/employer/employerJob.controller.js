@@ -11,6 +11,7 @@ const slugify = require("../../utils/slugify");
 const paginate = require("../../utils/pagination");
 const { getCompanyMapData, sanitizeGoogleMapsInput } = require("../../utils/googleMaps");
 const { escapeHtml, htmlToPlainText, wantsJson } = require("../../utils/securityHelpers");
+const logger = require("../../utils/logger");
 const { jobInputSchema, parseSalaryInput } = require("../../validators/job.validator");
 const { parseWithSchema } = require("../../validators/validate.middleware");
 
@@ -265,7 +266,7 @@ const postCreateJob = async (req, res) => {
         const uploaded = await uploadJobImage(file);
         if (uploaded) images.push(uploaded);
       } catch (err) {
-        // bỏ qua file lỗi hoặc thêm vào thông báo
+        logger.warn({ err, fileName: file.originalname }, "Không thể tải lên ảnh việc làm khi tạo tin mới");
       }
     }
   }
@@ -303,11 +304,11 @@ const postCreateJob = async (req, res) => {
   // Gửi thông báo Job Alert cho các ứng viên đã đăng ký tiêu chí phù hợp
   if (req.user.status === EMPLOYER_STATUS.ACTIVE) {
     notifyMatchingSubscribers(newJob, req.user).catch((err) =>
-      console.error("Lỗi gửi Job Alert:", err.message)
+      logger.error({ err, jobId: newJob._id }, "Lỗi gửi Job Alert")
     );
     // Báo chuông cho ứng viên đang theo dõi công ty (chạy nền, không chặn response)
     notifyCompanyFollowers(req.user, newJob).catch((err) =>
-      console.error("Lỗi thông báo người theo dõi công ty:", err.message)
+      logger.error({ err, jobId: newJob._id }, "Lỗi thông báo người theo dõi công ty")
     );
   }
 
@@ -389,7 +390,9 @@ const postEditJob = async (req, res) => {
       try {
         const uploaded = await uploadJobImage(file);
         if (uploaded) newImages.push(uploaded);
-      } catch (err) {}
+      } catch (err) {
+        logger.warn({ err, fileName: file.originalname, jobId: job._id }, "Không thể tải lên ảnh việc làm khi cập nhật tin");
+      }
     }
     if (newImages.length > 0) {
       if (Array.isArray(job.images)) {

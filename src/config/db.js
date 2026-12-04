@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const env = require("./env");
+const logger = require("../utils/logger");
 
 let cachedPromise = null;
 
@@ -27,12 +28,12 @@ const connectDB = async () => {
     cachedPromise = mongoose
       .connect(env.MONGODB_URI, opts)
       .then((mongooseInstance) => {
-        console.log(`✅ Kết nối MongoDB thành công: ${mongooseInstance.connection.host}`);
+        logger.info({ host: mongooseInstance.connection.host }, "Kết nối MongoDB thành công");
         return mongooseInstance.connection;
       })
       .catch((err) => {
         cachedPromise = null;
-        console.error(`❌ Lỗi kết nối MongoDB: ${err.message}`);
+        logger.error({ err }, "Lỗi kết nối MongoDB");
         throw err;
       });
   }
@@ -45,7 +46,7 @@ const closeDB = async () => {
     await mongoose.connection.close();
   }
   cachedPromise = null;
-  console.log("Đã đóng kết nối MongoDB.");
+  logger.info("Đã đóng kết nối MongoDB.");
 };
 
 module.exports = { connectDB, closeDB };

@@ -1,6 +1,7 @@
 // src/services/ai/emailDrafter.js
 const formatJobDescription = require("../../utils/formatJobDescription");
 const { callGemini, parseJsonFromLlm } = require("./aiClient");
+const logger = require("../../utils/logger");
 
 // =========================================================================
 // TÍNH NĂNG 3: AI SMART JOB DESCRIPTION GENERATOR (DÀNH CHO NHÀ TUYỂN DỤNG)
@@ -175,7 +176,7 @@ YÊU CẦU:
       };
     }
   } catch (err) {
-    console.error("Lỗi AI draftRejectionLetter:", err.message);
+    logger.error({ err }, "Lỗi AI draftRejectionLetter");
   }
 
   // Fallback chất lượng cao

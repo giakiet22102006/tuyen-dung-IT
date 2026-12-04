@@ -3,6 +3,7 @@ const NodeCache = require("node-cache");
 const normalizeVi = require("../utils/normalizeVi");
 const { Skill, Job, Employer } = require("../models");
 const { EMPLOYER_STATUS, JOB_MODERATION } = require("../config/constants");
+const logger = require("../utils/logger");
 
 const vocabCache = new NodeCache({
   stdTTL: 600,
@@ -213,7 +214,7 @@ async function getVocabulary() {
       });
     }
   } catch (err) {
-    // Fallback an toàn nếu DB đang khởi tạo hoặc kiểm thử đơn
+    logger.debug({ err }, "[FuzzySearch] Fallback vocabulary do lỗi truy vấn DB");
   }
 
   const result = {

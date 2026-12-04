@@ -3,6 +3,7 @@ const blogService = require("../../services/blog.service");
 const aiService = require("../../services/ai.service");
 const { logAdminAction } = require("../../services/audit.service");
 const { uploadArticleThumbnail } = require("../../services/storage.service");
+const logger = require("../../utils/logger");
 
 /**
  * Hiển thị danh sách cẩm nang IT trong trang Quản trị
@@ -118,7 +119,7 @@ async function postCreate(req, res) {
     req.flash("success", "Đã thêm cẩm nang IT mới thành công.");
     return res.redirect(`/${res.locals.adminPath}/articles`);
   } catch (err) {
-    console.error("Lỗi tạo article:", err);
+    logger.error({ err }, "Lỗi tạo article");
     req.flash("error", `Không thể tạo bài viết: ${err.message}`);
     return res.redirect(`/${res.locals.adminPath}/articles/create`);
   }
@@ -224,7 +225,7 @@ async function postEdit(req, res) {
     req.flash("success", "Cập nhật cẩm nang IT thành công.");
     return res.redirect(`/${res.locals.adminPath}/articles`);
   } catch (err) {
-    console.error("Lỗi cập nhật article:", err);
+    logger.error({ err, id }, "Lỗi cập nhật article");
     req.flash("error", `Không thể cập nhật bài viết: ${err.message}`);
     return res.redirect(`/${res.locals.adminPath}/articles/${id}/edit`);
   }
@@ -313,7 +314,7 @@ async function postAiGenerate(req, res) {
       data: generated,
     });
   } catch (err) {
-    console.error("Lỗi API postAiGenerate:", err);
+    logger.error({ err }, "Lỗi API postAiGenerate");
     return res.status(500).json({
       success: false,
       message: `Lỗi AI sinh nội dung: ${err.message}`,
@@ -346,7 +347,7 @@ async function postAiCurate(req, res) {
       data: curated,
     });
   } catch (err) {
-    console.error("Lỗi API postAiCurate:", err);
+    logger.error({ err }, "Lỗi API postAiCurate");
     return res.status(500).json({
       success: false,
       message: `Lỗi AI biên tập nguồn ngoài: ${err.message}`,
