@@ -36,7 +36,7 @@ block main
                     a(href=`/${userRole}/forgot-password` class="text-[#0088FF] hover:underline font-[600] ml-[4px]") Gửi lại mã mới
     - const canonicalVerifyOtpUrl = `/${userRole}/verify-otp` + (email ? `?email=${encodeURIComponent(email)}` : "")
     div(id="verifyOtpReplaceState" data-url=canonicalVerifyOtpUrl class="hidden")
-    script.
+    script(nonce=cspNonce).
         (function () {
             var el = document.getElementById("verifyOtpReplaceState");
             if (el && el.dataset.url && window.history && window.history.replaceState) {

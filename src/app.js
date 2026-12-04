@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const express = require("express");
 const path = require("path");
 const mongoose = require("mongoose");
@@ -34,6 +35,16 @@ if (env.TRUST_PROXY) {
   app.set("trust proxy", 1);
 }
 
+// Generate per-request CSP nonce + restrictive Permissions-Policy header
+app.use((req, res, next) => {
+  res.locals.cspNonce = crypto.randomBytes(16).toString("base64");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  );
+  next();
+});
+
 // Security headers with Helmet
 app.use(
   helmet({
@@ -50,11 +61,10 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: [
           "'self'",
-          "'unsafe-inline'",
+          (req, res) => `'nonce-${res.locals.cspNonce}'`,
           "https://cdn.jsdelivr.net",
           "https://cdnjs.cloudflare.com",
         ],
-        scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: [
           "'self'",
           "'unsafe-inline'",

@@ -195,7 +195,7 @@ block main
         //- MODAL 0, 1, 2: Render ở root (block modals) để không bị Google Maps iframe đè
         //- ==========================================
 
-    script.
+    script(nonce=cspNonce).
         (function() {
             function runInit() {
                 if (window.initAiCvMatch) window.initAiCvMatch("#{job._id}");

@@ -83,7 +83,7 @@ ${employersList || "- FPT Software, Techcombank, MoMo, VNG, Viettel"}
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.render("pages/index", {
-    title: "VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam",
+    title: "VN.ITJobs - Tuyển dụng IT & Việc làm Developer Việt Nam",
     totalPublicJobs,
     topEmployers,
     marqueeEmployers,

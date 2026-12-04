@@ -134,7 +134,7 @@ block main
                                                 button(type="submit" class="px-[10px] py-[5px] rounded-[6px] bg-[#000065] hover:bg-[#000080] text-white text-[11px] font-[600] cursor-pointer whitespace-nowrap") Lưu
                                             input(type="text" name="adminNote" value=(fb.adminNote || "") maxlength="500" placeholder="Ghi chú nội bộ Admin..." class="w-full text-[11.5px] border border-gray-200 rounded-[5px] px-[8px] py-[4px] focus:outline-none focus:border-[#0088FF]")
                                     td(class="py-[12px] px-[16px] text-right whitespace-nowrap")
-                                        form(action="/" + adminPath + "/feedbacks/" + fb._id + "/delete" method="POST" onsubmit="return confirm('Bạn có chắc muốn xóa phản hồi này?');" class="inline")
+                                        form(action="/" + adminPath + "/feedbacks/" + fb._id + "/delete" method="POST" data-confirm="Bạn có chắc muốn xóa phản hồi này?" class="inline")
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="text-rose-600 hover:text-rose-800 p-[6px] cursor-pointer" title="Xóa phản hồi")
                                                 <i class="fa-solid fa-trash-can"></i>

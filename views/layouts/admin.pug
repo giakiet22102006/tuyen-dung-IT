@@ -179,8 +179,9 @@ html(lang="vi")
                             p(id="aiMarketAdvice" class="text-[14px] text-amber-950 leading-relaxed")
 
         script(src="/assets/js/dom-helpers.js?v=1.0")
+        script(src="/assets/js/ui-actions.js?v=1.0")
         script(src="/assets/js/ai-features.js?v=3.0")
-        script.
+        script(nonce=cspNonce).
             const toggleBtn = document.getElementById('sidebarToggleBtn');
             const closeBtn = document.getElementById('sidebarCloseBtn');
             const sidebar = document.getElementById('adminSidebar');

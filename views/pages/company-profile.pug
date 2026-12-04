@@ -17,7 +17,7 @@ block main
                         i(class="fa-solid fa-lock mt-[3px]")
                         span Chế độ chỉ xem: Chuyên viên tuyển dụng không thể chỉnh sửa hồ sơ công ty. Vui lòng liên hệ Chủ công ty hoặc Quản trị nhóm nếu cần cập nhật.
 
-                form(action="/employer/company-profile" method="POST" enctype="multipart/form-data" class="" onsubmit="const b=this.querySelector('button[type=submit]');if(b){if(b.disabled)return false;b.disabled=true;b.classList.add('opacity-60','cursor-not-allowed');}") 
+                form(action="/employer/company-profile" method="POST" enctype="multipart/form-data" class="" data-disable-on-submit="true") 
                     input(type="hidden" name="_csrf" value=csrfToken)
                     fieldset(disabled=isRecruiterRole class="contents")
 

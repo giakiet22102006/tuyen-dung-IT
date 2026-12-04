@@ -18,7 +18,7 @@ block main
                     <i class="fa-solid fa-pen-to-square"></i>
                     span Sửa thông tin
 
-                form(action="/" + adminPath + "/employers/" + employer._id + "/reset-password" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn đặt lại mật khẩu ngẫu nhiên cho Nhà tuyển dụng này?');" class="inline")
+                form(action="/" + adminPath + "/employers/" + employer._id + "/reset-password" method="POST" data-confirm="Bạn có chắc chắn muốn đặt lại mật khẩu ngẫu nhiên cho Nhà tuyển dụng này?" class="inline")
                     input(type="hidden" name="_csrf" value=csrfToken)
                     button(type="submit" class="bg-gray-700 hover:bg-gray-800 text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
                         <i class="fa-solid fa-key"></i>
@@ -32,7 +32,7 @@ block main
                             span Phê duyệt
 
                 if employer.status === 'active'
-                    button(type="button" onclick="document.getElementById('banModal').classList.remove('hidden')" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
+                    button(type="button" data-modal-open="banModal" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
                         <i class="fa-solid fa-ban"></i>
                         span Khóa tài khoản
 
@@ -44,7 +44,7 @@ block main
                             span Mở khóa
 
                 if !employer.deletedAt
-                    form(action="/" + adminPath + "/employers/" + employer._id + "/delete" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn xóa mềm Nhà tuyển dụng này không?');" class="inline")
+                    form(action="/" + adminPath + "/employers/" + employer._id + "/delete" method="POST" data-confirm="Bạn có chắc chắn muốn xóa mềm Nhà tuyển dụng này không?" class="inline")
                         input(type="hidden" name="_csrf" value=csrfToken)
                         button(type="submit" class="bg-gray-600 hover:bg-gray-700 text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
                             <i class="fa-solid fa-trash"></i>
@@ -57,7 +57,7 @@ block main
                             span Khôi phục
 
                 if currentAdmin && currentAdmin.role === 'superadmin'
-                    form(action="/" + adminPath + "/employers/" + employer._id + "/hard-delete" method="POST" onsubmit="return confirm('CẢNH BÁO: Hành động này sẽ XÓA VĨNH VIỄN công ty cùng toàn bộ tin tuyển dụng và hồ sơ ứng tuyển liên quan. Không thể phục hồi! Bạn có chắc chắn không?');" class="inline")
+                    form(action="/" + adminPath + "/employers/" + employer._id + "/hard-delete" method="POST" data-confirm="CẢNH BÁO: Hành động này sẽ XÓA VĨNH VIỄN công ty cùng toàn bộ tin tuyển dụng và hồ sơ ứng tuyển liên quan. Không thể phục hồi! Bạn có chắc chắn không?" class="inline")
                         input(type="hidden" name="_csrf" value=csrfToken)
                         button(type="submit" class="bg-red-800 hover:bg-red-900 text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
                             <i class="fa-solid fa-trash-can"></i>
@@ -187,7 +187,7 @@ block main
                 input(type="hidden" name="_csrf" value=csrfToken)
                 textarea(name="reason" required rows="3" placeholder="Ví dụ: Vi phạm điều khoản đăng tin tuyển dụng sai sự thật..." class="w-full border border-[#D1D5DB] rounded-[6px] p-[12px] text-[14px] focus:outline-none focus:border-[#0088FF] mb-[16px]")
                 div(class="flex justify-end gap-[10px]")
-                    button(type="button" onclick="document.getElementById('banModal').classList.add('hidden')" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy bỏ
+                    button(type="button" data-modal-close="banModal" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy bỏ
                     button(type="submit" class="px-[16px] py-[8px] bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận khóa
 
     script(src="/assets/js/admin-employer-detail.js?v=1.0" defer)

@@ -61,8 +61,8 @@ block main
                     input(type="checkbox" id="selectAll" class="w-[16px] h-[16px] rounded cursor-pointer")
                     label(for="selectAll" class="text-[13px] font-[500] text-[#4B5563] cursor-pointer") Chọn tất cả trang này
                 div(class="flex items-center gap-[8px]")
-                    button(type="submit" name="action" value="approve" onclick="return confirm('Bạn có chắc chắn muốn phê duyệt các tài khoản đã chọn?');" class="bg-[#059669] hover:bg-[#047857] text-white px-[12px] py-[6px] rounded text-[13px] font-[600] transition-colors cursor-pointer") Duyệt đã chọn
-                    button(type="submit" name="action" value="ban" onclick="return confirm('Bạn có chắc chắn muốn khóa các tài khoản đã chọn?');" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[12px] py-[6px] rounded text-[13px] font-[600] transition-colors cursor-pointer") Khóa đã chọn
+                    button(type="submit" name="action" value="approve" data-confirm="Bạn có chắc chắn muốn phê duyệt các tài khoản đã chọn?" class="bg-[#059669] hover:bg-[#047857] text-white px-[12px] py-[6px] rounded text-[13px] font-[600] transition-colors cursor-pointer") Duyệt đã chọn
+                    button(type="submit" name="action" value="ban" data-confirm="Bạn có chắc chắn muốn khóa các tài khoản đã chọn?" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[12px] py-[6px] rounded text-[13px] font-[600] transition-colors cursor-pointer") Khóa đã chọn
 
             div(class="bg-white border-x border-b border-[#E5E7EB] rounded-b-[10px] shadow-xs overflow-x-auto")
                 table(class="w-full text-left border-collapse text-[14px]")
@@ -121,7 +121,7 @@ block main
         - const empQuerySuffix = (filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "") + (filter.city ? "&city=" + encodeURIComponent(filter.city) : "") + (filter.sort ? "&sort=" + encodeURIComponent(filter.sort) : "")
         +adminPagination(pagination, `/${adminPath}/employers`, empQuerySuffix, "NTD")
 
-    script.
+    script(nonce=cspNonce).
         const selectAll = document.getElementById('selectAll');
         const checkboxes = document.querySelectorAll('.item-checkbox');
         if (selectAll) {

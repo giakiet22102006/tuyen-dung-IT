@@ -81,7 +81,7 @@ block main
                     //- Ảnh bìa cẩm nang (Thumbnail)
                     if article.thumbnail
                         div(class="mb-[25px] rounded-[12px] overflow-hidden shadow-sm border border-gray-100 bg-gray-50 text-center")
-                            img(src=article.thumbnail alt=article.title class="w-full max-h-[460px] object-cover mx-auto" loading="eager" onerror="this.parentElement.style.display='none'")
+                            img(src=article.thumbnail alt=article.title class="w-full max-h-[460px] object-cover mx-auto" loading="eager" data-hide-parent-on-error="true")
 
                     //- Nội dung chính hoặc Khung khóa độc quyền
                     if isLocked

@@ -6,9 +6,9 @@ html(lang="vi")
         meta(name="csrf-token", content=csrfToken)
         - const siteUrl = "https://tuyen-dung-it.vercel.app"
         - const pageUrl = canonicalUrl || (siteUrl + (currentPath === "/" ? "" : (currentPath || "")))
-        - const pageTitle = title || "VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam"
-        - const pageDesc = metaDescription || "VN.ITJobs là nền tảng tuyển dụng IT tại Việt Nam, kết nối cộng đồng lập trình viên với việc làm công nghệ tại Hà Nội, TP.HCM, Đà Nẵng và Remote."
-        - const pageImage = ogImage || (siteUrl + "/assets/images/og-image.png")
+        - const pageTitle = title || "VN.ITJobs - Tuyển dụng IT & Việc làm Developer Việt Nam"
+        - const pageDesc = metaDescription || "Nền tảng tuyển dụng IT hàng đầu Việt Nam: việc làm lập trình viên Hà Nội, TP.HCM, Đà Nẵng, Remote & AI khớp CV."
+        - const pageImage = ogImage || (siteUrl + "/assets/images/og-image.png?v=2")
         - const pageType = ogType || "website"
         link(rel="canonical", href=pageUrl)
         meta(name="description", content=pageDesc)
@@ -34,10 +34,17 @@ html(lang="vi")
         link(rel="preconnect" href="https://fonts.gstatic.com" crossorigin)
         link(rel="dns-prefetch" href="https://cdnjs.cloudflare.com")
         link(rel="dns-prefetch" href="https://fonts.googleapis.com")
-        link(rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap")
-        link(rel="stylesheet", href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css")
-        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.11")
-        link(rel="stylesheet" href="/assets/css/style.css?v=2.11")
+        link(rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap")
+        link(rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" media="print" data-async-style="true")
+        link(rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin)
+        link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin media="print" data-async-style="true")
+        script(nonce=cspNonce).
+            (function(){var l=document.querySelectorAll('link[data-async-style]');for(var i=0;i<l.length;i++){(function(el){if(el.sheet){el.media='all';}else{el.addEventListener('load',function(){el.media='all';});}})(l[i]);}})();
+        noscript
+            link(rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap")
+            link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin)
+        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.12")
+        link(rel="stylesheet" href="/assets/css/style.css?v=2.12")
         script(type="application/ld+json").
             {
               "@context": "https://schema.org",
@@ -150,5 +157,6 @@ html(lang="vi")
         block modals
 
         script(src="/assets/js/dom-helpers.js?v=1.0")
+        script(src="/assets/js/ui-actions.js?v=1.0")
         script(src="/assets/js/main.js?v=2.8")
         script(src="/assets/js/ai-features.js?v=3.0")

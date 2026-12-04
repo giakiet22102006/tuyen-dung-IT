@@ -88,7 +88,7 @@ block main
 
                                     //- Chỉ Chủ công ty / Quản trị nhóm mới được xóa hồ sơ (route có requireEmployerAdmin)
                                     if !isRecruiterRole
-                                        form(action="/employer/cvs/" + app._id + "/delete" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn xóa hồ sơ CV này không?');" class="inline")
+                                        form(action="/employer/cvs/" + app._id + "/delete" method="POST" data-confirm="Bạn có chắc chắn muốn xóa hồ sơ CV này không?" class="inline")
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="bg-[#FF0000] hover:bg-[#d60000] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-white w-full shadow-xs") Xóa
                     else

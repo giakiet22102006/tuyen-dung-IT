@@ -149,7 +149,7 @@ block main
                                                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                             a(href=`/${adminPath}/articles/${art._id}/edit` class="p-[6px] text-blue-600 hover:text-blue-800 rounded transition" title="Chỉnh sửa")
                                                 <i class="fa-solid fa-pen-to-square"></i>
-                                            form(action=`/${adminPath}/articles/${art._id}/delete` method="POST" class="inline-block" onsubmit="return confirm('Bạn có chắc chắn muốn xóa bài viết này không?');")
+                                            form(action=`/${adminPath}/articles/${art._id}/delete` method="POST" class="inline-block" data-confirm="Bạn có chắc chắn muốn xóa bài viết này không?")
                                                 input(type="hidden" name="_csrf" value=csrfToken)
                                                 button(type="submit" class="p-[6px] text-red-500 hover:text-red-700 rounded transition cursor-pointer" title="Xóa bài viết")
                                                     <i class="fa-solid fa-trash-can"></i>

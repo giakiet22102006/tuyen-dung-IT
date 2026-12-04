@@ -135,7 +135,7 @@ block main
                                                 input(type="hidden" name="_csrf" value=csrfToken)
                                                 button(type="submit" class="px-[10px] py-[5px] text-[12px] font-[600] rounded-[6px] bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 cursor-pointer") Xóa
 
-    script.
+    script(nonce=cspNonce).
         document.querySelectorAll('.js-confirm-form').forEach((form) => {
             form.addEventListener('submit', (e) => {
                 const msg = form.getAttribute('data-confirm');

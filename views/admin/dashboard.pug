@@ -11,7 +11,7 @@ block main
                 h1(class="font-[700] text-[24px] text-[#111827]") Bảng điều khiển Hệ thống
                 p(class="text-[14px] text-[#6B7280] mt-[4px]") Tổng hợp số liệu và hoạt động tuyển dụng thời gian thực
             div(class="flex flex-wrap items-center gap-[10px]")
-                button(type="button" id="btnAiMarketInsights" onclick="window.openAiMarketInsights()" class="inline-flex items-center gap-[8px] px-[16px] py-[9px] rounded-[8px] bg-[#000065] hover:bg-[#00004e] text-white font-[600] text-[13px] shadow-sm cursor-pointer transition-all")
+                button(type="button" id="btnAiMarketInsights" data-action="open-ai-market-insights" class="inline-flex items-center gap-[8px] px-[16px] py-[9px] rounded-[8px] bg-[#000065] hover:bg-[#00004e] text-white font-[600] text-[13px] shadow-sm cursor-pointer transition-all")
                     <i class="fa-solid fa-chart-line text-[#0088FF]"></i>
                     span ✨ Báo Cáo Xu Hướng Thị Trường IT (AI)
 
@@ -155,7 +155,7 @@ block main
                                 td(colspan="5" class="py-[32px] text-center text-[#6B7280]") Hiện tại không có Nhà tuyển dụng nào đang chờ phê duyệt.
 
     script(src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js")
-    script.
+    script(nonce=cspNonce).
         const chartData = !{safeJson(chartData)};
         const ctx = document.getElementById('registrationChart');
         if (ctx && chartData && typeof Chart !== 'undefined') {

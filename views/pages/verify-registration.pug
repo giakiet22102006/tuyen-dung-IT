@@ -43,7 +43,7 @@ block main
                     button(type="submit" class="text-[#0088FF] hover:underline font-[600] text-[14px] bg-transparent border-0 cursor-pointer ml-[4px]") Gửi lại mã OTP
     - const canonicalVerifyRegUrl = `/${userRole}/verify-registration` + (email ? `?email=${encodeURIComponent(email)}` + (typeof next === "string" && next ? `&next=${encodeURIComponent(next)}` : "") : "")
     div(id="verifyRegReplaceState" data-url=canonicalVerifyRegUrl class="hidden")
-    script.
+    script(nonce=cspNonce).
         (function () {
             var el = document.getElementById("verifyRegReplaceState");
             if (el && el.dataset.url && window.history && window.history.replaceState) {

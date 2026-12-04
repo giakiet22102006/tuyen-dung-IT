@@ -1,9 +1,27 @@
+@font-face {
+  font-family: "Lexend Fallback";
+  src: local("Arial"), local("Segoe UI"), local("Roboto"), local("Helvetica Neue");
+  size-adjust: 112%;
+  ascent-override: 90%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+
 *, *::before, *::after {
     box-sizing: border-box;
 }
 
 * {
-    font-family: "Lexend", sans-serif;
+    font-family: "Lexend", "Lexend Fallback", sans-serif;
+}
+
+/* Reserve inline box width for Font Awesome icons while stylesheet loads asynchronously to prevent CLS */
+i.fa-solid,
+i.fa-regular,
+i.fa-brands {
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
 }
 
 html {

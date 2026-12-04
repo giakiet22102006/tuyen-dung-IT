@@ -64,7 +64,7 @@ block main
                                                     button(type="submit" class="bg-gray-700 hover:bg-gray-800 rounded-[6px] py-[7px] px-[14px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Tạm dừng
                                                 else
                                                     button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 rounded-[6px] py-[7px] px-[14px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Mở lại
-                                        form(action="/employer/jobs/" + job._id + "/delete" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tin tuyển dụng này không?');" class="inline")
+                                        form(action="/employer/jobs/" + job._id + "/delete" method="POST" data-confirm="Bạn có chắc chắn muốn xóa tin tuyển dụng này không?" class="inline")
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="bg-[#FF0000] hover:bg-[#d60000] rounded-[6px] py-[7px] px-[18px] font-[600] text-[13px] text-white cursor-pointer shadow-xs") Xóa
                     else

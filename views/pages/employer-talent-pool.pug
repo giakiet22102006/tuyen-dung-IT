@@ -200,7 +200,7 @@ block main
             div(id="profileModalBody" class="p-[20px] sm:p-[24px] overflow-y-auto flex-1 space-y-[18px] text-[14px] text-gray-700")
                 div(class="text-center text-gray-400 py-[30px]") Đang tải hồ sơ...
 
-    script.
+    script(nonce=cspNonce).
         (function () {
             var inviteModal = document.getElementById('inviteCandidateModal');
             var profileModal = document.getElementById('candidateProfileModal');

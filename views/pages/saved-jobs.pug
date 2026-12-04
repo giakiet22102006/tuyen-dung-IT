@@ -79,7 +79,7 @@ block main
                             <i class="fa-solid fa-magnifying-glass"></i>
                             span Khám Phá Việc Làm IT Ngay
 
-    script.
+    script(nonce=cspNonce).
         document.addEventListener('DOMContentLoaded', () => {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             document.querySelectorAll('.form-remove-saved').forEach((form) => {

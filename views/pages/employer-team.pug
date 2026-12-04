@@ -87,7 +87,7 @@ block main
                                                 input(type="password" id=`newPassword-${m._id}` name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự, có chữ và số" class="w-full h-[38px] px-[10px] rounded-[6px] border border-gray-300 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0088FF]")
                                                 p(class="text-[11px] text-gray-500") Mọi phiên đăng nhập cũ của thành viên sẽ bị đăng xuất.
                                                 button(type="submit" class="w-full bg-[#0088FF] hover:bg-[#0070d6] text-white font-[700] text-[12.5px] py-[8px] rounded-[6px] cursor-pointer") Xác nhận cấp lại
-                                        form(action=`/employer/team/${m._id}/delete` method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn xóa thành viên này khỏi nhóm?');")
+                                        form(action=`/employer/team/${m._id}/delete` method="POST" data-confirm="Bạn có chắc chắn muốn xóa thành viên này khỏi nhóm?")
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="text-red-600 hover:text-red-800 text-[13px] font-[600] px-[12px] py-[6px] rounded hover:bg-red-50 transition cursor-pointer flex items-center gap-[4px]")
                                                 <i class="fa-solid fa-trash-can text-[12px]"></i>
@@ -140,7 +140,7 @@ block main
                         <i class="fa-solid fa-plus"></i>
                         span Thêm Nhân Sự
 
-    script.
+    script(nonce=cspNonce).
         (function() {
             function initTeamModal() {
                 var modal = document.getElementById("addMemberModal");

@@ -68,7 +68,7 @@ block main
                                         if app.rejectionNote
                                             div(class="text-[12px] text-gray-700 bg-white/80 p-[8px] rounded-[4px] border border-red-100 leading-relaxed italic whitespace-pre-line mt-[4px]") "#{app.rejectionNote}"
                                             if app.rejectionNote.length > 80
-                                                button(type="button" onclick=`var m=document.getElementById('modalRejection_${app._id}'); if(m){m.classList.remove('hidden');m.classList.add('flex');}` class="mt-[4px] text-[11px] text-[#0088FF] hover:underline font-[600] cursor-pointer inline-flex items-center gap-[4px]")
+                                                button(type="button" data-modal-open=`modalRejection_${app._id}` data-modal-flex="true" class="mt-[4px] text-[11px] text-[#0088FF] hover:underline font-[600] cursor-pointer inline-flex items-center gap-[4px]")
                                                     span Xem toàn bộ phản hồi
                                                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
 
@@ -109,14 +109,14 @@ block main
                                                     input(type="hidden" name="_csrf" value=csrfToken)
                                                     input(type="hidden" name="responseStatus" value="confirmed")
                                                     button(type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-[700] text-[11px] py-[5px] px-[8px] rounded-[6px] shadow-xs cursor-pointer transition") ✓ Xác nhận
-                                                button(type="button" onclick=`var m=document.getElementById('modalResched_${app._id}'); if(m){m.classList.remove('hidden');m.classList.add('flex');}` class="px-[8px] py-[5px] bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-[600] text-[11px] rounded-[6px] cursor-pointer") Xin đổi giờ
-                                                button(type="button" onclick=`var m=document.getElementById('modalDecline_${app._id}'); if(m){m.classList.remove('hidden');m.classList.add('flex');}` class="px-[8px] py-[5px] bg-white border border-red-300 hover:bg-red-50 text-red-600 font-[600] text-[11px] rounded-[6px] cursor-pointer") Từ chối
+                                                button(type="button" data-modal-open=`modalResched_${app._id}` data-modal-flex="true" class="px-[8px] py-[5px] bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-[600] text-[11px] rounded-[6px] cursor-pointer") Xin đổi giờ
+                                                button(type="button" data-modal-open=`modalDecline_${app._id}` data-modal-flex="true" class="px-[8px] py-[5px] bg-white border border-red-300 hover:bg-red-50 text-red-600 font-[600] text-[11px] rounded-[6px] cursor-pointer") Từ chối
 
                                 if app.interviewInvitation && app.interviewInvitation.sentAt
                                     div(class="mt-[10px] p-[8px] bg-emerald-50 border border-emerald-200 rounded-[6px] text-center")
                                         div(class="text-[12px] font-[700] text-emerald-800 flex items-center justify-center gap-[4px]")
                                             <i class="fa-solid fa-envelope-circle-check"></i> Đã nhận thư mời phỏng vấn!
-                                        button(type="button" onclick=`var m=document.getElementById('modalInvite_${app._id}'); if(m){m.classList.remove('hidden');m.classList.add('flex');}` class="mt-[4px] text-[12px] text-[#0088FF] hover:underline font-[600] cursor-pointer inline-flex items-center gap-[4px]")
+                                        button(type="button" data-modal-open=`modalInvite_${app._id}` data-modal-flex="true" class="mt-[4px] text-[12px] text-[#0088FF] hover:underline font-[600] cursor-pointer inline-flex items-center gap-[4px]")
                                             span Xem thư mời & Trả lời
                                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
 
@@ -133,7 +133,7 @@ block main
                                                     label(class="block text-[12px] font-[600] text-gray-700 mb-[4px]") Khung giờ / Ngày bạn có thể tham gia
                                                     textarea(name="note" required rows="3" placeholder="VD: Em xin phép dời sang chiều Thứ Năm lúc 14:00 do trùng lịch học/làm việc..." class="w-full p-[10px] rounded-[6px] border border-gray-300 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0088FF]")
                                                 div(class="flex justify-end gap-[8px]")
-                                                    button(type="button" onclick=`document.getElementById('modalResched_${app._id}').classList.add('hidden'); document.getElementById('modalResched_${app._id}').classList.remove('flex');` class="px-[14px] py-[6px] border border-gray-300 rounded-[6px] text-[12px] font-[600] text-gray-600 hover:bg-gray-100 cursor-pointer") Hủy
+                                                    button(type="button" data-modal-close=`modalResched_${app._id}` data-modal-flex="true" class="px-[14px] py-[6px] border border-gray-300 rounded-[6px] text-[12px] font-[600] text-gray-600 hover:bg-gray-100 cursor-pointer") Hủy
                                                     button(type="submit" class="px-[16px] py-[6px] bg-[#0088FF] hover:bg-[#0070d6] text-white rounded-[6px] text-[12px] font-[700] cursor-pointer") Gửi Đề Xuất
 
                                     //- MODAL TỪ CHỐI LỊCH PHỎNG VẤN
@@ -148,13 +148,13 @@ block main
                                                     label(class="block text-[12px] font-[600] text-gray-700 mb-[4px]") Lý do từ chối (tùy chọn)
                                                     textarea(name="note" rows="3" placeholder="VD: Em đã nhận được đề nghị công việc phù hợp khác. Cảm ơn quý công ty đã dành thời gian..." class="w-full p-[10px] rounded-[6px] border border-gray-300 text-[13px] focus:outline-none focus:ring-2 focus:ring-red-400")
                                                 div(class="flex justify-end gap-[8px]")
-                                                    button(type="button" onclick=`document.getElementById('modalDecline_${app._id}').classList.add('hidden'); document.getElementById('modalDecline_${app._id}').classList.remove('flex');` class="px-[14px] py-[6px] border border-gray-300 rounded-[6px] text-[12px] font-[600] text-gray-600 hover:bg-gray-100 cursor-pointer") Hủy
+                                                    button(type="button" data-modal-close=`modalDecline_${app._id}` data-modal-flex="true" class="px-[14px] py-[6px] border border-gray-300 rounded-[6px] text-[12px] font-[600] text-gray-600 hover:bg-gray-100 cursor-pointer") Hủy
                                                     button(type="submit" class="px-[16px] py-[6px] bg-red-600 hover:bg-red-700 text-white rounded-[6px] text-[12px] font-[700] cursor-pointer") Xác nhận từ chối
             
                                 div(class="flex justify-center gap-[10px] mt-[14px]")
                                     a(href="/candidate/applied-jobs/" + app._id + "/pdf" target="_blank" rel="noopener noreferrer" class="bg-[#0088FF] hover:bg-[#0070d6] rounded-[6px] py-[8px] px-[20px] cursor-pointer font-[500] text-[13px] text-white flex items-center shadow-xs") Xem CV
                                     if app.status === 'pending'
-                                        form(action="/candidate/applied-jobs/" + app._id + "/delete" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn rút hồ sơ ứng tuyển này không?');" class="inline")
+                                        form(action="/candidate/applied-jobs/" + app._id + "/delete" method="POST" data-confirm="Bạn có chắc chắn muốn rút hồ sơ ứng tuyển này không?" class="inline")
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="bg-[#FF0000] hover:bg-[#d60000] rounded-[6px] py-[8px] px-[16px] cursor-pointer font-[500] text-[13px] text-white shadow-xs") Rút hồ sơ
                                     else
@@ -171,7 +171,7 @@ block main
                                                     div
                                                         h3(class="font-[700] text-[16px] text-gray-900") Thông Báo Kết Quả Ứng Tuyển
                                                         p(class="text-[12px] text-gray-500") Từ: #{app.employerId ? app.employerId.companyName : "Nhà tuyển dụng"}
-                                                button(type="button" onclick=`var m=document.getElementById('modalRejection_${app._id}'); if(m){m.classList.add('hidden');m.classList.remove('flex');}` class="text-gray-400 hover:text-gray-600 text-[20px] p-[4px] cursor-pointer")
+                                                button(type="button" data-modal-close=`modalRejection_${app._id}` data-modal-flex="true" class="text-gray-400 hover:text-gray-600 text-[20px] p-[4px] cursor-pointer")
                                                     <i class="fa-solid fa-xmark"></i>
 
                                             div(class="p-[20px] overflow-y-auto flex-1 space-y-[14px]")
@@ -194,7 +194,7 @@ block main
                                                     <i class="fa-solid fa-lightbulb text-[#0088FF] mr-[4px]"></i> Đừng nản lòng nhé! Hãy tiếp tục trau dồi kinh nghiệm và khám phá các vị trí IT tiềm năng khác trên VN.ITJobs.
 
                                             div(class="p-[14px] border-t border-gray-200 flex flex-wrap justify-end gap-[10px] bg-gray-50")
-                                                button(type="button" onclick=`var m=document.getElementById('modalRejection_${app._id}'); if(m){m.classList.add('hidden');m.classList.remove('flex');}` class="px-[16px] py-[8px] border border-gray-300 rounded-[6px] text-[13px] font-[600] text-gray-700 hover:bg-gray-100 cursor-pointer") Đóng
+                                                button(type="button" data-modal-close=`modalRejection_${app._id}` data-modal-flex="true" class="px-[16px] py-[8px] border border-gray-300 rounded-[6px] text-[13px] font-[600] text-gray-700 hover:bg-gray-100 cursor-pointer") Đóng
                                                 a(href="/search" class="px-[18px] py-[8px] bg-[#0088FF] hover:bg-[#0070D2] rounded-[6px] text-[13px] font-[700] text-white inline-flex items-center gap-[6px] shadow-xs")
                                                     <i class="fa-solid fa-magnifying-glass"></i> Tìm Việc Làm Khác
 
@@ -211,7 +211,7 @@ block main
                                                     div
                                                         h3(class="font-[700] text-[16px] text-gray-900") Thư Mời Phỏng Vấn
                                                         p(class="text-[12px] text-gray-500") Từ: #{app.employerId ? app.employerId.companyName : "Nhà tuyển dụng"}
-                                                button(type="button" onclick=`var m=document.getElementById('modalInvite_${app._id}'); if(m){m.classList.add('hidden');m.classList.remove('flex');}` class="text-gray-400 hover:text-gray-600 text-[20px] p-[4px] cursor-pointer")
+                                                button(type="button" data-modal-close=`modalInvite_${app._id}` data-modal-flex="true" class="text-gray-400 hover:text-gray-600 text-[20px] p-[4px] cursor-pointer")
                                                     <i class="fa-solid fa-xmark"></i>
 
                                             div(class="p-[20px] overflow-y-auto flex-1 space-y-[14px]")
@@ -243,7 +243,7 @@ block main
                                                             a(href=`tel:${inviteContactPhone}` class="font-[600] underline") #{inviteContactPhone}
 
                                             div(class="p-[14px] border-t border-gray-200 flex flex-wrap justify-end gap-[10px] bg-gray-50")
-                                                button(type="button" onclick=`var m=document.getElementById('modalInvite_${app._id}'); if(m){m.classList.add('hidden');m.classList.remove('flex');}` class="px-[16px] py-[8px] border border-gray-300 rounded-[6px] text-[13px] font-[600] text-gray-700 hover:bg-gray-100 cursor-pointer") Đóng
+                                                button(type="button" data-modal-close=`modalInvite_${app._id}` data-modal-flex="true" class="px-[16px] py-[8px] border border-gray-300 rounded-[6px] text-[13px] font-[600] text-gray-700 hover:bg-gray-100 cursor-pointer") Đóng
                                                 if inviteContactEmail
                                                     a(href=`mailto:${inviteContactEmail}?subject=${encodeURIComponent("Re: " + (app.interviewInvitation.subject || "Phản hồi thư mời phỏng vấn"))}` class="px-[18px] py-[8px] bg-[#0088FF] hover:bg-[#0070D2] rounded-[6px] text-[13px] font-[700] text-white inline-flex items-center gap-[6px] shadow-xs")
                                                         <i class="fa-solid fa-reply"></i> Trả Lời Qua Email

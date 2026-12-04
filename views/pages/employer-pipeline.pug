@@ -62,7 +62,7 @@ block main
             div(class="bg-white rounded-[10px] p-[16px] mb-[24px] border border-gray-200 shadow-2xs")
                 form(action="/employer/pipeline" method="GET" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-[12px] items-center")
                     div(class="sm:col-span-2 lg:col-span-2")
-                        select(name="jobId" onchange="this.form.submit()" class="w-full border border-gray-300 rounded-[8px] py-[9px] px-[12px] text-[13px] focus:border-[#0088FF] focus:outline-none bg-white")
+                        select(name="jobId" data-auto-submit="true" class="w-full border border-gray-300 rounded-[8px] py-[9px] px-[12px] text-[13px] focus:border-[#0088FF] focus:outline-none bg-white")
                             option(value="") Tất cả vị trí tuyển dụng (#{counts.total} ứng viên)
                             if jobs && jobs.length > 0
                                 each j in jobs
@@ -164,7 +164,7 @@ block main
                 button(type="button" id="btnConfirmPipelineReject" class="px-[16px] py-[8px] rounded-[6px] bg-red-600 hover:bg-red-700 text-white text-[13px] font-[600] cursor-pointer") Xác nhận từ chối
 
     //- Script xử lý kéo thả Drag & Drop & Quick Select (có xác nhận khi Từ chối + rollback DOM khi hủy/lỗi)
-    script.
+    script(nonce=cspNonce).
         document.addEventListener('DOMContentLoaded', () => {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
             const STATUS_LABELS = { pending: 'Chờ duyệt', approved: 'Phù hợp', interviewing: 'Phỏng vấn', offered: 'Offer', hired: 'Đã tuyển', rejected: 'Từ chối' };

@@ -69,7 +69,7 @@ block main
                         | Khám phá danh sách công ty IT
 
     //- Script xử lý bỏ theo dõi AJAX
-    script.
+    script(nonce=cspNonce).
         document.addEventListener('DOMContentLoaded', () => {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
             document.querySelectorAll('.unfollow-btn').forEach(btn => {
