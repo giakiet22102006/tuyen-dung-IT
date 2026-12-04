@@ -6,6 +6,7 @@ const sharp = require("sharp");
 const mongoose = require("mongoose");
 const env = require("../config/env");
 const StoredFile = require("../models/storedFile.model");
+const logger = require("../utils/logger");
 
 const isVercel = Boolean(process.env.VERCEL);
 const BASE_UPLOAD_DIR = isVercel ? "/tmp/uploads" : path.join(__dirname, "../../public/uploads");
@@ -29,7 +30,7 @@ const SAFE_PUBLIC_KEY_REGEX = /^[a-zA-Z0-9._-]+\.(?:webp|png|jpg|jpeg)$/i;
     }
   } catch (err) {
     // Trên môi trường Serverless (Vercel) filesystem gốc là read-only, không làm sập ứng dụng
-    console.warn(`[Storage] Lưu ý tạo thư mục ${dir}:`, err.message);
+    logger.warn({ err, dir }, "[Storage] Lưu ý tạo thư mục");
   }
 });
 
@@ -189,7 +190,7 @@ async function persistStoredFile(key, folder, contentType, buffer) {
       { upsert: true, new: false }
     );
   } catch (err) {
-    console.warn(`[Storage] Không thể lưu bản sao DB cho ${key}:`, err.message);
+    logger.warn({ err, key }, "[Storage] Không thể lưu bản sao DB");
   }
 }
 
@@ -249,7 +250,7 @@ async function savePublicWebpAsset(file, { subfolder, prefix, width, height = nu
         key: filename,
       };
     } catch (err) {
-      console.warn(`[Storage] Fallback local/DB cho ${subfolder}:`, err.message);
+      logger.warn({ err, subfolder }, "[Storage] Fallback local/DB");
     }
   }
 
@@ -257,7 +258,7 @@ async function savePublicWebpAsset(file, { subfolder, prefix, width, height = nu
     if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
     await fs.promises.writeFile(absolutePath, webpBuffer);
   } catch (err) {
-    console.warn(`[Storage] Ghi file ${absolutePath}:`, err.message);
+    logger.warn({ err, absolutePath }, "[Storage] Ghi file thất bại");
   }
 
   // Lưu kèm vào MongoDB để không bị mất sau cold-start Vercel /tmp
@@ -338,7 +339,7 @@ async function uploadCV(file) {
     if (!fs.existsSync(CV_STORAGE_DIR)) fs.mkdirSync(CV_STORAGE_DIR, { recursive: true });
     await fs.promises.writeFile(absolutePath, file.buffer);
   } catch (err) {
-    console.warn(`[Storage] Ghi CV ${absolutePath}:`, err.message);
+    logger.warn({ err, absolutePath }, "[Storage] Ghi CV thất bại");
   }
 
   await persistStoredFile(filename, "cv", "application/pdf", file.buffer);
@@ -363,7 +364,7 @@ async function saveCvBuffer(buffer, originalName = "IT_Profile_CV.pdf") {
     if (!fs.existsSync(CV_STORAGE_DIR)) fs.mkdirSync(CV_STORAGE_DIR, { recursive: true });
     await fs.promises.writeFile(absolutePath, buffer);
   } catch (err) {
-    console.warn(`[Storage] Ghi buffer CV ${absolutePath}:`, err.message);
+    logger.warn({ err, absolutePath }, "[Storage] Ghi buffer CV thất bại");
   }
 
   await persistStoredFile(filename, "cv", "application/pdf", Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer));
@@ -429,7 +430,7 @@ async function ensureCVBuffer(key) {
         return buf;
       }
     } catch (err) {
-      console.warn(`[Storage] Lỗi khôi phục CV ${key} từ DB:`, err.message);
+      logger.warn({ err, key }, "[Storage] Lỗi khôi phục CV từ DB");
     }
   }
   return null;
@@ -494,7 +495,7 @@ function deleteCV(key) {
       fs.unlinkSync(targetPath);
     }
   } catch (err) {
-    console.error(`Không thể xóa CV ${key}:`, err.message);
+    logger.error({ err, key }, "Không thể xóa CV");
   }
   if (mongoose.connection.readyState === 1 && typeof key === "string") {
     StoredFile.deleteOne({ key, folder: "cv" }).catch(() => {});
@@ -517,7 +518,7 @@ function deleteFile(key, subfolder = "logos") {
       fs.unlinkSync(filePath);
     }
   } catch (err) {
-    console.error(`Không thể xóa file ${key}:`, err.message);
+    logger.error({ err, key, subfolder }, "Không thể xóa file");
   }
   if (mongoose.connection.readyState === 1) {
     StoredFile.deleteOne({ key, folder: subfolder }).catch(() => {});

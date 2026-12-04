@@ -7,6 +7,7 @@ const labels = require("../utils/labels");
 const { safeUrl, safeJsonForScript } = require("../utils/securityHelpers");
 const env = require("../config/env");
 const { SavedJob, Setting } = require("../models");
+const logger = require("../utils/logger");
 
 function sanitizeLocalUser(user) {
   if (!user || typeof user !== "object") return null;
@@ -84,7 +85,7 @@ async function localsMiddleware(req, res, next) {
   try {
     res.locals.csrfToken = generateToken(req, res);
   } catch (err) {
-    console.error("Lỗi generateToken:", err);
+    logger.error({ err }, "Lỗi generateToken");
     res.locals.csrfToken = "";
   }
 

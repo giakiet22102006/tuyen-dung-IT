@@ -2,6 +2,7 @@
 const { CompanyFollow, Employer, Job } = require("../../models");
 const { JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
 const { isValidObjectId } = require("../../utils/securityHelpers");
+const logger = require("../../utils/logger");
 
 /**
  * AJAX Toggle theo dõi / bỏ theo dõi một công ty
@@ -49,7 +50,7 @@ async function postToggleFollowCompany(req, res) {
       message: followed ? `Đã theo dõi ${employer.companyName}` : `Đã bỏ theo dõi ${employer.companyName}`,
     });
   } catch (error) {
-    console.error("Lỗi toggle follow company:", error);
+    logger.error({ err: error }, "Lỗi toggle follow company");
     return res.status(500).json({ success: false, message: "Có lỗi xảy ra, vui lòng thử lại sau." });
   }
 }

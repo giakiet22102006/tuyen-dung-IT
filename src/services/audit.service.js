@@ -1,5 +1,6 @@
 // src/services/audit.service.js
 const { AuditLog } = require("../models");
+const logger = require("../utils/logger");
 
 /**
  * Ghi lại nhật ký thao tác của Admin
@@ -22,7 +23,7 @@ async function logAdminAction({ adminId, action, targetType, targetId, meta = {}
       ip: ip || "",
     });
   } catch (err) {
-    console.error("Lỗi ghi AuditLog:", err.message);
+    logger.error({ err, action, targetType, targetId }, "Lỗi ghi AuditLog");
   }
 }
 

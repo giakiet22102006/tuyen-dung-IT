@@ -2,6 +2,7 @@
 const { JobAlert, Employer, Job } = require("../models");
 const { JOB_MODERATION } = require("../config/constants");
 const mailService = require("./mail.service");
+const logger = require("../utils/logger");
 
 const FREQUENCY_COOLDOWN_MS = {
   instant: 0,
@@ -98,7 +99,10 @@ async function notifyMatchingSubscribers(job, employer = null) {
       return doesJobMatchAlert(job, alert);
     });
 
-    console.log(`🔔 Tìm thấy ${matchingAlerts.length} ứng viên phù hợp với job "${job.title}" để gửi Alert.`);
+    logger.info(
+      { matchCount: matchingAlerts.length, jobTitle: job.title },
+      "Tìm thấy ứng viên phù hợp với job để gửi Alert"
+    );
 
     // Gửi email cho từng subscriber (giới hạn tối đa 50 email mỗi lần để tránh rate limit)
     const targets = matchingAlerts.slice(0, MAX_ALERTS_PER_RUN);
@@ -122,7 +126,7 @@ async function notifyMatchingSubscribers(job, employer = null) {
           });
         }
       } catch (sendErr) {
-        console.error(`❌ Lỗi gửi Job Alert tới ${alert.email}:`, sendErr.message);
+        logger.error({ err: sendErr, email: alert.email }, "Lỗi gửi Job Alert");
       }
     }
 
@@ -130,7 +134,7 @@ async function notifyMatchingSubscribers(job, employer = null) {
       await JobAlert.bulkWrite(bulkOps);
     }
   } catch (err) {
-    console.error("❌ Lỗi trong notifyMatchingSubscribers:", err.message);
+    logger.error({ err }, "Lỗi trong notifyMatchingSubscribers");
   }
 }
 
@@ -205,7 +209,7 @@ async function runScheduledJobAlerts(frequency = "daily") {
         });
       }
     } catch (sendErr) {
-      console.error(`❌ Lỗi gửi Scheduled Job Alert (${frequency}) tới ${alert.email}:`, sendErr.message);
+      logger.error({ err: sendErr, frequency, email: alert.email }, "Lỗi gửi Scheduled Job Alert");
     }
   }
 

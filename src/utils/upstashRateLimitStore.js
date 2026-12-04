@@ -1,4 +1,5 @@
 // src/utils/upstashRateLimitStore.js
+const logger = require("./logger");
 
 /**
  * Distributed Rate-Limit Store for express-rate-limit v8 backed by Upstash Redis REST API.
@@ -94,7 +95,7 @@ class UpstashRateLimitStore {
       const resetTime = new Date(now + Math.max(0, pttl));
       return { totalHits, resetTime };
     } catch (err) {
-      console.warn(`[RateLimit:Upstash] Fail-open (${this.prefix}): ${err.message}`);
+      logger.warn({ err, prefix: this.prefix }, "[RateLimit:Upstash] Fail-open");
       return {
         totalHits: 1,
         resetTime: new Date(now + this.windowMs),
@@ -111,7 +112,7 @@ class UpstashRateLimitStore {
     try {
       await this._pipeline([["DECR", fullKey]]);
     } catch (err) {
-      console.warn(`[RateLimit:Upstash] decrement failed (${this.prefix}): ${err.message}`);
+      logger.warn({ err, prefix: this.prefix }, "[RateLimit:Upstash] decrement failed");
     }
   }
 
@@ -124,7 +125,7 @@ class UpstashRateLimitStore {
     try {
       await this._pipeline([["DEL", fullKey]]);
     } catch (err) {
-      console.warn(`[RateLimit:Upstash] resetKey failed (${this.prefix}): ${err.message}`);
+      logger.warn({ err, prefix: this.prefix }, "[RateLimit:Upstash] resetKey failed");
     }
   }
 }

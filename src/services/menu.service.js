@@ -2,6 +2,7 @@
 const NodeCache = require("node-cache");
 const { Skill, Employer } = require("../models");
 const { CITIES, EMPLOYER_STATUS } = require("../config/constants");
+const logger = require("../utils/logger");
 
 // Cache TTL 1800 giây (30 phút)
 const menuCache = new NodeCache({
@@ -39,7 +40,7 @@ async function getMenuData() {
     menuCache.set(CACHE_KEY, menuData);
     return menuData;
   } catch (err) {
-    console.error("Lỗi lấy dữ liệu menu:", err);
+    logger.error({ err }, "Lỗi lấy dữ liệu menu");
     return {
       skills: [
         { name: "ReactJS", slug: "reactjs" },

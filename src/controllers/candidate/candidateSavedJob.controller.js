@@ -1,6 +1,7 @@
 // src/controllers/candidate/candidateSavedJob.controller.js
 const { SavedJob, Job } = require("../../models");
 const paginate = require("../../utils/pagination");
+const logger = require("../../utils/logger");
 
 const toggleSaveJob = async (req, res) => {
   try {
@@ -33,7 +34,7 @@ const toggleSaveJob = async (req, res) => {
       message: "Đã lưu việc làm vào danh sách yêu thích!",
     });
   } catch (err) {
-    console.error("Lỗi toggleSaveJob:", err);
+    logger.error({ err }, "Lỗi toggleSaveJob");
     return res.status(500).json({ success: false, message: "Lỗi hệ thống khi lưu việc làm." });
   }
 };

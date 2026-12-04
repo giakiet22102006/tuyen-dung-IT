@@ -1,6 +1,7 @@
 // src/controllers/client/jobAlert.controller.js
 const { JobAlert } = require("../../models");
 const { getSafeBackRedirect } = require("../../utils/securityHelpers");
+const logger = require("../../utils/logger");
 
 /**
  * Đăng ký nhận thông báo việc làm mới (Hỗ trợ cả AJAX và submit form)
@@ -56,7 +57,7 @@ async function postSubscribeJobAlert(req, res) {
     req.flash("success", successMsg);
     return res.redirect(getSafeBackRedirect(req, "/"));
   } catch (error) {
-    console.error("Lỗi đăng ký Job Alert:", error);
+    logger.error({ err: error }, "Lỗi đăng ký Job Alert");
     if (req.xhr || req.headers.accept?.includes("application/json")) {
       return res.status(500).json({ success: false, message: "Có lỗi xảy ra, vui lòng thử lại sau!" });
     }
@@ -93,7 +94,7 @@ async function getUnsubscribeJobAlert(req, res) {
       message: `Bạn đã hủy nhận thông báo việc làm thành công cho email: ${alert.email}. Bạn có thể đăng ký lại bất kỳ lúc nào trên website.`,
     });
   } catch (error) {
-    console.error("Lỗi hủy Job Alert:", error);
+    logger.error({ err: error }, "Lỗi hủy Job Alert");
     return res.render("pages/job-alert-unsubscribed", {
       title: "Lỗi Hủy Thông Báo | VN.ITJobs",
       status: "error",

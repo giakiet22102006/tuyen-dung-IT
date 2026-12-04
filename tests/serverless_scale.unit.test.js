@@ -3,6 +3,7 @@ const express = require("express");
 const request = require("supertest");
 
 const env = require("../src/config/env");
+const logger = require("../src/utils/logger");
 const UpstashRateLimitStore = require("../src/utils/upstashRateLimitStore");
 const { createRateLimiters } = require("../src/middlewares/rateLimit.middleware");
 const { Job, JobAlert, Employer } = require("../src/models");
@@ -136,7 +137,7 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
     });
 
     test("increment fails open gracefully on network error or non-2xx response", async () => {
-      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const warnSpy = jest.spyOn(logger, "warn").mockImplementation(() => {});
       global.fetch = jest.fn().mockRejectedValueOnce(new Error("ECONNREFUSED"));
 
       const store = new UpstashRateLimitStore({
@@ -149,7 +150,10 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       const res1 = await store.increment("client-1");
       expect(res1.totalHits).toBe(1);
       expect(res1.resetTime).toBeInstanceOf(Date);
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("Fail-open"));
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ prefix: "rl:api:" }),
+        expect.stringContaining("Fail-open")
+      );
 
       global.fetch = jest.fn().mockResolvedValueOnce({
         ok: false,
@@ -161,7 +165,7 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
     });
 
     test("decrement and resetKey issue DECR and DEL pipelines and swallow errors", async () => {
-      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const warnSpy = jest.spyOn(logger, "warn").mockImplementation(() => {});
       const fetchMock = jest
         .fn()
         .mockResolvedValueOnce({ ok: true, json: async () => [{ result: 0 }] })

@@ -6,6 +6,7 @@ const { ADMIN_STATUS, ADMIN_ROLES, CANDIDATE_STATUS, EMPLOYER_STATUS } = require
 const env = require("../config/env");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
 const { getSafeBackRedirect } = require("../utils/securityHelpers");
+const logger = require("../utils/logger");
 
 const AUTH_COOKIE_CLEAR_OPTIONS = {
   httpOnly: true,
@@ -127,7 +128,7 @@ async function authenticateUser(req, res, next) {
       req.role = payload.role;
     }
   } catch (err) {
-    console.error("Lỗi xác thực người dùng:", err);
+    logger.error({ err }, "Lỗi xác thực người dùng");
   }
 
   next();
@@ -177,7 +178,7 @@ async function authenticateAdmin(req, res, next) {
       res.locals.currentAdmin = admin;
     }
   } catch (err) {
-    console.error("Lỗi xác thực admin:", err);
+    logger.error({ err }, "Lỗi xác thực admin");
   }
 
   next();

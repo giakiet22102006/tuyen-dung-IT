@@ -1,4 +1,5 @@
 const env = require("../config/env");
+const logger = require("../utils/logger");
 
 // src/controllers/mcp.controller.js
 const { TOOLS_MANIFEST, executeTool } = require("../services/aiTools.service");
@@ -123,7 +124,7 @@ async function handleJsonRpc(reqBody) {
         },
       };
     } catch (err) {
-      console.error(`MCP tool error (${params.name}):`, err.message);
+      logger.error({ err, tool: params.name }, "MCP tool error");
       return {
         jsonrpc: "2.0",
         id: id !== undefined ? id : null,

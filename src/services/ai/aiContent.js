@@ -4,6 +4,7 @@ const { escapeHtml, safeUrl } = require("../../utils/securityHelpers");
 const slugify = require("../../utils/slugify");
 const { callGemini, parseJsonFromLlm } = require("./aiClient");
 const { resolveAndVerifySafeExternalUrl, safeExternalFetch } = require("./safeFetch");
+const logger = require("../../utils/logger");
 
 /**
  * AI Sinh Cẩm Nang IT tự động theo chủ đề và đối tượng
@@ -66,7 +67,7 @@ Vui lòng trả về DUY NHẤT một chuỗi JSON hợp lệ theo cấu trúc:
       };
     }
   } catch (err) {
-    console.error("Lỗi AI generateArticleWithAi:", err.message);
+    logger.error({ err }, "Lỗi AI generateArticleWithAi");
   }
 
   // Fallback thông minh nếu không gọi được Gemini
@@ -144,10 +145,10 @@ async function curateArticleFromSourceWithAi({ sourceUrl = "", rawContent = "", 
       if (res.ok) {
         rawHtml = await res.text();
       } else {
-        console.warn(`[AI Curate] Direct fetch trả về HTTP ${res.status}. Sẽ chuyển sang Reader Proxy.`);
+        logger.warn({ status: res.status }, "[AI Curate] Direct fetch trả về HTTP lỗi, chuyển sang Reader Proxy");
       }
     } catch (fetchErr) {
-      console.warn(`[AI Curate] Direct fetch không thành công (${fetchErr.message}). Sẽ chuyển sang Reader Proxy.`);
+      logger.warn({ err: fetchErr }, "[AI Curate] Direct fetch không thành công, chuyển sang Reader Proxy");
     }
 
     // Bước 2.2: Nếu direct fetch bị chặn (như Cloudflare 403 trên TopCV) hoặc rỗng, dùng Jina Reader proxy
@@ -171,11 +172,11 @@ async function curateArticleFromSourceWithAi({ sourceUrl = "", rawContent = "", 
           if (jinaText && jinaText.length > 200) {
             rawHtml = jinaText;
             isJinaContent = true;
-            console.log(`[AI Curate] Đã trích xuất thành công qua Jina Reader proxy: ${jinaText.length} ký tự.`);
+            logger.info({ length: jinaText.length }, "[AI Curate] Đã trích xuất thành công qua Jina Reader proxy");
           }
         }
       } catch (jinaErr) {
-        console.warn("[AI Curate] Jina proxy cảnh báo:", jinaErr.message);
+        logger.warn({ err: jinaErr }, "[AI Curate] Jina proxy cảnh báo");
       }
     }
 
@@ -266,7 +267,9 @@ async function curateArticleFromSourceWithAi({ sourceUrl = "", rawContent = "", 
           }
           try {
             if (sourceUrl) src = new URL(src, sourceUrl.trim()).href;
-          } catch (e) {}
+          } catch (err) {
+            logger.debug({ err, src }, "[AI Curate] Không thể chuẩn hóa URL ảnh tương đối");
+          }
 
           const altMatch = tag.match(/alt=["']([^"']*)["']/i);
           const alt = altMatch ? altMatch[1].trim() : "";
@@ -318,7 +321,9 @@ async function curateArticleFromSourceWithAi({ sourceUrl = "", rawContent = "", 
       const slugPart = urlObj.pathname.split("/").filter(Boolean).pop() || "";
       const words = slugPart.replace(/[-_]+/g, " ").replace(/\.html?$/i, "").trim().split(/\s+/);
       extractedPageTitle = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-    } catch (e) {}
+    } catch (err) {
+      logger.debug({ err, sourceUrl }, "[AI Curate] Không thể suy luận tiêu đề từ URL nguồn");
+    }
   }
 
   // 5. Nếu chưa có thumbnail, ưu tiên lấy ảnh gốc đầu tiên làm thumbnail
@@ -422,7 +427,7 @@ Vui lòng trả về DUY NHẤT định dạng JSON:
       };
     }
   } catch (err) {
-    console.error("Lỗi AI curateArticleFromSourceWithAi:", err.message);
+    logger.error({ err }, "Lỗi AI curateArticleFromSourceWithAi");
   }
 
   // Fallback chất lượng cao nếu Gemini không phản hồi hoặc timeout
