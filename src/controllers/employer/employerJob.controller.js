@@ -11,12 +11,11 @@ const slugify = require("../../utils/slugify");
 const paginate = require("../../utils/pagination");
 const { getCompanyMapData, sanitizeGoogleMapsInput } = require("../../utils/googleMaps");
 const { escapeHtml, htmlToPlainText, wantsJson } = require("../../utils/securityHelpers");
+const { jobInputSchema, parseSalaryInput } = require("../../validators/job.validator");
+const { parseWithSchema } = require("../../validators/validate.middleware");
 
-const MAX_SALARY = 1000000000;
 const FOLLOWER_NOTIFY_LIMIT = 2000;
 const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
-const ALLOWED_POSITION_VALUES = new Set(POSITIONS.map((p) => p.value));
-const ALLOWED_WORKING_FORM_VALUES = new Set(WORKING_FORMS.map((w) => w.value));
 
 /**
  * Văn bản thuần từ <textarea> → HTML an toàn (đoạn <p>, xuống dòng <br>).
@@ -34,35 +33,6 @@ function plainTextToHtml(text) {
     .map((para) => `<p>${escapeHtml(para.trim()).replace(/\r?\n/g, "<br>")}</p>`)
     .join("");
   return sanitizeHtml(html);
-}
-
-/**
- * Parse mức lương: "" → null (thỏa thuận), "0" → 0, số âm / không phải số → lỗi (QA-M11)
- */
-function parseSalaryInput(raw) {
-  if (raw === undefined || raw === null) return { value: null };
-  if (Array.isArray(raw)) raw = raw[0];
-  const str = String(raw).trim();
-  if (str === "") return { value: null };
-  if (!/^-?\d+(\.\d+)?$/.test(str)) return { error: "Mức lương phải là số hợp lệ" };
-  const num = Number(str);
-  if (!Number.isFinite(num)) return { error: "Mức lương phải là số hợp lệ" };
-  if (num < 0) return { error: "Mức lương không được là số âm" };
-  if (num > MAX_SALARY) return { error: "Mức lương vượt quá giới hạn cho phép" };
-  return { value: num };
-}
-
-function validateSalaryRange(salaryMin, salaryMax, errors) {
-  const minParsed = parseSalaryInput(salaryMin);
-  const maxParsed = parseSalaryInput(salaryMax);
-  if (minParsed.error) errors.salaryMin = minParsed.error;
-  if (maxParsed.error) errors.salaryMax = maxParsed.error;
-  const minVal = minParsed.error ? null : minParsed.value;
-  const maxVal = maxParsed.error ? null : maxParsed.value;
-  if (!errors.salaryMin && !errors.salaryMax && minVal !== null && maxVal !== null && minVal > maxVal) {
-    errors.salaryMax = "Mức lương tối đa phải lớn hơn hoặc bằng mức lương tối thiểu";
-  }
-  return { minVal, maxVal };
 }
 
 /**
@@ -261,48 +231,28 @@ const postCreateJob = async (req, res) => {
     return res.redirect("/employer/jobs");
   }
 
-  const {
-    title,
-    salaryMin,
-    salaryMax,
-    position,
-    workingForm,
-    skills,
-    description,
-    benefits,
-  } = req.body;
-
-  const errors = {};
-  if (typeof title !== "string" || !title.trim()) {
-    errors.title = "Tên công việc không được để trống";
-  }
-  if (typeof position !== "string" || !ALLOWED_POSITION_VALUES.has(position)) {
-    errors.position = "Cấp bậc không hợp lệ";
-  }
-  if (typeof workingForm !== "string" || !ALLOWED_WORKING_FORM_VALUES.has(workingForm)) {
-    errors.workingForm = "Hình thức làm việc không hợp lệ";
-  }
-
-  const { minVal, maxVal } = validateSalaryRange(salaryMin, salaryMax, errors);
-
-  if (Object.keys(errors).length > 0) {
+  const parsed = parseWithSchema(jobInputSchema, req.body);
+  if (!parsed.success) {
     return res.status(400).render("pages/create-jobs", {
       title: "Thêm mới công việc",
       positions: POSITIONS,
       workingForms: WORKING_FORMS,
       benefitsList: BENEFITS,
-      errors,
+      errors: parsed.errors,
       old: req.body,
     });
   }
 
-  // Xử lý đãi ngộ IT (benefits)
-  let benefitList = [];
-  if (Array.isArray(benefits)) {
-    benefitList = benefits.filter(Boolean);
-  } else if (typeof benefits === "string") {
-    benefitList = [benefits].filter(Boolean);
-  }
+  const {
+    title,
+    salaryMin: minVal,
+    salaryMax: maxVal,
+    position,
+    workingForm,
+    skills,
+    description,
+    benefits: benefitList,
+  } = parsed.data;
 
   // Xử lý skills (chuỗi phân tách bởi dấu phẩy)
   const skillList = await syncJobSkills(skills);
@@ -405,49 +355,29 @@ const postEditJob = async (req, res) => {
     return res.redirect("/employer/jobs");
   }
 
+  const parsed = parseWithSchema(jobInputSchema, req.body);
+  if (!parsed.success) {
+    return res.status(400).render("pages/edit-jobs", {
+      title: "Chỉnh sửa công việc",
+      job: { ...job.toObject(), ...req.body },
+      skillString: typeof req.body.skills === "string" ? req.body.skills : "",
+      positions: POSITIONS,
+      workingForms: WORKING_FORMS,
+      benefitsList: BENEFITS,
+      errors: parsed.errors,
+    });
+  }
+
   const {
     title,
-    salaryMin,
-    salaryMax,
+    salaryMin: minVal,
+    salaryMax: maxVal,
     position,
     workingForm,
     skills,
     description,
-    benefits,
-  } = req.body;
-
-  const errors = {};
-  if (typeof title !== "string" || !title.trim()) {
-    errors.title = "Tên công việc không được để trống";
-  }
-  if (typeof position !== "string" || !ALLOWED_POSITION_VALUES.has(position)) {
-    errors.position = "Cấp bậc không hợp lệ";
-  }
-  if (typeof workingForm !== "string" || !ALLOWED_WORKING_FORM_VALUES.has(workingForm)) {
-    errors.workingForm = "Hình thức làm việc không hợp lệ";
-  }
-
-  const { minVal, maxVal } = validateSalaryRange(salaryMin, salaryMax, errors);
-
-  if (Object.keys(errors).length > 0) {
-    return res.status(400).render("pages/edit-jobs", {
-      title: "Chỉnh sửa công việc",
-      job: { ...job.toObject(), ...req.body },
-      skillString: skills || "",
-      positions: POSITIONS,
-      workingForms: WORKING_FORMS,
-      benefitsList: BENEFITS,
-      errors,
-    });
-  }
-
-  // Xử lý đãi ngộ IT (benefits)
-  let benefitList = [];
-  if (Array.isArray(benefits)) {
-    benefitList = benefits.filter(Boolean);
-  } else if (typeof benefits === "string") {
-    benefitList = [benefits].filter(Boolean);
-  }
+    benefits: benefitList,
+  } = parsed.data;
 
   // Xử lý skills
   const skillList = await syncJobSkills(skills);

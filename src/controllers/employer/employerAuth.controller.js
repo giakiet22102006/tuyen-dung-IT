@@ -15,6 +15,7 @@ const {
   loginSchema,
   changePasswordSchema,
 } = require("../../validators/auth.validator");
+const { parseWithSchema } = require("../../validators/validate.middleware");
 const slugify = require("../../utils/slugify");
 const env = require("../../config/env");
 const isSafeRedirect = require("../../utils/sanitizeRedirect");
@@ -55,13 +56,9 @@ const postSignup = async (req, res) => {
       next: nextUrl,
     });
 
-  const result = employerSignupSchema.safeParse(req.body);
+  const result = parseWithSchema(employerSignupSchema, req.body);
   if (!result.success) {
-    const errors = {};
-    result.error.issues.forEach((err) => {
-      errors[err.path[0]] = err.message;
-    });
-    return renderSignupError(errors);
+    return renderSignupError(result.errors);
   }
 
   const { companyName, email, password } = result.data;
@@ -270,7 +267,7 @@ const renderLogin = (req, res) => {
 };
 
 const postLogin = async (req, res) => {
-  const result = loginSchema.safeParse(req.body);
+  const result = parseWithSchema(loginSchema, req.body);
   if (!result.success) {
     return res.status(400).render("pages/employer-login", {
       title: "Đăng nhập (Nhà tuyển dụng)",
@@ -457,13 +454,9 @@ const postChangePassword = async (req, res) => {
       old: req.body,
     });
 
-  const result = changePasswordSchema.safeParse(payload);
+  const result = parseWithSchema(changePasswordSchema, payload);
   if (!result.success) {
-    const errors = {};
-    result.error.issues.forEach((err) => {
-      errors[err.path[0]] = err.message;
-    });
-    return renderError(errors);
+    return renderError(result.errors);
   }
 
   const { currentPassword, newPassword } = result.data;
