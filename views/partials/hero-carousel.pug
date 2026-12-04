@@ -121,7 +121,7 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                                     a(href=`/companies/${emp.slug}` class="flex items-center gap-[12px] py-[10px] first:pt-0 last:pb-0 hover:text-[#93C5FD] transition-colors text-white")
                                         div(class="w-[38px] h-[38px] rounded-[8px] bg-white p-[3px] flex items-center justify-center shrink-0 overflow-hidden")
                                             if hasValidLogo
-                                                img(src=emp.logo.url alt=emp.companyName class="w-full h-full object-contain")
+                                                img(src=emp.logo.url alt="" class="w-full h-full object-contain")
                                             else
                                                 div(class="w-full h-full rounded-[6px] bg-[#0066CC] text-white flex items-center justify-center font-[600] text-[13px]") #{emp.companyName ? emp.companyName.charAt(0).toUpperCase() : 'IT'}
                                         div(class="flex-1 min-w-0")

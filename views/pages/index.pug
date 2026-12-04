@@ -1,10 +1,10 @@
 extends ../layouts/default.pug
-include ../mixins/company-card.pug
 
 block title 
     title #{title || "VN.ITJobs - Tuyển dụng IT & Việc làm Developer Việt Nam"}
 
 block main
+    include ../mixins/company-card.pug
     //- Section 1
     include ../partials/section1.pug
     //- End Section 1

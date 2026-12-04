@@ -47,7 +47,7 @@ div(id="modalFeedbackWidget" class="fixed inset-0 z-[9010] hidden items-center j
 
             //- Ô nhập tin nhắn
             form(id="formChatAssistant" class="p-[10px] bg-white border-t border-gray-200 flex items-center gap-[6px]")
-                input(type="text" id="chatInputMessage" placeholder="Nhập câu hỏi hoặc thắc mắc của bạn..." maxlength="500" autocomplete="off" required class="flex-1 border border-gray-300 rounded-[8px] px-[12px] py-[8px] text-[13px] focus-visible:outline-none focus-visible:border-[#0088FF] bg-slate-50 focus:bg-white transition-colors")
+                input(type="text" id="chatInputMessage" placeholder="Nhập câu hỏi hoặc thắc mắc của bạn..." aria-label="Nhập câu hỏi hoặc thắc mắc của bạn" maxlength="500" autocomplete="off" required class="flex-1 border border-gray-300 rounded-[8px] px-[12px] py-[8px] text-[13px] focus-visible:outline-none focus-visible:border-[#0088FF] bg-slate-50 focus:bg-white transition-colors")
                 button(type="submit" id="btnSendChatMessage" class="bg-[#0088FF] hover:bg-[#0070D2] text-white w-[36px] h-[36px] rounded-[8px] flex items-center justify-center shrink-0 cursor-pointer transition-colors disabled:opacity-50" title="Gửi tin nhắn" aria-label="Gửi tin nhắn")
                     span(id="chatSendIcon") <i class="fa-solid fa-paper-plane text-[13px]"></i>
                     span(id="chatSendSpin" class="hidden") <i class="fa-solid fa-circle-notch animate-spin text-[13px]"></i>
@@ -66,11 +66,11 @@ div(id="modalFeedbackWidget" class="fixed inset-0 z-[9010] hidden items-center j
                 
                 //- Khối dành riêng cho Đánh giá (Rating)
                 div(id="ratingBlock" class="hidden p-[10px] bg-amber-50/70 border border-amber-200 rounded-[8px] text-center")
-                    label(class="block text-[12px] font-[600] text-amber-900 mb-[4px]") Bạn đánh giá trải nghiệm web thế nào?
+                    p(class="block text-[12px] font-[600] text-amber-900 mb-[4px]") Bạn đánh giá trải nghiệm web thế nào?
                     div(class="flex items-center justify-center gap-[8px] text-[20px] text-gray-300 cursor-pointer" id="starPickerContainer")
                         each star in [1, 2, 3, 4, 5]
-                            button(type="button" data-val=star class="star-btn hover:scale-110 transition-transform cursor-pointer text-amber-400")
-                                <i class="fa-solid fa-star"></i>
+                            button(type="button" data-val=star aria-label=`Đánh giá ${star} sao` class="star-btn hover:scale-110 transition-transform cursor-pointer text-amber-400")
+                                <i class="fa-solid fa-star" aria-hidden="true"></i>
                     input(type="hidden" id="fbRatingVal" name="rating" value="5")
 
                 div
