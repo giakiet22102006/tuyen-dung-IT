@@ -1,0 +1,427 @@
+// src/controllers/employer/employerCvActions.controller.js
+const { Application } = require("../../models");
+const { APPLICATION_STATUS, APPLICATION_STATUS_LABELS } = require("../../config/constants");
+const { sendInterviewInvitationEmail, sendRejectionEmail } = require("../../services/mail.service");
+const { draftInterviewInvitation, draftRejectionLetter } = require("../../services/ai.service");
+const { createNotification } = require("../../services/notification.service");
+const sanitizeHtml = require("../../utils/sanitizeHtml");
+const env = require("../../config/env");
+const logger = require("../../utils/logger");
+const { safeUrl, getSafeBackRedirect, wantsJson } = require("../../utils/securityHelpers");
+const {
+  getActorIdentity,
+  parseVietnamDateTime,
+  formatVietnamDateTime,
+  buildInterviewIcs,
+} = require("./employerCvHelpers");
+
+async function applyStatusRejection(application, { rejectionReason, rejectionNote, sendEmail }, actor) {
+  application.rejectionReason =
+    typeof rejectionReason === "string" && rejectionReason.trim()
+      ? rejectionReason.trim().slice(0, 500)
+      : application.rejectionReason || "Chưa phù hợp với yêu cầu vị trí tại thời điểm này";
+  application.rejectionNote =
+    typeof rejectionNote === "string" && rejectionNote.trim()
+      ? sanitizeHtml(rejectionNote.trim().slice(0, 5000))
+      : "";
+  application.rejectedAt = new Date();
+
+  const shouldSendEmail = sendEmail === "true" || sendEmail === "on" || sendEmail === true;
+  if (shouldSendEmail && application.email) {
+    try {
+      await sendRejectionEmail({
+        toEmail: application.email,
+        candidateName: application.fullName,
+        companyName: actor.companyName,
+        jobTitle: application.jobId ? application.jobId.title : "Vị trí tuyển dụng",
+        reason: application.rejectionReason,
+        note: application.rejectionNote,
+        replyTo: actor.email,
+      });
+    } catch (err) {
+      logger.error({ err }, "Lỗi khi gửi email từ chối");
+    }
+  }
+}
+
+function parseSchedulePayload(body, reqUser, actor) {
+  const dateStr = body.scheduledDate || body.interviewDate;
+  const timeStr = body.scheduledTime || body.interviewTime;
+  if (!dateStr || !timeStr) {
+    return { error: "Vui lòng chọn ngày và giờ phỏng vấn." };
+  }
+
+  const scheduledAt = parseVietnamDateTime(dateStr, timeStr);
+  if (!scheduledAt) {
+    return { error: "Ngày (YYYY-MM-DD) hoặc giờ phỏng vấn (HH:mm) không hợp lệ." };
+  }
+
+  // Không cho đặt lịch ở quá khứ (cho phép trễ 5 phút do độ trễ thao tác)
+  if (scheduledAt.getTime() < Date.now() - 5 * 60 * 1000) {
+    return { error: "Không thể đặt lịch phỏng vấn ở thời điểm đã qua." };
+  }
+
+  const { durationMinutes, locationType, meetingLink, locationAddress, interviewers, notes } = body;
+  const parsedDuration = parseInt(durationMinutes, 10);
+  const duration = Number.isInteger(parsedDuration) && parsedDuration >= 15 && parsedDuration <= 480 ? parsedDuration : 60;
+  const isOnline = locationType === "online";
+  // Phỏng vấn Offline: xóa sạch meetingLink cũ để không gửi nhầm link phòng họp
+  const cleanMeetingLink = isOnline ? safeUrl(typeof meetingLink === "string" ? meetingLink.trim() : "") : "";
+  const cleanAddress = !isOnline && typeof locationAddress === "string" ? locationAddress.trim().slice(0, 300) : "";
+  const finalLocation = isOnline
+    ? (cleanMeetingLink ? `Google Meet / Zoom: ${cleanMeetingLink}` : "Online Meeting")
+    : (cleanAddress || reqUser.address || "Văn phòng công ty");
+
+  return {
+    scheduledAt,
+    duration,
+    isOnline,
+    finalLocation,
+    scheduleRecord: {
+      scheduledAt,
+      durationMinutes: duration,
+      locationType: isOnline ? "online" : "offline",
+      meetingLink: cleanMeetingLink,
+      locationAddress: isOnline ? "" : (cleanAddress || reqUser.address || ""),
+      interviewers: typeof interviewers === "string" && interviewers.trim() ? interviewers.trim().slice(0, 300) : actor.name,
+      notes: typeof notes === "string" ? notes.trim().slice(0, 2000) : "",
+      status: "pending",
+      candidateResponse: { status: "", note: "", respondedAt: null },
+    },
+  };
+}
+
+async function dispatchInterviewScheduleNotifications(application, scheduleMeta, actor, contactPhone) {
+  const { scheduledAt, duration, isOnline, finalLocation } = scheduleMeta;
+  const jobTitle = application.jobId ? application.jobId.title : "Vị trí tuyển dụng";
+  const icsString = buildInterviewIcs(application, actor);
+  const timeLabel = formatVietnamDateTime(scheduledAt);
+  const notesText = application.interviewSchedule.notes;
+
+  try {
+    await sendInterviewInvitationEmail({
+      toEmail: application.email,
+      candidateName: application.fullName,
+      companyName: actor.companyName,
+      jobTitle,
+      subject: `[Lịch Phỏng Vấn] ${jobTitle} - ${actor.companyName}`,
+      content: `Kính mời bạn tham gia buổi phỏng vấn được xếp lịch cụ thể như sau:\n- Thời gian: ${timeLabel} (giờ Việt Nam)\n- Thời lượng dự kiến: ${duration} phút\n- Hình thức: ${isOnline ? "Phỏng vấn Online" : "Trực tiếp tại văn phòng"}\n- Địa điểm / Đường dẫn: ${finalLocation}\n- Người phỏng vấn: ${application.interviewSchedule.interviewers}\n- Ghi chú: ${notesText || "Không có"}\n\nFile lịch đính kèm có thể được thêm trực tiếp vào Google Calendar hoặc Outlook của bạn. Vui lòng xác nhận tham gia trên hệ thống!`,
+      interviewDate: `${timeLabel} (${duration} phút)`,
+      location: finalLocation,
+      replyTo: actor.email,
+      contactPhone,
+      icsContent: icsString,
+    });
+  } catch (err) {
+    logger.error({ err }, "Lỗi gửi email lịch phỏng vấn");
+  }
+
+  createNotification({
+    recipientId: application.candidateId,
+    recipientType: "candidate",
+    title: "Lịch phỏng vấn mới được thiết lập!",
+    message: `${actor.companyName} đã lên lịch phỏng vấn lúc ${timeLabel}. Hãy bấm vào để xác nhận tham gia!`,
+    link: "/candidate/applied-jobs",
+    type: "interview_schedule",
+  }).catch(() => {});
+}
+
+const postCvStatus = async (req, res) => {
+  const { status, rejectionReason, rejectionNote, sendEmail } = req.body;
+  const isJsonReq = Boolean(req.xhr || req.headers.accept?.includes("application/json"));
+
+  if (!Object.values(APPLICATION_STATUS).includes(status)) {
+    if (isJsonReq) {
+      return res.status(400).json({ success: false, message: "Trạng thái tuyển dụng không hợp lệ." });
+    }
+    req.flash("error", "Trạng thái duyệt không hợp lệ.");
+    return res.redirect(getSafeBackRedirect(req, "/employer/cvs"));
+  }
+
+  const application = await Application.findOne({
+    _id: req.params.id,
+    employerId: req.user._id,
+    hiddenByEmployer: false,
+  }).populate("jobId", "title slug");
+
+  if (!application) {
+    if (isJsonReq) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ CV yêu cầu." });
+    }
+    req.flash("error", "Không tìm thấy hồ sơ CV yêu cầu.");
+    return res.redirect("/employer/cvs");
+  }
+
+  const previousStatus = application.status;
+  const actor = getActorIdentity(req);
+  application.status = status;
+  application.reviewedAt = new Date();
+
+  if (status === APPLICATION_STATUS.REJECTED) {
+    await applyStatusRejection(application, { rejectionReason, rejectionNote, sendEmail }, actor);
+  } else {
+    application.rejectionReason = "";
+    application.rejectionNote = "";
+    application.rejectedAt = null;
+  }
+
+  await application.save();
+
+  const statusLabel = APPLICATION_STATUS_LABELS[status] || status;
+
+  // Thông báo chuông cho ứng viên khi hồ sơ chuyển vòng (chạy nền, không chặn response)
+  if (application.candidateId && previousStatus !== status) {
+    createNotification({
+      recipientId: application.candidateId,
+      recipientType: "candidate",
+      title: `Hồ sơ ứng tuyển được cập nhật: ${statusLabel}`,
+      message: `${actor.companyName} đã chuyển hồ sơ của bạn cho vị trí "${application.jobId ? application.jobId.title : "Vị trí tuyển dụng"}" sang vòng: ${statusLabel}.`,
+      link: "/candidate/applied-jobs",
+      type: "status_change",
+    }).catch(() => {});
+  }
+
+  if (wantsJson(req)) {
+    return res.json({
+      success: true,
+      status: application.status,
+      statusLabel,
+      message: `Đã chuyển ứng viên sang vòng: ${statusLabel}.`,
+    });
+  }
+
+  req.flash("success", `Cập nhật trạng thái hồ sơ thành công: ${statusLabel}.`);
+  res.redirect(getSafeBackRedirect(req, `/employer/cvs/${application._id}`));
+};
+
+const postSendInterviewInvite = async (req, res) => {
+  const { subject, content, interviewDate, location } = req.body;
+  const application = await Application.findOne({
+    _id: req.params.id,
+    employerId: req.user._id,
+    hiddenByEmployer: false,
+  }).populate("jobId", "title slug");
+
+  if (!application) {
+    req.flash("error", "Không tìm thấy hồ sơ CV yêu cầu.");
+    return res.redirect("/employer/cvs");
+  }
+
+  if (typeof content !== "string" || !content.trim()) {
+    req.flash("error", "Nội dung thư mời phỏng vấn không được để trống.");
+    return res.redirect(`/employer/cvs/${application._id}`);
+  }
+
+  // Cập nhật trạng thái duyệt nếu đang chờ
+  if (application.status === APPLICATION_STATUS.PENDING) {
+    application.status = APPLICATION_STATUS.APPROVED;
+    application.reviewedAt = new Date();
+  }
+
+  const actor = getActorIdentity(req);
+  application.interviewInvitation = {
+    sentAt: new Date(),
+    subject: typeof subject === "string" && subject.trim() ? subject.trim().slice(0, 300) : `[Thư Mời Phỏng Vấn] ${application.jobId ? application.jobId.title : ""}`,
+    content: sanitizeHtml(content.trim()),
+    employerEmail: actor.email,
+    employerPhone: req.user.phone || "",
+    interviewDate: typeof interviewDate === "string" ? interviewDate.trim().slice(0, 200) : "",
+    location: typeof location === "string" ? location.trim().slice(0, 300) : "",
+  };
+
+  await application.save();
+
+  try {
+    await sendInterviewInvitationEmail({
+      toEmail: application.email,
+      candidateName: application.fullName,
+      companyName: actor.companyName,
+      jobTitle: application.jobId ? application.jobId.title : "Vị trí tuyển dụng",
+      subject: application.interviewInvitation.subject,
+      content: application.interviewInvitation.content,
+      interviewDate: application.interviewInvitation.interviewDate,
+      location: application.interviewInvitation.location,
+      replyTo: actor.email,
+      contactPhone: req.user.phone,
+    });
+  } catch (err) {
+    logger.error({ err }, "Lỗi khi gửi email thư mời");
+  }
+
+  req.flash("success", `Đã gửi thư mời phỏng vấn thành công đến ứng viên (${application.email})!`);
+  res.redirect(`/employer/cvs/${application._id}`);
+};
+
+const postAiDraftInterviewInvite = async (req, res) => {
+  try {
+    const application = await Application.findOne({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    }).populate("jobId", "title");
+
+    if (!application) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ." });
+    }
+
+    const { interviewType, interviewDate, location, notes } = req.body || {};
+    const draft = await draftInterviewInvitation({
+      candidateName: application.fullName,
+      jobTitle: application.jobId ? application.jobId.title : "Lập trình viên",
+      companyName: req.user.companyName || "Công ty",
+      interviewType: interviewType || "Trực tiếp / Trực tuyến",
+      interviewDate: interviewDate || "",
+      location: location || "",
+      notes: notes || "",
+    });
+
+    return res.json({ success: true, ...draft });
+  } catch (err) {
+    const msg = env.NODE_ENV === "production" ? "Lỗi tạo thư mời bằng AI. Vui lòng thử lại." : "Lỗi tạo thư mời bằng AI: " + err.message;
+    return res.status(500).json({ success: false, message: msg });
+  }
+};
+
+const postAiDraftRejection = async (req, res) => {
+  try {
+    const application = await Application.findOne({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    }).populate("jobId", "title");
+
+    if (!application) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ." });
+    }
+
+    const { reasonType, customNote } = req.body || {};
+    const draft = await draftRejectionLetter({
+      candidateName: application.fullName,
+      jobTitle: application.jobId ? application.jobId.title : "Lập trình viên IT",
+      companyName: req.user.companyName || "Nhà tuyển dụng",
+      reasonType: reasonType || "Chưa đáp ứng đủ số năm kinh nghiệm theo yêu cầu",
+      customNote: customNote || "",
+    });
+
+    return res.json({ success: true, ...draft });
+  } catch (err) {
+    const msg = env.NODE_ENV === "production" ? "Lỗi tạo lời nhắn từ chối. Vui lòng thử lại." : "Lỗi tạo lời nhắn từ chối: " + err.message;
+    return res.status(500).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * Thêm ghi chú nội bộ cho hồ sơ ứng viên (HR Private Notes)
+ * Tác giả luôn lấy từ phiên đăng nhập (teamMember hoặc Chủ công ty) — không tin req.body.author
+ */
+const postAddInternalNote = async (req, res) => {
+  const { content } = req.body;
+  if (typeof content !== "string" || !content.trim()) {
+    if (wantsJson(req)) {
+      return res.status(400).json({ success: false, message: "Nội dung ghi chú không được để trống." });
+    }
+    req.flash("error", "Nội dung ghi chú không được để trống.");
+    return res.redirect(`/employer/cvs/${req.params.id}`);
+  }
+
+  const application = await Application.findOne({
+    _id: req.params.id,
+    employerId: req.user._id,
+    hiddenByEmployer: false,
+  });
+
+  if (!application) {
+    if (wantsJson(req)) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ CV." });
+    }
+    req.flash("error", "Không tìm thấy hồ sơ CV.");
+    return res.redirect("/employer/cvs");
+  }
+
+  const actor = getActorIdentity(req);
+  const newNote = {
+    author: actor.isMember ? actor.name : actor.companyName,
+    content: content.trim().slice(0, 3000),
+    createdAt: new Date(),
+  };
+
+  application.internalNotes.push(newNote);
+  await application.save();
+
+  if (wantsJson(req)) {
+    return res.json({ success: true, message: "Đã thêm ghi chú nội bộ.", note: newNote });
+  }
+
+  req.flash("success", "Đã thêm ghi chú nội bộ thành công.");
+  res.redirect(`/employer/cvs/${application._id}`);
+};
+
+/**
+ * Chấm điểm đánh giá ứng viên (Scorecard 1 - 5 sao)
+ */
+const postUpdateRating = async (req, res) => {
+  const raw = req.body ? req.body.rating : undefined;
+  const rating = typeof raw === "number" ? raw : parseInt(raw, 10);
+  if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
+    return res.status(400).json({ success: false, message: "Điểm đánh giá phải là số nguyên từ 0 đến 5 sao." });
+  }
+
+  const application = await Application.findOneAndUpdate(
+    { _id: req.params.id, employerId: req.user._id, hiddenByEmployer: false },
+    { rating },
+    { new: true }
+  );
+
+  if (!application) {
+    return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ CV." });
+  }
+
+  return res.json({ success: true, rating: application.rating, message: `Đã cập nhật đánh giá ${rating} sao.` });
+};
+
+/**
+ * Thiết lập Lịch phỏng vấn thông minh & Đồng bộ iCalendar (.ics)
+ * Ngày/giờ luôn được hiểu theo giờ Việt Nam (+07:00) bất kể TZ của máy chủ
+ */
+const postScheduleInterview = async (req, res) => {
+  const application = await Application.findOne({
+    _id: req.params.id,
+    employerId: req.user._id,
+    hiddenByEmployer: false,
+  }).populate("jobId", "title slug");
+
+  if (!application) {
+    req.flash("error", "Không tìm thấy hồ sơ ứng viên.");
+    return res.redirect("/employer/cvs");
+  }
+
+  const actor = getActorIdentity(req);
+  const parsed = parseSchedulePayload(req.body || {}, req.user, actor);
+  if (parsed.error) {
+    req.flash("error", parsed.error);
+    return res.redirect(`/employer/cvs/${application._id}`);
+  }
+
+  application.interviewSchedule = parsed.scheduleRecord;
+  application.status = APPLICATION_STATUS.INTERVIEWING;
+  application.reviewedAt = new Date();
+  application.rejectionReason = "";
+  application.rejectionNote = "";
+  application.rejectedAt = null;
+  await application.save();
+
+  await dispatchInterviewScheduleNotifications(application, parsed, actor, req.user.phone);
+
+  req.flash("success", `Đã lên lịch phỏng vấn và gửi file sự kiện Calendar tới ứng viên (${application.email})!`);
+  res.redirect(`/employer/cvs/${application._id}`);
+};
+
+module.exports = {
+  postCvStatus,
+  postSendInterviewInvite,
+  postAiDraftInterviewInvite,
+  postAiDraftRejection,
+  postAddInternalNote,
+  postUpdateRating,
+  postScheduleInterview,
+};

@@ -1,0 +1,365 @@
+// src/controllers/client/clientStatic.controller.js
+const { getTotalPublicJobsCount, getTopEmployers } = require("../../services/job.service");
+const {
+  getSafeBackRedirect,
+  wantsJson: checkWantsJson,
+  wantsMarkdown,
+} = require("../../utils/securityHelpers");
+const { CITIES } = require("../../config/constants");
+const { Feedback, Setting } = require("../../models");
+const { chatWithSupportAssistant } = require("../../services/ai.service");
+const env = require("../../config/env");
+const logger = require("../../utils/logger");
+
+const FEEDBACK_TYPES = ["bug", "rating", "suggestion", "contact"];
+const ALLOWED_CHAT_QUERY_KEYS = ["keyword", "city", "position", "workingForm", "benefit", "skill"];
+
+function buildIndexMarkdown(baseUrl, totalPublicJobs, topEmployers) {
+  const employersList = topEmployers
+    .map((e) => `- [${e.companyName}](${baseUrl}/companies/${e.slug}) (${e.jobCount || 0} việc làm mở)`)
+    .join("\n");
+
+  return `# VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam
+
+> VN.ITJobs (${baseUrl}) là nền tảng tuyển dụng công nghệ thông tin chuyên biệt tại Việt Nam. Nền tảng kết nối trực tiếp lập trình viên với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, tra cứu lương IT và đánh giá môi trường làm việc minh bạch.
+
+Hiện có **${totalPublicJobs}** việc làm IT đang mở tại Hà Nội, TP. Hồ Chí Minh, Đà Nẵng và Remote.
+
+## Nhà tuyển dụng công nghệ hàng đầu
+${employersList || "- FPT Software, Techcombank, MoMo, VNG, Viettel"}
+
+## Danh mục việc làm IT & Chuyên môn nổi bật
+- **Frontend & Web Development**: ReactJS, Next.js, VueJS, Angular, TypeScript.
+- **Backend & Cloud Architecture**: Node.js, Java Spring Boot, Golang, Python, Microservices, AWS, Docker, Kubernetes.
+- **Mobile Development**: Flutter, React Native, iOS Swift, Android Kotlin.
+- **Trí tuệ nhân tạo & Dữ liệu (AI / ML)**: Machine Learning, Deep Learning, LLM, Computer Vision, Data Engineering.
+- **DevOps, SRE & Cloud**: CI/CD, Terraform, AWS, Azure, GCP, An toàn thông tin.
+- **Quản lý dự án & QA/QC**: Automation Test, Manual Test, Scrum Master, Product Owner.
+
+## Dành cho AI Agents & Nhà phát triển
+- **Model Context Protocol (MCP) Server**: [${baseUrl}/mcp](${baseUrl}/mcp)
+- **MCP Manifest**: [${baseUrl}/.well-known/mcp](${baseUrl}/.well-known/mcp)
+- **Developer Documentation & Portal**: [${baseUrl}/docs](${baseUrl}/docs)
+- **OpenAPI 3.1 Spec**: [${baseUrl}/openapi.json](${baseUrl}/openapi.json)
+- **Agent Instructions (when to use)**: [${baseUrl}/.well-known/agent-instructions.md](${baseUrl}/.well-known/agent-instructions.md)
+- **LLM Context File**: [${baseUrl}/llms.txt](${baseUrl}/llms.txt)
+- **Sitemap**: [${baseUrl}/sitemap.xml](${baseUrl}/sitemap.xml)
+
+## Điều hướng chính
+- [Tìm kiếm việc làm IT](/search)
+- [Danh sách công ty IT](/companies)
+- [Tra cứu mức lương IT](/salary)
+- [Cẩm nang nghề nghiệp](/blog)
+- [Về chúng tôi](/about)
+- [Liên hệ ban quản trị](/contact)
+- [Chính sách bảo mật](/privacy)
+`;
+}
+
+function buildAboutMarkdown(about) {
+  return `# ${about.title || "Về chúng tôi - VN.ITJobs"}
+
+${about.subtitle || "Sứ mệnh kết nối tinh hoa công nghệ Việt Nam với các cơ hội nghề nghiệp bứt phá toàn cầu."}
+
+## 1. Giới thiệu tổng quan
+${about.overviewParagraph1 || ""}
+
+${about.overviewParagraph2 || ""}
+
+## 2. Sứ mệnh & Tầm nhìn
+- Sứ mệnh: ${about.mission || ""}
+- Tầm nhìn: ${about.vision || ""}
+
+## 3. Các con số ấn tượng
+- ${about.statsJobsLabel || "Việc làm IT mở hàng ngày"}: ${about.statsJobs || "880+"}
+- ${about.statsCompaniesLabel || "Doanh nghiệp công nghệ đối tác"}: ${about.statsCompanies || "1.200+"}
+- ${about.statsCandidatesLabel || "Kỹ sư IT tin tưởng sử dụng"}: ${about.statsCandidates || "150.000+"}
+
+## 4. Thông tin pháp lý & Trụ sở
+- Pháp nhân: ${about.companyName || "Công ty Cổ phần Công nghệ VN.ITJobs Việt Nam"}
+- Giấy phép ĐKDN: ${about.businessCode || ""}
+- Trụ sở chính: ${about.headOffice || ""}
+- Văn phòng đại diện: ${about.branchOffice || ""}
+- Email: ${about.email || "contact@vn-itjobs.com"} | Hotline: ${about.hotline || "+84-24-3768-9999"}
+`;
+}
+
+function buildContactMarkdown(siteSetting) {
+  return `# Liên hệ Ban Quản Trị - VN.ITJobs
+
+## Thông tin văn phòng
+- Trụ sở Hà Nội: ${siteSetting.headOffice || "Tầng 12, Tòa nhà Keangnam Landmark 72, Đường Phạm Hùng, Phường Mễ Trì, Quận Nam Từ Liêm, TP. Hà Nội."}
+- Hotline Miền Bắc: ${siteSetting.hotline || "+84-24-3768-9999"}
+- Chi nhánh TP.HCM: ${siteSetting.branchOffice || "Tầng 6, Bitexco Financial Tower, Số 2 Hải Triều, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh."}
+- Hotline Miền Nam: +84-28-3829-8888
+
+## Kênh hỗ trợ chuyên biệt
+- Email chung: ${siteSetting.email || "contact@vn-itjobs.com"}
+- Hỗ trợ Ứng viên: candidate-care@vn-itjobs.com
+- Hỗ trợ Doanh nghiệp tuyển dụng: employer@vn-itjobs.com
+- Hợp tác & Truyền thông: partnership@vn-itjobs.com
+- Giờ làm việc: Thứ Hai - Thứ Sáu: 08:30 - 18:00 (GMT+7)
+`;
+}
+
+const PRIVACY_MARKDOWN = `# Chính Sách Bảo Mật Thông Tin (Privacy Policy) - VN.ITJobs
+
+VN.ITJobs cam kết bảo vệ dữ liệu cá nhân của người dùng theo Nghị định 13/2023/NĐ-CP và Luật An toàn thông tin mạng Việt Nam.
+
+## 1. Dữ liệu thu thập
+- Ứng viên: Họ tên, email, số điện thoại, vị trí chuyên môn, kỹ năng, mức lương mong muốn, tệp CV đính kèm.
+- Nhà tuyển dụng: Tên doanh nghiệp, mã số thuế, địa chỉ, thông tin đại diện tuyển dụng, tin tuyển dụng.
+- Kỹ thuật: Địa chỉ IP, cookie phiên bảo mật, thiết bị truy cập.
+
+## 2. Mục đích sử dụng
+- Kết nối hồ sơ ứng viên với nhà tuyển dụng khi ứng viên chủ động nộp đơn.
+- Tự động phân tích và so khớp kỹ năng bằng AI (AI Matching Engine).
+- Gửi thông báo việc làm mới và mã bảo mật OTP.
+- Tổng hợp báo cáo thống kê lương IT ẩn danh.
+
+## 3. Quyền của người dùng
+- Người dùng có toàn quyền truy cập, chỉnh sửa, yêu cầu trích xuất hoặc xóa bỏ tài khoản và dữ liệu cá nhân bất cứ lúc nào qua email privacy@vn-itjobs.com.
+- Tuyệt đối không chia sẻ dữ liệu cho bên thứ ba vì mục đích quảng cáo khi chưa có sự đồng ý.
+
+## 4. Liên hệ bảo vệ dữ liệu
+- Công ty Cổ phần Công nghệ VN.ITJobs Việt Nam
+- Địa chỉ: Tầng 12, Tòa nhà Keangnam Landmark 72, Đường Phạm Hùng, Nam Từ Liêm, Hà Nội.
+- Hotline: +84-24-3768-9999 | Email: privacy@vn-itjobs.com
+`;
+
+function buildDocsMarkdown(baseUrl) {
+  return `# VN.ITJobs Developer Portal & AI Integration
+
+Tài liệu lập trình viên, OpenAPI Specification và Model Context Protocol (MCP) Server cho AI Agents.
+
+## 1. Model Context Protocol (MCP) Server
+- Streamable HTTP Transport Endpoint: \`POST ${baseUrl}/mcp\`
+- Protocol Version: 2024-11-05
+- Discovery Manifest: \`${baseUrl}/.well-known/mcp\`
+- Available Tools (6): \`search_jobs\`, \`get_job_details\`, \`get_company_details\`, \`calculate_salary\`, \`list_companies\`, \`get_platform_info\`.
+
+## 2. OpenAPI 3.1 Spec
+- URL: [${baseUrl}/openapi.json](${baseUrl}/openapi.json)
+
+## 3. Markdown Content Negotiation (acceptmarkdown.com)
+- Supply header \`Accept: text/markdown\` to any public page (\`/\`, \`/about\`, \`/contact\`, \`/privacy\`, \`/docs\`).
+
+## 4. REST Endpoints
+- Autocomplete: \`GET /api/search/suggestions?q={query}\`
+- Salary: \`GET /api/salary/calculate?position={pos}&skill={skill}&city={city}\`
+- Feedback: \`POST /api/feedback\`
+`;
+}
+
+function sanitizePageContext(pageContext) {
+  if (!pageContext || typeof pageContext !== "object") {
+    return null;
+  }
+  const rawQuery = pageContext.query && typeof pageContext.query === "object" ? pageContext.query : {};
+  const safeQuery = {};
+  for (const k of ALLOWED_CHAT_QUERY_KEYS) {
+    if (rawQuery[k] !== undefined && rawQuery[k] !== null && String(rawQuery[k]).trim() !== "") {
+      safeQuery[k] = String(rawQuery[k]).trim().slice(0, 100);
+    }
+  }
+  return {
+    pathname: typeof pageContext.pathname === "string" ? pageContext.pathname.slice(0, 200) : "",
+    activeJobSlug: typeof pageContext.activeJobSlug === "string" ? pageContext.activeJobSlug.trim().slice(0, 160) : "",
+    activeCompanySlug: typeof pageContext.activeCompanySlug === "string" ? pageContext.activeCompanySlug.trim().slice(0, 160) : "",
+    query: safeQuery,
+  };
+}
+
+const renderIndex = async (req, res) => {
+  res.vary("Accept");
+
+  const [totalPublicJobs, marqueeEmployers] = await Promise.all([
+    getTotalPublicJobsCount(),
+    getTopEmployers(16),
+  ]);
+  const topEmployers = (marqueeEmployers || []).slice(0, 9);
+
+  if (wantsMarkdown(req)) {
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    return res.send(buildIndexMarkdown(env.APP_URL, totalPublicJobs, topEmployers));
+  }
+
+  const topSkills = (res.locals.menuData && res.locals.menuData.skills) || [];
+
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.render("pages/index", {
+    title: "VN.ITJobs - Tuyển dụng IT & Việc làm Developer Việt Nam",
+    totalPublicJobs,
+    topEmployers,
+    marqueeEmployers,
+    topSkills,
+    cities: CITIES,
+    selectedCity: "",
+    keyword: "",
+  });
+};
+
+const renderAbout = async (req, res) => {
+  res.vary("Accept");
+  let settingDoc;
+  try {
+    settingDoc = await Setting.getSettings();
+  } catch (err) {
+    logger.error({ err }, "Lỗi lấy cấu hình Setting");
+  }
+  const about = settingDoc && settingDoc.about ? settingDoc.about : {};
+
+  if (wantsMarkdown(req)) {
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    return res.send(buildAboutMarkdown(about));
+  }
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.render("pages/about", {
+    title: `${about.title || "Về chúng tôi"} - VN.ITJobs | Nền tảng tuyển dụng IT hàng đầu Việt Nam`,
+    about,
+  });
+};
+
+const renderContact = async (req, res) => {
+  res.vary("Accept");
+  let siteSetting = {};
+  try {
+    const settingDoc = await Setting.getSettings();
+    siteSetting = settingDoc && settingDoc.about ? settingDoc.about : {};
+  } catch (err) {
+    logger.error({ err }, "Lỗi lấy cấu hình Setting (contact)");
+  }
+  if (wantsMarkdown(req)) {
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    return res.send(buildContactMarkdown(siteSetting));
+  }
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.render("pages/contact", {
+    title: "Liên hệ - VN.ITJobs | Hỗ trợ Ứng viên & Nhà tuyển dụng công nghệ",
+    siteSetting,
+  });
+};
+
+const renderPrivacy = (req, res) => {
+  res.vary("Accept");
+  if (wantsMarkdown(req)) {
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    return res.send(PRIVACY_MARKDOWN);
+  }
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.render("pages/privacy", {
+    title: "Chính sách bảo mật thông tin - VN.ITJobs",
+  });
+};
+
+const renderDocs = (req, res) => {
+  res.vary("Accept");
+  if (wantsMarkdown(req)) {
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    return res.send(buildDocsMarkdown(env.APP_URL));
+  }
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.render("pages/docs", {
+    title: "Tài liệu Lập trình viên & Tích hợp AI Agent - VN.ITJobs Developer Portal",
+  });
+};
+
+const postSubmitFeedback = async (req, res) => {
+  // Form HTML truyền thống (vd: /contact) => flash + redirect thay vì in JSON thô (QA-B01)
+  // (Body JSON = API client / widget fetch => luôn trả JSON)
+  const wantsJson =
+    checkWantsJson(req) ||
+    Boolean(req.is && req.is("application/json"));
+  const respond = (status, success, message) => {
+    if (wantsJson) return res.status(status).json({ success, message });
+    req.flash(success ? "success" : "error", message);
+    return res.redirect(getSafeBackRedirect(req, "/contact"));
+  };
+
+  try {
+    const body = req.body || {};
+    const { type, rating, title, content, url, contactEmail, contactName } = body;
+    if (typeof content !== "string" || !content.trim()) {
+      return respond(400, false, "Vui lòng nhập nội dung phản hồi.");
+    }
+    if (content.trim().length > 3000) {
+      return respond(400, false, "Nội dung phản hồi tối đa 3000 ký tự.");
+    }
+    if (typeof title === "string" && title.trim().length > 150) {
+      return respond(400, false, "Tiêu đề tối đa 150 ký tự.");
+    }
+    const numRating = Number(rating);
+
+    const feedback = new Feedback({
+      type: FEEDBACK_TYPES.includes(type) ? type : "bug",
+      rating: Number.isInteger(numRating) && numRating >= 1 && numRating <= 5 ? numRating : null,
+      title: typeof title === "string" ? title.trim() : "",
+      content: content.trim(),
+      url: typeof url === "string" ? url.slice(0, 500) : "",
+      contactEmail: typeof contactEmail === "string" && contactEmail.trim() ? contactEmail.trim() : (req.user ? req.user.email : ""),
+      contactName: typeof contactName === "string" && contactName.trim() ? contactName.trim() : (req.user ? (req.user.fullName || req.user.companyName) : ""),
+      userRole: req.role || "guest",
+      userId: req.user ? req.user._id : null,
+      status: "new",
+    });
+
+    await feedback.save();
+    return respond(
+      200,
+      true,
+      "Cảm ơn bạn đã gửi phản hồi / báo cáo sự cố! Ban Quản trị VN.ITJobs đã tiếp nhận."
+    );
+  } catch (err) {
+    logger.error({ err }, "Lỗi gửi feedback");
+    const errMsg = env.NODE_ENV === "production" ? "Không thể gửi phản hồi lúc này. Vui lòng thử lại sau." : "Không thể gửi phản hồi: " + err.message;
+    return respond(500, false, errMsg);
+  }
+};
+
+const postChatAssistant = async (req, res) => {
+  try {
+    const { message, history, pageContext } = req.body;
+    if (!message || typeof message !== "string" || !message.trim()) {
+      return res.status(400).json({ success: false, message: "Vui lòng nhập nội dung câu hỏi." });
+    }
+
+    const cleanMessage = message.trim().slice(0, 500);
+    const safeHistory = Array.isArray(history)
+      ? history.slice(-6).map((h) => ({
+          role: h.role === "user" ? "user" : "assistant",
+          text: String(h.text || "").slice(0, 500),
+        }))
+      : [];
+
+    const reply = await chatWithSupportAssistant({
+      message: cleanMessage,
+      history: safeHistory,
+      userRole: req.role || "guest",
+      userName: req.user ? (req.user.fullName || req.user.companyName) : "",
+      pageContext: sanitizePageContext(pageContext),
+    });
+
+    return res.json({
+      success: true,
+      reply,
+    });
+  } catch (err) {
+    logger.error({ err }, "Lỗi xử lý chat trợ lý");
+    const errMsg = env.NODE_ENV === "production" ? "Có lỗi khi xử lý tin nhắn của bạn. Vui lòng thử lại sau." : "Có lỗi khi xử lý tin nhắn của bạn: " + err.message;
+    return res.status(500).json({
+      success: false,
+      message: errMsg,
+    });
+  }
+};
+
+module.exports = {
+  renderIndex,
+  renderAbout,
+  renderContact,
+  renderPrivacy,
+  renderDocs,
+  postSubmitFeedback,
+  postChatAssistant,
+  wantsMarkdown,
+};
