@@ -4,7 +4,10 @@ const { Skill, Employer } = require("../models");
 const { CITIES, EMPLOYER_STATUS } = require("../config/constants");
 
 // Cache TTL 1800 giây (30 phút)
-const menuCache = new NodeCache({ stdTTL: 1800, checkperiod: 120 });
+const menuCache = new NodeCache({
+  stdTTL: 1800,
+  checkperiod: process.env.NODE_ENV === "test" ? 0 : 120,
+});
 const CACHE_KEY = "global_menu_data";
 
 async function getMenuData() {

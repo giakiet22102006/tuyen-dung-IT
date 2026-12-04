@@ -7,9 +7,16 @@ const paginate = require("../utils/pagination");
 const slugify = require("../utils/slugify");
 const { findDidYouMean, clearVocabCache } = require("./fuzzySearch.service");
 
-const statsCache = new NodeCache({ stdTTL: 600, checkperiod: 120 });
+const statsCache = new NodeCache({
+  stdTTL: 600,
+  checkperiod: process.env.NODE_ENV === "test" ? 0 : 120,
+});
 // Short-TTL bounded cache for public /search queries to absorb burst traffic on Atlas free tier
-const searchCache = new NodeCache({ stdTTL: 30, checkperiod: 60, maxKeys: 200 });
+const searchCache = new NodeCache({
+  stdTTL: 30,
+  checkperiod: process.env.NODE_ENV === "test" ? 0 : 60,
+  maxKeys: 200,
+});
 const TOTAL_JOBS_KEY = "total_public_jobs";
 const TOP_EMPLOYERS_KEY = "top_employers_list";
 
