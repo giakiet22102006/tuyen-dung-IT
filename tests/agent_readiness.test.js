@@ -142,7 +142,7 @@ describe("Agent Readiness & Ora Audit Compliance Tests", () => {
   describe("5. Brand name discoverability", () => {
     test("Homepage contains brand name and main product terms in title and H1", async () => {
       const res = await request(app).get("/");
-      expect(res.text).toContain("<title>VN.ITJobs - Nền tảng tuyển dụng IT &amp; Việc làm Developer hàng đầu Việt Nam</title>");
+      expect(res.text).toContain("<title>VN.ITJobs - Tuyển dụng IT &amp; Việc làm Developer Việt Nam</title>");
       expect(res.text).toContain("VN.ITJobs - Nền tảng tuyển dụng IT &amp; Việc làm cho Developer tại Việt Nam");
     });
 
@@ -284,7 +284,7 @@ describe("Agent Readiness & Ora Audit Compliance Tests", () => {
       expect(res.text).toMatch(/<link[^>]*rel=["']canonical["'][^>]*href=["']https:\/\/tuyen-dung-it\.vercel\.app["']/);
 
       // 3. <meta property="og:image">
-      expect(res.text).toMatch(/<meta[^>]*property=["']og:image["'][^>]*content=["']https:\/\/tuyen-dung-it\.vercel\.app\/assets\/images\/og-image\.png["']/);
+      expect(res.text).toMatch(/<meta[^>]*property=["']og:image["'][^>]*content=["']https:\/\/tuyen-dung-it\.vercel\.app\/assets\/images\/og-image\.png(\?v=\d+)?["']/);
 
       // 4. <meta property="og:type">
       expect(res.text).toMatch(/<meta[^>]*property=["']og:type["'][^>]*content=["']website["']/);
