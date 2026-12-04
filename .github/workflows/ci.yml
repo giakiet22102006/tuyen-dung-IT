@@ -41,7 +41,7 @@ jobs:
         run: npm run lint
 
       - name: Run Automated Test Suites with Coverage Gate
-        run: npm run test:coverage -- --forceExit
+        run: npm run test:coverage
         env:
           NODE_ENV: test
           MONGODB_URI: mongodb://127.0.0.1:27017/vn_itjobs_test
