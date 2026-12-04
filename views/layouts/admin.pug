@@ -71,6 +71,11 @@ html(lang="vi")
                         <i class="fa-solid fa-sliders w-[20px]"></i>
                         span Cấu hình Về chúng tôi
 
+                    if currentAdmin && currentAdmin.role === 'superadmin'
+                        a(href="/" + adminPath + "/admins" class="flex items-center gap-[12px] px-[16px] py-[12px] rounded-[6px] text-[15px] font-[500] hover:bg-white/10 transition-colors " + (safeCurPath.startsWith("/" + adminPath + "/admins") ? "bg-[#0088FF] text-white font-[600]" : "text-white/80"))
+                            <i class="fa-solid fa-user-shield w-[20px]"></i>
+                            span Quản trị viên
+
                     a(href="/" + adminPath + "/change-password" class="flex items-center gap-[12px] px-[16px] py-[12px] rounded-[6px] text-[15px] font-[500] hover:bg-white/10 transition-colors " + (safeCurPath.startsWith("/" + adminPath + "/change-password") ? "bg-[#0088FF] text-white font-[600]" : "text-white/80"))
                         <i class="fa-solid fa-key w-[20px]"></i>
                         span Đổi mật khẩu

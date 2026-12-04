@@ -1,0 +1,146 @@
+extends ../../layouts/admin
+
+block main
+    div(class="space-y-[24px]")
+        //- Header & Stats
+        div(class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-[12px]")
+            div
+                h1(class="text-[24px] font-[700] text-[#111827] flex items-center gap-[10px]")
+                    <i class="fa-solid fa-user-shield text-[#0066CC]"></i>
+                    span Quản lý Quản trị viên
+                p(class="text-[14px] text-[#6B7280] mt-[4px]") Chỉ Super Admin mới có quyền tạo, khóa, đặt lại mật khẩu và thu hồi quyền của các Admin phụ.
+
+        div(class="grid grid-cols-1 sm:grid-cols-3 gap-[16px]")
+            div(class="admin-stat-card bg-white border border-[#E5E7EB] shadow-xs")
+                div
+                    div(class="text-[13px] font-[500] text-[#6B7280]") Tổng quản trị viên
+                    div(class="text-[28px] font-[700] text-[#111827] mt-[4px]") #{stats.total}
+                div(class="w-[44px] h-[44px] rounded-[10px] bg-blue-50 text-[#0066CC] flex items-center justify-center text-[20px]")
+                    <i class="fa-solid fa-users-gear"></i>
+
+            div(class="admin-stat-card bg-white border border-[#E5E7EB] shadow-xs")
+                div
+                    div(class="text-[13px] font-[500] text-[#6B7280]") Đang hoạt động
+                    div(class="text-[28px] font-[700] text-emerald-600 mt-[4px]") #{stats.active}
+                div(class="w-[44px] h-[44px] rounded-[10px] bg-emerald-50 text-emerald-600 flex items-center justify-center text-[20px]")
+                    <i class="fa-solid fa-circle-check"></i>
+
+            div(class="admin-stat-card bg-white border border-[#E5E7EB] shadow-xs")
+                div
+                    div(class="text-[13px] font-[500] text-[#6B7280]") Đang bị khóa
+                    div(class="text-[28px] font-[700] text-red-600 mt-[4px]") #{stats.banned}
+                div(class="w-[44px] h-[44px] rounded-[10px] bg-red-50 text-red-600 flex items-center justify-center text-[20px]")
+                    <i class="fa-solid fa-user-lock"></i>
+
+        //- Form tạo Admin mới
+        div(class="bg-white rounded-[12px] border border-[#E5E7EB] shadow-xs p-[24px]")
+            h2(class="text-[16px] font-[700] text-[#111827] mb-[4px] flex items-center gap-[8px]")
+                <i class="fa-solid fa-user-plus text-[#0066CC]"></i>
+                span Tạo tài khoản Admin mới
+            p(class="text-[13px] text-[#6B7280] mb-[16px]") Tài khoản mới mặc định có quyền Admin (không thể xóa vĩnh viễn dữ liệu, không thể sửa cấu hình hệ thống hay quản lý Admin khác). Khi đăng nhập cần nhận mã 2FA qua email đã cấp.
+
+            form(action="/" + adminPath + "/admins/create" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-[14px] items-end")
+                input(type="hidden" name="_csrf" value=csrfToken)
+                div
+                    label(for="adminFullName" class="block text-[13px] font-[600] text-[#374151] mb-[6px]") Họ và tên *
+                    input(id="adminFullName" type="text" name="fullName" required minlength="2" maxlength="100" placeholder="VD: Nguyễn Văn Reviewer" class="w-full h-[42px] px-[12px] border border-[#D1D5DB] rounded-[8px] text-[14px] focus:outline-none focus:border-[#0066CC]")
+                div
+                    label(for="adminEmail" class="block text-[13px] font-[600] text-[#374151] mb-[6px]") Email đăng nhập (nhận 2FA) *
+                    input(id="adminEmail" type="email" name="email" required placeholder="reviewer@gmail.com" class="w-full h-[42px] px-[12px] border border-[#D1D5DB] rounded-[8px] text-[14px] focus:outline-none focus:border-[#0066CC]")
+                div
+                    label(for="adminPassword" class="block text-[13px] font-[600] text-[#374151] mb-[6px]") Mật khẩu tạm (≥ 8 ký tự) *
+                    input(id="adminPassword" type="password" name="password" required minlength="8" maxlength="72" placeholder="Nhập mật khẩu tạm..." class="w-full h-[42px] px-[12px] border border-[#D1D5DB] rounded-[8px] text-[14px] focus:outline-none focus:border-[#0066CC]")
+                div
+                    button(type="submit" class="w-full h-[42px] bg-[#0066CC] hover:bg-[#0052A3] text-white font-[600] text-[14px] rounded-[8px] transition-colors cursor-pointer flex items-center justify-center gap-[8px]")
+                        <i class="fa-solid fa-plus"></i>
+                        span Tạo Admin
+
+        //- Bộ lọc & Danh sách Admin
+        div(class="bg-white rounded-[12px] border border-[#E5E7EB] shadow-xs overflow-hidden")
+            div(class="p-[20px] border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-[12px]")
+                h2(class="text-[16px] font-[700] text-[#111827]") Danh sách tài khoản (#{admins.length})
+                form(action="/" + adminPath + "/admins" method="GET" class="flex flex-wrap items-center gap-[10px]")
+                    input(type="text" name="keyword" value=filter.keyword placeholder="Tìm tên hoặc email..." class="h-[38px] px-[12px] border border-[#D1D5DB] rounded-[8px] text-[13px] focus:outline-none focus:border-[#0066CC]")
+                    select(name="status" class="h-[38px] px-[10px] border border-[#D1D5DB] rounded-[8px] text-[13px] bg-white focus:outline-none focus:border-[#0066CC]")
+                        option(value="" selected=filter.status === "") Tất cả trạng thái
+                        option(value="active" selected=filter.status === "active") Hoạt động
+                        option(value="banned" selected=filter.status === "banned") Đã khóa
+                    button(type="submit" class="h-[38px] px-[16px] bg-[#000065] hover:bg-[#000080] text-white text-[13px] font-[600] rounded-[8px] cursor-pointer") Lọc
+
+            div(class="overflow-x-auto")
+                table(class="w-full text-left border-collapse")
+                    thead(class="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[12px] uppercase text-[#6B7280] font-[600]")
+                        tr
+                            th(class="py-[12px] px-[16px]") Quản trị viên
+                            th(class="py-[12px] px-[16px]") Vai trò
+                            th(class="py-[12px] px-[16px]") Trạng thái
+                            th(class="py-[12px] px-[16px]") Đăng nhập gần nhất
+                            th(class="py-[12px] px-[16px] text-right") Thao tác
+                    tbody(class="divide-y divide-[#E5E7EB] text-[14px]")
+                        if admins.length === 0
+                            tr
+                                td(colspan="5" class="py-[32px] text-center text-[#6B7280]") Không tìm thấy tài khoản quản trị viên nào.
+                        each item in admins
+                            - const isSuper = item.role === 'superadmin'
+                            - const isSelf = currentAdmin && String(item._id) === String(currentAdmin._id)
+                            tr(class="hover:bg-[#F9FAFB] transition-colors")
+                                td(class="py-[14px] px-[16px]")
+                                    div(class="font-[600] text-[#111827] flex items-center gap-[6px]")
+                                        span #{item.fullName}
+                                        if isSelf
+                                            span(class="text-[11px] px-[6px] py-[1px] rounded bg-blue-100 text-blue-700 font-[600]") Bạn
+                                    div(class="text-[13px] text-[#6B7280]") #{item.email}
+                                td(class="py-[14px] px-[16px]")
+                                    if isSuper
+                                        span(class="inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-purple-100 text-purple-800")
+                                            <i class="fa-solid fa-crown text-[11px]"></i>
+                                            span Super Admin
+                                    else
+                                        span(class="inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-blue-100 text-blue-800")
+                                            <i class="fa-solid fa-shield-halved text-[11px]"></i>
+                                            span Admin
+                                td(class="py-[14px] px-[16px]")
+                                    if item.status === 'active'
+                                        span(class="inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-emerald-100 text-emerald-800")
+                                            span(class="w-[6px] h-[6px] rounded-full bg-emerald-500")
+                                            span Hoạt động
+                                    else
+                                        span(class="inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-red-100 text-red-800")
+                                            span(class="w-[6px] h-[6px] rounded-full bg-red-500")
+                                            span Đã khóa
+                                td(class="py-[14px] px-[16px] text-[13px] text-[#6B7280]")
+                                    if item.lastLoginAt
+                                        | #{new Date(item.lastLoginAt).toLocaleString('vi-VN')}
+                                    else
+                                        span(class="italic text-[#9CA3AF]") Chưa đăng nhập
+                                td(class="py-[14px] px-[16px] text-right")
+                                    if isSuper || isSelf
+                                        span(class="text-[12px] text-[#9CA3AF] italic") Được bảo vệ
+                                    else
+                                        div(class="inline-flex flex-wrap items-center justify-end gap-[6px]")
+                                            if item.status === 'active'
+                                                form(action="/" + adminPath + "/admins/" + item._id + "/ban" method="POST" class="inline js-confirm-form" data-confirm="Khóa tài khoản " + item.email + " và đăng xuất phiên hiện tại ngay lập tức?")
+                                                    input(type="hidden" name="_csrf" value=csrfToken)
+                                                    button(type="submit" class="px-[10px] py-[5px] text-[12px] font-[600] rounded-[6px] bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer") Khóa
+                                            else
+                                                form(action="/" + adminPath + "/admins/" + item._id + "/unban" method="POST" class="inline")
+                                                    input(type="hidden" name="_csrf" value=csrfToken)
+                                                    button(type="submit" class="px-[10px] py-[5px] text-[12px] font-[600] rounded-[6px] bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 cursor-pointer") Mở khóa
+
+                                            form(action="/" + adminPath + "/admins/" + item._id + "/reset-password" method="POST" class="inline js-confirm-form" data-confirm="Đặt lại mật khẩu mới ngẫu nhiên cho " + item.email + " và đá phiên đăng nhập hiện tại?")
+                                                input(type="hidden" name="_csrf" value=csrfToken)
+                                                button(type="submit" class="px-[10px] py-[5px] text-[12px] font-[600] rounded-[6px] bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 cursor-pointer") Reset MK
+
+                                            form(action="/" + adminPath + "/admins/" + item._id + "/delete" method="POST" class="inline js-confirm-form" data-confirm="Xóa vĩnh viễn tài khoản Admin " + item.email + "? Hành động này không thể hoàn tác.")
+                                                input(type="hidden" name="_csrf" value=csrfToken)
+                                                button(type="submit" class="px-[10px] py-[5px] text-[12px] font-[600] rounded-[6px] bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 cursor-pointer") Xóa
+
+    script.
+        document.querySelectorAll('.js-confirm-form').forEach((form) => {
+            form.addEventListener('submit', (e) => {
+                const msg = form.getAttribute('data-confirm');
+                if (msg && !window.confirm(msg)) {
+                    e.preventDefault();
+                }
+            });
+        });

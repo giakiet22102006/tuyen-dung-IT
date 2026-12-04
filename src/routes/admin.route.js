@@ -11,6 +11,7 @@ const adminFeedback = require("../controllers/admin/adminFeedback.controller");
 const adminReview = require("../controllers/admin/adminReview.controller");
 const adminArticle = require("../controllers/admin/adminArticle.controller");
 const adminSetting = require("../controllers/admin/adminSetting.controller");
+const adminAccount = require("../controllers/admin/adminAccount.controller");
 
 const {
   requireAdmin,
@@ -112,5 +113,13 @@ router.post("/articles/ai-curate", requireAdmin, aiRateLimiter, doubleCsrfProtec
 // Cấu hình hệ thống & Trang Về chúng tôi
 router.get("/settings/about", requireAdmin, asyncHandler(adminSetting.renderAboutSettings));
 router.post("/settings/about", requireAdmin, requireSuperAdmin, doubleCsrfProtection, asyncHandler(adminSetting.postAboutSettings));
+
+// Quản lý tài khoản Quản trị viên (Chỉ Superadmin)
+router.get("/admins", requireAdmin, requireSuperAdmin, asyncHandler(adminAccount.renderList));
+router.post("/admins/create", requireAdmin, requireSuperAdmin, doubleCsrfProtection, asyncHandler(adminAccount.postCreate));
+router.post("/admins/:id/ban", requireAdmin, requireSuperAdmin, doubleCsrfProtection, asyncHandler(adminAccount.postBan));
+router.post("/admins/:id/unban", requireAdmin, requireSuperAdmin, doubleCsrfProtection, asyncHandler(adminAccount.postUnban));
+router.post("/admins/:id/reset-password", requireAdmin, requireSuperAdmin, doubleCsrfProtection, asyncHandler(adminAccount.postResetPassword));
+router.post("/admins/:id/delete", requireAdmin, requireSuperAdmin, doubleCsrfProtection, asyncHandler(adminAccount.postDelete));
 
 module.exports = router;
