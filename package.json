@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@google/genai": "^2.30.0",
+    "@sentry/node": "^11.23.0",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.0",
     "cookie-parser": "^1.4.7",
@@ -40,7 +41,7 @@
     "dotenv": "^17.3.1",
     "express": "^4.21.2",
     "express-rate-limit": "^8.3.1",
-    "file-type": "^19.6.0",
+    "file-type": "^22.3.0",
     "helmet": "^8.1.0",
     "hpp": "^0.2.3",
     "jsonwebtoken": "^9.0.2",
@@ -50,10 +51,12 @@
     "nodemailer": "^10.2.0",
     "pdf-parse": "^1.1.1",
     "pdfkit": "^0.20.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "pug": "^3.0.3",
     "sanitize-html": "^2.14.0",
-    "sharp": "^0.33.5",
-    "zod": "^3.24.2"
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
