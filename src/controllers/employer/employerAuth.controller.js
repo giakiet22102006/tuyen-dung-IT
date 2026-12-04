@@ -58,7 +58,7 @@ const postSignup = async (req, res) => {
   const result = employerSignupSchema.safeParse(req.body);
   if (!result.success) {
     const errors = {};
-    result.error.errors.forEach((err) => {
+    result.error.issues.forEach((err) => {
       errors[err.path[0]] = err.message;
     });
     return renderSignupError(errors);
@@ -460,7 +460,7 @@ const postChangePassword = async (req, res) => {
   const result = changePasswordSchema.safeParse(payload);
   if (!result.success) {
     const errors = {};
-    result.error.errors.forEach((err) => {
+    result.error.issues.forEach((err) => {
       errors[err.path[0]] = err.message;
     });
     return renderError(errors);

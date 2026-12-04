@@ -24,12 +24,22 @@ const SIGNUP_NEXT_COOKIE = "itj_signup_next";
 const setInitialPasswordSchema = z
   .object({
     newPassword: z
-      .string({ required_error: "Mật khẩu không được để trống" })
+      .string({
+        error: (iss) =>
+          iss.input === undefined
+            ? "Mật khẩu không được để trống"
+            : "Mật khẩu không được để trống",
+      })
       .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
       .regex(/[A-Za-z]/, "Mật khẩu phải chứa ít nhất một chữ cái")
       .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất một chữ số"),
     confirmPassword: z
-      .string({ required_error: "Xác nhận mật khẩu không được để trống" })
+      .string({
+        error: (iss) =>
+          iss.input === undefined
+            ? "Xác nhận mật khẩu không được để trống"
+            : "Xác nhận mật khẩu không được để trống",
+      })
       .min(1, "Vui lòng xác nhận mật khẩu mới"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
@@ -83,7 +93,7 @@ const postSignup = async (req, res) => {
   const result = candidateSignupSchema.safeParse(req.body);
   if (!result.success) {
     const errors = {};
-    result.error.errors.forEach((err) => {
+    result.error.issues.forEach((err) => {
       errors[err.path[0]] = err.message;
     });
     return res.status(400).render("pages/candidate-signup", {
@@ -435,7 +445,7 @@ const postChangePassword = async (req, res) => {
     const result = setInitialPasswordSchema.safeParse(req.body);
     if (!result.success) {
       const errors = {};
-      result.error.errors.forEach((err) => {
+      result.error.issues.forEach((err) => {
         errors[err.path[0]] = err.message;
       });
       return res.status(400).render("pages/change-password", {
@@ -467,7 +477,7 @@ const postChangePassword = async (req, res) => {
   const result = changePasswordSchema.safeParse(req.body);
   if (!result.success) {
     const errors = {};
-    result.error.errors.forEach((err) => {
+    result.error.issues.forEach((err) => {
       errors[err.path[0]] = err.message;
     });
     return res.status(400).render("pages/change-password", {
