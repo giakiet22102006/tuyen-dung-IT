@@ -5,6 +5,14 @@ const aiService = require("../../services/ai.service");
 const { checkPdf, ensureCVBuffer } = require("../../services/storage.service");
 const { isValidObjectId } = require("../../utils/securityHelpers");
 const env = require("../../config/env");
+const { parseWithSchema } = require("../../validators/validate.middleware");
+const {
+  aiMatchCvSchema,
+  aiInterviewPrepSchema,
+  aiGenerateJdSchema,
+  aiScreenCvSchema,
+  aiModerateJobSchema,
+} = require("../../validators/ai.validator");
 
 function formatAiError(err) {
   return env.NODE_ENV === "production"
@@ -17,17 +25,11 @@ function formatAiError(err) {
  */
 const postMatchCv = async (req, res) => {
   try {
-    const { jobId, cvText: directCvText } = req.body;
-    if (!isValidObjectId(jobId)) {
-      return res.status(400).json({ success: false, message: "Mã việc làm (jobId) không hợp lệ." });
+    const parsed = parseWithSchema(aiMatchCvSchema, req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, message: parsed.firstError });
     }
-
-    if (directCvText !== undefined && typeof directCvText !== "string") {
-      return res.status(400).json({ success: false, message: "Dữ liệu văn bản CV không hợp lệ." });
-    }
-    if (typeof directCvText === "string" && directCvText.trim().length > 20000) {
-      return res.status(400).json({ success: false, message: "Nội dung CV vượt quá giới hạn cho phép (tối đa 20.000 ký tự)." });
-    }
+    const { jobId, cvText: directCvText } = parsed.data;
 
     // Chỉ cho phép khớp CV với tin tuyển dụng đang hiển thị công khai (không lộ tin ẩn/đã xóa)
     const job = await Job.findOne({
@@ -75,10 +77,11 @@ const postMatchCv = async (req, res) => {
  */
 const postInterviewPrep = async (req, res) => {
   try {
-    const { jobId } = req.body;
-    if (!isValidObjectId(jobId)) {
-      return res.status(400).json({ success: false, message: "Mã việc làm (jobId) không hợp lệ." });
+    const parsed = parseWithSchema(aiInterviewPrepSchema, req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, message: parsed.firstError });
     }
+    const { jobId } = parsed.data;
 
     const job = await Job.findOne({
       _id: jobId,
@@ -103,25 +106,12 @@ const postInterviewPrep = async (req, res) => {
  */
 const postGenerateJobDescription = async (req, res) => {
   try {
-    const { title, position, skills, workingForm, city } = req.body;
-    if (!title || typeof title !== "string" || title.trim().length < 3 || title.trim().length > 200) {
-      return res.status(400).json({ success: false, message: "Tiêu đề công việc phải từ 3 đến 200 ký tự." });
+    const parsed = parseWithSchema(aiGenerateJdSchema, req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, message: parsed.firstError });
     }
 
-    const skillsArray = skills
-      ? (Array.isArray(skills) ? skills : String(skills).split(","))
-          .slice(0, 20)
-          .map((s) => ({ name: String(s).trim().slice(0, 50) }))
-          .filter((s) => s.name)
-      : [];
-
-    const result = await aiService.generateJobDescription({
-      title: title.trim(),
-      position: typeof position === "string" ? position.trim().slice(0, 40) : "middle",
-      skills: skillsArray,
-      workingForm: typeof workingForm === "string" ? workingForm.trim().slice(0, 40) : "office",
-      city: typeof city === "string" ? city.trim().slice(0, 40) : "hanoi",
-    });
+    const result = await aiService.generateJobDescription(parsed.data);
 
     return res.status(200).json({ success: true, data: result });
   } catch (err) {
@@ -135,10 +125,13 @@ const postGenerateJobDescription = async (req, res) => {
  */
 const postScreenCv = async (req, res) => {
   try {
-    const applicationId = req.params.applicationId || req.body.applicationId;
-    if (!isValidObjectId(applicationId)) {
-      return res.status(400).json({ success: false, message: "Mã hồ sơ (applicationId) không hợp lệ." });
+    const rawApplicationId =
+      (req.params && req.params.applicationId) || (req.body && req.body.applicationId);
+    const parsed = parseWithSchema(aiScreenCvSchema, { applicationId: rawApplicationId });
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, message: parsed.firstError });
     }
+    const { applicationId } = parsed.data;
 
     const application = await Application.findOne({
       _id: applicationId,
@@ -190,18 +183,27 @@ const postScreenCv = async (req, res) => {
  */
 const postModerateJob = async (req, res) => {
   try {
-    const jobId = req.params.jobId || req.body.jobId;
+    const rawJobId = (req.params && req.params.jobId) || (req.body && req.body.jobId);
+    const parsed = parseWithSchema(aiModerateJobSchema, {
+      ...(req.body || {}),
+      jobId: rawJobId,
+    });
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, message: parsed.firstError });
+    }
+
+    const { jobId, title, description, salaryMin, salaryMax } = parsed.data;
     let jobData = null;
 
     if (jobId && jobId !== "custom" && isValidObjectId(jobId)) {
       jobData = await Job.findById(jobId).populate("employerId", "companyName slug city").lean();
     }
-    if (!jobData && req.body && (req.body.title || req.body.description)) {
+    if (!jobData && (title || description)) {
       jobData = {
-        title: typeof req.body.title === "string" ? req.body.title.slice(0, 300) : "",
-        description: typeof req.body.description === "string" ? req.body.description.slice(0, 10000) : "",
-        salaryMin: req.body.salaryMin,
-        salaryMax: req.body.salaryMax,
+        title: title ? title.slice(0, 300) : "",
+        description: description ? description.slice(0, 10000) : "",
+        salaryMin,
+        salaryMax,
       };
     }
 

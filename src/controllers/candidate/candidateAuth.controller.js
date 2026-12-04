@@ -16,6 +16,7 @@ const {
   loginSchema,
   changePasswordSchema,
 } = require("../../validators/auth.validator");
+const { parseWithSchema } = require("../../validators/validate.middleware");
 const env = require("../../config/env");
 const isSafeRedirect = require("../../utils/sanitizeRedirect");
 
@@ -90,16 +91,12 @@ const renderSignup = (req, res) => {
 
 const postSignup = async (req, res) => {
   const nextUrl = getSafeNext(req.body.next || req.query.next);
-  const result = candidateSignupSchema.safeParse(req.body);
+  const result = parseWithSchema(candidateSignupSchema, req.body);
   if (!result.success) {
-    const errors = {};
-    result.error.issues.forEach((err) => {
-      errors[err.path[0]] = err.message;
-    });
     return res.status(400).render("pages/candidate-signup", {
       title: "Đăng ký (Ứng viên)",
       next: nextUrl,
-      errors,
+      errors: result.errors,
       old: req.body,
     });
   }
@@ -325,7 +322,7 @@ const renderLogin = (req, res) => {
 
 const postLogin = async (req, res) => {
   const nextUrl = getSafeNext(req.body.next);
-  const result = loginSchema.safeParse(req.body);
+  const result = parseWithSchema(loginSchema, req.body);
   if (!result.success) {
     return res.status(400).render("pages/candidate-login", {
       title: "Đăng nhập (Ứng viên)",
@@ -442,17 +439,13 @@ const postChangePassword = async (req, res) => {
   const pageTitle = isGoogleNoPassword ? "Thiết lập mật khẩu (Ứng viên)" : "Đổi mật khẩu (Ứng viên)";
 
   if (isGoogleNoPassword) {
-    const result = setInitialPasswordSchema.safeParse(req.body);
+    const result = parseWithSchema(setInitialPasswordSchema, req.body);
     if (!result.success) {
-      const errors = {};
-      result.error.issues.forEach((err) => {
-        errors[err.path[0]] = err.message;
-      });
       return res.status(400).render("pages/change-password", {
         title: pageTitle,
         userRole: "candidate",
         isGoogleNoPassword: true,
-        errors,
+        errors: result.errors,
         old: req.body,
       });
     }
@@ -474,17 +467,13 @@ const postChangePassword = async (req, res) => {
     return res.redirect("/candidate/profile");
   }
 
-  const result = changePasswordSchema.safeParse(req.body);
+  const result = parseWithSchema(changePasswordSchema, req.body);
   if (!result.success) {
-    const errors = {};
-    result.error.issues.forEach((err) => {
-      errors[err.path[0]] = err.message;
-    });
     return res.status(400).render("pages/change-password", {
       title: pageTitle,
       userRole: "candidate",
       isGoogleNoPassword: false,
-      errors,
+      errors: result.errors,
       old: req.body,
     });
   }
