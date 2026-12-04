@@ -7,7 +7,10 @@ const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const hpp = require("hpp");
 const env = require("./config/env");
+const { logger } = require("./utils/logger");
+const { initSentry, captureException } = require("./utils/sentry");
 
+const requestContextMiddleware = require("./middlewares/requestContext.middleware");
 const flashMiddleware = require("./middlewares/flash.middleware");
 const { authenticateUser, authenticateAdmin } = require("./middlewares/auth.middleware");
 const localsMiddleware = require("./middlewares/locals.middleware");
@@ -23,6 +26,15 @@ const aiRoutes = require("./routes/ai.route");
 const app = express();
 app.locals.isShuttingDown = false;
 
+initSentry();
+
+if (env.NODE_ENV === "production" && env.STORAGE_DRIVER !== "cloudinary") {
+  logger.warn(
+    { storageDriver: env.STORAGE_DRIVER },
+    "Production is running without external object storage (STORAGE_DRIVER !== 'cloudinary'); configure external object storage instead of relying on MongoDB StoredFile fallback."
+  );
+}
+
 const DB_READY_STATES = {
   0: "disconnected",
   1: "connected",
@@ -34,6 +46,9 @@ const DB_READY_STATES = {
 if (env.TRUST_PROXY) {
   app.set("trust proxy", 1);
 }
+
+// Structured request logging + correlation ID (X-Request-Id)
+app.use(requestContextMiddleware);
 
 // Generate per-request CSP nonce + restrictive Permissions-Policy header
 app.use((req, res, next) => {
@@ -159,7 +174,7 @@ app.use(async (req, res, next) => {
     await connectDB();
     next();
   } catch (err) {
-    console.error("❌ Database connection failure:", err.message);
+    logger.error({ err, reqId: req.id, path: req.originalUrl }, "Database connection failure");
     if (env.NODE_ENV === "production") {
       return res.status(500).send(`
         <div style="font-family: sans-serif; padding: 40px; text-align: center;">
@@ -325,7 +340,11 @@ app.use((err, req, res, _next) => {
     return res.redirect(getSafeBackRedirect(req, "/"));
   }
 
-  console.error("Unhandled Error:", err);
+  logger.error(
+    { err, reqId: req.id, path: req.originalUrl, method: req.method },
+    "Unhandled server error"
+  );
+  captureException(err, { reqId: req.id, path: req.originalUrl });
   if (req.xhr || req.headers.accept?.includes("json") || req.path.startsWith("/api")) {
     const message =
       env.NODE_ENV === "production"

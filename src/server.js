@@ -1,6 +1,7 @@
 const app = require("./app");
 const env = require("./config/env");
 const { connectDB, closeDB } = require("./config/db");
+const { logger } = require("./utils/logger");
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -21,15 +22,15 @@ const createShutdownHandler = ({
 
   return async (signal) => {
     if (isShuttingDown) {
-      console.log(`Đã nhận ${signal}, tiến trình shutdown đang chạy...`);
+      logger.info({ signal }, "Shutdown already in progress, ignoring duplicate signal");
       return;
     }
     isShuttingDown = true;
     onShuttingDown();
-    console.log(`\nNhận tín hiệu ${signal}. Đang tắt server an toàn...`);
+    logger.info({ signal }, "Received shutdown signal, starting graceful shutdown");
 
     const forceTimer = setTimeout(() => {
-      console.error(`❌ Quá thời gian graceful shutdown (${timeoutMs}ms). Ép thoát process!`);
+      logger.error({ timeoutMs }, "Graceful shutdown timed out, forcing process exit");
       exit(1);
     }, timeoutMs);
     if (typeof forceTimer.unref === "function") {
@@ -43,7 +44,7 @@ const createShutdownHandler = ({
         clearTimeout(forceTimer);
         exit(0);
       } catch (dbErr) {
-        console.error("❌ Lỗi khi đóng kết nối MongoDB:", dbErr);
+        logger.error({ err: dbErr }, "Error closing MongoDB connection during shutdown");
         clearTimeout(forceTimer);
         exit(1);
       }
@@ -52,9 +53,9 @@ const createShutdownHandler = ({
 
     server.close(async (closeErr) => {
       if (closeErr) {
-        console.error("❌ Lỗi khi đóng HTTP server:", closeErr);
+        logger.error({ err: closeErr }, "Error closing HTTP server during shutdown");
       } else {
-        console.log("✅ Server HTTP đã đóng.");
+        logger.info("HTTP server closed");
       }
 
       try {
@@ -62,7 +63,7 @@ const createShutdownHandler = ({
         clearTimeout(forceTimer);
         exit(closeErr ? 1 : 0);
       } catch (dbErr) {
-        console.error("❌ Lỗi khi đóng kết nối MongoDB:", dbErr);
+        logger.error({ err: dbErr }, "Error closing MongoDB connection during shutdown");
         clearTimeout(forceTimer);
         exit(1);
       }
@@ -89,22 +90,25 @@ const startServer = async () => {
   });
 
   server = app.listen(env.PORT, () => {
-    console.log(`🚀 VN.ITJobs Server đang chạy tại http://localhost:${env.PORT} [${env.NODE_ENV}]`);
+    logger.info(
+      { port: env.PORT, env: env.NODE_ENV, url: `http://localhost:${env.PORT}` },
+      "VN.ITJobs Server started"
+    );
   });
 
   server.on("error", (err) => {
-    console.error("❌ Lỗi HTTP server:", err);
+    logger.error({ err }, "HTTP server error");
     process.exit(1);
   });
 
   process.on("SIGINT", () => handleExit("SIGINT"));
   process.on("SIGTERM", () => handleExit("SIGTERM"));
   process.on("unhandledRejection", (reason) => {
-    console.error("❌ Unhandled Promise Rejection:", reason);
+    logger.error({ err: reason }, "Unhandled Promise Rejection");
     handleExit("unhandledRejection");
   });
   process.on("uncaughtException", (err) => {
-    console.error("❌ Uncaught Exception:", err);
+    logger.error({ err }, "Uncaught Exception");
     handleExit("uncaughtException");
   });
 
@@ -113,7 +117,7 @@ const startServer = async () => {
 
 if (require.main === module) {
   startServer().catch((err) => {
-    console.error("❌ Không thể khởi động server:", err);
+    logger.error({ err }, "Failed to start server");
     process.exit(1);
   });
 }
