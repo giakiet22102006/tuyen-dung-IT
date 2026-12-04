@@ -216,18 +216,21 @@ const getMcp = (req, res) => {
     }, 15000);
     if (typeof keepAliveTimer.unref === "function") keepAliveTimer.unref();
 
-    const closeTimer = setTimeout(() => {
+    const cleanup = () => {
       clearInterval(keepAliveTimer);
+      clearTimeout(closeTimer);
+    };
+
+    const closeTimer = setTimeout(() => {
+      cleanup();
       if (!res.writableEnded) {
         res.end();
       }
     }, SSE_TIMEOUT_MS);
     if (typeof closeTimer.unref === "function") closeTimer.unref();
 
-    req.on("close", () => {
-      clearInterval(keepAliveTimer);
-      clearTimeout(closeTimer);
-    });
+    req.on("close", cleanup);
+    res.on("close", cleanup);
     return;
   }
 

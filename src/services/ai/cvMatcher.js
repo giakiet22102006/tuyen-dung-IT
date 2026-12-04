@@ -1,0 +1,216 @@
+// src/services/ai/cvMatcher.js
+const { callGemini, parseJsonFromLlm } = require("./aiClient");
+
+// =========================================================================
+// THẨM ĐỊNH ĐỘ PHÙ HỢP CV & NHẬN DIỆN CHUYÊN NGÀNH (CHỐNG CHẤM ĐIỂM ẢO)
+// =========================================================================
+function analyzeCvSuitability(cvText, job) {
+  const text = (cvText || "").toLowerCase();
+  const jobSkills = job && Array.isArray(job.skills) ? job.skills : [];
+
+  // 1. Nhận diện các ngành nghề ngoài CNTT
+  const nonItDomains = [
+    {
+      name: "Kế toán / Kiểm toán / Thuế",
+      keywords: ["kế toán", "kiểm toán", "thuế", "thu chi", "hóa đơn", "sổ sách", "báo cáo tài chính", "kế toán viên", "nghiệp vụ kế toán"],
+    },
+    {
+      name: "Tài chính / Ngân hàng",
+      keywords: ["tài chính", "ngân hàng", "tín dụng", "cho vay", "thẩm định giá", "chứng khoán"],
+    },
+    {
+      name: "Hành chính / Nhân sự / Văn thư",
+      keywords: ["hành chính nhân sự", "văn thư", "c&b", "bảo hiểm xã hội", "chấm công"],
+    },
+    {
+      name: "Y tế / Dược phẩm",
+      keywords: ["bác sĩ", "dược sĩ", "điều dưỡng", "y tá", "bệnh viện", "phòng khám"],
+    },
+    {
+      name: "Xây dựng / Cơ khí chế tạo",
+      keywords: ["kỹ sư xây dựng", "thi công công trình", "kết cấu thép", "trắc địa"],
+    },
+    {
+      name: "Du lịch / Khách sạn / Nhà hàng",
+      keywords: ["pha chế", "phục vụ", "lễ tân khách sạn", "hướng dẫn viên du lịch", "đầu bếp"],
+    },
+  ];
+
+  let detectedNonItDomain = null;
+  for (const domain of nonItDomains) {
+    const hits = domain.keywords.filter((kw) => text.includes(kw));
+    if (hits.length >= 2) {
+      detectedNonItDomain = domain.name;
+      break;
+    }
+  }
+
+  // 2. Danh mục kỹ năng & từ khóa công nghệ thông tin
+  const itTechKeywords = [
+    "react", "reactjs", "javascript", "js", "typescript", "ts", "html", "css", "node", "nodejs",
+    "express", "nest", "nestjs", "python", "django", "flask", "fastapi", "java", "spring", "springboot",
+    "c#", ".net", "asp.net", "c++", "golang", "go", "php", "laravel", "sql", "mysql", "mongodb",
+    "postgresql", "redis", "docker", "kubernetes", "aws", "gcp", "azure", "git", "github", "gitlab",
+    "restful", "api", "graphql", "microservices", "frontend", "backend", "fullstack", "devops",
+    "ci/cd", "vue", "vuejs", "angular", "nextjs", "nuxt", "flutter", "react native", "swift", "kotlin",
+    "android", "ios", "qa", "qc", "tester", "automation test", "selenium",
+  ];
+
+  const matchedJobSkills = [];
+  const missingJobSkills = [];
+  jobSkills.forEach((sk) => {
+    const sName = (sk.name || "").toLowerCase();
+    const sSlug = (sk.slug || "").toLowerCase();
+    if ((sName && text.includes(sName)) || (sSlug && text.includes(sSlug))) {
+      matchedJobSkills.push(sk.name);
+    } else {
+      missingJobSkills.push(sk.name);
+    }
+  });
+
+  // Tìm các kỹ năng IT chung xuất hiện trong CV
+  const generalItSkillsInCv = itTechKeywords.filter((kw) => {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i");
+    return regex.test(text);
+  });
+
+  const isCompletelyUnrelated = Boolean(detectedNonItDomain && generalItSkillsInCv.length === 0 && matchedJobSkills.length === 0);
+  const hasZeroSkills = matchedJobSkills.length === 0 && generalItSkillsInCv.length === 0;
+
+  let calculatedScore = 0;
+  let recommendation = "reject";
+
+  if (isCompletelyUnrelated) {
+    calculatedScore = 5;
+    recommendation = "reject";
+  } else if (hasZeroSkills) {
+    calculatedScore = 10;
+    recommendation = "reject";
+  } else if (matchedJobSkills.length === 0) {
+    calculatedScore = Math.min(30, 15 + generalItSkillsInCv.length * 3);
+    recommendation = "reject";
+  } else {
+    const ratio = jobSkills.length > 0 ? (matchedJobSkills.length / jobSkills.length) : 0.6;
+    calculatedScore = Math.min(95, Math.max(35, Math.round(ratio * 65 + generalItSkillsInCv.length * 3 + 15)));
+    if (calculatedScore >= 75) recommendation = "hire_interview";
+    else if (calculatedScore >= 50) recommendation = "consider";
+    else recommendation = "reject";
+  }
+
+  return {
+    calculatedScore,
+    recommendation,
+    detectedNonItDomain,
+    matchedJobSkills,
+    missingJobSkills: missingJobSkills.length > 0 ? missingJobSkills : (jobSkills.length > 0 ? jobSkills.map((s) => s.name) : ["Kỹ năng lập trình chuyên môn"]),
+    generalItSkillsInCv,
+    isCompletelyUnrelated,
+  };
+}
+
+// =========================================================================
+// TÍNH NĂNG 1: AI CV MATCHING & GAP ANALYSIS (DÀNH CHO ỨNG VIÊN)
+// =========================================================================
+async function matchCvWithJob(cvText, job) {
+  const suitability = analyzeCvSuitability(cvText, job);
+  const jobSkills = (job.skills || []).map((s) => s.name).join(", ");
+  const jobTitle = job.title;
+  const jobDesc = job.description ? job.description.replace(/<[^>]*>/g, " ") : "";
+
+  const prompt = `
+Bạn là chuyên gia tuyển dụng nhân sự CNTT (IT Technical Recruiter).
+Hãy so khớp nội dung CV của ứng viên với thông tin việc làm dưới đây và đánh giá chi tiết độ phù hợp.
+
+THÔNG TIN VIỆC LÀM:
+- Vị trí: ${jobTitle}
+- Cấp bậc: ${job.position || "Không xác định"}
+- Kỹ năng yêu cầu: ${jobSkills}
+- Mô tả công việc: ${jobDesc.slice(0, 1500)}
+
+NỘI DUNG CV ỨNG VIÊN:
+${cvText.slice(0, 3000)}
+
+QUY TẮC ĐÁNH GIÁ CHUYÊN MÔN NGHIÊM NGẶT:
+1. NẾU ỨNG VIÊN TRÁI NGÀNH (Ví dụ: CV thuộc lĩnh vực Kế toán, Kiểm toán, Ngân hàng, Văn thư, Bán hàng... nộp vào việc làm Lập trình/IT mà không hề có kỹ năng lập trình):
+   - "matchScore" BẮT BUỘC dưới 15% (chỉ cho từ 0 đến 15 điểm).
+   - "matchedSkills": Phải để mảng rỗng [] nếu không có kỹ năng IT nào khớp.
+   - "missingSkills": Liệt kê toàn bộ kỹ năng công nghệ mà vị trí yêu cầu.
+   - "summary": Phải nêu rõ ứng viên thuộc ngành khác, không đáp ứng yêu cầu kỹ thuật của vị trí.
+   - TUYỆT ĐỐI KHÔNG chấm điểm cao hoặc khen ngợi không đúng thực tế.
+2. NẾU CÓ KỸ NĂNG KHỚP:
+   - Điểm "matchScore" phản ánh tỷ lệ đáp ứng kỹ năng kỹ thuật và kinh nghiệm thực tế.
+
+YÊU CẦU ĐẦU RA: Trả về duy nhất một chuỗi JSON hợp lệ theo đúng cấu trúc sau (không kèm markdown):
+{
+  "matchScore": 85,
+  "matchedSkills": ["Kỹ năng 1 trong CV đã khớp với Job", "Kỹ năng 2"],
+  "missingSkills": ["Kỹ năng Job yêu cầu nhưng CV chưa có hoặc yếu"],
+  "strengths": ["Điểm mạnh nổi bật của CV so với vị trí này (tối đa 3 điểm)"],
+  "advice": ["Lời khuyên cụ thể để cải thiện CV hoặc chuẩn bị phỏng vấn (tối đa 3 lời khuyên)"],
+  "summary": "Đánh giá tổng quan ngắn gọn khoảng 2-3 câu bằng tiếng Việt"
+}
+`;
+
+  const raw = await callGemini(prompt, "Bạn là chuyên gia tuyển dụng IT nghiêm túc và công tâm. Luôn phản hồi JSON hợp lệ bằng tiếng Việt.");
+  const parsed = parseJsonFromLlm(raw);
+  if (parsed && typeof parsed.matchScore === "number") {
+    // Guard-rail: Ngăn chặn LLM chấm điểm ảo khi ứng viên trái ngành hoàn toàn
+    if (suitability.isCompletelyUnrelated) {
+      parsed.matchScore = Math.min(parsed.matchScore, 10);
+      parsed.matchedSkills = suitability.matchedJobSkills;
+      parsed.missingSkills = suitability.missingJobSkills;
+      parsed.summary = `Hồ sơ của bạn thuộc chuyên môn ${suitability.detectedNonItDomain}, hoàn toàn không có kỹ năng lập trình hay kinh nghiệm CNTT đáp ứng vị trí ${jobTitle} (Độ phù hợp: ${parsed.matchScore}%).`;
+    }
+    parsed.advice = Array.isArray(parsed.advice)
+      ? parsed.advice
+      : (Array.isArray(parsed.improvements) ? parsed.improvements : []);
+    delete parsed.improvements;
+    return parsed;
+  }
+
+  // Fallback thông minh dựa trên phân tích chuyên môn thực tế
+  if (suitability.isCompletelyUnrelated) {
+    const adviceList = [
+      `Vị trí ${jobTitle} đòi hỏi kiến thức chuyên môn về lập trình phần mềm (${suitability.missingJobSkills.join(", ")}).`,
+      "Nếu bạn có định hướng chuyển ngành sang CNTT, cần tham gia các khóa đào tạo bài bản và xây dựng dự án mẫu (portfolio) trước khi nộp đơn.",
+      "Cân nhắc tìm kiếm các vị trí đúng chuyên môn " + suitability.detectedNonItDomain + " để có cơ hội việc làm tốt nhất.",
+    ];
+    return {
+      matchScore: suitability.calculatedScore, // 5%
+      matchedSkills: [],
+      missingSkills: suitability.missingJobSkills,
+      strengths: [
+        `Kinh nghiệm làm việc và nền tảng trong lĩnh vực chuyên môn cũ (${suitability.detectedNonItDomain})`,
+        "Có các kỹ năng mềm cơ bản như làm việc nhóm và giao tiếp",
+      ],
+      advice: adviceList,
+      summary: `Hồ sơ của bạn thuộc lĩnh vực ${suitability.detectedNonItDomain}, hoàn toàn không có kỹ năng lập trình hay kinh nghiệm CNTT phù hợp với vị trí ${jobTitle} (Độ phù hợp: ${suitability.calculatedScore}%).`,
+    };
+  }
+
+  // Fallback cho trường hợp CV thông thường
+  const adviceList = [
+    suitability.missingJobSkills.length > 0
+      ? `Bổ sung thêm các dự án hoặc chứng chỉ liên quan đến: ${suitability.missingJobSkills.slice(0, 2).join(", ")}`
+      : "Định dạng lại CV làm nổi bật các thành tích cụ thể (KPIs)",
+    "Chuẩn bị kỹ câu trả lời về các thử thách kỹ thuật từng giải quyết",
+  ];
+
+  return {
+    matchScore: suitability.calculatedScore,
+    matchedSkills: suitability.matchedJobSkills.length > 0 ? suitability.matchedJobSkills : [],
+    missingSkills: suitability.missingJobSkills,
+    strengths: [
+      suitability.matchedJobSkills.length > 0 ? `Nắm vững công nghệ trọng tâm: ${suitability.matchedJobSkills.join(", ")}` : "Hồ sơ thể hiện kỹ năng làm việc nghiêm túc",
+      "Kinh nghiệm làm việc được trình bày rõ ràng",
+    ],
+    advice: adviceList,
+    summary: `Hồ sơ của bạn đạt mức độ tương thích ${suitability.calculatedScore}% so với yêu cầu của vị trí ${jobTitle}.`,
+  };
+}
+
+module.exports = {
+  analyzeCvSuitability,
+  matchCvWithJob,
+};

@@ -4,7 +4,10 @@ const normalizeVi = require("../utils/normalizeVi");
 const { Skill, Job, Employer } = require("../models");
 const { EMPLOYER_STATUS, JOB_MODERATION } = require("../config/constants");
 
-const vocabCache = new NodeCache({ stdTTL: 600, checkperiod: 120 });
+const vocabCache = new NodeCache({
+  stdTTL: 600,
+  checkperiod: process.env.NODE_ENV === "test" ? 0 : 120,
+});
 const VOCAB_CACHE_KEY = "itjobs_search_vocabulary";
 
 /**
