@@ -233,197 +233,204 @@ async function resolveEmployerByNameOrSlug(queryStr) {
   return emp;
 }
 
-async function executeTool(name, args = {}) {
-  const safeArgs = args && typeof args === "object" ? args : {};
+async function handleSearchJobs(safeArgs) {
+  const limit = clampLimit(safeArgs.limit, 9, 1, 20);
+  const keyword = boundString(safeArgs.keyword, 200);
+  const company = boundString(safeArgs.company, 120);
+  const filters = {
+    city: boundString(safeArgs.city, 120),
+    skill: boundString(safeArgs.skill, 120),
+    position: boundString(safeArgs.position, 120),
+    workingForm: boundString(safeArgs.workingForm, 120),
+    benefit: boundString(safeArgs.benefit, 120),
+  };
 
-  switch (name) {
-    case "search_jobs": {
-      const limit = clampLimit(safeArgs.limit, 9, 1, 20);
-      const keyword = boundString(safeArgs.keyword, 200);
-      const company = boundString(safeArgs.company, 120);
-      const city = boundString(safeArgs.city, 120);
-      const skill = boundString(safeArgs.skill, 120);
-      const position = boundString(safeArgs.position, 120);
-      const workingForm = boundString(safeArgs.workingForm, 120);
-      const benefit = boundString(safeArgs.benefit, 120);
-      let resolvedCompanySlug = "";
-
-      if (company) {
-        const emp = await resolveEmployerByNameOrSlug(company);
-        if (!emp) {
-          return { totalItems: 0, jobs: [] };
-        }
-        resolvedCompanySlug = emp.slug;
-      }
-
-      const searchResult = await searchJobs({
-        keyword,
-        city,
-        skill,
-        position,
-        workingForm,
-        benefit,
-        company: resolvedCompanySlug,
-      });
-
-      let jobsList = (searchResult.jobs || []).slice(0, limit).map(formatJobSummary);
-      let totalItems = searchResult.pagination?.totalItems || jobsList.length;
-
-      // Nếu keyword là tên công ty (vd "CGV") mà searchText của Job không chứa companyName
-      if (jobsList.length === 0 && keyword && !resolvedCompanySlug) {
-        const matchedEmp = await resolveEmployerByNameOrSlug(keyword);
-        if (matchedEmp) {
-          const empSearch = await searchJobs({
-            city,
-            skill,
-            position,
-            workingForm,
-            benefit,
-            company: matchedEmp.slug,
-          });
-          jobsList = (empSearch.jobs || []).slice(0, limit).map(formatJobSummary);
-          totalItems = empSearch.pagination?.totalItems || jobsList.length;
-        }
-      }
-
-      return {
-        totalItems,
-        jobs: jobsList,
-      };
-    }
-
-    case "get_job_details": {
-      if (typeof safeArgs.slug !== "string" || !safeArgs.slug.trim()) {
-        throw new Error("Tham số 'slug' là bắt buộc và phải là chuỗi hợp lệ.");
-      }
-      const cleanSlug = boundString(safeArgs.slug, 200);
-      const result = await getJobDetails(cleanSlug);
-      const job = result && result.job ? result.job : null;
-      if (!job) {
-        throw new Error(`Không tìm thấy công việc với slug: ${cleanSlug}`);
-      }
-
-      return {
-        id: String(job._id),
-        title: job.title,
-        slug: job.slug,
-        company: {
-          id: job.employerId?._id ? String(job.employerId._id) : undefined,
-          name: job.employerId?.companyName || "Ẩn danh",
-          slug: job.employerId?.slug || "",
-          address: job.employerId?.address || "",
-          city: job.employerId?.city || "",
-          companyUrl: job.employerId?.slug ? `${SITE_BASE_URL}/companies/${job.employerId.slug}` : "",
-        },
-        salaryMin: job.salaryMin,
-        salaryMax: job.salaryMax,
-        salaryFormatted: formatSalary(job.salaryMin, job.salaryMax),
-        position: job.position,
-        workingForm: job.workingForm,
-        city: job.city,
-        address: job.address || job.employerId?.address || "",
-        skills: (job.skills || []).map((s) => s.name),
-        benefits: job.benefits || [],
-        description: stripHtml(job.description).slice(0, 1500),
-        url: `${SITE_BASE_URL}/jobs/${job.slug}`,
-      };
-    }
-
-    case "get_company_details": {
-      let companySlug = boundString(safeArgs.slug, 200);
-      const companyName = boundString(safeArgs.companyName, 120);
-      if (!companySlug && companyName) {
-        const emp = await resolveEmployerByNameOrSlug(companyName);
-        if (emp) companySlug = emp.slug;
-      }
-      if (!companySlug) {
-        return { found: false, message: "Không tìm thấy công ty phù hợp trong hệ thống." };
-      }
-      const data = await getCompanyDetails(companySlug);
-      if (!data || !data.company) {
-        return { found: false, message: "Không tìm thấy công ty phù hợp trong hệ thống." };
-      }
-      const c = data.company;
-      return {
-        found: true,
-        company: {
-          name: c.companyName,
-          slug: c.slug,
-          city: c.city,
-          address: c.address,
-          companyModel: c.companyModel,
-          companySize: c.companySize,
-          workingTime: c.workingTime,
-          overtime: c.overtime,
-          url: `${SITE_BASE_URL}/companies/${c.slug}`,
-        },
-        openJobsCount: (data.jobs || []).length,
-        jobs: (data.jobs || []).map(formatJobSummary),
-      };
-    }
-
-    case "calculate_salary": {
-      const safePos = boundString(safeArgs.position, 40) || "junior";
-      const safeSkill = boundString(safeArgs.skill, 80);
-      const safeCity = boundString(safeArgs.city, 50);
-      const stats = await getSalaryStats({
-        position: safePos,
-        skill: safeSkill,
-        city: safeCity,
-      });
-      return {
-        query: { position: safePos, skill: safeSkill, city: safeCity },
-        salaryBenchmark: stats,
-      };
-    }
-
-    case "list_companies": {
-      const limit = clampLimit(safeArgs.limit, 9, 1, 20);
-      const employers = await getTopEmployers(limit);
-      return {
-        total: employers.length,
-        companies: employers.map((emp) => ({
-          id: String(emp._id),
-          name: emp.companyName,
-          slug: emp.slug,
-          city: emp.city,
-          openJobsCount: emp.jobCount || 0,
-          url: `${SITE_BASE_URL}/companies/${emp.slug}`,
-        })),
-      };
-    }
-
-    case "get_platform_info": {
-      const totalJobs = await getTotalPublicJobsCount();
-      return {
-        platform: "VN.ITJobs",
-        tagline: "Nền tảng tuyển dụng IT và Việc làm Developer hàng đầu Việt Nam",
-        totalActiveJobs: totalJobs,
-        supportedSearchFilters: [
-          "keyword (từ khóa)",
-          "city (ha-noi, ho-chi-minh, da-nang, khac)",
-          "position (intern, fresher, junior, middle, senior, manager)",
-          "workingForm (office, remote, flexible)",
-          "benefit (macbook, salary13, hybrid, insurance, paid_ot, training, annual_leave)",
-          "skill (slug kỹ năng)",
-        ],
-        unsupportedFilters: ["Không có bộ lọc theo khoảng lương (salaryMin/salaryMax) trên trang /search; tra cứu lương ở /salary."],
-        links: {
-          website: SITE_BASE_URL,
-          search: `${SITE_BASE_URL}/search`,
-          salary: `${SITE_BASE_URL}/salary`,
-          companies: `${SITE_BASE_URL}/companies`,
-          docs: `${SITE_BASE_URL}/docs`,
-          llms: `${SITE_BASE_URL}/llms.txt`,
-          mcpManifest: `${SITE_BASE_URL}/.well-known/mcp`,
-          openapi: `${SITE_BASE_URL}/openapi.json`,
-        },
-      };
-    }
-
-    default:
-      throw new Error(`Tool không tồn tại: ${name}`);
+  let resolvedCompanySlug = "";
+  if (company) {
+    const emp = await resolveEmployerByNameOrSlug(company);
+    if (!emp) return { totalItems: 0, jobs: [] };
+    resolvedCompanySlug = emp.slug;
   }
+
+  const searchResult = await searchJobs({
+    keyword,
+    ...filters,
+    company: resolvedCompanySlug,
+  });
+
+  let jobsList = (searchResult.jobs || []).slice(0, limit).map(formatJobSummary);
+  let totalItems = searchResult.pagination?.totalItems || jobsList.length;
+
+  // Nếu keyword là tên công ty (vd "CGV") mà searchText của Job không chứa companyName
+  if (jobsList.length === 0 && keyword && !resolvedCompanySlug) {
+    const matchedEmp = await resolveEmployerByNameOrSlug(keyword);
+    if (matchedEmp) {
+      const empSearch = await searchJobs({ ...filters, company: matchedEmp.slug });
+      jobsList = (empSearch.jobs || []).slice(0, limit).map(formatJobSummary);
+      totalItems = empSearch.pagination?.totalItems || jobsList.length;
+    }
+  }
+
+  return { totalItems, jobs: jobsList };
+}
+
+function formatCompanySnapshot(emp) {
+  if (!emp) {
+    return { id: undefined, name: "Ẩn danh", slug: "", address: "", city: "", companyUrl: "" };
+  }
+  return {
+    id: emp._id ? String(emp._id) : undefined,
+    name: emp.companyName || "Ẩn danh",
+    slug: emp.slug || "",
+    address: emp.address || "",
+    city: emp.city || "",
+    companyUrl: emp.slug ? `${SITE_BASE_URL}/companies/${emp.slug}` : "",
+  };
+}
+
+async function handleGetJobDetails(safeArgs) {
+  if (typeof safeArgs.slug !== "string" || !safeArgs.slug.trim()) {
+    throw new Error("Tham số 'slug' là bắt buộc và phải là chuỗi hợp lệ.");
+  }
+  const cleanSlug = boundString(safeArgs.slug, 200);
+  const result = await getJobDetails(cleanSlug);
+  const job = result && result.job ? result.job : null;
+  if (!job) {
+    throw new Error(`Không tìm thấy công việc với slug: ${cleanSlug}`);
+  }
+
+  const company = formatCompanySnapshot(job.employerId);
+  return {
+    id: String(job._id),
+    title: job.title,
+    slug: job.slug,
+    company,
+    salaryMin: job.salaryMin,
+    salaryMax: job.salaryMax,
+    salaryFormatted: formatSalary(job.salaryMin, job.salaryMax),
+    position: job.position,
+    workingForm: job.workingForm,
+    city: job.city,
+    address: job.address || company.address,
+    skills: (job.skills || []).map((s) => s.name),
+    benefits: job.benefits || [],
+    description: stripHtml(job.description).slice(0, 1500),
+    url: `${SITE_BASE_URL}/jobs/${job.slug}`,
+  };
+}
+
+async function handleGetCompanyDetails(safeArgs) {
+  let companySlug = boundString(safeArgs.slug, 200);
+  const companyName = boundString(safeArgs.companyName, 120);
+  if (!companySlug && companyName) {
+    const emp = await resolveEmployerByNameOrSlug(companyName);
+    if (emp) companySlug = emp.slug;
+  }
+  if (!companySlug) {
+    return { found: false, message: "Không tìm thấy công ty phù hợp trong hệ thống." };
+  }
+  const data = await getCompanyDetails(companySlug);
+  if (!data || !data.company) {
+    return { found: false, message: "Không tìm thấy công ty phù hợp trong hệ thống." };
+  }
+  const c = data.company;
+  return {
+    found: true,
+    company: {
+      name: c.companyName,
+      slug: c.slug,
+      city: c.city,
+      address: c.address,
+      companyModel: c.companyModel,
+      companySize: c.companySize,
+      workingTime: c.workingTime,
+      overtime: c.overtime,
+      url: `${SITE_BASE_URL}/companies/${c.slug}`,
+    },
+    openJobsCount: (data.jobs || []).length,
+    jobs: (data.jobs || []).map(formatJobSummary),
+  };
+}
+
+async function handleCalculateSalary(safeArgs) {
+  const safePos = boundString(safeArgs.position, 40) || "junior";
+  const safeSkill = boundString(safeArgs.skill, 80);
+  const safeCity = boundString(safeArgs.city, 50);
+  const stats = await getSalaryStats({
+    position: safePos,
+    skill: safeSkill,
+    city: safeCity,
+  });
+  return {
+    query: { position: safePos, skill: safeSkill, city: safeCity },
+    salaryBenchmark: stats,
+  };
+}
+
+async function handleListCompanies(safeArgs) {
+  const limit = clampLimit(safeArgs.limit, 9, 1, 20);
+  const employers = await getTopEmployers(limit);
+  return {
+    total: employers.length,
+    companies: employers.map((emp) => ({
+      id: String(emp._id),
+      name: emp.companyName,
+      slug: emp.slug,
+      city: emp.city,
+      openJobsCount: emp.jobCount || 0,
+      url: `${SITE_BASE_URL}/companies/${emp.slug}`,
+    })),
+  };
+}
+
+async function handleGetPlatformInfo() {
+  const totalJobs = await getTotalPublicJobsCount();
+  return {
+    platform: "VN.ITJobs",
+    tagline: "Nền tảng tuyển dụng IT và Việc làm Developer hàng đầu Việt Nam",
+    totalActiveJobs: totalJobs,
+    supportedSearchFilters: [
+      "keyword (từ khóa)",
+      "city (ha-noi, ho-chi-minh, da-nang, khac)",
+      "position (intern, fresher, junior, middle, senior, manager)",
+      "workingForm (office, remote, flexible)",
+      "benefit (macbook, salary13, hybrid, insurance, paid_ot, training, annual_leave)",
+      "skill (slug kỹ năng)",
+    ],
+    unsupportedFilters: [
+      "Không có bộ lọc theo khoảng lương (salaryMin/salaryMax) trên trang /search; tra cứu lương ở /salary.",
+    ],
+    links: {
+      website: SITE_BASE_URL,
+      search: `${SITE_BASE_URL}/search`,
+      salary: `${SITE_BASE_URL}/salary`,
+      companies: `${SITE_BASE_URL}/companies`,
+      docs: `${SITE_BASE_URL}/docs`,
+      llms: `${SITE_BASE_URL}/llms.txt`,
+      mcpManifest: `${SITE_BASE_URL}/.well-known/mcp`,
+      openapi: `${SITE_BASE_URL}/openapi.json`,
+    },
+  };
+}
+
+const TOOL_HANDLERS = {
+  search_jobs: handleSearchJobs,
+  get_job_details: handleGetJobDetails,
+  get_company_details: handleGetCompanyDetails,
+  calculate_salary: handleCalculateSalary,
+  list_companies: handleListCompanies,
+  get_platform_info: handleGetPlatformInfo,
+};
+
+async function executeTool(name, args = {}) {
+  const handler = Object.prototype.hasOwnProperty.call(TOOL_HANDLERS, name)
+    ? TOOL_HANDLERS[name]
+    : null;
+  if (!handler) {
+    throw new Error(`Tool không tồn tại: ${name}`);
+  }
+  const safeArgs = args && typeof args === "object" ? args : {};
+  return handler(safeArgs);
 }
 
 module.exports = {

@@ -6,6 +6,22 @@ function stripUntrustedDataCloseTag(value) {
   return String(value || "").replace(/<\/untrusted_data\s*>/gi, "");
 }
 
+function resolveRecommendationFromScore(score) {
+  if (score >= 75) return "hire_interview";
+  if (score >= 50) return "consider";
+  return "reject";
+}
+
+function formatHiringRecommendation(recommendation) {
+  if (recommendation === "hire_interview") {
+    return "Khuyến nghị: Phù hợp để liên hệ phỏng vấn vòng chuyên môn";
+  }
+  if (recommendation === "consider") {
+    return "Khuyến nghị: Xem xét cân nhắc phỏng vấn sơ bộ";
+  }
+  return "Khuyến nghị: Từ chối hồ sơ (Không phù hợp chuyên môn)";
+}
+
 // =========================================================================
 // TÍNH NĂNG 4: AI CV SCREENING & EXECUTIVE SUMMARY (DÀNH CHO NHÀ TUYỂN DỤNG)
 // =========================================================================
@@ -71,10 +87,8 @@ YÊU CẦU ĐẦU RA: Trả về duy nhất JSON hợp lệ (không kèm markdow
     parsed.strengths = parsed.pros;
     parsed.cons = parsed.concerns || parsed.cons || [];
     parsed.concerns = parsed.cons;
-    parsed.recommendation = parsed.recommendation || (parsed.matchScore >= 75 ? "hire_interview" : parsed.matchScore >= 50 ? "consider" : "reject");
-    parsed.hiringRecommendation = parsed.recommendation === "hire_interview"
-      ? "Khuyến nghị: Phù hợp để liên hệ phỏng vấn vòng chuyên môn"
-      : (parsed.recommendation === "consider" ? "Khuyến nghị: Xem xét cân nhắc phỏng vấn sơ bộ" : "Khuyến nghị: Từ chối hồ sơ (Không phù hợp chuyên môn)");
+    parsed.recommendation = parsed.recommendation || resolveRecommendationFromScore(parsed.matchScore);
+    parsed.hiringRecommendation = formatHiringRecommendation(parsed.recommendation);
     return parsed;
   }
 
@@ -117,9 +131,7 @@ YÊU CẦU ĐẦU RA: Trả về duy nhất JSON hợp lệ (không kèm markdow
     cons: suitability.missingJobSkills.length > 0 ? [`Cần kiểm tra kỹ năng về: ${suitability.missingJobSkills.join(", ")}`] : ["Cần kiểm tra kinh nghiệm thực tế"],
     concerns: suitability.missingJobSkills.length > 0 ? [`Cần kiểm tra kỹ năng về: ${suitability.missingJobSkills.join(", ")}`] : ["Cần kiểm tra kinh nghiệm thực tế"],
     recommendation: suitability.recommendation,
-    hiringRecommendation: suitability.recommendation === "hire_interview"
-      ? "Khuyến nghị: Phù hợp để liên hệ phỏng vấn vòng chuyên môn"
-      : (suitability.recommendation === "consider" ? "Khuyến nghị: Xem xét cân nhắc phỏng vấn sơ bộ" : "Khuyến nghị: Từ chối hồ sơ (Không phù hợp chuyên môn)"),
+    hiringRecommendation: formatHiringRecommendation(suitability.recommendation),
   };
 }
 

@@ -1,6 +1,20 @@
 // src/services/ai/cvMatcher.js
 const { callGemini, parseJsonFromLlm } = require("./aiClient");
 
+function resolveMissingSkills(missingJobSkills, jobSkills, isCompletelyUnrelated, hasZeroSkills) {
+  if (missingJobSkills.length > 0) return missingJobSkills;
+  if (jobSkills.length === 0 && (isCompletelyUnrelated || hasZeroSkills)) {
+    return ["Kỹ năng lập trình chuyên môn"];
+  }
+  return [];
+}
+
+function normalizeAdviceList(parsed) {
+  if (Array.isArray(parsed.advice)) return parsed.advice;
+  if (Array.isArray(parsed.improvements)) return parsed.improvements;
+  return [];
+}
+
 // =========================================================================
 // THẨM ĐỊNH ĐỘ PHÙ HỢP CV & NHẬN DIỆN CHUYÊN NGÀNH (CHỐNG CHẤM ĐIỂM ẢO)
 // =========================================================================
@@ -98,11 +112,12 @@ function analyzeCvSuitability(cvText, job) {
     else recommendation = "reject";
   }
 
-  const resolvedMissingSkills = missingJobSkills.length > 0
-    ? missingJobSkills
-    : (jobSkills.length === 0 && (isCompletelyUnrelated || hasZeroSkills)
-        ? ["Kỹ năng lập trình chuyên môn"]
-        : []);
+  const resolvedMissingSkills = resolveMissingSkills(
+    missingJobSkills,
+    jobSkills,
+    isCompletelyUnrelated,
+    hasZeroSkills
+  );
 
   return {
     calculatedScore,
@@ -168,9 +183,7 @@ YÊU CẦU ĐẦU RA: Trả về duy nhất một chuỗi JSON hợp lệ theo �
       parsed.missingSkills = suitability.missingJobSkills;
       parsed.summary = `Hồ sơ của bạn thuộc chuyên môn ${suitability.detectedNonItDomain}, hoàn toàn không có kỹ năng lập trình hay kinh nghiệm CNTT đáp ứng vị trí ${jobTitle} (Độ phù hợp: ${parsed.matchScore}%).`;
     }
-    parsed.advice = Array.isArray(parsed.advice)
-      ? parsed.advice
-      : (Array.isArray(parsed.improvements) ? parsed.improvements : []);
+    parsed.advice = normalizeAdviceList(parsed);
     delete parsed.improvements;
     return parsed;
   }

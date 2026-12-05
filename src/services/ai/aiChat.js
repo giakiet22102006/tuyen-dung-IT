@@ -3,6 +3,16 @@ const { getGeminiFunctionDeclarations, executeTool } = require("../aiTools.servi
 const { callGeminiWithTools } = require("./aiClient");
 const logger = require("../../utils/logger");
 
+const TECH_FALLBACK_KEYWORDS = [
+  "python", "golang", "reactjs", "react", "nodejs", "java", "flutter", "devops", "aws",
+  "docker", "ai", "data scientist", "cgv", "fpt", "techcombank", "vng", "momo", "shopee", "viettel",
+];
+
+const USER_ROLE_LABELS = {
+  candidate: "Ứng viên tìm việc",
+  employer: "Nhà tuyển dụng doanh nghiệp",
+};
+
 /**
  * Làm sạch tên hiển thị người dùng trên một dòng để chống Prompt Injection & tag breakout
  */
@@ -108,13 +118,7 @@ async function buildRuntimePageContext(pageContext) {
   };
 }
 
-/**
- * Fallback có tra cứu DB thật khi Gemini API không khả dụng
- */
-async function buildDbBackedChatFallback({ cleanMsg, userGreetingName, preloadedJob, preloadedCompany }) {
-  const lower = cleanMsg.toLowerCase();
-
-  // 1. Nếu đang xem chi tiết job và hỏi về job hiện tại
+function tryPreloadedContextReply(lower, preloadedJob, preloadedCompany) {
   if (
     preloadedJob &&
     /(đang xem|job này|công việc này|vị trí này|ở đây|yêu cầu|kỹ năng|lương|mô tả|công ty nào)/i.test(lower)
@@ -131,46 +135,75 @@ async function buildDbBackedChatFallback({ cleanMsg, userGreetingName, preloaded
     return `**${preloadedCompany.company.name}** hiện đang mở **${preloadedCompany.openJobsCount}** việc làm:\n\n${jobBullets || "- Hiện chưa có vị trí nào đang mở."}`;
   }
 
-  // 2. Nếu hỏi về báo lỗi / đánh giá / đăng tin / CV chung
-  if (lower.includes("lỗi") || lower.includes("sự cố") || lower.includes("bug") || lower.includes("không bấm được") || lower.includes("hỏng")) {
+  return null;
+}
+
+function tryFeedbackOrBugReply(lower) {
+  if (/(lỗi|sự cố|bug|không bấm được|hỏng)/i.test(lower)) {
     return `Rất tiếc về sự bất tiện bạn đang gặp phải! 🛠️\n\nBạn vui lòng bấm sang tab **"Báo lỗi"** ngay bên cạnh cửa sổ này, điền mô tả ngắn và gửi cho Ban Quản trị VN.ITJobs nhé. Đội ngũ kỹ thuật sẽ kiểm tra và khắc phục sớm nhất có thể!`;
   }
-  if (lower.includes("đánh giá") || lower.includes("sao") || lower.includes("góp ý")) {
+  if (/(đánh giá|sao|góp ý)/i.test(lower)) {
     return `VN.ITJobs luôn trân trọng mọi ý kiến đóng góp từ bạn! ⭐\n\nBạn có thể bấm sang tab **"Đánh giá"** ngay trên cửa sổ này để chấm điểm sao và gửi nhận xét giúp chúng tôi hoàn thiện hơn nhé!`;
   }
+  return null;
+}
 
-  // 3. Thử tra cứu DB thật nếu có từ khóa công nghệ hoặc công ty
-  const techKeywords = ["python", "golang", "reactjs", "react", "nodejs", "java", "flutter", "devops", "aws", "docker", "ai", "data scientist", "cgv", "fpt", "techcombank", "vng", "momo", "shopee", "viettel"];
-  const matchedKw = techKeywords.find((kw) => lower.includes(kw));
-  if (matchedKw || /(tìm việc|job|việc làm|tuyển dụng|công ty|lương)/i.test(lower)) {
-    try {
-      const searchRes = await executeTool("search_jobs", {
-        keyword: matchedKw || "",
-        limit: 5,
-      });
-      if (searchRes && searchRes.jobs && searchRes.jobs.length > 0) {
-        const listText = searchRes.jobs
-          .map((j) => `- **${j.title}** tại **${j.companyName}** (${j.salaryFormatted})`)
-          .join("\n");
-        return `Hiện trên **VN.ITJobs** có **${searchRes.totalItems}** việc làm phù hợp${matchedKw ? ` với "${matchedKw}"` : ""}:\n\n${listText}\n\nBạn có thể vào trang **/search** (lọc theo từ khóa, thành phố, cấp bậc, hình thức làm việc hoặc đãi ngộ; lưu ý trang tìm kiếm chưa có bộ lọc khoảng lương riêng, bạn có thể xem mức lương trên từng tin hoặc tra cứu tại **/salary**).`;
-      }
-      if (matchedKw) {
-        return `Hiện tại trên hệ thống **VN.ITJobs** chưa có việc làm nào đang mở khớp với từ khóa **"${matchedKw}"**. Bạn có thể thử từ khóa khác trên trang **/search** hoặc đăng ký nhận thông báo việc làm mới nhé!`;
-      }
-    } catch (err) {
-      logger.debug({ err, keyword: matchedKw || "" }, "[Chatbot AI] Bỏ qua lỗi tra cứu việc làm fallback");
-    }
+async function tryDbJobSearchFallback(lower) {
+  const matchedKw = TECH_FALLBACK_KEYWORDS.find((kw) => lower.includes(kw));
+  if (!matchedKw && !/(tìm việc|job|việc làm|tuyển dụng|công ty|lương)/i.test(lower)) {
+    return null;
   }
 
-  if (lower.includes("cv") || lower.includes("hồ sơ") || lower.includes("nộp đơn") || lower.includes("ứng tuyển")) {
+  try {
+    const searchRes = await executeTool("search_jobs", {
+      keyword: matchedKw || "",
+      limit: 5,
+    });
+    if (searchRes && searchRes.jobs && searchRes.jobs.length > 0) {
+      const listText = searchRes.jobs
+        .map((j) => `- **${j.title}** tại **${j.companyName}** (${j.salaryFormatted})`)
+        .join("\n");
+      return `Hiện trên **VN.ITJobs** có **${searchRes.totalItems}** việc làm phù hợp${matchedKw ? ` với "${matchedKw}"` : ""}:\n\n${listText}\n\nBạn có thể vào trang **/search** (lọc theo từ khóa, thành phố, cấp bậc, hình thức làm việc hoặc đãi ngộ; lưu ý trang tìm kiếm chưa có bộ lọc khoảng lương riêng, bạn có thể xem mức lương trên từng tin hoặc tra cứu tại **/salary**).`;
+    }
+    if (matchedKw) {
+      return `Hiện tại trên hệ thống **VN.ITJobs** chưa có việc làm nào đang mở khớp với từ khóa **"${matchedKw}"**. Bạn có thể thử từ khóa khác trên trang **/search** hoặc đăng ký nhận thông báo việc làm mới nhé!`;
+    }
+  } catch (err) {
+    logger.debug({ err, keyword: matchedKw || "" }, "[Chatbot AI] Bỏ qua lỗi tra cứu việc làm fallback");
+  }
+  return null;
+}
+
+function tryGeneralGuidanceReply(lower, userGreetingName) {
+  if (/(cv|hồ sơ|nộp đơn|ứng tuyển)/i.test(lower)) {
     return `Để ứng tuyển việc làm trên **VN.ITJobs**:\n\n1. Chuẩn bị file CV định dạng PDF rõ ràng, nổi bật kỹ năng trọng tâm.\n2. Mở trang chi tiết việc làm và dùng tính năng **"AI So Khớp Độ Phù Hợp CV"** để kiểm tra mức độ đáp ứng trước khi bấm **"Ứng tuyển ngay"**.\n3. Theo dõi trạng thái tại mục **"CV đã gửi"** trong menu tài khoản!`;
   }
-  if (lower.includes("đăng tin") || lower.includes("nhà tuyển dụng") || lower.includes("doanh nghiệp")) {
+  if (/(đăng tin|nhà tuyển dụng|doanh nghiệp)/i.test(lower)) {
     return `Dành cho Nhà tuyển dụng trên **VN.ITJobs**:\n\n- Đăng ký tài khoản Doanh nghiệp ở mục **"Nhà Tuyển Dụng"** trên thanh điều hướng.\n- Hệ thống hỗ trợ **AI Tạo JD**, **AI Sàng lọc CV** và quản lý ứng viên theo **Hiring Pipeline (Kanban)**.`;
   }
-  if (lower.includes("chào") || lower.includes("hi") || lower.includes("hello")) {
+  if (/(chào|hi|hello)/i.test(lower)) {
     return `Xin chào ${userGreetingName}! 👋\n\nTôi là Trợ lý AI của **VN.ITJobs**. Tôi có thể tra cứu trực tiếp việc làm, công ty, mức lương thực tế đang có trên hệ thống và hỗ trợ bạn theo trang bạn đang xem. Bạn cần tìm thông tin gì hôm nay?`;
   }
+  return null;
+}
+
+/**
+ * Fallback có tra cứu DB thật khi Gemini API không khả dụng
+ */
+async function buildDbBackedChatFallback({ cleanMsg, userGreetingName, preloadedJob, preloadedCompany }) {
+  const lower = cleanMsg.toLowerCase();
+
+  const contextReply = tryPreloadedContextReply(lower, preloadedJob, preloadedCompany);
+  if (contextReply) return contextReply;
+
+  const feedbackReply = tryFeedbackOrBugReply(lower);
+  if (feedbackReply) return feedbackReply;
+
+  const dbReply = await tryDbJobSearchFallback(lower);
+  if (dbReply) return dbReply;
+
+  const guidanceReply = tryGeneralGuidanceReply(lower, userGreetingName);
+  if (guidanceReply) return guidanceReply;
 
   return `Cảm ơn câu hỏi của bạn! Tôi là Trợ lý AI của **VN.ITJobs**.\n\nBạn có thể hỏi tôi về các việc làm đang tuyển, thông tin công ty, mức lương tham khảo hoặc nhờ tư vấn ngay trên công việc bạn đang xem nhé!`;
 }
@@ -206,7 +239,7 @@ async function chatWithSupportAssistant({ message, history = [], userRole = "gue
     });
   }
 
-  const roleDesc = userRole === "candidate" ? "Ứng viên tìm việc" : userRole === "employer" ? "Nhà tuyển dụng doanh nghiệp" : "Khách truy cập website";
+  const roleDesc = USER_ROLE_LABELS[userRole] || "Khách truy cập website";
   const sanitizedUserName = sanitizeUserDisplayName(userName);
   const userGreetingName = sanitizedUserName || "bạn";
 
