@@ -79,7 +79,7 @@ module.exports = [
       "**/.vercel/**",
       "**/coverage/**",
       "**/legacy-html/**",
-      "**/storage/**",
+      "storage/**",
       "**/tests/**",
       "eslint.config.js",
     ],
