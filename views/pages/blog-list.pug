@@ -33,7 +33,7 @@ block main
             //- Bộ lọc đối tượng độc giả (Ứng viên / Nhà tuyển dụng / Tất cả)
             div(class="flex items-center justify-between flex-wrap gap-[12px] mb-[18px]")
                 div(class="flex items-center gap-[6px] bg-white p-[4px] rounded-full border border-gray-200 shadow-2xs")
-                    a(href=`/blog?${selectedCategory ? 'category=' + selectedCategory : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class=`px-[14px] py-[6px] rounded-full text-[12px] sm:text-[13px] font-[600] transition ${!selectedAudience ? 'bg-[#0088FF] text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'}`)
+                    a(href=`/blog?${selectedCategory ? 'category=' + encodeURIComponent(selectedCategory) : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class=`px-[14px] py-[6px] rounded-full text-[12px] sm:text-[13px] font-[600] transition ${!selectedAudience ? 'bg-[#0088FF] text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'}`)
                         <i class="fa-solid fa-users mr-[4px]"></i> Tất cả
                     a(href=`/blog?audience=candidate${selectedCategory ? '&category=' + encodeURIComponent(selectedCategory) : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class=`px-[14px] py-[6px] rounded-full text-[12px] sm:text-[13px] font-[600] transition ${selectedAudience === 'candidate' ? 'bg-[#0088FF] text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'}`)
                         <i class="fa-solid fa-code mr-[4px]"></i> Dành cho Ứng viên
@@ -46,7 +46,7 @@ block main
 
             //- Tabs phân loại danh mục
             div(class="flex items-center gap-[8px] overflow-x-auto pb-[10px] mb-[25px] border-b border-gray-200")
-                a(href=`/blog?${selectedAudience ? 'audience=' + selectedAudience : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class=`inline-flex items-center gap-[6px] px-[16px] py-[8px] rounded-full text-[13px] font-[600] whitespace-nowrap transition ${!selectedCategory ? 'bg-[#000071] text-white shadow-xs' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'}`)
+                a(href=`/blog?${selectedAudience ? 'audience=' + encodeURIComponent(selectedAudience) : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class=`inline-flex items-center gap-[6px] px-[16px] py-[8px] rounded-full text-[13px] font-[600] whitespace-nowrap transition ${!selectedCategory ? 'bg-[#000071] text-white shadow-xs' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'}`)
                     i(class="fa-solid fa-layer-group text-[12px]")
                     | Tất cả chuyên mục
                 each catKey in Object.keys(categories)
@@ -55,7 +55,7 @@ block main
                     a(href=`/blog?category=${catVal}${selectedAudience ? '&audience=' + encodeURIComponent(selectedAudience) : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class=`inline-flex items-center gap-[6px] px-[16px] py-[8px] rounded-full text-[13px] font-[600] whitespace-nowrap transition ${isCatActive ? 'bg-[#000071] text-white shadow-xs' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'}`)
                         | #{categoryLabels[catVal]}
                 if selectedCategory && !Object.values(categories).includes(selectedCategory)
-                    a(href=`/blog?category=${selectedCategory}${selectedAudience ? '&audience=' + encodeURIComponent(selectedAudience) : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class="inline-flex items-center gap-[6px] px-[16px] py-[8px] rounded-full text-[13px] font-[600] whitespace-nowrap bg-[#000071] text-white shadow-xs")
+                    a(href=`/blog?category=${encodeURIComponent(selectedCategory)}${selectedAudience ? '&audience=' + encodeURIComponent(selectedAudience) : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class="inline-flex items-center gap-[6px] px-[16px] py-[8px] rounded-full text-[13px] font-[600] whitespace-nowrap bg-[#000071] text-white shadow-xs")
                         | #{categoryLabels[selectedCategory] || selectedCategory}
 
             if articles && articles.length > 0
@@ -141,6 +141,6 @@ block main
                         p(class="text-[14px] text-gray-500 mb-[18px]") Thử tìm kiếm với từ khóa khác hoặc chuyển sang tab Tất cả để xem các danh mục cẩm nang IT phổ biến.
                     div(class="flex items-center justify-center gap-[10px] flex-wrap")
                         if selectedAudience
-                            a(href=`/blog?${selectedCategory ? 'category=' + selectedCategory : ''}` class="inline-block bg-[#000071] text-white text-[13px] font-[600] px-[18px] py-[8px] rounded-[6px] hover:bg-[#000085] transition")
+                            a(href=`/blog?${selectedCategory ? 'category=' + encodeURIComponent(selectedCategory) : ''}` class="inline-block bg-[#000071] text-white text-[13px] font-[600] px-[18px] py-[8px] rounded-[6px] hover:bg-[#000085] transition")
                                 <i class="fa-solid fa-users mr-[5px]"></i> Xem trong tab "Tất cả"
                         a(href="/blog" class="inline-block bg-[#0088FF] text-white text-[13px] font-[600] px-[18px] py-[8px] rounded-[6px] hover:bg-[#0070D2] transition") Xem tất cả bài viết

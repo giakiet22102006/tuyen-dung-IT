@@ -199,7 +199,7 @@ block main
                         h2(class="font-[700] text-[20px] sm:text-[24px] text-[#121212] flex items-center gap-[8px]")
                             i(class="fa-solid fa-briefcase text-[#0088FF]")
                             | Việc Làm #{stats.position} Mức Lương Hấp Dẫn Đang Tuyển
-                        a(href=`/search?position=${query.position || 'junior'}&keyword=${encodeURIComponent(query.skill || '')}` class="text-[#0088FF] hover:underline text-[14px] font-[600]") Xem tất cả &rarr;
+                        a(href=`/search?position=${encodeURIComponent(query.position || 'junior')}&keyword=${encodeURIComponent(query.skill || '')}` class="text-[#0088FF] hover:underline text-[14px] font-[600]") Xem tất cả &rarr;
 
                     div(class="grid grid-cols-1 md:grid-cols-2 gap-[16px]")
                         each job in stats.sampleJobs

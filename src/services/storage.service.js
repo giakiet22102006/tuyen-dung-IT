@@ -2,6 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
 const sharp = require("sharp");
 const mongoose = require("mongoose");
 const env = require("../config/env");
@@ -114,54 +115,204 @@ async function checkFileType(buffer, allowedMimes = ["image/jpeg", "image/png", 
   }
 }
 
-/**
- * Loại bỏ các khối binary `stream...endstream` bằng vòng lặp tuyến tính O(N) (không backtracking)
- * để tránh cảnh báo giả từ nội dung trang/font/ảnh nhị phân mà vẫn giữ nguyên toàn bộ dictionary PDF.
- */
-function stripPdfStreams(raw) {
-  const parts = [];
-  let cursor = 0;
-  while (cursor < raw.length) {
-    const streamIdx = raw.indexOf("stream", cursor);
-    if (streamIdx === -1) {
-      parts.push(raw.slice(cursor));
-      break;
-    }
-
-    const prevChar = streamIdx > 0 ? raw[streamIdx - 1] : " ";
-    const afterIdx = streamIdx + 6;
-    const isStreamKeyword =
-      !/[A-Za-z0-9_]/.test(prevChar) &&
-      (raw[afterIdx] === "\n" || (raw[afterIdx] === "\r" && raw[afterIdx + 1] === "\n"));
-
-    if (!isStreamKeyword) {
-      parts.push(raw.slice(cursor, afterIdx));
-      cursor = afterIdx;
-      continue;
-    }
-
-    const endIdx = raw.indexOf("endstream", afterIdx);
-    if (endIdx === -1) {
-      // Stream không đóng hợp lệ -> không bỏ qua phần còn lại để tránh bypass quét action
-      parts.push(raw.slice(cursor, afterIdx));
-      cursor = afterIdx;
-      continue;
-    }
-
-    parts.push(raw.slice(cursor, streamIdx), " ");
-    cursor = endIdx + 9;
-  }
-  return parts.join("");
-}
-
 const PDF_DANGEROUS_ACTION_REGEX =
   /(?:^|[^A-Za-z0-9_])\/(?:JavaScript|JS|Launch|RichMedia|XFA|OpenAction|AA|GoToR|SubmitForm|ImportData)(?=$|[\s<[\](){}>/%])/;
+const PDF_ENCRYPT_REGEX = /(?:^|[^A-Za-z0-9_])\/Encrypt(?=$|[\s<[\](){}>/%])/;
+const PDF_OBJSTM_REGEX = /(?:^|[^A-Za-z0-9_])\/ObjStm(?=$|[\s<[\](){}>/%])/;
+const PDF_FILTER_REGEX = /(?:^|[^A-Za-z0-9_])\/Filter(?=$|[\s<[\](){}>/%])/;
+const PDF_FLATE_ONLY_FILTER_REGEX =
+  /(?:^|[^A-Za-z0-9_])\/Filter\s*(?:\/FlateDecode(?=$|[\s<[\](){}>/%])|\[\s*\/FlateDecode\s*\])/;
+const PDF_OBJSTM_MAX_BYTES = 2 * 1024 * 1024;
+
+function isPdfWhitespace(code) {
+  return (
+    code === 0x00 ||
+    code === 0x09 ||
+    code === 0x0a ||
+    code === 0x0c ||
+    code === 0x0d ||
+    code === 0x20
+  );
+}
+
+function decodePdfHexNames(text) {
+  return text.replace(/#([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+/**
+ * Quét tuyến tính O(N) không backtracking, nhận biết PDF comment `% ... \r/\n` và dictionary `<< ... >>`.
+ * - Bỏ qua comment ngoài binary stream để chặn bypass `% stream\n ... % endstream`.
+ * - Chỉ công nhận `stream` (theo sau bởi `\r\n` hoặc `\n`) khi đứng ngay sau `>>` (bỏ qua whitespace/comment).
+ * - Trả về phần cấu trúc PDF không chứa binary stream cùng danh sách các khối `/ObjStm` cần giải nén kiểm tra.
+ */
+function scanPdfStructure(raw) {
+  const structuralParts = [];
+  const objStreams = [];
+  const dictStack = [];
+  let lastDictRange = null;
+  let precededByDictEnd = false;
+  let i = 0;
+  const len = raw.length;
+
+  while (i < len) {
+    const code = raw.charCodeAt(i);
+
+    // 1. PDF comment: `% ...` cho đến `\r` hoặc `\n` (không reset precededByDictEnd)
+    if (code === 0x25) {
+      i += 1;
+      while (i < len && raw.charCodeAt(i) !== 0x0a && raw.charCodeAt(i) !== 0x0d) {
+        i += 1;
+      }
+      structuralParts.push(" ");
+      continue;
+    }
+
+    // 2. PDF whitespace (không reset precededByDictEnd)
+    if (isPdfWhitespace(code)) {
+      const wsStart = i;
+      i += 1;
+      while (i < len && isPdfWhitespace(raw.charCodeAt(i))) {
+        i += 1;
+      }
+      structuralParts.push(raw.slice(wsStart, i));
+      continue;
+    }
+
+    // 3. Mở dictionary `<<`
+    if (code === 0x3c && i + 1 < len && raw.charCodeAt(i + 1) === 0x3c) {
+      dictStack.push(structuralParts.length);
+      structuralParts.push("<<");
+      precededByDictEnd = false;
+      i += 2;
+      continue;
+    }
+
+    // 4. Đóng dictionary `>>`
+    if (code === 0x3e && i + 1 < len && raw.charCodeAt(i + 1) === 0x3e) {
+      structuralParts.push(">>");
+      const startPartIdx = dictStack.pop();
+      if (dictStack.length === 0 && startPartIdx !== undefined) {
+        lastDictRange = { startPartIdx, endPartIdx: structuralParts.length };
+      }
+      precededByDictEnd = true;
+      i += 2;
+      continue;
+    }
+
+    // 5. Nhận diện từ khóa `stream` thực sự ngay sau `>>`
+    if (precededByDictEnd && raw.startsWith("stream", i)) {
+      const afterIdx = i + 6;
+      let dataStart = -1;
+      if (raw.charCodeAt(afterIdx) === 0x0d && raw.charCodeAt(afterIdx + 1) === 0x0a) {
+        dataStart = afterIdx + 2;
+      } else if (raw.charCodeAt(afterIdx) === 0x0a) {
+        dataStart = afterIdx + 1;
+      }
+
+      if (dataStart !== -1) {
+        const endIdx = raw.indexOf("endstream", dataStart);
+        if (endIdx !== -1) {
+          if (lastDictRange) {
+            const dictText = structuralParts
+              .slice(lastDictRange.startPartIdx, lastDictRange.endPartIdx)
+              .join("");
+            const decodedDict = decodePdfHexNames(dictText);
+            if (PDF_OBJSTM_REGEX.test(decodedDict)) {
+              objStreams.push({ decodedDict, dataStart, dataEnd: endIdx });
+            }
+          }
+          structuralParts.push(" ");
+          precededByDictEnd = false;
+          lastDictRange = null;
+          i = endIdx + 9;
+          continue;
+        }
+        // Stream không đóng hợp lệ -> giữ lại phần còn lại để không bị bypass quét action
+        structuralParts.push("stream");
+        precededByDictEnd = false;
+        lastDictRange = null;
+        i = afterIdx;
+        continue;
+      }
+    }
+
+    // 6. Ký tự `<` hoặc `>` đơn lẻ (ví dụ hex string `<4142>`)
+    if (code === 0x3c || code === 0x3e) {
+      structuralParts.push(raw[i]);
+      precededByDictEnd = false;
+      i += 1;
+      continue;
+    }
+
+    // 7. Token văn bản cấu trúc thông thường
+    const tokenStart = i;
+    i += 1;
+    while (i < len) {
+      const c = raw.charCodeAt(i);
+      if (c === 0x25 || c === 0x3c || c === 0x3e || isPdfWhitespace(c)) {
+        break;
+      }
+      i += 1;
+    }
+    structuralParts.push(raw.slice(tokenStart, i));
+    precededByDictEnd = false;
+  }
+
+  return {
+    structuralText: structuralParts.join(""),
+    objStreams,
+  };
+}
+
+/**
+ * Wrapper tương thích giữ tên hàm `stripPdfStreams(raw)` dùng bộ quét comment-aware O(N)
+ */
+function stripPdfStreams(raw) {
+  return scanPdfStructure(raw).structuralText;
+}
+
+/**
+ * Kiểm tra an toàn từng `/ObjStm` (PDF 1.5+ object stream nén) để chống giấu `/JavaScript` trong stream nén
+ * mà vẫn tương thích CV hợp lệ từ Chrome/Word/Canva. Fail-closed với filter không hỗ trợ hoặc zip-bomb > 2MB.
+ */
+function inspectPdfObjStreams(buffer, objStreams) {
+  for (const { decodedDict, dataStart, dataEnd } of objStreams) {
+    const streamBuffer = buffer.subarray(dataStart, dataEnd);
+    let objStreamText = "";
+
+    if (!PDF_FILTER_REGEX.test(decodedDict)) {
+      objStreamText = streamBuffer.toString("latin1");
+    } else if (PDF_FLATE_ONLY_FILTER_REGEX.test(decodedDict)) {
+      try {
+        const inflated = zlib.inflateSync(streamBuffer, { maxOutputLength: PDF_OBJSTM_MAX_BYTES });
+        if (inflated.length > PDF_OBJSTM_MAX_BYTES) {
+          return false;
+        }
+        objStreamText = inflated.toString("latin1");
+      } catch {
+        return false;
+      }
+    } else {
+      // Bộ lọc không được hỗ trợ hoặc chuỗi nhiều filter -> fail-closed
+      return false;
+    }
+
+    const normalizedObjText = decodePdfHexNames(
+      objStreamText.replace(/https?:\/\/[^\s()<>"]+/gi, " ")
+    );
+    if (PDF_DANGEROUS_ACTION_REGEX.test(normalizedObjText)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /**
  * Kiểm tra nghiêm ngặt file PDF:
  * 1. Header chuẩn `%PDF-` (chặn polyglot chỉ gắn 4 byte `%PDF<html>`)
  * 2. Chứa dấu kết thúc `%%EOF`
- * 3. Không chứa thẻ HTML/SVG polyglot ở phần đầu hoặc mã thực thi nguy hiểm trong PDF (`/JavaScript`, `/JS`, `/Launch`, `/RichMedia`, `/XFA`)
+ * 3. Không chứa thẻ HTML/SVG polyglot ở phần đầu hoặc mã thực thi nguy hiểm trong PDF (`/JavaScript`, `/JS`, `/Launch`, `/RichMedia`, `/XFA`, ...)
+ * 4. Quét comment-aware O(N), giải nén kiểm tra `/ObjStm` (giới hạn 2MB chống zip-bomb), và chặn PDF mã hóa `/Encrypt`
  */
 async function checkPdf(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 16) return false;
@@ -189,12 +340,16 @@ async function checkPdf(buffer) {
     return false;
   }
 
-  // Quét O(N) không backtracking toàn bộ cấu trúc PDF (loại bỏ stream nhị phân & URL, giải mã #XX)
-  // Không dùng cửa sổ {0,2048} nên chặn được cả dictionary padding > 2KB mà vẫn cho phép CV chứa "Node/JS" hay URL
-  const structuralText = stripPdfStreams(buffer.toString("latin1"))
-    .replace(/https?:\/\/[^\s()<>"]+/gi, " ")
-    .replace(/#([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  if (PDF_DANGEROUS_ACTION_REGEX.test(structuralText)) {
+  // Quét O(N) comment-aware toàn bộ cấu trúc PDF (loại bỏ stream nhị phân & URL, giải mã #XX)
+  const { structuralText: rawStructural, objStreams } = scanPdfStructure(buffer.toString("latin1"));
+  const structuralText = decodePdfHexNames(
+    rawStructural.replace(/https?:\/\/[^\s()<>"]+/gi, " ")
+  );
+  if (PDF_DANGEROUS_ACTION_REGEX.test(structuralText) || PDF_ENCRYPT_REGEX.test(structuralText)) {
+    return false;
+  }
+
+  if (objStreams.length > 0 && !inspectPdfObjStreams(buffer, objStreams)) {
     return false;
   }
 
@@ -525,7 +680,7 @@ function setPdfInlineHeaders(res, filename = "CV.pdf") {
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; frame-ancestors 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'self' blob:"
+    "default-src 'self'; script-src 'none'; base-uri 'none'; frame-ancestors 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'self' blob:"
   );
   res.setHeader("Cache-Control", "private, max-age=300");
 }
@@ -575,6 +730,7 @@ module.exports = {
   sanitizeOriginalFilename,
   detectImageMimeFromMagicBytes,
   checkFileType,
+  stripPdfStreams,
   checkPdf,
   uploadLogo,
   uploadAvatar,
