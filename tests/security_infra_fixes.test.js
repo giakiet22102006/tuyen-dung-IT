@@ -270,11 +270,11 @@ describe("Security Infra Fixes: Tighter CSP & Stronger checkPdf [LOW #14]", () =
     expect(fontSrc).toContain("https://cdnjs.cloudflare.com");
   });
 
-  test("views/admin/dashboard.pug loads Chart.js with crossorigin and referrerpolicy", () => {
+  test("views/admin/dashboard.pug loads Chart.js with SRI integrity, crossorigin and referrerpolicy", () => {
     const viewPath = path.join(__dirname, "../views/admin/dashboard.pug");
     const content = fs.readFileSync(viewPath, "utf8");
     expect(content).toContain(
-      'script(src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer")'
+      'script(src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous" referrerpolicy="no-referrer")'
     );
   });
 
