@@ -6,47 +6,119 @@ const net = require("net");
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB strict cap to prevent OOM DoS
 
+function isPrivateOrReservedIpv4(addr) {
+  if (!net.isIPv4(addr)) return true;
+  const parts = addr.split(".").map(Number);
+  const [a, b] = parts;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8 (RFC 1918)
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 127) return true; // 127.0.0.0/8 (Loopback)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (Link-local & Cloud Metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true; // Benchmark
+  if (a >= 224) return true; // Multicast & Reserved
+  return false;
+}
+
 /**
- * Kiểm tra IP (IPv4 / IPv6 / IPv4-mapped IPv6) có thuộc dải nội bộ, loopback, link-local,
- * CGNAT, multicast hay cloud metadata không — dùng để chống SSRF kể cả qua DNS rebinding / redirect.
+ * Phân tích địa chỉ IPv6 (kể cả dạng rút gọn `::` và đuôi IPv4 nhúng như `::127.0.0.1`, `::ffff:127.0.0.1`)
+ * thành mảng 8 hextet số nguyên 16-bit [0..65535]. Trả về null nếu không hợp lệ.
+ */
+function parseIpv6ToHextets(addr) {
+  if (!net.isIPv6(addr)) return null;
+  let normalized = addr;
+
+  const lastColon = normalized.lastIndexOf(":");
+  const tail = lastColon !== -1 ? normalized.slice(lastColon + 1) : "";
+  if (tail.includes(".")) {
+    if (!net.isIPv4(tail)) return null;
+    const octets = tail.split(".").map(Number);
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    normalized = `${normalized.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+
+  const halves = normalized.split("::");
+  if (halves.length > 2) return null;
+
+  let groups;
+  if (halves.length === 2) {
+    const left = halves[0] ? halves[0].split(":") : [];
+    const right = halves[1] ? halves[1].split(":") : [];
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    groups = [...left, ...Array(missing).fill("0"), ...right];
+  } else {
+    groups = normalized.split(":");
+    if (groups.length !== 8) return null;
+  }
+
+  const hextets = new Array(8);
+  for (let i = 0; i < 8; i++) {
+    if (!/^[0-9a-f]{1,4}$/i.test(groups[i])) return null;
+    hextets[i] = parseInt(groups[i], 16);
+  }
+  return hextets;
+}
+
+/**
+ * Kiểm tra IP (IPv4 / IPv6 / IPv4-mapped & transition IPv6) có thuộc dải nội bộ, loopback, link-local,
+ * CGNAT, NAT64, Teredo, 6to4, multicast hay cloud metadata không — chống SSRF kể cả qua DNS rebinding / redirect.
  */
 function isPrivateOrReservedIp(ip) {
   if (!ip || typeof ip !== "string") return true;
-  let addr = ip.trim().toLowerCase().replace(/^\[|\]$/g, "");
-
-  // Chuyển IPv4-mapped IPv6 (vd ::ffff:127.0.0.1 hoặc ::ffff:7f00:1) về IPv4
-  if (addr.startsWith("::ffff:")) {
-    const mapped = addr.slice(7);
-    if (net.isIPv4(mapped)) {
-      addr = mapped;
-    } else if (/^[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(mapped)) {
-      const [hi, lo] = mapped.split(":").map((h) => parseInt(h, 16));
-      addr = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
-    }
-  }
+  const addr = ip.trim().toLowerCase().replace(/^\[|\]$/g, "");
 
   if (net.isIPv4(addr)) {
-    const parts = addr.split(".").map(Number);
-    const [a, b] = parts;
-    if (a === 0) return true; // 0.0.0.0/8
-    if (a === 10) return true; // 10.0.0.0/8 (RFC 1918)
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
-    if (a === 127) return true; // 127.0.0.0/8 (Loopback)
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 (Link-local & Cloud Metadata)
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16
-    if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
-    if (a === 198 && (b === 18 || b === 19)) return true; // Benchmark
-    if (a >= 224) return true; // Multicast & Reserved
-    return false;
+    return isPrivateOrReservedIpv4(addr);
   }
 
-  if (net.isIPv6(addr)) {
-    if (addr === "::" || addr === "::1") return true; // Unspecified / Loopback
-    if (addr.startsWith("fc") || addr.startsWith("fd")) return true; // fc00::/7 ULA
-    if (/^fe[89ab]/.test(addr)) return true; // fe80::/10 Link-local
-    if (addr.startsWith("ff")) return true; // Multicast
-    if (addr.startsWith("64:ff9b:")) return true; // NAT64
+  const h = parseIpv6ToHextets(addr);
+  if (h) {
+    // ::/96 (IPv4-compatible, bao gồm ::/128 và ::1/128)
+    if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
+      return true;
+    }
+    // ::ffff:0:0/96 (IPv4-mapped IPv6 -> kiểm tra tiếp theo luật IPv4 nội bộ)
+    if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0xffff) {
+      const mappedIpv4 = `${(h[6] >> 8) & 0xff}.${h[6] & 0xff}.${(h[7] >> 8) & 0xff}.${h[7] & 0xff}`;
+      return isPrivateOrReservedIpv4(mappedIpv4);
+    }
+    // 64:ff9b::/96 (NAT64 well-known prefix)
+    if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
+      return true;
+    }
+    // 64:ff9b:1::/48 (NAT64 local-use prefix)
+    if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0x0001) {
+      return true;
+    }
+    // 100::/64 (Discard-only)
+    if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) {
+      return true;
+    }
+    // 2001::/32 (Teredo) & 2001:db8::/32 (Documentation)
+    if (h[0] === 0x2001 && (h[1] === 0x0000 || h[1] === 0x0db8)) {
+      return true;
+    }
+    // 2002::/16 (6to4)
+    if (h[0] === 0x2002) {
+      return true;
+    }
+    // fc00::/7 (ULA)
+    if ((h[0] & 0xfe00) === 0xfc00) {
+      return true;
+    }
+    // fe80::/10 (Link-local)
+    if ((h[0] & 0xffc0) === 0xfe80) {
+      return true;
+    }
+    // ff00::/8 (Multicast)
+    if ((h[0] & 0xff00) === 0xff00) {
+      return true;
+    }
     return false;
   }
 
@@ -58,6 +130,7 @@ function isSafeExternalUrl(urlStr) {
     const parsed = new URL(urlStr);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
     if (parsed.username || parsed.password) return false;
+    if (parsed.port && parsed.port !== "80" && parsed.port !== "443") return false;
     const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
     if (
       !host ||

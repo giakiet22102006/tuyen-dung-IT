@@ -7,6 +7,7 @@ const {
   checkPdf,
 } = require("../services/storage.service");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
+const { stripMongoOperators } = require("../utils/securityHelpers");
 
 const storage = multer.memoryStorage();
 
@@ -124,6 +125,10 @@ function wrapSafeUpload(multerInstance, { kind, maxMb, invalidMagicMessage }) {
             }
             return res.redirect(resolveFormFallbackUrl(req));
           }
+        }
+
+        if (req.body && typeof req.body === "object") {
+          stripMongoOperators(req.body);
         }
 
         return next();

@@ -24,6 +24,11 @@ const env = require("../../config/env");
 const { escapeRegex, isValidObjectId, getSafeBackRedirect } = require("../../utils/securityHelpers");
 
 const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
+const MAX_BULK_ACTION_IDS = 100;
+
+function generateTempPassword() {
+  return `Itj1@${crypto.randomBytes(12).toString("base64url")}`;
+}
 
 const renderList = async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
@@ -133,9 +138,12 @@ const postCreate = async (req, res) => {
   const adminPath = env.ADMIN_PATH || "admin";
   const { companyName, email, city, address, phone, companyModel, status } = req.body;
 
+  const cleanCompanyName = typeof companyName === "string" ? companyName.trim() : "";
+  const cleanRawEmail = typeof email === "string" ? email.trim() : "";
+
   const errors = {};
-  if (!companyName || !companyName.trim()) errors.companyName = "Tên công ty không được để trống";
-  if (!email || !email.trim()) errors.email = "Email không được để trống";
+  if (!cleanCompanyName) errors.companyName = "Tên công ty không được để trống";
+  if (!cleanRawEmail) errors.email = "Email không được để trống";
 
   if (Object.keys(errors).length > 0) {
     return res.status(400).render("admin/employers/create", {
@@ -146,7 +154,7 @@ const postCreate = async (req, res) => {
     });
   }
 
-  const cleanEmail = email.toLowerCase().trim();
+  const cleanEmail = cleanRawEmail.toLowerCase();
   const existing = await Employer.exists({
     $or: [{ email: cleanEmail }, { "teamMembers.email": cleanEmail }],
   });
@@ -159,24 +167,24 @@ const postCreate = async (req, res) => {
     });
   }
 
-  // Sinh mật khẩu tạm ngẫu nhiên
-  const tempPassword = `Itj@${crypto.randomBytes(4).toString("hex")}`;
+  // Sinh mật khẩu tạm ngẫu nhiên (>= 96 bits entropy CSPRNG)
+  const tempPassword = generateTempPassword();
   const passwordHash = await bcrypt.hash(tempPassword, 12);
-  const slug = slugify(companyName, true);
+  const slug = slugify(cleanCompanyName, true);
 
   const finalStatus =
     status && Object.values(EMPLOYER_STATUS).includes(status) ? status : EMPLOYER_STATUS.ACTIVE;
   const isApprovedNow = finalStatus === EMPLOYER_STATUS.ACTIVE;
 
   const newEmp = await Employer.create({
-    companyName: companyName.trim(),
+    companyName: cleanCompanyName,
     slug,
     email: cleanEmail,
     password: passwordHash,
     city: typeof city === "string" && ALLOWED_CITY_VALUES.has(city) ? city : "ha-noi",
-    address: (address || "").trim(),
-    phone: (phone || "").trim(),
-    companyModel: (companyModel || "").trim(),
+    address: typeof address === "string" ? address.trim() : "",
+    phone: typeof phone === "string" ? phone.trim() : "",
+    companyModel: typeof companyModel === "string" ? companyModel.trim() : "",
     status: finalStatus,
     isEmailVerified: true,
     approvedAt: isApprovedNow ? new Date() : null,
@@ -232,7 +240,8 @@ const postEdit = async (req, res) => {
   }
 
   const { companyName, city, address, phone, companyModel, companySize, workingTime, overtime } = req.body;
-  if (!companyName || !companyName.trim()) {
+  const cleanCompanyName = typeof companyName === "string" ? companyName.trim() : "";
+  if (!cleanCompanyName) {
     return res.status(400).render("admin/employers/edit", {
       title: `Sửa thông tin: ${employer.companyName}`,
       employer: { ...employer.toObject(), ...req.body },
@@ -241,16 +250,16 @@ const postEdit = async (req, res) => {
     });
   }
 
-  employer.companyName = companyName.trim();
+  employer.companyName = cleanCompanyName;
   if (typeof city === "string" && ALLOWED_CITY_VALUES.has(city)) {
     employer.city = city;
   }
-  employer.address = (address || "").trim();
-  employer.phone = (phone || "").trim();
-  employer.companyModel = (companyModel || "").trim();
-  employer.companySize = (companySize || "").trim();
-  employer.workingTime = (workingTime || "").trim();
-  employer.overtime = (overtime || "").trim();
+  employer.address = typeof address === "string" ? address.trim() : "";
+  employer.phone = typeof phone === "string" ? phone.trim() : "";
+  employer.companyModel = typeof companyModel === "string" ? companyModel.trim() : "";
+  employer.companySize = typeof companySize === "string" ? companySize.trim() : "";
+  employer.workingTime = typeof workingTime === "string" ? workingTime.trim() : "";
+  employer.overtime = typeof overtime === "string" ? overtime.trim() : "";
 
   await employer.save();
 
@@ -313,7 +322,8 @@ const postApprove = async (req, res) => {
 const postBan = async (req, res) => {
   const adminPath = env.ADMIN_PATH || "admin";
   const { reason } = req.body;
-  if (!reason || !reason.trim()) {
+  const cleanReason = typeof reason === "string" ? reason.trim() : "";
+  if (!cleanReason) {
     req.flash("error", "Vui lòng nhập lý do khóa tài khoản bắt buộc.");
     return res.redirect(getSafeBackRedirect(req, `/${adminPath}/employers`));
   }
@@ -324,7 +334,6 @@ const postBan = async (req, res) => {
     return res.redirect(`/${adminPath}/employers`);
   }
 
-  const cleanReason = reason.trim();
   await Employer.updateOne(
     { _id: employer._id },
     {
@@ -402,7 +411,7 @@ const postResetPassword = async (req, res) => {
     return res.redirect(`/${adminPath}/employers`);
   }
 
-  const tempPassword = `Itj@${crypto.randomBytes(4).toString("hex")}`;
+  const tempPassword = generateTempPassword();
   const passwordHash = await bcrypt.hash(tempPassword, 12);
   await Employer.updateOne(
     { _id: employer._id },
@@ -589,6 +598,11 @@ const postBulkAction = async (req, res) => {
     return res.redirect(`/${adminPath}/employers`);
   }
 
+  if (targetIds.length > MAX_BULK_ACTION_IDS) {
+    req.flash("error", `Chỉ cho phép thao tác hàng loạt tối đa ${MAX_BULK_ACTION_IDS} Nhà tuyển dụng mỗi lần.`);
+    return res.redirect(`/${adminPath}/employers`);
+  }
+
   if (action === "approve") {
     const pendingEmployers = await Employer.find({
       _id: { $in: targetIds },
@@ -626,7 +640,10 @@ const postBulkAction = async (req, res) => {
     });
     req.flash("success", `Đã phê duyệt hàng loạt ${pendingIds.length} Nhà tuyển dụng chờ duyệt.`);
   } else if (action === "ban") {
-    const reason = req.body.reason || "Khóa hàng loạt bởi Quản trị viên";
+    const reason =
+      typeof req.body.reason === "string" && req.body.reason.trim()
+        ? req.body.reason.trim()
+        : "Khóa hàng loạt bởi Quản trị viên";
     await Employer.updateMany(
       { _id: { $in: targetIds } },
       {

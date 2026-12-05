@@ -1,7 +1,7 @@
 // src/utils/authFlowHelpers.js
 const crypto = require("crypto");
-const env = require("../config/env");
 const isSafeRedirect = require("./sanitizeRedirect");
+const { isSecureCookie } = require("./cookieOptions");
 const { AUTH_COOKIE_OPTIONS } = require("../services/auth.service");
 
 const AUTH_COOKIE_NAME = "itj_token";
@@ -10,7 +10,7 @@ const SESSION_CONFLICT_COOKIE_NAME = "itj_session_conflict";
 function getCookieBaseOptions() {
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === "production",
+    secure: isSecureCookie(),
     sameSite: "lax",
     path: "/",
   };
