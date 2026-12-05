@@ -125,7 +125,9 @@ describe("adminCandidate.controller unit tests", () => {
     mockApplication.find.mockReturnValue({
       populate: jest.fn().mockReturnValue({
         populate: jest.fn().mockReturnValue({
-          sort: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+          sort: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+          }),
         }),
       }),
     });
