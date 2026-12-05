@@ -6,6 +6,8 @@ const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { createNotification } = require("../../services/notification.service");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
+const { parseWithSchema } = require("../../validators/validate.middleware");
+const { applyJobSchema } = require("../../validators/application.validator");
 
 async function prepareItProfileCv(req, job, contactInfo) {
   const candidate = await Candidate.findById(req.user._id);
@@ -50,7 +52,13 @@ async function prepareUploadedCv(req) {
     const cvData = await uploadCV(req.file);
     return { cvData };
   } catch (err) {
-    return { error: err.message || "File CV không đúng định dạng PDF hợp lệ." };
+    logger.warn({ err, candidateId: req.user?._id }, "Lỗi tải lên file CV ứng tuyển");
+    return {
+      error:
+        env.NODE_ENV === "production"
+          ? "File CV không đúng định dạng PDF hợp lệ hoặc không thể tải lên lúc này."
+          : err.message || "File CV không đúng định dạng PDF hợp lệ.",
+    };
   }
 }
 
@@ -80,14 +88,18 @@ const postApplyJob = async (req, res) => {
     return res.redirect(jobUrl);
   }
 
-  const { fullName, email, phone, applyType } = req.body;
-  const cleanFullName = typeof fullName === "string" ? fullName.trim() : "";
-  const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-  const cleanPhone = typeof phone === "string" ? phone.trim() : "";
-  if (!cleanFullName || !cleanEmail || !cleanPhone) {
-    req.flash("error", "Vui lòng điền đầy đủ họ tên, email và số điện thoại.");
+  const parsed = parseWithSchema(applyJobSchema, req.body || {});
+  if (!parsed.success) {
+    req.flash("error", parsed.firstError);
     return res.redirect(jobUrl);
   }
+
+  const {
+    fullName: cleanFullName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    applyType,
+  } = parsed.data;
 
   const cvResult =
     applyType === "it_profile"

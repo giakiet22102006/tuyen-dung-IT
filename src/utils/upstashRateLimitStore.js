@@ -14,13 +14,32 @@ class UpstashRateLimitStore {
    * @param {string} [options.prefix="rl:"] Key prefix unique per limiter
    * @param {number} [options.timeoutMs=2000] HTTP timeout in milliseconds
    */
-  constructor({ url, token, prefix = "rl:", timeoutMs = 2000 } = {}) {
+  constructor({ url, token, prefix = "rl:", timeoutMs = 2000, maxEntries = 10000 } = {}) {
     this.url = String(url || "").replace(/\/+$/, "");
     this.token = String(token || "");
     this.prefix = prefix;
     this.timeoutMs = timeoutMs;
+    this.maxEntries = maxEntries;
     this.windowMs = 60 * 1000;
     this.localKeys = false;
+    this._fallbackHits = new Map();
+  }
+
+  /**
+   * Prune expired local fallback entries and cap map size to prevent unbounded memory growth.
+   * @param {number} now
+   */
+  _pruneFallback(now) {
+    for (const [k, entry] of this._fallbackHits.entries()) {
+      if (entry.resetAt <= now) {
+        this._fallbackHits.delete(k);
+      }
+    }
+    while (this._fallbackHits.size >= this.maxEntries) {
+      const oldestKey = this._fallbackHits.keys().next().value;
+      if (oldestKey === undefined) break;
+      this._fallbackHits.delete(oldestKey);
+    }
   }
 
   /**
@@ -95,10 +114,21 @@ class UpstashRateLimitStore {
       const resetTime = new Date(now + Math.max(0, pttl));
       return { totalHits, resetTime };
     } catch (err) {
-      logger.warn({ err, prefix: this.prefix }, "[RateLimit:Upstash] Fail-open");
+      logger.warn({ err, prefix: this.prefix }, "[RateLimit:Upstash] Falling back to local in-memory counter");
+      const existing = this._fallbackHits.get(fullKey);
+      let entry;
+      if (!existing || existing.resetAt <= now) {
+        if (this._fallbackHits.size >= this.maxEntries) {
+          this._pruneFallback(now);
+        }
+        entry = { totalHits: 1, resetAt: now + this.windowMs };
+      } else {
+        entry = { totalHits: existing.totalHits + 1, resetAt: existing.resetAt };
+      }
+      this._fallbackHits.set(fullKey, entry);
       return {
-        totalHits: 1,
-        resetTime: new Date(now + this.windowMs),
+        totalHits: entry.totalHits,
+        resetTime: new Date(entry.resetAt),
       };
     }
   }
@@ -109,6 +139,17 @@ class UpstashRateLimitStore {
    */
   async decrement(key) {
     const fullKey = `${this.prefix}${key}`;
+    const existing = this._fallbackHits.get(fullKey);
+    if (existing) {
+      if (existing.resetAt <= Date.now() || existing.totalHits <= 1) {
+        this._fallbackHits.delete(fullKey);
+      } else {
+        this._fallbackHits.set(fullKey, {
+          totalHits: existing.totalHits - 1,
+          resetAt: existing.resetAt,
+        });
+      }
+    }
     try {
       await this._pipeline([["DECR", fullKey]]);
     } catch (err) {
@@ -122,6 +163,7 @@ class UpstashRateLimitStore {
    */
   async resetKey(key) {
     const fullKey = `${this.prefix}${key}`;
+    this._fallbackHits.delete(fullKey);
     try {
       await this._pipeline([["DEL", fullKey]]);
     } catch (err) {

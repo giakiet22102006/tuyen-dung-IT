@@ -19,6 +19,12 @@ function toAscii(str) {
     .replace(/Đ/g, "D");
 }
 
+function capText(val, maxLen) {
+  if (val === undefined || val === null) return "";
+  const str = String(val);
+  return str.length > maxLen ? str.slice(0, maxLen) : str;
+}
+
 function hasUnicodeFonts() {
   try {
     return fs.existsSync(REGULAR_FONT_PATH) && fs.existsSync(BOLD_FONT_PATH);
@@ -40,15 +46,18 @@ function generateItProfilePdf(candidate, jobTitle = "") {
       const useUnicode = hasUnicodeFonts();
       const txt = (val) => (useUnicode ? String(val || "") : toAscii(val || ""));
 
+      const safeCandidateName = capText(candidate?.fullName, 120);
+      const safeJobTitle = capText(jobTitle, 200);
+
       // compress: false để giữ bảng XRef cổ điển tương thích tốt với cả trình duyệt lẫn pdf-parse (AI Screening)
       const doc = new PDFDocument({
         size: "A4",
         compress: false,
         margins: { top: 36, bottom: 44, left: 40, right: 40 },
         info: {
-          Title: `CV - ${candidate?.fullName || "Candidate"}`,
-          Author: candidate?.fullName || "VN.ITJobs Candidate",
-          Subject: `IT Profile for ${jobTitle || "Developer"}`,
+          Title: `CV - ${safeCandidateName || "Candidate"}`,
+          Author: safeCandidateName || "VN.ITJobs Candidate",
+          Subject: `IT Profile for ${safeJobTitle || "Developer"}`,
         },
       });
 
@@ -67,18 +76,18 @@ function generateItProfilePdf(candidate, jobTitle = "") {
       }
 
       const profile = candidate?.itProfile || {};
-      const rawFullName = candidate?.fullName || (useUnicode ? "Ứng viên IT" : "UNG VIEN IT");
+      const rawFullName = safeCandidateName || (useUnicode ? "Ứng viên IT" : "UNG VIEN IT");
       const fullName = txt(rawFullName);
       const displayName = useUnicode ? fullName.toLocaleUpperCase("vi-VN") : fullName.toUpperCase();
-      const title = txt(profile.title || "Software Engineer");
-      const email = txt(candidate?.email || "");
-      const phone = txt(candidate?.phone || "");
-      const preferredCityLabel = profile.preferredCity ? txt(getCityLabel(profile.preferredCity)) : "";
+      const title = txt(capText(profile.title || "Software Engineer", 150));
+      const email = txt(capText(candidate?.email || "", 254));
+      const phone = txt(capText(candidate?.phone || "", 30));
+      const preferredCityLabel = profile.preferredCity ? txt(capText(getCityLabel(profile.preferredCity), 100)) : "";
       const expYears = profile.yearsOfExperience
-        ? txt(`${profile.yearsOfExperience} năm kinh nghiệm`)
+        ? txt(capText(`${profile.yearsOfExperience} năm kinh nghiệm`, 60))
         : "";
       const level = profile.level
-        ? txt(`Cấp bậc: ${getPositionLabel(profile.level)}`)
+        ? txt(capText(`Cấp bậc: ${getPositionLabel(profile.level)}`, 60))
         : "";
 
       // 1. Header Banner
@@ -96,9 +105,9 @@ function generateItProfilePdf(candidate, jobTitle = "") {
         email ? `Email: ${email}` : null,
         phone ? `${txt("Điện thoại")}: ${phone}` : null,
         preferredCityLabel ? `${txt("Khu vực")}: ${preferredCityLabel}` : null,
-        profile.githubUrl ? `GitHub: ${txt(profile.githubUrl)}` : null,
-        profile.linkedinUrl ? `LinkedIn: ${txt(profile.linkedinUrl)}` : null,
-        profile.portfolioUrl ? `Portfolio: ${txt(profile.portfolioUrl)}` : null,
+        profile.githubUrl ? `GitHub: ${txt(capText(profile.githubUrl, 300))}` : null,
+        profile.linkedinUrl ? `LinkedIn: ${txt(capText(profile.linkedinUrl, 300))}` : null,
+        profile.portfolioUrl ? `Portfolio: ${txt(capText(profile.portfolioUrl, 300))}` : null,
       ].filter(Boolean);
 
       const contactText = contacts.join("   |   ");
@@ -130,14 +139,20 @@ function generateItProfilePdf(candidate, jobTitle = "") {
       }
 
       // 3. Professional Summary (Bio)
-      if (profile.bio && profile.bio.trim()) {
+      const safeBio = typeof profile.bio === "string" ? capText(profile.bio.trim(), 2000) : "";
+      if (safeBio) {
         drawSection("1. Giới thiệu bản thân (Summary)");
         doc.fillColor("#1F2937").fontSize(9.5).font(fontRegular);
-        doc.text(txt(profile.bio.trim()), 45, doc.y, { width: 505, lineGap: 3 });
+        doc.text(txt(safeBio), 45, doc.y, { width: 505, lineGap: 3 });
       }
 
       // 4. Technical Skills
-      const skills = Array.isArray(profile.skills) ? profile.skills.filter(Boolean) : [];
+      const skills = Array.isArray(profile.skills)
+        ? profile.skills
+            .filter(Boolean)
+            .slice(0, 50)
+            .map((s) => capText(s, 60))
+        : [];
       if (skills.length > 0) {
         drawSection("2. Kỹ năng chuyên môn (Technical Skills)");
         doc.fillColor("#1F2937").fontSize(9.5).font(fontBold);
@@ -147,16 +162,16 @@ function generateItProfilePdf(candidate, jobTitle = "") {
 
       // 5. Work Experience
       const works = Array.isArray(profile.workExperience) ? profile.workExperience : [];
-      const validWorks = works.filter((w) => w && (w.company || w.position));
+      const validWorks = works.filter((w) => w && (w.company || w.position)).slice(0, 20);
       if (validWorks.length > 0) {
         drawSection("3. Kinh nghiệm làm việc (Work Experience)");
         validWorks.forEach((w) => {
           ensureSpace(55);
           doc.fillColor("#111827").fontSize(10).font(fontBold);
-          const comp = txt(w.company || "Công ty IT");
-          const pos = txt(w.position || "Developer");
-          const startStr = txt(w.startDate || "");
-          const endStr = w.isCurrent ? txt("Hiện tại") : txt(w.endDate || "");
+          const comp = txt(capText(w.company || "Công ty IT", 150));
+          const pos = txt(capText(w.position || "Developer", 150));
+          const startStr = txt(capText(w.startDate || "", 40));
+          const endStr = w.isCurrent ? txt("Hiện tại") : txt(capText(w.endDate || "", 40));
           const period = [startStr, endStr].filter(Boolean).join(" - ");
 
           doc.text(`${pos} @ ${comp}`, 45, doc.y, { continued: Boolean(period), width: 505 });
@@ -164,9 +179,9 @@ function generateItProfilePdf(candidate, jobTitle = "") {
             doc.font(fontRegular).fillColor("#6B7280").fontSize(9).text(`  (${period})`);
           }
 
-          if (w.description && w.description.trim()) {
+          if (typeof w.description === "string" && w.description.trim()) {
             doc.fillColor("#374151").fontSize(9.2).font(fontRegular);
-            doc.text(txt(w.description.trim()), 55, doc.y + 2, { width: 495, lineGap: 2 });
+            doc.text(txt(capText(w.description.trim(), 1500)), 55, doc.y + 2, { width: 495, lineGap: 2 });
           }
           doc.moveDown(0.5);
         });
@@ -174,49 +189,56 @@ function generateItProfilePdf(candidate, jobTitle = "") {
 
       // 6. Featured Projects
       const projects = Array.isArray(profile.projects) ? profile.projects : [];
-      const validProjects = projects.filter((p) => p && p.name);
+      const validProjects = projects.filter((p) => p && p.name).slice(0, 20);
       if (validProjects.length > 0) {
         drawSection("4. Dự án tiêu biểu (Projects)");
         validProjects.forEach((p) => {
           ensureSpace(55);
           doc.fillColor("#111827").fontSize(10).font(fontBold);
-          doc.text(`• ${txt("Dự án")}: ${txt(p.name)}`, 45, doc.y, { width: 505 });
+          doc.text(`• ${txt("Dự án")}: ${txt(capText(p.name, 150))}`, 45, doc.y, { width: 505 });
           if (p.role || p.techStack || p.link) {
             doc.fillColor("#4B5563").fontSize(9).font(fontRegular);
             const meta = [
-              p.role ? `${txt("Vai trò")}: ${txt(p.role)}` : null,
-              p.techStack ? `Tech Stack: ${txt(p.techStack)}` : null,
-              p.link ? `Link: ${txt(p.link)}` : null,
+              p.role ? `${txt("Vai trò")}: ${txt(capText(p.role, 120))}` : null,
+              p.techStack ? `Tech Stack: ${txt(capText(p.techStack, 300))}` : null,
+              p.link ? `Link: ${txt(capText(p.link, 300))}` : null,
             ].filter(Boolean);
             doc.text(meta.join(" | "), 55, doc.y + 1, { width: 495 });
           }
-          if (p.description && p.description.trim()) {
+          if (typeof p.description === "string" && p.description.trim()) {
             doc.fillColor("#374151").fontSize(9.2).font(fontRegular);
-            doc.text(txt(p.description.trim()), 55, doc.y + 2, { width: 495, lineGap: 2 });
+            doc.text(txt(capText(p.description.trim(), 1500)), 55, doc.y + 2, { width: 495, lineGap: 2 });
           }
           doc.moveDown(0.45);
         });
       }
 
       // 7. Education & Certificates
-      const edu = (Array.isArray(profile.education) ? profile.education : []).filter((e) => e && e.school);
-      const certs = (Array.isArray(profile.certificates) ? profile.certificates : []).filter((c) => c && c.name);
+      const edu = (Array.isArray(profile.education) ? profile.education : [])
+        .filter((e) => e && e.school)
+        .slice(0, 10);
+      const certs = (Array.isArray(profile.certificates) ? profile.certificates : [])
+        .filter((c) => c && c.name)
+        .slice(0, 20);
       if (edu.length > 0 || certs.length > 0) {
         drawSection("5. Học vấn & Chứng chỉ (Education & Certifications)");
         edu.forEach((e) => {
           ensureSpace(30);
           doc.fillColor("#111827").fontSize(9.5).font(fontBold);
-          doc.text(`• ${txt(e.school)}`, 45, doc.y, { continued: true, width: 505 });
-          const majorPart = txt(e.major || "Công nghệ thông tin");
-          const yearPart = e.gradYear ? ` (${txt(e.gradYear)})` : "";
+          doc.text(`• ${txt(capText(e.school, 150))}`, 45, doc.y, { continued: true, width: 505 });
+          const majorPart = txt(capText(e.major || "Công nghệ thông tin", 150));
+          const yearPart = e.gradYear ? ` (${txt(capText(e.gradYear, 30))})` : "";
           doc.font(fontRegular).fillColor("#4B5563").text(` — ${majorPart}${yearPart}`);
           doc.moveDown(0.25);
         });
         certs.forEach((c) => {
           ensureSpace(30);
           doc.fillColor("#111827").fontSize(9.5).font(fontBold);
-          doc.text(`• ${txt("Chứng chỉ")}: ${txt(c.name)}`, 45, doc.y, { continued: true, width: 505 });
-          const metaParts = [c.organization ? txt(c.organization) : "", c.year ? txt(c.year) : ""].filter(Boolean);
+          doc.text(`• ${txt("Chứng chỉ")}: ${txt(capText(c.name, 150))}`, 45, doc.y, { continued: true, width: 505 });
+          const metaParts = [
+            c.organization ? txt(capText(c.organization, 150)) : "",
+            c.year ? txt(capText(c.year, 30)) : "",
+          ].filter(Boolean);
           doc.font(fontRegular).fillColor("#4B5563").text(metaParts.length ? ` (${metaParts.join(" - ")})` : "");
           doc.moveDown(0.25);
         });
@@ -246,4 +268,5 @@ function generateItProfilePdf(candidate, jobTitle = "") {
 module.exports = {
   generateItProfilePdf,
   toAscii,
+  capText,
 };

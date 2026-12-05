@@ -4,6 +4,8 @@ const { uploadAvatar, deleteFile, setPdfInlineHeaders } = require("../../service
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { CITIES, POSITIONS } = require("../../config/constants");
 const { safeUrl } = require("../../utils/securityHelpers");
+const env = require("../../config/env");
+const logger = require("../../utils/logger");
 
 const VALID_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const safeStr = (val, maxLen = 500) => (typeof val === "string" ? val.trim().slice(0, maxLen) : "");
@@ -52,10 +54,15 @@ const postProfile = async (req, res) => {
         candidate.avatar = uploaded;
       }
     } catch (uploadErr) {
+      logger.warn({ err: uploadErr, candidateId: req.user?._id }, "Lỗi tải lên ảnh đại diện ứng viên");
+      const safeAvatarErr =
+        env.NODE_ENV === "production"
+          ? "Không thể tải lên ảnh đại diện. Vui lòng kiểm tra định dạng JPG, PNG hoặc WebP và thử lại."
+          : uploadErr.message;
       return res.status(400).render("pages/candidate-profile", {
         title: "Thông tin cá nhân (Ứng viên)",
         candidate: { ...candidate.toObject(), ...req.body },
-        errors: { avatar: uploadErr.message },
+        errors: { avatar: safeAvatarErr },
       });
     }
   }

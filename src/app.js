@@ -42,8 +42,8 @@ const DB_READY_STATES = {
   3: "disconnecting",
 };
 
-// Trust proxy if configured
-if (env.TRUST_PROXY) {
+// Trust proxy if configured or running behind Vercel edge proxy
+if (env.TRUST_PROXY || Boolean(process.env.VERCEL)) {
   app.set("trust proxy", 1);
 }
 
