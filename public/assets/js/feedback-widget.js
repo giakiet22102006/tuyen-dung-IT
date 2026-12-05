@@ -148,12 +148,8 @@
 
   function handleEmptyMarkdownLine(state, lines, idx) {
     const nextLine = peekNextNonEmpty(lines, idx);
-    if (state.inOl && (/^\d+\.\s+/.test(nextLine) || /^(?:\*|-|•)\s+/.test(nextLine))) {
-      return;
-    }
-    if (state.inUl && /^(?:\*|-|•)\s+/.test(nextLine)) {
-      return;
-    }
+    if (state.inOl && (/^\d+\.\s+/.test(nextLine) || /^(?:\*|-|•)\s+/.test(nextLine))) return;
+    if (state.inUl && /^(?:\*|-|•)\s+/.test(nextLine)) return;
     state.closeAllLists();
     if (state.html.length > 0 && state.html[state.html.length - 1] !== '<div class="h-[6px]"></div>') {
       state.html.push('<div class="h-[6px]"></div>');
@@ -170,31 +166,24 @@
         handleEmptyMarkdownLine(state, lines, i);
         continue;
       }
-
       const olMatch = line.match(/^(\d+)\.\s+(.*)$/);
       if (olMatch) {
         appendOrderedListItem(state, olMatch);
         continue;
       }
-
       const ulMatch = line.match(/^(?:\*|-|•)\s+(.*)$/);
       if (ulMatch) {
         appendUnorderedListItem(state, ulMatch[1]);
         continue;
       }
-
       state.closeAllLists();
-
       const headingMatch = line.match(/^#{1,3}\s+(.*)$/);
       if (headingMatch) {
         state.html.push(
-          '<div class="font-[700] text-slate-900 mt-[6px] mb-[2px]">' +
-            formatInlineMarkdown(headingMatch[1]) +
-            "</div>"
+          '<div class="font-[700] text-slate-900 mt-[6px] mb-[2px]">' + formatInlineMarkdown(headingMatch[1]) + "</div>"
         );
         continue;
       }
-
       state.html.push('<p class="my-[2px]">' + formatInlineMarkdown(line) + "</p>");
     }
 
@@ -235,14 +224,13 @@
   }
 
   // =========================================================================
-  // Storage & Page Context Helpers
+  // Storage, Context & UI Sub-controllers
   // =========================================================================
   function loadChatHistory() {
     try {
       const saved = sessionStorage.getItem(CHAT_STORAGE_KEY);
       return saved ? JSON.parse(saved) : [];
-    } catch (err) {
-      console.warn("[FeedbackWidget] Unable to read chat history:", err && err.message ? err.message : err);
+    } catch {
       return [];
     }
   }
@@ -250,9 +238,8 @@
   function saveChatHistory(history) {
     try {
       sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(history));
-    } catch (err) {
+    } catch {
       // sessionStorage may be unavailable in private browsing or quota exceeded
-      console.warn("[FeedbackWidget] Unable to save chat history:", err && err.message ? err.message : err);
     }
   }
 
@@ -302,15 +289,123 @@
     });
   }
 
-  // =========================================================================
-  // Main Widget Initialization
-  // =========================================================================
-  function initFeedbackWidget() {
-    const btnOpen = $id("btnOpenFeedbackWidget");
-    const modal = $id("modalFeedbackWidget");
-    if (!btnOpen || !modal) return;
+  function resetStars(starPicker, inputRating) {
+    if (!starPicker) return;
+    if (inputRating) inputRating.value = "5";
+    starPicker.querySelectorAll(".star-btn").forEach((s) => {
+      s.className = "star-btn hover:scale-110 transition-transform cursor-pointer text-amber-400";
+    });
+  }
 
-    const btnClose = $id("btnCloseFeedbackWidget");
+  function createChatController() {
+    const chatMessages = $id("chatMessages");
+    const chatInput = $id("chatInputMessage");
+    const btnSendChat = $id("btnSendChatMessage");
+    const chatSendIcon = $id("chatSendIcon");
+    const chatSendSpin = $id("chatSendSpin");
+    let chatHistory = loadChatHistory();
+
+    const scrollToBottom = () => {
+      if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
+    };
+
+    const renderMessage = (role, text) => {
+      if (!chatMessages) return;
+      const wrapper = document.createElement("div");
+      wrapper.className = role === "user" ? "flex justify-end" : "flex justify-start items-start gap-[8px]";
+      wrapper.innerHTML = buildMessageHtml(role, text);
+      chatMessages.appendChild(wrapper);
+      scrollToBottom();
+    };
+
+    const setSendingState = (isSending) => {
+      if (btnSendChat) btnSendChat.disabled = isSending;
+      if (chatSendIcon) chatSendIcon.classList.toggle("hidden", isSending);
+      if (chatSendSpin) chatSendSpin.classList.toggle("hidden", !isSending);
+    };
+
+    const appendHistory = (role, text) => {
+      chatHistory.push({ role, text });
+      if (chatHistory.length > MAX_CHAT_HISTORY) {
+        chatHistory = chatHistory.slice(-MAX_CHAT_HISTORY);
+      }
+      saveChatHistory(chatHistory);
+    };
+
+    async function sendUserMessage(msgText) {
+      const text = (msgText || "").trim();
+      if (!text) return;
+
+      renderMessage("user", text);
+      appendHistory("user", text);
+      if (chatInput) {
+        chatInput.value = "";
+        chatInput.focus();
+      }
+
+      setSendingState(true);
+      if (chatMessages) {
+        const indicator = document.createElement("div");
+        indicator.id = "chatTypingBubble";
+        indicator.className = "flex justify-start items-start gap-[8px]";
+        indicator.innerHTML = buildTypingIndicatorHtml();
+        chatMessages.appendChild(indicator);
+        scrollToBottom();
+      }
+
+      try {
+        const compactHistory = chatHistory.slice(-6).map((h) => ({
+          role: h.role,
+          text: String(h.text || "").slice(0, 900),
+        }));
+        const data = await window.itjFetchJson("/api/chat-assistant", {
+          method: "POST",
+          body: JSON.stringify({ message: text, history: compactHistory, pageContext: getCurrentPageContext() }),
+        });
+        const ind = $id("chatTypingBubble");
+        if (ind) ind.remove();
+
+        if (data.success && data.reply) {
+          renderMessage("assistant", data.reply);
+          appendHistory("assistant", data.reply);
+          return;
+        }
+        renderMessage("assistant", data.message || "Rất tiếc, hiện tại hệ thống đang bận. Bạn vui lòng thử lại sau giây lát nhé!");
+      } catch (err) {
+        const ind = $id("chatTypingBubble");
+        if (ind) ind.remove();
+        const userMsg =
+          err && err.status && err.message
+            ? "⚠️ " + err.message
+            : "⚠️ Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại!";
+        renderMessage("assistant", userMsg);
+      } finally {
+        setSendingState(false);
+      }
+    }
+
+    if (chatHistory.length > 0) {
+      chatHistory.forEach((m) => renderMessage(m.role, m.text));
+    } else {
+      renderMessage("assistant", GREETING_TEXT);
+      chatHistory.push({ role: "assistant", text: GREETING_TEXT });
+    }
+
+    const formChat = $id("formChatAssistant");
+    if (formChat) {
+      formChat.addEventListener("submit", (e) => {
+        e.preventDefault();
+        sendUserMessage(chatInput ? chatInput.value : "");
+      });
+    }
+    document.querySelectorAll(".quick-chip-btn").forEach((chip) => {
+      chip.addEventListener("click", () => sendUserMessage(chip.textContent.trim()));
+    });
+
+    return { scrollToBottom };
+  }
+
+  function createTabSwitcher(scrollChatToBottom) {
     const tabChat = $id("tabFeedbackChat");
     const tabBug = $id("tabFeedbackBug");
     const tabRating = $id("tabFeedbackRating");
@@ -319,33 +414,11 @@
     const inputType = $id("fbType");
     const ratingBlock = $id("ratingBlock");
     const submitText = $id("fbSubmitText");
-    const formFeedback = $id("formFeedbackWidget");
-    const successMsg = $id("feedbackSuccessMsg");
-    const spin = $id("fbSpin");
-    const btnSubmit = $id("btnSubmitFeedback");
-    const starPicker = $id("starPickerContainer");
-    const inputRating = $id("fbRatingVal");
-    const chatMessages = $id("chatMessages");
-    const formChat = $id("formChatAssistant");
-    const chatInput = $id("chatInputMessage");
-    const btnSendChat = $id("btnSendChatMessage");
-    const chatSendIcon = $id("chatSendIcon");
-    const chatSendSpin = $id("chatSendSpin");
-    const quickChips = document.querySelectorAll(".quick-chip-btn");
-    const quickChipSwitchBug = $id("quickChipSwitchBug");
-
-    let successTimer = null;
-    let chatHistory = loadChatHistory();
-
-    function scrollChatToBottom() {
-      if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
-    }
 
     function activateTab(tabName) {
-      if (tabChat) tabChat.className = INACTIVE_TAB_CLASS;
-      if (tabBug) tabBug.className = INACTIVE_TAB_CLASS;
-      if (tabRating) tabRating.className = INACTIVE_TAB_CLASS;
-
+      [tabChat, tabBug, tabRating].forEach((t) => {
+        if (t) t.className = INACTIVE_TAB_CLASS;
+      });
       if (tabName === "chat") {
         if (tabChat) tabChat.className = ACTIVE_TAB_CLASSES.chat;
         if (chatboxContainer) chatboxContainer.classList.remove("hidden");
@@ -361,163 +434,53 @@
       if (feedbackFormContainer) feedbackFormContainer.classList.remove("hidden");
       if (inputType) inputType.value = tabName;
       if (ratingBlock) ratingBlock.classList.toggle("hidden", !isRating);
-      if (submitText) {
-        submitText.textContent = isRating ? "Gửi Đánh Giá Website" : "Gửi Báo Cáo Sự Cố";
-      }
+      if (submitText) submitText.textContent = isRating ? "Gửi Đánh Giá Website" : "Gửi Báo Cáo Sự Cố";
     }
 
-    function resetStars() {
-      if (!starPicker) return;
-      if (inputRating) inputRating.value = "5";
-      starPicker.querySelectorAll(".star-btn").forEach((s) => {
-        s.className = "star-btn hover:scale-110 transition-transform cursor-pointer text-amber-400";
-      });
-    }
+    if (tabChat) tabChat.addEventListener("click", () => activateTab("chat"));
+    if (tabBug) tabBug.addEventListener("click", () => activateTab("bug"));
+    if (tabRating) tabRating.addEventListener("click", () => activateTab("rating"));
+    const quickChipSwitchBug = $id("quickChipSwitchBug");
+    if (quickChipSwitchBug) quickChipSwitchBug.addEventListener("click", () => activateTab("bug"));
 
-    function resetFeedbackForm() {
+    return { activateTab };
+  }
+
+  // =========================================================================
+  // Main Widget Initialization
+  // =========================================================================
+  function initFeedbackWidget() {
+    const btnOpen = $id("btnOpenFeedbackWidget");
+    const modal = $id("modalFeedbackWidget");
+    if (!btnOpen || !modal) return;
+
+    const btnClose = $id("btnCloseFeedbackWidget");
+    const formFeedback = $id("formFeedbackWidget");
+    const successMsg = $id("feedbackSuccessMsg");
+    const spin = $id("fbSpin");
+    const btnSubmit = $id("btnSubmitFeedback");
+    const starPicker = $id("starPickerContainer");
+    const inputRating = $id("fbRatingVal");
+    const inputType = $id("fbType");
+    let successTimer = null;
+
+    const chat = createChatController();
+    const { activateTab } = createTabSwitcher(chat.scrollToBottom);
+
+    const resetFeedbackForm = () => {
       if (formFeedback) {
         formFeedback.reset();
         formFeedback.classList.remove("hidden");
       }
       if (successMsg) successMsg.classList.add("hidden");
-      resetStars();
-    }
+      resetStars(starPicker, inputRating);
+    };
 
-    function hideModal() {
+    const hideModal = () => {
       modal.classList.add("hidden");
       modal.classList.remove("flex");
       btnOpen.setAttribute("aria-expanded", "false");
-    }
-
-    function renderMessage(role, text) {
-      if (!chatMessages) return;
-      const wrapper = document.createElement("div");
-      wrapper.className = role === "user" ? "flex justify-end" : "flex justify-start items-start gap-[8px]";
-      wrapper.innerHTML = buildMessageHtml(role, text);
-      chatMessages.appendChild(wrapper);
-      scrollChatToBottom();
-    }
-
-    function showTypingIndicator() {
-      if (!chatMessages) return;
-      const indicator = document.createElement("div");
-      indicator.id = "chatTypingBubble";
-      indicator.className = "flex justify-start items-start gap-[8px]";
-      indicator.innerHTML = buildTypingIndicatorHtml();
-      chatMessages.appendChild(indicator);
-      scrollChatToBottom();
-    }
-
-    function removeTypingIndicator() {
-      const ind = $id("chatTypingBubble");
-      if (ind) ind.remove();
-    }
-
-    function setChatSendingState(isSending) {
-      if (btnSendChat) btnSendChat.disabled = isSending;
-      if (chatSendIcon) chatSendIcon.classList.toggle("hidden", isSending);
-      if (chatSendSpin) chatSendSpin.classList.toggle("hidden", !isSending);
-    }
-
-    function appendToChatHistory(role, text) {
-      chatHistory.push({ role, text });
-      if (chatHistory.length > MAX_CHAT_HISTORY) {
-        chatHistory = chatHistory.slice(-MAX_CHAT_HISTORY);
-      }
-      saveChatHistory(chatHistory);
-    }
-
-    async function sendUserMessage(msgText) {
-      const text = (msgText || "").trim();
-      if (!text) return;
-
-      renderMessage("user", text);
-      appendToChatHistory("user", text);
-
-      if (chatInput) {
-        chatInput.value = "";
-        chatInput.focus();
-      }
-
-      setChatSendingState(true);
-      showTypingIndicator();
-
-      try {
-        const compactHistory = chatHistory.slice(-6).map((h) => ({
-          role: h.role,
-          text: String(h.text || "").slice(0, 900),
-        }));
-        const data = await window.itjFetchJson("/api/chat-assistant", {
-          method: "POST",
-          body: JSON.stringify({
-            message: text,
-            history: compactHistory,
-            pageContext: getCurrentPageContext(),
-          }),
-        });
-        removeTypingIndicator();
-
-        if (data.success && data.reply) {
-          renderMessage("assistant", data.reply);
-          appendToChatHistory("assistant", data.reply);
-          return;
-        }
-
-        renderMessage(
-          "assistant",
-          data.message || "Rất tiếc, hiện tại hệ thống đang bận. Bạn vui lòng thử lại sau giây lát nhé!"
-        );
-      } catch (err) {
-        removeTypingIndicator();
-        console.error("Lỗi chat:", err);
-        const userMsg =
-          err && err.status && err.message
-            ? "⚠️ " + err.message
-            : "⚠️ Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại!";
-        renderMessage("assistant", userMsg);
-      } finally {
-        setChatSendingState(false);
-      }
-    }
-
-    async function handleFeedbackSubmit(e) {
-      e.preventDefault();
-      if (btnSubmit) btnSubmit.disabled = true;
-      if (spin) spin.classList.remove("hidden");
-
-      try {
-        const data = await window.itjFetchJson("/api/feedback", {
-          method: "POST",
-          body: JSON.stringify(buildFeedbackPayload(inputType, inputRating)),
-        });
-
-        if (!data.success) {
-          toast(data.message || "Không thể gửi phản hồi.", "error");
-          return;
-        }
-
-        formFeedback.classList.add("hidden");
-        if (successMsg) successMsg.classList.remove("hidden");
-        if (successTimer) clearTimeout(successTimer);
-        successTimer = setTimeout(() => {
-          successTimer = null;
-          hideModal();
-          resetFeedbackForm();
-        }, 2200);
-      } catch (err) {
-        console.error(err);
-        toast((err && err.message) || "Có lỗi kết nối khi gửi phản hồi.", "error");
-      } finally {
-        if (btnSubmit) btnSubmit.disabled = false;
-        if (spin) spin.classList.add("hidden");
-      }
-    }
-
-    // Bind tabs & modal controls
-    if (tabChat) tabChat.addEventListener("click", () => activateTab("chat"));
-    if (tabBug) tabBug.addEventListener("click", () => activateTab("bug"));
-    if (tabRating) tabRating.addEventListener("click", () => activateTab("rating"));
-    if (quickChipSwitchBug) quickChipSwitchBug.addEventListener("click", () => activateTab("bug"));
+    };
 
     btnOpen.addEventListener("click", () => {
       if (successTimer) {
@@ -529,7 +492,7 @@
       modal.classList.add("flex");
       btnOpen.setAttribute("aria-expanded", "true");
       activateTab("chat");
-      setTimeout(scrollChatToBottom, 100);
+      setTimeout(chat.scrollToBottom, 100);
     });
 
     if (btnClose) btnClose.addEventListener("click", hideModal);
@@ -540,29 +503,38 @@
       if (e.key === "Escape" && !modal.classList.contains("hidden")) hideModal();
     });
 
-    // Hydrate chat messages
-    if (chatHistory && chatHistory.length > 0) {
-      chatHistory.forEach((m) => renderMessage(m.role, m.text));
-    } else {
-      renderMessage("assistant", GREETING_TEXT);
-      chatHistory.push({ role: "assistant", text: GREETING_TEXT });
-    }
-
-    if (formChat) {
-      formChat.addEventListener("submit", (e) => {
-        e.preventDefault();
-        sendUserMessage(chatInput ? chatInput.value : "");
-      });
-    }
-
-    quickChips.forEach((chip) => {
-      chip.addEventListener("click", () => sendUserMessage(chip.textContent.trim()));
-    });
-
     bindStarPicker(starPicker, inputRating);
 
     if (formFeedback) {
-      formFeedback.addEventListener("submit", handleFeedbackSubmit);
+      formFeedback.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (btnSubmit) btnSubmit.disabled = true;
+        if (spin) spin.classList.remove("hidden");
+
+        try {
+          const data = await window.itjFetchJson("/api/feedback", {
+            method: "POST",
+            body: JSON.stringify(buildFeedbackPayload(inputType, inputRating)),
+          });
+          if (!data.success) {
+            toast(data.message || "Không thể gửi phản hồi.", "error");
+            return;
+          }
+          formFeedback.classList.add("hidden");
+          if (successMsg) successMsg.classList.remove("hidden");
+          if (successTimer) clearTimeout(successTimer);
+          successTimer = setTimeout(() => {
+            successTimer = null;
+            hideModal();
+            resetFeedbackForm();
+          }, 2200);
+        } catch (err) {
+          toast((err && err.message) || "Có lỗi kết nối khi gửi phản hồi.", "error");
+        } finally {
+          if (btnSubmit) btnSubmit.disabled = false;
+          if (spin) spin.classList.add("hidden");
+        }
+      });
     }
   }
 

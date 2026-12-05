@@ -70,7 +70,7 @@ block main
         +adminPagination(pagination, `/${adminPath}/skills`, skillQuerySuffix, "kỹ năng")
 
     //- Modal Đổi tên kỹ năng
-    div(id="editSkillModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-[16px]")
+    div(id="editSkillModal" data-admin-base=("/" + adminPath) class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-[16px]")
         div(class="bg-white rounded-[10px] max-w-[440px] w-full p-[24px] shadow-xl")
             h3(class="font-[700] text-[18px] text-[#111827] mb-[8px]") Đổi tên kỹ năng
             p(class="text-[13px] text-[#6B7280] mb-[16px]") Tên và slug mới sẽ được cập nhật đồng bộ trên toàn bộ tin tuyển dụng đang gắn kỹ năng này.
@@ -103,43 +103,4 @@ block main
                     button(type="button" data-modal-close="mergeSkillModal" data-modal-flex="true" class="px-[14px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy
                     button(type="submit" class="px-[16px] py-[8px] bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận gộp
 
-    script(nonce=cspNonce).
-        (function () {
-            const adminBase = "/" + !{JSON.stringify(adminPath)};
-            const editModal = document.getElementById("editSkillModal");
-            const editForm = document.getElementById("editSkillForm");
-            const editInput = document.getElementById("editSkillNameInput");
-            const mergeModal = document.getElementById("mergeSkillModal");
-            const mergeForm = document.getElementById("mergeSkillForm");
-            const mergeSourceLabel = document.getElementById("mergeSourceSkillName");
-            const mergeSelect = document.getElementById("mergeTargetSkillSelect");
-
-            document.querySelectorAll(".btn-edit-skill").forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    const id = btn.getAttribute("data-skill-id");
-                    const name = btn.getAttribute("data-skill-name") || "";
-                    if (!id || !editForm || !editInput || !editModal) return;
-                    editForm.action = adminBase + "/skills/" + encodeURIComponent(id) + "/edit";
-                    editInput.value = name;
-                    editModal.classList.remove("hidden");
-                    editModal.classList.add("flex");
-                    editInput.focus();
-                });
-            });
-
-            document.querySelectorAll(".btn-merge-skill").forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    const id = btn.getAttribute("data-skill-id");
-                    const name = btn.getAttribute("data-skill-name") || "";
-                    if (!id || !mergeForm || !mergeSelect || !mergeModal) return;
-                    mergeForm.action = adminBase + "/skills/" + encodeURIComponent(id) + "/merge";
-                    if (mergeSourceLabel) mergeSourceLabel.textContent = name;
-                    Array.from(mergeSelect.options).forEach((opt) => {
-                        opt.disabled = opt.value === id;
-                    });
-                    mergeSelect.value = "";
-                    mergeModal.classList.remove("hidden");
-                    mergeModal.classList.add("flex");
-                });
-            });
-        })();
+    script(src="/assets/js/admin-skills.js?v=1.0" defer)
