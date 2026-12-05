@@ -160,7 +160,7 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
     const empDetailRes = await request(app)
       .get(empCreateRes.headers.location)
       .set("Cookie", mergeCookies(empCreatePage.cookies, empCreateRes.headers["set-cookie"] || []));
-    const empPassMatch = empDetailRes.text.match(/Itj@[a-f0-9]{8}/);
+    const empPassMatch = empDetailRes.text.match(/Itj1@[A-Za-z0-9_-]{16}/);
     expect(empPassMatch).toBeTruthy();
 
     const empLoginInit = await getCsrfAndCookies("/employer/login");
@@ -197,7 +197,7 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
     const candDetailRes = await request(app)
       .get(candCreateRes.headers.location)
       .set("Cookie", mergeCookies(candCreatePage.cookies, candCreateRes.headers["set-cookie"] || []));
-    const candPassMatch = candDetailRes.text.match(/Itj@[a-f0-9]{8}/);
+    const candPassMatch = candDetailRes.text.match(/Itj1@[A-Za-z0-9_-]{16}/);
     expect(candPassMatch).toBeTruthy();
 
     const candLoginInit = await getCsrfAndCookies("/candidate/login");
