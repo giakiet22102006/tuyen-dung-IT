@@ -77,8 +77,7 @@ app.use(
         scriptSrc: [
           "'self'",
           (req, res) => `'nonce-${res.locals.cspNonce}'`,
-          "https://cdn.jsdelivr.net",
-          "https://cdnjs.cloudflare.com",
+          "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js",
         ],
         styleSrc: [
           "'self'",

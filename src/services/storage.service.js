@@ -147,8 +147,16 @@ async function checkPdf(buffer) {
   }
 
   // Chặn Active PDF Actions trong dictionary/object PDF (bỏ qua URI https://.../JavaScript trong CV dev)
-  const rawLatin1 = buffer.toString("latin1").replace(/https?:\/\/[^\s()<>"]+/gi, " ");
-  if (/<<[\s\S]{0,2048}?\/(?:JavaScript|JS|Launch|RichMedia|XFA)\b/.test(rawLatin1)) {
+  // Giải mã tên hex-escaped (#XX -> ký tự ASCII, ví dụ /#4A#53 -> /JS) trước khi quét dictionary
+  const rawLatin1 = buffer
+    .toString("latin1")
+    .replace(/https?:\/\/[^\s()<>"]+/gi, " ")
+    .replace(/#([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  if (
+    /<<[\s\S]{0,2048}?\/(?:JavaScript|JS|Launch|RichMedia|XFA|OpenAction|AA|GoToR|SubmitForm|ImportData)\b/.test(
+      rawLatin1
+    )
+  ) {
     return false;
   }
 

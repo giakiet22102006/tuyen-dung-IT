@@ -3,6 +3,7 @@ const blogService = require("../../services/blog.service");
 const aiService = require("../../services/ai.service");
 const { logAdminAction } = require("../../services/audit.service");
 const { uploadArticleThumbnail } = require("../../services/storage.service");
+const env = require("../../config/env");
 const logger = require("../../utils/logger");
 
 /**
@@ -120,7 +121,12 @@ async function postCreate(req, res) {
     return res.redirect(`/${res.locals.adminPath}/articles`);
   } catch (err) {
     logger.error({ err }, "Lỗi tạo article");
-    req.flash("error", `Không thể tạo bài viết: ${err.message}`);
+    req.flash(
+      "error",
+      env.NODE_ENV === "production"
+        ? "Không thể tạo bài viết. Vui lòng thử lại sau."
+        : `Không thể tạo bài viết: ${err.message}`
+    );
     return res.redirect(`/${res.locals.adminPath}/articles/create`);
   }
 }
@@ -226,7 +232,12 @@ async function postEdit(req, res) {
     return res.redirect(`/${res.locals.adminPath}/articles`);
   } catch (err) {
     logger.error({ err, id }, "Lỗi cập nhật article");
-    req.flash("error", `Không thể cập nhật bài viết: ${err.message}`);
+    req.flash(
+      "error",
+      env.NODE_ENV === "production"
+        ? "Không thể cập nhật bài viết. Vui lòng thử lại sau."
+        : `Không thể cập nhật bài viết: ${err.message}`
+    );
     return res.redirect(`/${res.locals.adminPath}/articles/${id}/edit`);
   }
 }
@@ -255,10 +266,15 @@ async function postTogglePublish(req, res) {
     req.flash("success", `Đã ${article.isPublished ? "xuất bản" : "ẩn"} bài viết thành công.`);
     return res.redirect(`/${res.locals.adminPath}/articles`);
   } catch (err) {
+    logger.error({ err, id }, "Lỗi đổi trạng thái xuất bản article");
+    const message =
+      env.NODE_ENV === "production"
+        ? "Không thể cập nhật trạng thái bài viết. Vui lòng thử lại sau."
+        : err.message;
     if (req.xhr || req.headers.accept?.includes("application/json")) {
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(400).json({ success: false, message });
     }
-    req.flash("error", err.message);
+    req.flash("error", message);
     return res.redirect(`/${res.locals.adminPath}/articles`);
   }
 }
@@ -284,7 +300,13 @@ async function postDelete(req, res) {
 
     req.flash("success", "Đã xóa bài viết thành công.");
   } catch (err) {
-    req.flash("error", `Lỗi xóa bài viết: ${err.message}`);
+    logger.error({ err, id }, "Lỗi xóa article");
+    req.flash(
+      "error",
+      env.NODE_ENV === "production"
+        ? "Không thể xóa bài viết. Vui lòng thử lại sau."
+        : `Lỗi xóa bài viết: ${err.message}`
+    );
   }
   return res.redirect(`/${res.locals.adminPath}/articles`);
 }
@@ -317,7 +339,10 @@ async function postAiGenerate(req, res) {
     logger.error({ err }, "Lỗi API postAiGenerate");
     return res.status(500).json({
       success: false,
-      message: `Lỗi AI sinh nội dung: ${err.message}`,
+      message:
+        env.NODE_ENV === "production"
+          ? "Không thể tạo nội dung bằng AI lúc này. Vui lòng thử lại sau."
+          : `Lỗi AI sinh nội dung: ${err.message}`,
     });
   }
 }
@@ -350,7 +375,10 @@ async function postAiCurate(req, res) {
     logger.error({ err }, "Lỗi API postAiCurate");
     return res.status(500).json({
       success: false,
-      message: `Lỗi AI biên tập nguồn ngoài: ${err.message}`,
+      message:
+        env.NODE_ENV === "production"
+          ? "Không thể biên tập nội dung từ nguồn ngoài lúc này. Vui lòng thử lại sau."
+          : `Lỗi AI biên tập nguồn ngoài: ${err.message}`,
     });
   }
 }

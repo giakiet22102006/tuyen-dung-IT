@@ -203,8 +203,12 @@ async function sendInterviewInvitationEmail({
       logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi thư mời phỏng vấn");
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email thư mời phỏng vấn");
-      throw new Error("Không thể gửi email thư mời phỏng vấn lúc này: " + err.message);
+      logger.error({ err, toEmail: safeToEmail }, "Lỗi gửi email thư mời phỏng vấn");
+      throw new Error(
+        env.NODE_ENV === "production"
+          ? "Không thể gửi email thư mời phỏng vấn lúc này. Vui lòng thử lại sau."
+          : "Không thể gửi email thư mời phỏng vấn lúc này: " + err.message
+      );
     }
   } else {
     logMailEvent(
