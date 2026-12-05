@@ -6,6 +6,10 @@ const { AUTH_COOKIE_OPTIONS } = require("../services/auth.service");
 
 const AUTH_COOKIE_NAME = "itj_token";
 const SESSION_CONFLICT_COOKIE_NAME = "itj_session_conflict";
+// Hash bcrypt cost-12 giả dùng khi tài khoản không tồn tại để đồng nhất thời gian phản hồi (chống timing enumeration)
+const DUMMY_BCRYPT_HASH = "$2b$12$pWPdQdb5ft4tUYLONWPzi.NUgF9ovEvU2PvfC82OP0cVcYyks5DMi";
+const UNIFORM_RESEND_OTP_MSG =
+  "Nếu email này đang chờ xác thực, mã OTP mới đã được gửi tới hòm thư của bạn.";
 
 function getCookieBaseOptions() {
   return {
@@ -14,6 +18,18 @@ function getCookieBaseOptions() {
     sameSite: "lax",
     path: "/",
   };
+}
+
+function normalizeEmail(email) {
+  return typeof email === "string" ? email.toLowerCase().trim() : "";
+}
+
+function isValidSixDigitOtp(otp) {
+  return typeof otp === "string" && /^\d{6}$/.test(otp);
+}
+
+function isGoogleNoPasswordUser(user) {
+  return Boolean(user && user.authProvider === "google" && !user.currentMember);
 }
 
 /**
@@ -28,6 +44,14 @@ function getSafeNext(...candidates) {
   return "";
 }
 
+function buildVerifyRegistrationUrl(role, email, nextUrl) {
+  const qs = [`email=${encodeURIComponent(email)}`];
+  if (nextUrl) {
+    qs.push(`next=${encodeURIComponent(nextUrl)}`);
+  }
+  return `/${role}/verify-registration?${qs.join("&")}`;
+}
+
 function setAuthCookie(res, token) {
   res.cookie(AUTH_COOKIE_NAME, token, AUTH_COOKIE_OPTIONS);
 }
@@ -40,26 +64,31 @@ function clearAuthCookie(res) {
  * Xử lý cookie cảnh báo xung đột phiên (Single Active Session) trên màn hình đăng nhập
  */
 function handleSessionConflictCookie(req, res) {
-  if (req.cookies?.itj_session_conflict) {
-    res.clearCookie(SESSION_CONFLICT_COOKIE_NAME, getCookieBaseOptions());
-    if (req.flash) {
-      req.flash(
-        "error",
-        "⚠️ Phiên làm việc đã kết thúc do tài khoản vừa đăng nhập trên một thiết bị/trình duyệt khác. Nếu không phải bạn, hãy đổi mật khẩu ngay!"
-      );
-    }
+  if (!req.cookies?.itj_session_conflict) return;
+  res.clearCookie(SESSION_CONFLICT_COOKIE_NAME, getCookieBaseOptions());
+  if (req.flash) {
+    req.flash(
+      "error",
+      "⚠️ Phiên làm việc đã kết thúc do tài khoản vừa đăng nhập trên một thiết bị/trình duyệt khác. Nếu không phải bạn, hãy đổi mật khẩu ngay!"
+    );
   }
 }
 
 /**
- * Chuẩn hóa thông báo lỗi xác thực mã OTP đăng ký
+ * Chuẩn hóa thông báo lỗi xác thực mã OTP
  */
-function formatOtpVerifyError(verifyResult) {
+function formatOtpVerifyError(verifyResult, overrides = {}) {
   if (verifyResult.reason === "expired_or_exhausted") {
-    return "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng bấm 'Gửi lại mã OTP'.";
+    return (
+      overrides.expired ||
+      "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng bấm 'Gửi lại mã OTP'."
+    );
   }
   if (verifyResult.reason === "max_attempts") {
-    return "Bạn đã nhập sai mã quá 5 lần. Vui lòng bấm gửi lại mã mới.";
+    return (
+      overrides.maxAttempts ||
+      "Bạn đã nhập sai mã quá 5 lần. Vui lòng bấm gửi lại mã mới."
+    );
   }
   return `Mã OTP không chính xác. Bạn còn ${verifyResult.remaining} lần thử.`;
 }
@@ -139,8 +168,14 @@ async function verifyAndFetchGoogleProfile(req, res, { role, loginPath, defaultN
 }
 
 module.exports = {
+  DUMMY_BCRYPT_HASH,
+  UNIFORM_RESEND_OTP_MSG,
   getCookieBaseOptions,
+  normalizeEmail,
+  isValidSixDigitOtp,
+  isGoogleNoPasswordUser,
   getSafeNext,
+  buildVerifyRegistrationUrl,
   setAuthCookie,
   clearAuthCookie,
   handleSessionConflictCookie,

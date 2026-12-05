@@ -3,10 +3,15 @@ const crypto = require("crypto");
 const { Candidate, Employer, Otp } = require("../../models");
 const { hashPassword } = require("../../services/auth.service");
 const { sendOtpEmail } = require("../../services/mail.service");
-const { issueOtp, verifyOtp } = require("../../services/otp.service");
+const { verifyOtp } = require("../../services/otp.service");
+const { issueAndDeliverOtp } = require("../../services/authAccount.service");
 const { isSecureCookie } = require("../../utils/cookieOptions");
+const {
+  normalizeEmail,
+  isValidSixDigitOtp,
+  formatOtpVerifyError,
+} = require("../../utils/authFlowHelpers");
 
-// Helper lấy tên hiển thị role
 const getRoleLabel = (userType) => (userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên");
 
 const HEX_TOKEN_REGEX = /^[a-f0-9]{64}$/i;
@@ -47,7 +52,39 @@ function readResetCookie(req, expectedUserType) {
   }
 }
 
-// 1. Giao diện Nhập Email quên mật khẩu
+async function findResetTargetAccount(userType, cleanEmail) {
+  if (userType !== "employer") {
+    const user = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
+    return { user, isTeamMember: false };
+  }
+
+  let user = await Employer.findOne({ email: cleanEmail, deletedAt: null }).select("+teamMembers.password");
+  if (user) {
+    return { user, isTeamMember: false };
+  }
+
+  user = await Employer.findOne({ "teamMembers.email": cleanEmail, deletedAt: null }).select(
+    "+teamMembers.password"
+  );
+  return { user, isTeamMember: Boolean(user) };
+}
+
+function validateResetPasswordInput(newPassword, confirmPassword) {
+  if (typeof newPassword !== "string" || newPassword.length < 8) {
+    return "Mật khẩu mới phải có ít nhất 8 ký tự.";
+  }
+  if (newPassword.length > 72) {
+    return "Mật khẩu mới tối đa 72 ký tự.";
+  }
+  if (!/(?=.*[a-zA-Z])(?=.*[0-9])/.test(newPassword)) {
+    return "Mật khẩu phải chứa ít nhất một chữ cái và một chữ số.";
+  }
+  if (newPassword !== confirmPassword) {
+    return "Mật khẩu xác nhận không khớp.";
+  }
+  return null;
+}
+
 const renderForgotPassword = (userType) => (req, res) => {
   res.render("pages/forgot-password", {
     title: `Quên mật khẩu (${getRoleLabel(userType)})`,
@@ -57,10 +94,8 @@ const renderForgotPassword = (userType) => (req, res) => {
   });
 };
 
-// 2. Xử lý gửi OTP qua Email
 const postForgotPassword = (userType) => async (req, res) => {
   const { email } = req.body;
-
   if (typeof email !== "string" || !email.includes("@")) {
     return res.status(400).render("pages/forgot-password", {
       title: `Quên mật khẩu (${getRoleLabel(userType)})`,
@@ -71,39 +106,22 @@ const postForgotPassword = (userType) => async (req, res) => {
   }
 
   const cleanEmail = email.toLowerCase().trim();
-
-  // Kiểm tra tài khoản có tồn tại không (với Employer, tìm cả teamMembers phụ)
-  const Model = userType === "employer" ? Employer : Candidate;
-  let user = await Model.findOne({ email: cleanEmail, deletedAt: null });
-  if (!user && userType === "employer") {
-    user = await Employer.findOne({ "teamMembers.email": cleanEmail, deletedAt: null }).select(
-      "+teamMembers.password"
-    );
-  }
+  const { user } = await findResetTargetAccount(userType, cleanEmail);
 
   if (!user || user.status === "banned") {
     req.flash("success", GENERIC_OTP_SENT_MSG);
     return res.redirect(`/${userType}/verify-otp?email=${encodeURIComponent(cleanEmail)}`);
   }
 
-  // Sinh mã OTP 6 số ngẫu nhiên và lưu DB
-  const { otpCode, record: createdOtp, throttled } = await issueOtp({
+  const otpResult = await issueAndDeliverOtp({
     email: cleanEmail,
     userType,
     type: "forgot_password",
+    sendEmail: (otpCode) => sendOtpEmail(cleanEmail, otpCode, userType),
+    logContext: "Lỗi gửi email OTP quên mật khẩu",
   });
 
-  // Đang trong cooldown: giữ nguyên flash/redirect chung để không tạo email enumeration oracle và không gọi SMTP
-  if (throttled) {
-    req.flash("success", GENERIC_OTP_SENT_MSG);
-    return res.redirect(`/${userType}/verify-otp?email=${encodeURIComponent(cleanEmail)}`);
-  }
-
-  // Gửi email qua Nodemailer / Gmail SMTP
-  try {
-    await sendOtpEmail(cleanEmail, otpCode, userType);
-  } catch (err) {
-    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+  if (!otpResult.ok) {
     return res.status(500).render("pages/forgot-password", {
       title: `Quên mật khẩu (${getRoleLabel(userType)})`,
       userRole: userType,
@@ -116,7 +134,6 @@ const postForgotPassword = (userType) => async (req, res) => {
   res.redirect(`/${userType}/verify-otp?email=${encodeURIComponent(cleanEmail)}`);
 };
 
-// 3. Giao diện Nhập mã OTP
 const renderVerifyOtp = (userType) => (req, res) => {
   const email = typeof req.query.email === "string" ? req.query.email.trim() : "";
   if (!email) {
@@ -131,19 +148,20 @@ const renderVerifyOtp = (userType) => (req, res) => {
   });
 };
 
-// 4. Xử lý Xác thực mã OTP
 const postVerifyOtp = (userType) => async (req, res) => {
-  const { email, otp } = req.body;
-  const cleanEmail = typeof email === "string" ? email.toLowerCase().trim() : "";
-  const cleanOtp = typeof otp === "string" ? otp.trim() : "";
+  const cleanEmail = normalizeEmail(req.body.email);
+  const cleanOtp = typeof req.body.otp === "string" ? req.body.otp.trim() : "";
 
-  if (!cleanEmail || !cleanOtp || cleanOtp.length !== 6 || !/^\d{6}$/.test(cleanOtp)) {
-    return res.status(400).render("pages/verify-otp", {
+  const renderOtpError = (otpError) =>
+    res.status(400).render("pages/verify-otp", {
       title: `Xác thực mã OTP (${getRoleLabel(userType)})`,
       userRole: userType,
       email: cleanEmail,
-      errors: { otp: "Mã OTP phải gồm chính xác 6 chữ số." },
+      errors: { otp: otpError },
     });
+
+  if (!cleanEmail || !isValidSixDigitOtp(cleanOtp)) {
+    return renderOtpError("Mã OTP phải gồm chính xác 6 chữ số.");
   }
 
   const verifyResult = await verifyOtp({
@@ -156,18 +174,11 @@ const postVerifyOtp = (userType) => async (req, res) => {
   });
 
   if (!verifyResult.ok) {
-    const errorMsg =
-      verifyResult.reason === "expired_or_exhausted"
-        ? "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng yêu cầu mã mới."
-        : verifyResult.reason === "max_attempts"
-          ? "Bạn đã nhập sai mã quá 5 lần. Vui lòng yêu cầu gửi mã mới."
-          : `Mã OTP không chính xác. Bạn còn ${verifyResult.remaining} lần thử.`;
-    return res.status(400).render("pages/verify-otp", {
-      title: `Xác thực mã OTP (${getRoleLabel(userType)})`,
-      userRole: userType,
-      email: cleanEmail,
-      errors: { otp: errorMsg },
+    const errorMsg = formatOtpVerifyError(verifyResult, {
+      expired: "Mã OTP đã hết hạn, không tồn tại hoặc đã vượt quá 5 lần thử. Vui lòng yêu cầu mã mới.",
+      maxAttempts: "Bạn đã nhập sai mã quá 5 lần. Vui lòng yêu cầu gửi mã mới.",
     });
+    return renderOtpError(errorMsg);
   }
 
   // Khớp OTP thành công -> Tạo resetToken ngẫu nhiên 256-bit, lưu SHA-256 hash vào DB và cấp signed HttpOnly cookie
@@ -180,18 +191,13 @@ const postVerifyOtp = (userType) => async (req, res) => {
   res.cookie(
     RESET_COOKIE_NAME,
     JSON.stringify({ email: cleanEmail, userType, token: resetToken }),
-    {
-      ...getResetCookieBaseOptions(),
-      maxAge: 10 * 60 * 1000,
-    }
+    { ...getResetCookieBaseOptions(), maxAge: 10 * 60 * 1000 }
   );
 
   res.redirect(`/${userType}/reset-password`);
 };
 
-// 5. Giao diện Đặt lại mật khẩu mới
 const renderResetPassword = (userType) => async (req, res) => {
-  // Chặn rò rỉ thông tin phiên đặt lại mật khẩu qua Referer header hoặc cache trình duyệt
   res.set("Referrer-Policy", "no-referrer");
   res.set("Cache-Control", "no-store");
 
@@ -203,12 +209,11 @@ const renderResetPassword = (userType) => async (req, res) => {
   }
 
   const { email: cleanEmail, token } = resetSession;
-  const tokenHash = hashResetToken(token);
   const otpRecord = await Otp.findOne({
     email: cleanEmail,
     userType,
     type: "forgot_password",
-    resetToken: tokenHash,
+    resetToken: hashResetToken(token),
     isVerified: true,
     expiresAt: { $gt: new Date() },
   });
@@ -227,7 +232,26 @@ const renderResetPassword = (userType) => async (req, res) => {
   });
 };
 
-// 6. Xử lý Đặt lại mật khẩu mới
+async function applyAccountPasswordReset(user, isTeamMember, cleanEmail, newPassword) {
+  if (isTeamMember) {
+    const member = (user.teamMembers || []).find(
+      (m) => m.email && m.email.toLowerCase().trim() === cleanEmail
+    );
+    if (!member) return false;
+    member.password = await hashPassword(newPassword);
+    member.tokenVersion = (member.tokenVersion || 0) + 1;
+    await user.save();
+    return true;
+  }
+
+  user.password = await hashPassword(newPassword);
+  user.authProvider = "local"; // Đã có mật khẩu thật -> buộc xác thực currentPassword khi đổi mật khẩu sau này
+  user.tokenVersion = (user.tokenVersion || 0) + 1; // Hủy mọi session cũ
+  user.isEmailVerified = true; // Đã chứng minh quyền sở hữu hòm thư qua mã OTP
+  await user.save();
+  return true;
+}
+
 const postResetPassword = (userType) => async (req, res) => {
   const { newPassword, confirmPassword } = req.body;
   const resetSession = readResetCookie(req, userType);
@@ -239,39 +263,22 @@ const postResetPassword = (userType) => async (req, res) => {
   }
 
   const { email: cleanEmail, token: safeToken } = resetSession;
-
-  const renderWithError = (errMsg) => {
+  const passwordErr = validateResetPasswordInput(newPassword, confirmPassword);
+  if (passwordErr) {
     return res.status(400).render("pages/reset-password", {
       title: `Đặt lại mật khẩu mới (${getRoleLabel(userType)})`,
       userRole: userType,
       email: cleanEmail,
-      errors: { newPassword: errMsg },
+      errors: { newPassword: passwordErr },
     });
-  };
-
-  if (typeof newPassword !== "string" || newPassword.length < 8) {
-    return renderWithError("Mật khẩu mới phải có ít nhất 8 ký tự.");
-  }
-
-  if (newPassword.length > 72) {
-    return renderWithError("Mật khẩu mới tối đa 72 ký tự.");
-  }
-
-  if (!/(?=.*[a-zA-Z])(?=.*[0-9])/.test(newPassword)) {
-    return renderWithError("Mật khẩu phải chứa ít nhất một chữ cái và một chữ số.");
-  }
-
-  if (newPassword !== confirmPassword) {
-    return renderWithError("Mật khẩu xác nhận không khớp.");
   }
 
   // Tiêu thụ nguyên tử (one-time use) resetToken để chặn replay hoặc double-submit đồng thời
-  const tokenHash = hashResetToken(safeToken);
   const otpRecord = await Otp.findOneAndDelete({
     email: cleanEmail,
     userType,
     type: "forgot_password",
-    resetToken: tokenHash,
+    resetToken: hashResetToken(safeToken),
     isVerified: true,
     expiresAt: { $gt: new Date() },
   });
@@ -282,22 +289,7 @@ const postResetPassword = (userType) => async (req, res) => {
     return res.redirect(`/${userType}/forgot-password`);
   }
 
-  // Cập nhật mật khẩu tài khoản (từ chối tài khoản đã xóa mềm hoặc bị khóa; hỗ trợ cả HR teamMember)
-  let user = null;
-  let isTeamMember = false;
-
-  if (userType === "employer") {
-    user = await Employer.findOne({ email: cleanEmail, deletedAt: null }).select("+teamMembers.password");
-    if (!user) {
-      user = await Employer.findOne({ "teamMembers.email": cleanEmail, deletedAt: null }).select(
-        "+teamMembers.password"
-      );
-      isTeamMember = Boolean(user);
-    }
-  } else {
-    user = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
-  }
-
+  const { user, isTeamMember } = await findResetTargetAccount(userType, cleanEmail);
   if (!user || user.status === "banned") {
     res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
     await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
@@ -305,28 +297,14 @@ const postResetPassword = (userType) => async (req, res) => {
     return res.redirect(`/${userType}/login`);
   }
 
-  if (isTeamMember) {
-    const member = (user.teamMembers || []).find(
-      (m) => m.email && m.email.toLowerCase().trim() === cleanEmail
-    );
-    if (!member) {
-      res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
-      await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
-      req.flash("error", "Không tìm thấy tài khoản thành viên tương ứng.");
-      return res.redirect(`/${userType}/login`);
-    }
-    member.password = await hashPassword(newPassword);
-    member.tokenVersion = (member.tokenVersion || 0) + 1;
-    await user.save();
-  } else {
-    user.password = await hashPassword(newPassword);
-    user.authProvider = "local"; // Đã có mật khẩu thật -> buộc xác thực currentPassword khi đổi mật khẩu sau này
-    user.tokenVersion = (user.tokenVersion || 0) + 1; // Hủy mọi session cũ
-    user.isEmailVerified = true; // Đã chứng minh quyền sở hữu hòm thư qua mã OTP
-    await user.save();
+  const updated = await applyAccountPasswordReset(user, isTeamMember, cleanEmail, newPassword);
+  if (!updated) {
+    res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
+    await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
+    req.flash("error", "Không tìm thấy tài khoản thành viên tương ứng.");
+    return res.redirect(`/${userType}/login`);
   }
 
-  // Xóa sạch mọi OTP forgot_password còn sót lại của email này và xóa cookie phiên đặt lại mật khẩu
   await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
   res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
 

@@ -2,13 +2,14 @@
 const { z } = require("zod");
 const { Candidate, Otp } = require("../../models");
 const { CANDIDATE_STATUS } = require("../../config/constants");
+const { hashPassword, comparePassword, signUserToken } = require("../../services/auth.service");
+const { sendRegistrationOtpEmail } = require("../../services/mail.service");
+const { verifyOtp } = require("../../services/otp.service");
 const {
-  hashPassword,
-  comparePassword,
-  signUserToken,
-} = require("../../services/auth.service");
-const { sendRegistrationOtpEmail, sendSecurityAlertEmail } = require("../../services/mail.service");
-const { issueOtp, verifyOtp } = require("../../services/otp.service");
+  issueAndDeliverOtp,
+  revokeTokenVersion,
+  sendSecurityLoginNotification,
+} = require("../../services/authAccount.service");
 const {
   candidateSignupSchema,
   loginSchema,
@@ -18,21 +19,24 @@ const { parseWithSchema } = require("../../validators/validate.middleware");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
 const {
+  DUMMY_BCRYPT_HASH,
+  UNIFORM_RESEND_OTP_MSG,
   getCookieBaseOptions,
+  normalizeEmail,
+  isValidSixDigitOtp,
+  isGoogleNoPasswordUser,
   getSafeNext,
+  buildVerifyRegistrationUrl,
   setAuthCookie,
   clearAuthCookie,
   handleSessionConflictCookie,
   formatOtpVerifyError,
-  buildClientRequestMeta,
   generateRandomOAuthPassword,
   startGoogleOAuthRedirect,
   verifyAndFetchGoogleProfile,
 } = require("../../utils/authFlowHelpers");
 
 const SIGNUP_NEXT_COOKIE = "itj_signup_next";
-// Hash bcrypt cost-12 giả dùng khi tài khoản không tồn tại để đồng nhất thời gian phản hồi (chống timing enumeration)
-const DUMMY_BCRYPT_HASH = "$2b$12$pWPdQdb5ft4tUYLONWPzi.NUgF9ovEvU2PvfC82OP0cVcYyks5DMi";
 const CANDIDATE_OAUTH_CONFIG = {
   role: "candidate",
   loginPath: "/candidate/login",
@@ -42,23 +46,13 @@ const CANDIDATE_OAUTH_CONFIG = {
 const setInitialPasswordSchema = z
   .object({
     newPassword: z
-      .string({
-        error: (iss) =>
-          iss.input === undefined
-            ? "Mật khẩu không được để trống"
-            : "Mật khẩu không được để trống",
-      })
+      .string({ error: () => "Mật khẩu không được để trống" })
       .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
       .max(72, "Mật khẩu tối đa 72 ký tự")
       .regex(/[A-Za-z]/, "Mật khẩu phải chứa ít nhất một chữ cái")
       .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất một chữ số"),
     confirmPassword: z
-      .string({
-        error: (iss) =>
-          iss.input === undefined
-            ? "Xác nhận mật khẩu không được để trống"
-            : "Xác nhận mật khẩu không được để trống",
-      })
+      .string({ error: () => "Xác nhận mật khẩu không được để trống" })
       .min(1, "Vui lòng xác nhận mật khẩu mới"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
@@ -78,26 +72,6 @@ function clearSignupNextCookie(res) {
   res.clearCookie(SIGNUP_NEXT_COOKIE, getCookieBaseOptions());
 }
 
-function buildVerifyRegistrationUrl(email, nextUrl) {
-  const qs = [`email=${encodeURIComponent(email)}`];
-  if (nextUrl) {
-    qs.push(`next=${encodeURIComponent(nextUrl)}`);
-  }
-  return `/candidate/verify-registration?${qs.join("&")}`;
-}
-
-function notifyCandidateSecurityLogin(req, candidate, logContext) {
-  const { ip, userAgent } = buildClientRequestMeta(req);
-  sendSecurityAlertEmail({
-    toEmail: candidate.email,
-    fullName: candidate.fullName,
-    userType: "candidate",
-    ip,
-    userAgent,
-    loginTime: candidate.lastLoginAt,
-  }).catch((err) => logger.error({ err }, logContext));
-}
-
 const renderSignup = (req, res) => {
   res.render("pages/candidate-signup", {
     title: "Đăng ký (Ứng viên)",
@@ -106,6 +80,45 @@ const renderSignup = (req, res) => {
     old: {},
   });
 };
+
+async function handleExistingCandidateSignup(req, res, existing, cleanEmail, nextUrl, renderSignupError) {
+  if (existing.deletedAt) {
+    return renderSignupError({
+      email: "Tài khoản gắn với email này đã bị xóa hoặc vô hiệu hóa. Vui lòng dùng email khác hoặc liên hệ quản trị viên.",
+    });
+  }
+
+  if (existing.isEmailVerified !== false) {
+    return renderSignupError({ email: "Email này đã được sử dụng. Vui lòng chọn email khác hoặc Đăng nhập." });
+  }
+
+  // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè mật khẩu/họ tên trước khi xác minh quyền sở hữu OTP
+  const verifyUrl = buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl);
+  const otpResult = await issueAndDeliverOtp({
+    email: cleanEmail,
+    userType: "candidate",
+    type: "register",
+    sendEmail: (otpCode) => sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate"),
+    logContext: "Lỗi gửi email đăng ký",
+  });
+
+  if (otpResult.throttled) {
+    setSignupNextCookie(res, nextUrl);
+    req.flash(
+      "error",
+      `Mã OTP đã được gửi gần đây. Vui lòng kiểm tra hòm thư hoặc đợi ${otpResult.retryAfterSec} giây để gửi lại.`
+    );
+    return res.redirect(verifyUrl);
+  }
+
+  if (!otpResult.ok) {
+    return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
+  }
+
+  setSignupNextCookie(res, nextUrl);
+  req.flash("success", "Email này đang chờ xác thực. Chúng tôi đã gửi lại mã OTP mới tới hòm thư của bạn!");
+  return res.redirect(verifyUrl);
+}
 
 const postSignup = async (req, res) => {
   const nextUrl = getSafeNext(req.body.next, req.query.next);
@@ -123,48 +136,11 @@ const postSignup = async (req, res) => {
   }
 
   const { fullName, email, password } = result.data;
-  const cleanEmail = email.toLowerCase().trim();
+  const cleanEmail = normalizeEmail(email);
   // Tra cứu bao gồm cả tài khoản đã xóa mềm để xử lý rõ ràng thay vì để văng lỗi E11000
   const existing = await Candidate.findOne({ email: cleanEmail });
-
   if (existing) {
-    if (existing.deletedAt) {
-      return renderSignupError({
-        email: "Tài khoản gắn với email này đã bị xóa hoặc vô hiệu hóa. Vui lòng dùng email khác hoặc liên hệ quản trị viên.",
-      });
-    }
-
-    if (existing.isEmailVerified !== false) {
-      return renderSignupError({ email: "Email này đã được sử dụng. Vui lòng chọn email khác hoặc Đăng nhập." });
-    }
-
-    // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè mật khẩu/họ tên trước khi xác minh quyền sở hữu OTP
-    const { otpCode, record: createdOtp, throttled, retryAfterSec } = await issueOtp({
-      email: cleanEmail,
-      userType: "candidate",
-      type: "register",
-    });
-
-    if (throttled) {
-      setSignupNextCookie(res, nextUrl);
-      req.flash(
-        "error",
-        `Mã OTP đã được gửi gần đây. Vui lòng kiểm tra hòm thư hoặc đợi ${retryAfterSec} giây để gửi lại.`
-      );
-      return res.redirect(buildVerifyRegistrationUrl(cleanEmail, nextUrl));
-    }
-
-    try {
-      await sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate");
-    } catch (err) {
-      logger.error({ err }, "Lỗi gửi email đăng ký");
-      await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
-      return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
-    }
-
-    setSignupNextCookie(res, nextUrl);
-    req.flash("success", "Email này đang chờ xác thực. Chúng tôi đã gửi lại mã OTP mới tới hòm thư của bạn!");
-    return res.redirect(buildVerifyRegistrationUrl(cleanEmail, nextUrl));
+    return handleExistingCandidateSignup(req, res, existing, cleanEmail, nextUrl, renderSignupError);
   }
 
   const hashedPassword = await hashPassword(password);
@@ -176,31 +152,27 @@ const postSignup = async (req, res) => {
     isEmailVerified: false, // Bắt buộc phải xác thực email
   });
 
-  const { otpCode, record: createdOtp, throttled } = await issueOtp({
+  const otpResult = await issueAndDeliverOtp({
     email: cleanEmail,
     userType: "candidate",
     type: "register",
+    sendEmail: (otpCode) => sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate"),
+    rollbackModel: Candidate,
+    rollbackDocId: createdCandidate._id,
+    logContext: "Lỗi gửi email đăng ký",
   });
 
-  if (!throttled) {
-    try {
-      await sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate");
-    } catch (err) {
-      logger.error({ err }, "Lỗi gửi email đăng ký");
-      await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
-      await Candidate.deleteOne({ _id: createdCandidate._id }).catch(() => {});
-      return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
-    }
+  if (!otpResult.ok) {
+    return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
   }
 
   setSignupNextCookie(res, nextUrl);
   req.flash("success", "Đăng ký thành công! Vui lòng nhập mã xác thực OTP gửi về Gmail để kích hoạt tài khoản.");
-  res.redirect(buildVerifyRegistrationUrl(cleanEmail, nextUrl));
+  res.redirect(buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl));
 };
 
-// Giao diện nhập mã OTP kích hoạt tài khoản
 const renderVerifyRegistration = (req, res) => {
-  const email = (typeof req.query.email === "string" ? req.query.email : "").toLowerCase().trim();
+  const email = normalizeEmail(req.query.email);
   const nextUrl = getSafeNext(req.query.next, req.cookies?.[SIGNUP_NEXT_COOKIE]);
   if (!email) {
     return res.redirect(nextUrl ? `/candidate/signup?next=${encodeURIComponent(nextUrl)}` : "/candidate/signup");
@@ -217,21 +189,22 @@ const renderVerifyRegistration = (req, res) => {
   });
 };
 
-// Xử lý xác thực mã OTP kích hoạt
 const postVerifyRegistration = async (req, res) => {
-  const { email, otp } = req.body;
-  const cleanEmail = (typeof email === "string" ? email : "").toLowerCase().trim();
-  const cleanOtp = (typeof otp === "string" ? otp : "").trim();
+  const cleanEmail = normalizeEmail(req.body.email);
+  const cleanOtp = typeof req.body.otp === "string" ? req.body.otp.trim() : "";
   const nextUrl = getSafeNext(req.body.next, req.query.next, req.cookies?.[SIGNUP_NEXT_COOKIE]);
 
-  if (!cleanOtp || cleanOtp.length !== 6 || !/^\d{6}$/.test(cleanOtp)) {
-    return res.status(400).render("pages/verify-registration", {
+  const renderVerifyError = (otpError) =>
+    res.status(400).render("pages/verify-registration", {
       title: "Xác thực Email đăng ký (Ứng viên)",
       userRole: "candidate",
       email: cleanEmail,
       next: nextUrl,
-      errors: { otp: "Mã OTP phải gồm đúng 6 chữ số." },
+      errors: { otp: otpError },
     });
+
+  if (!isValidSixDigitOtp(cleanOtp)) {
+    return renderVerifyError("Mã OTP phải gồm đúng 6 chữ số.");
   }
 
   const verifyResult = await verifyOtp({
@@ -240,15 +213,8 @@ const postVerifyRegistration = async (req, res) => {
     userType: "candidate",
     type: "register",
   });
-
   if (!verifyResult.ok) {
-    return res.status(400).render("pages/verify-registration", {
-      title: "Xác thực Email đăng ký (Ứng viên)",
-      userRole: "candidate",
-      email: cleanEmail,
-      next: nextUrl,
-      errors: { otp: formatOtpVerifyError(verifyResult) },
-    });
+    return renderVerifyError(formatOtpVerifyError(verifyResult));
   }
 
   const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
@@ -274,15 +240,10 @@ const postVerifyRegistration = async (req, res) => {
   res.redirect(nextUrl || "/");
 };
 
-// Gửi lại mã OTP đăng ký
-const UNIFORM_RESEND_OTP_MSG =
-  "Nếu email này đang chờ xác thực, mã OTP mới đã được gửi tới hòm thư của bạn.";
-
 const postResendRegistrationOtp = async (req, res) => {
-  const { email } = req.body;
-  const cleanEmail = (typeof email === "string" ? email : "").toLowerCase().trim();
+  const cleanEmail = normalizeEmail(req.body.email);
   const nextUrl = getSafeNext(req.body.next, req.query.next, req.cookies?.[SIGNUP_NEXT_COOKIE]);
-  const verifyUrl = buildVerifyRegistrationUrl(cleanEmail, nextUrl);
+  const verifyUrl = buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl);
 
   const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
   if (!candidate || candidate.isEmailVerified || candidate.status === CANDIDATE_STATUS.BANNED) {
@@ -290,22 +251,15 @@ const postResendRegistrationOtp = async (req, res) => {
     return res.redirect(verifyUrl);
   }
 
-  const { otpCode, record: createdOtp, throttled } = await issueOtp({
+  const otpResult = await issueAndDeliverOtp({
     email: cleanEmail,
     userType: "candidate",
     type: "register",
+    sendEmail: (otpCode) => sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate"),
+    logContext: "Lỗi gửi lại mã OTP",
   });
 
-  if (throttled) {
-    req.flash("success", UNIFORM_RESEND_OTP_MSG);
-    return res.redirect(verifyUrl);
-  }
-
-  try {
-    await sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate");
-  } catch (err) {
-    logger.error({ err }, "Lỗi gửi lại mã OTP");
-    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+  if (!otpResult.ok) {
     req.flash("error", "Không thể gửi lại email xác thực OTP lúc này. Vui lòng thử lại sau.");
     return res.redirect(verifyUrl);
   }
@@ -342,7 +296,7 @@ const postLogin = async (req, res) => {
   }
 
   const { email, password } = result.data;
-  const cleanEmail = email.toLowerCase().trim();
+  const cleanEmail = normalizeEmail(email);
   const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null }).select("+password");
   const isMatch = await comparePassword(password, candidate?.password || DUMMY_BCRYPT_HASH);
 
@@ -369,7 +323,13 @@ const postLogin = async (req, res) => {
   await candidate.save();
 
   setAuthCookie(res, signUserToken(candidate, "candidate"));
-  notifyCandidateSecurityLogin(req, candidate, "Lỗi gửi email cảnh báo bảo mật ứng viên");
+  sendSecurityLoginNotification(req, {
+    toEmail: candidate.email,
+    fullName: candidate.fullName,
+    userType: "candidate",
+    loginTime: candidate.lastLoginAt,
+    logContext: "Lỗi gửi email cảnh báo bảo mật ứng viên",
+  });
 
   req.flash("success", "Đăng nhập thành công!");
   res.redirect(nextUrl || "/");
@@ -378,7 +338,12 @@ const postLogin = async (req, res) => {
 const postLogout = async (req, res) => {
   if (req.user && req.user._id && req.role === "candidate") {
     // Hủy hiệu lực JWT phía server ngay lập tức
-    await Candidate.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } }).catch(() => {});
+    await revokeTokenVersion(
+      Candidate,
+      { _id: req.user._id },
+      { $inc: { tokenVersion: 1 } },
+      { role: "candidate", candidateId: req.user._id }
+    );
   }
   clearAuthCookie(res);
   req.flash("success", "Đăng xuất thành công!");
@@ -386,7 +351,7 @@ const postLogout = async (req, res) => {
 };
 
 const renderChangePassword = (req, res) => {
-  const isGoogleNoPassword = Boolean(req.user && req.user.authProvider === "google" && !req.user.currentMember);
+  const isGoogleNoPassword = isGoogleNoPasswordUser(req.user);
   res.render("pages/change-password", {
     title: isGoogleNoPassword ? "Thiết lập mật khẩu (Ứng viên)" : "Đổi mật khẩu (Ứng viên)",
     userRole: "candidate",
@@ -415,9 +380,7 @@ const postChangePassword = async (req, res) => {
 
   if (isGoogleNoPassword) {
     const result = parseWithSchema(setInitialPasswordSchema, req.body);
-    if (!result.success) {
-      return renderChangeError(result.errors);
-    }
+    if (!result.success) return renderChangeError(result.errors);
 
     candidate.password = await hashPassword(result.data.newPassword);
     candidate.authProvider = "local"; // Giữ nguyên googleId để tiếp tục đăng nhập được cả 2 cách
@@ -430,17 +393,14 @@ const postChangePassword = async (req, res) => {
   }
 
   const result = parseWithSchema(changePasswordSchema, req.body);
-  if (!result.success) {
-    return renderChangeError(result.errors);
-  }
+  if (!result.success) return renderChangeError(result.errors);
 
-  const { currentPassword, newPassword } = result.data;
-  const isMatch = await comparePassword(currentPassword, candidate.password);
+  const isMatch = await comparePassword(result.data.currentPassword, candidate.password);
   if (!isMatch) {
     return renderChangeError({ currentPassword: "Mật khẩu hiện tại không chính xác" });
   }
 
-  candidate.password = await hashPassword(newPassword);
+  candidate.password = await hashPassword(result.data.newPassword);
   candidate.tokenVersion = (candidate.tokenVersion || 0) + 1; // Hủy mọi phiên cũ
   await candidate.save();
 
@@ -449,66 +409,62 @@ const postChangePassword = async (req, res) => {
   res.redirect("/candidate/profile");
 };
 
-// Chuyển hướng sang Google OAuth Consent Screen
 const redirectToGoogle = (req, res) => {
   startGoogleOAuthRedirect(req, res, CANDIDATE_OAUTH_CONFIG);
 };
 
-// Xử lý callback sau khi người dùng đồng ý đăng nhập Google
+async function syncExistingGoogleCandidate(candidate, profile, cleanEmail) {
+  if (candidate.deletedAt) {
+    return {
+      error: "Tài khoản gắn với email này đã bị xóa hoặc vô hiệu hóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.",
+    };
+  }
+  if (candidate.googleId && candidate.googleId !== profile.sub) {
+    return { error: "Email này đã được liên kết với một tài khoản Google khác." };
+  }
+  if (candidate.status === CANDIDATE_STATUS.BANNED) {
+    const reasonMsg = candidate.banReason ? ` Lí do: ${candidate.banReason}` : "";
+    return { error: `Tài khoản của bạn đã bị khóa.${reasonMsg}` };
+  }
+
+  if (!candidate.googleId) {
+    candidate.googleId = profile.sub;
+  }
+  const wasUnverified = candidate.isEmailVerified === false;
+  candidate.isEmailVerified = true;
+  if (wasUnverified) {
+    // Chống Pre-Account Takeover: vô hiệu hóa mật khẩu/họ tên do kẻ tấn công tạo trước khi chủ email xác thực qua Google
+    candidate.password = await hashPassword(generateRandomOAuthPassword());
+    candidate.authProvider = "google";
+    candidate.fullName = profile.name || cleanEmail.split("@")[0];
+    await Otp.deleteMany({ email: cleanEmail, userType: "candidate", type: "register" });
+  }
+  if (!candidate.avatar || !candidate.avatar.url) {
+    candidate.avatar = { url: profile.picture || "", key: "" };
+  }
+  candidate.tokenVersion = (candidate.tokenVersion || 0) + 1;
+  candidate.lastLoginAt = new Date();
+  await candidate.save();
+  return { candidate };
+}
+
 const handleGoogleCallback = async (req, res) => {
   try {
     const oauthResult = await verifyAndFetchGoogleProfile(req, res, CANDIDATE_OAUTH_CONFIG);
     if (!oauthResult.ok) return;
 
     const { profile, cleanEmail, nextUrl } = oauthResult;
-
     // Tìm ứng viên theo googleId trước, sau đó theo email (BAO GỒM cả bản ghi xóa mềm để chặn E11000)
-    let candidate = await Candidate.findOne({ googleId: profile.sub });
-    if (!candidate) {
-      candidate = await Candidate.findOne({ email: cleanEmail });
-    }
-
-    if (candidate && candidate.deletedAt) {
-      req.flash(
-        "error",
-        "Tài khoản gắn với email này đã bị xóa hoặc vô hiệu hóa. Vui lòng liên hệ quản trị viên để được hỗ trợ."
-      );
-      return res.redirect("/candidate/login");
-    }
+    let candidate = (await Candidate.findOne({ googleId: profile.sub })) || (await Candidate.findOne({ email: cleanEmail }));
 
     if (candidate) {
-      // Không cho phép ghi đè googleId nếu tài khoản này đã gắn với một tài khoản Google khác
-      if (candidate.googleId && candidate.googleId !== profile.sub) {
-        req.flash("error", "Email này đã được liên kết với một tài khoản Google khác.");
+      const synced = await syncExistingGoogleCandidate(candidate, profile, cleanEmail);
+      if (synced.error) {
+        req.flash("error", synced.error);
         return res.redirect("/candidate/login");
       }
-
-      if (candidate.status === CANDIDATE_STATUS.BANNED) {
-        const reasonMsg = candidate.banReason ? ` Lí do: ${candidate.banReason}` : "";
-        req.flash("error", `Tài khoản của bạn đã bị khóa.${reasonMsg}`);
-        return res.redirect("/candidate/login");
-      }
-
-      if (!candidate.googleId) {
-        candidate.googleId = profile.sub;
-      }
-      const wasUnverified = candidate.isEmailVerified === false;
-      candidate.isEmailVerified = true;
-      if (wasUnverified) {
-        // Chống Pre-Account Takeover: vô hiệu hóa mật khẩu/họ tên do kẻ tấn công tạo trước khi chủ email xác thực qua Google
-        candidate.password = await hashPassword(generateRandomOAuthPassword());
-        candidate.authProvider = "google";
-        candidate.fullName = profile.name || cleanEmail.split("@")[0];
-        await Otp.deleteMany({ email: cleanEmail, userType: "candidate", type: "register" });
-      }
-      if (!candidate.avatar || !candidate.avatar.url) {
-        candidate.avatar = { url: profile.picture || "", key: "" };
-      }
-      candidate.tokenVersion = (candidate.tokenVersion || 0) + 1;
-      candidate.lastLoginAt = new Date();
-      await candidate.save();
+      candidate = synced.candidate;
     } else {
-      // Đăng ký mới tự động cho Ứng viên đăng nhập lần đầu
       const hashedPassword = await hashPassword(generateRandomOAuthPassword());
       candidate = await Candidate.create({
         fullName: profile.name || cleanEmail.split("@")[0],
@@ -524,13 +480,22 @@ const handleGoogleCallback = async (req, res) => {
     }
 
     setAuthCookie(res, signUserToken(candidate, "candidate"));
-    notifyCandidateSecurityLogin(req, candidate, "Lỗi gửi email cảnh báo bảo mật Google candidate");
+    sendSecurityLoginNotification(req, {
+      toEmail: candidate.email,
+      fullName: candidate.fullName,
+      userType: "candidate",
+      loginTime: candidate.lastLoginAt,
+      logContext: "Lỗi gửi email cảnh báo bảo mật Google candidate",
+    });
 
     req.flash("success", "Đăng nhập tài khoản Google thành công!");
     res.redirect(nextUrl);
   } catch (err) {
     logger.error({ err }, "Lỗi Google Auth Candidate Callback");
-    const errMsg = env.NODE_ENV === "production" ? "Đăng nhập Google thất bại. Vui lòng thử lại." : "Đăng nhập Google thất bại: " + err.message;
+    const errMsg =
+      env.NODE_ENV === "production"
+        ? "Đăng nhập Google thất bại. Vui lòng thử lại."
+        : "Đăng nhập Google thất bại: " + err.message;
     req.flash("error", errMsg);
     res.redirect("/candidate/login");
   }
