@@ -16,6 +16,55 @@ function computeRetryAfterSec(updatedAt, cooldownMs) {
   return Math.max(1, Math.ceil((cooldownMs - elapsedMs) / 1000));
 }
 
+async function checkActiveCooldown(filter, cooldownMs) {
+  const existing = await Otp.findOne(filter);
+  if (!existing || !existing.updatedAt) {
+    return null;
+  }
+  const retryAfterSec = computeRetryAfterSec(existing.updatedAt, cooldownMs);
+  if (retryAfterSec > 0) {
+    return { otpCode: null, record: existing, throttled: true, retryAfterSec };
+  }
+  return null;
+}
+
+async function upsertOtpWithCooldown(filter, update, options, cooldownMs, otpCode) {
+  const conditionalFilter = {
+    ...filter,
+    updatedAt: { $not: { $gt: new Date(Date.now() - cooldownMs) } },
+  };
+
+  try {
+    const record = await Otp.findOneAndUpdate(conditionalFilter, update, options);
+    return { otpCode, record, throttled: false, retryAfterSec: 0 };
+  } catch (err) {
+    if (!err || err.code !== 11000) {
+      throw err;
+    }
+    const throttledResult = await checkActiveCooldown(filter, cooldownMs);
+    if (throttledResult) {
+      return throttledResult;
+    }
+    const retryFilter = {
+      ...filter,
+      updatedAt: { $not: { $gt: new Date(Date.now() - cooldownMs) } },
+    };
+    const record = await Otp.findOneAndUpdate(retryFilter, update, options);
+    return { otpCode, record, throttled: false, retryAfterSec: 0 };
+  }
+}
+
+async function upsertOtpWithoutCooldown(filter, update, options) {
+  try {
+    return await Otp.findOneAndUpdate(filter, update, options);
+  } catch (err) {
+    if (err && err.code === 11000) {
+      return await Otp.findOneAndUpdate(filter, update, options);
+    }
+    throw err;
+  }
+}
+
 /**
  * Sinh mã OTP 6 chữ số, băm bằng bcrypt và ghi đè nguyên tử (atomic upsert) bản ghi OTP cùng loại.
  * Hỗ trợ cooldown nguyên tử (chống gửi dồn dập & ghi đè otpHash trong cửa sổ cooldownMs).
@@ -31,12 +80,9 @@ async function issueOtp({
   const filter = { email: cleanEmail, userType, type };
 
   if (cooldownMs > 0) {
-    const existing = await Otp.findOne(filter);
-    if (existing && existing.updatedAt) {
-      const retryAfterSec = computeRetryAfterSec(existing.updatedAt, cooldownMs);
-      if (retryAfterSec > 0) {
-        return { otpCode: null, record: existing, throttled: true, retryAfterSec };
-      }
+    const throttledResult = await checkActiveCooldown(filter, cooldownMs);
+    if (throttledResult) {
+      return throttledResult;
     }
   }
 
@@ -55,47 +101,10 @@ async function issueOtp({
   const options = { upsert: true, new: true, setDefaultsOnInsert: true };
 
   if (cooldownMs > 0) {
-    const cooldownCutoff = new Date(Date.now() - cooldownMs);
-    const conditionalFilter = {
-      ...filter,
-      updatedAt: { $not: { $gt: cooldownCutoff } },
-    };
-
-    try {
-      const record = await Otp.findOneAndUpdate(conditionalFilter, update, options);
-      return { otpCode, record, throttled: false, retryAfterSec: 0 };
-    } catch (err) {
-      if (err && err.code === 11000) {
-        const existing = await Otp.findOne(filter);
-        if (existing && existing.updatedAt) {
-          const retryAfterSec = computeRetryAfterSec(existing.updatedAt, cooldownMs);
-          if (retryAfterSec > 0) {
-            return { otpCode: null, record: existing, throttled: true, retryAfterSec };
-          }
-        }
-        const retryCutoff = new Date(Date.now() - cooldownMs);
-        const record = await Otp.findOneAndUpdate(
-          { ...filter, updatedAt: { $not: { $gt: retryCutoff } } },
-          update,
-          options
-        );
-        return { otpCode, record, throttled: false, retryAfterSec: 0 };
-      }
-      throw err;
-    }
+    return upsertOtpWithCooldown(filter, update, options, cooldownMs, otpCode);
   }
 
-  let record;
-  try {
-    record = await Otp.findOneAndUpdate(filter, update, options);
-  } catch (err) {
-    if (err && err.code === 11000) {
-      record = await Otp.findOneAndUpdate(filter, update, options);
-    } else {
-      throw err;
-    }
-  }
-
+  const record = await upsertOtpWithoutCooldown(filter, update, options);
   return { otpCode, record, throttled: false, retryAfterSec: 0 };
 }
 

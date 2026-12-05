@@ -33,6 +33,212 @@ function hasUnicodeFonts() {
   }
 }
 
+function createPdfRenderContext(doc, useUnicode) {
+  let fontRegular = "Helvetica";
+  let fontBold = "Helvetica-Bold";
+  if (useUnicode) {
+    doc.registerFont("VN-Regular", REGULAR_FONT_PATH);
+    doc.registerFont("VN-Bold", BOLD_FONT_PATH);
+    fontRegular = "VN-Regular";
+    fontBold = "VN-Bold";
+  }
+
+  const txt = (val) => (useUnicode ? String(val || "") : toAscii(val || ""));
+
+  function ensureSpace(minHeight = 60) {
+    if (doc.y + minHeight > doc.page.height - 56) {
+      doc.addPage();
+    }
+  }
+
+  function drawSection(titleText) {
+    ensureSpace(70);
+    doc.moveDown(0.5);
+    const y = doc.y;
+    doc.rect(40, y, 515, 22).fill("#EEF2F6");
+    doc.fillColor("#000071").fontSize(10.5).font(fontBold);
+    const heading = useUnicode ? titleText.toLocaleUpperCase("vi-VN") : toAscii(titleText).toUpperCase();
+    doc.text(heading, 48, y + 5, { width: 500 });
+    doc.y = y + 28;
+  }
+
+  return { doc, txt, useUnicode, fontRegular, fontBold, ensureSpace, drawSection };
+}
+
+function renderHeaderBanner(ctx, profile, safeCandidateName) {
+  const { doc, txt, useUnicode, fontRegular, fontBold } = ctx;
+  const rawFullName = safeCandidateName || (useUnicode ? "Ứng viên IT" : "UNG VIEN IT");
+  const fullName = txt(rawFullName);
+  const displayName = useUnicode ? fullName.toLocaleUpperCase("vi-VN") : fullName.toUpperCase();
+  const title = txt(capText(profile.title || "Software Engineer", 150));
+  const expYears = profile.yearsOfExperience
+    ? txt(capText(`${profile.yearsOfExperience} năm kinh nghiệm`, 60))
+    : "";
+  const level = profile.level
+    ? txt(capText(`Cấp bậc: ${getPositionLabel(profile.level)}`, 60))
+    : "";
+
+  // 1. Header Banner
+  doc.rect(40, 36, 515, 70).fill("#000071");
+  doc.fillColor("#FFFFFF").fontSize(19).font(fontBold);
+  doc.text(displayName, 55, 48, { width: 485 });
+
+  const subtitleParts = [title, level, expYears].filter(Boolean);
+  doc.fillColor("#9FDB7C").fontSize(11).font(fontRegular);
+  doc.text(subtitleParts.join("  |  "), 55, 76, { width: 485 });
+}
+
+function renderContactBar(ctx, candidate, profile) {
+  const { doc, txt, fontRegular } = ctx;
+  const email = txt(capText(candidate?.email || "", 254));
+  const phone = txt(capText(candidate?.phone || "", 30));
+  const preferredCityLabel = profile.preferredCity ? txt(capText(getCityLabel(profile.preferredCity), 100)) : "";
+  const contacts = [
+    email ? `Email: ${email}` : null,
+    phone ? `${txt("Điện thoại")}: ${phone}` : null,
+    preferredCityLabel ? `${txt("Khu vực")}: ${preferredCityLabel}` : null,
+    profile.githubUrl ? `GitHub: ${txt(capText(profile.githubUrl, 300))}` : null,
+    profile.linkedinUrl ? `LinkedIn: ${txt(capText(profile.linkedinUrl, 300))}` : null,
+    profile.portfolioUrl ? `Portfolio: ${txt(capText(profile.portfolioUrl, 300))}` : null,
+  ].filter(Boolean);
+
+  const contactText = contacts.join("   |   ");
+  doc.fontSize(8.5).font(fontRegular);
+  const contactHeight = Math.max(24, doc.heightOfString(contactText, { width: 495 }) + 12);
+  const contactTop = 112;
+  doc.rect(40, contactTop, 515, contactHeight).fill("#F3F4F6");
+  doc.fillColor("#374151").fontSize(8.5).font(fontRegular);
+  doc.text(contactText, 50, contactTop + 6, { width: 495, align: "center" });
+  doc.y = contactTop + contactHeight + 10;
+}
+
+function renderHeaderAndContacts(ctx, candidate, profile, safeCandidateName) {
+  renderHeaderBanner(ctx, profile, safeCandidateName);
+  renderContactBar(ctx, candidate, profile);
+}
+
+function renderSummaryAndSkills(ctx, profile) {
+  const { doc, txt, fontRegular, fontBold, drawSection } = ctx;
+  const safeBio = typeof profile.bio === "string" ? capText(profile.bio.trim(), 2000) : "";
+  if (safeBio) {
+    drawSection("1. Giới thiệu bản thân (Summary)");
+    doc.fillColor("#1F2937").fontSize(9.5).font(fontRegular);
+    doc.text(txt(safeBio), 45, doc.y, { width: 505, lineGap: 3 });
+  }
+
+  const skills = Array.isArray(profile.skills)
+    ? profile.skills.filter(Boolean).slice(0, 50).map((s) => capText(s, 60))
+    : [];
+  if (skills.length > 0) {
+    drawSection("2. Kỹ năng chuyên môn (Technical Skills)");
+    doc.fillColor("#1F2937").fontSize(9.5).font(fontBold);
+    doc.text(txt("Công nghệ & Kiến thức chuyên môn: "), 45, doc.y, { continued: true, width: 505 });
+    doc.font(fontRegular).text(txt(skills.join(", ")));
+  }
+}
+
+function renderWorkExperience(ctx, profile) {
+  const { doc, txt, fontRegular, fontBold, ensureSpace, drawSection } = ctx;
+  const works = Array.isArray(profile.workExperience) ? profile.workExperience : [];
+  const validWorks = works.filter((w) => w && (w.company || w.position)).slice(0, 20);
+  if (validWorks.length === 0) return;
+
+  drawSection("3. Kinh nghiệm làm việc (Work Experience)");
+  validWorks.forEach((w) => {
+    ensureSpace(55);
+    doc.fillColor("#111827").fontSize(10).font(fontBold);
+    const comp = txt(capText(w.company || "Công ty IT", 150));
+    const pos = txt(capText(w.position || "Developer", 150));
+    const startStr = txt(capText(w.startDate || "", 40));
+    const endStr = w.isCurrent ? txt("Hiện tại") : txt(capText(w.endDate || "", 40));
+    const period = [startStr, endStr].filter(Boolean).join(" - ");
+
+    doc.text(`${pos} @ ${comp}`, 45, doc.y, { continued: Boolean(period), width: 505 });
+    if (period) {
+      doc.font(fontRegular).fillColor("#6B7280").fontSize(9).text(`  (${period})`);
+    }
+    if (typeof w.description === "string" && w.description.trim()) {
+      doc.fillColor("#374151").fontSize(9.2).font(fontRegular);
+      doc.text(txt(capText(w.description.trim(), 1500)), 55, doc.y + 2, { width: 495, lineGap: 2 });
+    }
+    doc.moveDown(0.5);
+  });
+}
+
+function renderFeaturedProjects(ctx, profile) {
+  const { doc, txt, fontRegular, fontBold, ensureSpace, drawSection } = ctx;
+  const projects = Array.isArray(profile.projects) ? profile.projects : [];
+  const validProjects = projects.filter((p) => p && p.name).slice(0, 20);
+  if (validProjects.length === 0) return;
+
+  drawSection("4. Dự án tiêu biểu (Projects)");
+  validProjects.forEach((p) => {
+    ensureSpace(55);
+    doc.fillColor("#111827").fontSize(10).font(fontBold);
+    doc.text(`• ${txt("Dự án")}: ${txt(capText(p.name, 150))}`, 45, doc.y, { width: 505 });
+    if (p.role || p.techStack || p.link) {
+      doc.fillColor("#4B5563").fontSize(9).font(fontRegular);
+      const meta = [
+        p.role ? `${txt("Vai trò")}: ${txt(capText(p.role, 120))}` : null,
+        p.techStack ? `Tech Stack: ${txt(capText(p.techStack, 300))}` : null,
+        p.link ? `Link: ${txt(capText(p.link, 300))}` : null,
+      ].filter(Boolean);
+      doc.text(meta.join(" | "), 55, doc.y + 1, { width: 495 });
+    }
+    if (typeof p.description === "string" && p.description.trim()) {
+      doc.fillColor("#374151").fontSize(9.2).font(fontRegular);
+      doc.text(txt(capText(p.description.trim(), 1500)), 55, doc.y + 2, { width: 495, lineGap: 2 });
+    }
+    doc.moveDown(0.45);
+  });
+}
+
+function renderEducationAndCerts(ctx, profile) {
+  const { doc, txt, fontRegular, fontBold, ensureSpace, drawSection } = ctx;
+  const edu = (Array.isArray(profile.education) ? profile.education : [])
+    .filter((e) => e && e.school)
+    .slice(0, 10);
+  const certs = (Array.isArray(profile.certificates) ? profile.certificates : [])
+    .filter((c) => c && c.name)
+    .slice(0, 20);
+  if (edu.length === 0 && certs.length === 0) return;
+
+  drawSection("5. Học vấn & Chứng chỉ (Education & Certifications)");
+  edu.forEach((e) => {
+    ensureSpace(30);
+    doc.fillColor("#111827").fontSize(9.5).font(fontBold);
+    doc.text(`• ${txt(capText(e.school, 150))}`, 45, doc.y, { continued: true, width: 505 });
+    const majorPart = txt(capText(e.major || "Công nghệ thông tin", 150));
+    const yearPart = e.gradYear ? ` (${txt(capText(e.gradYear, 30))})` : "";
+    doc.font(fontRegular).fillColor("#4B5563").text(` — ${majorPart}${yearPart}`);
+    doc.moveDown(0.25);
+  });
+  certs.forEach((c) => {
+    ensureSpace(30);
+    doc.fillColor("#111827").fontSize(9.5).font(fontBold);
+    doc.text(`• ${txt("Chứng chỉ")}: ${txt(capText(c.name, 150))}`, 45, doc.y, { continued: true, width: 505 });
+    const metaParts = [
+      c.organization ? txt(capText(c.organization, 150)) : "",
+      c.year ? txt(capText(c.year, 30)) : "",
+    ].filter(Boolean);
+    doc.font(fontRegular).fillColor("#4B5563").text(metaParts.length ? ` (${metaParts.join(" - ")})` : "");
+    doc.moveDown(0.25);
+  });
+}
+
+function renderFooter(ctx) {
+  const { doc, txt, fontRegular, ensureSpace } = ctx;
+  doc.moveDown(1);
+  ensureSpace(24);
+  doc.fillColor("#9CA3AF").fontSize(8).font(fontRegular);
+  doc.text(
+    txt("Hồ sơ được tạo tự động từ VN.ITJobs Profile Builder (tuyen-dung-it.vercel.app)"),
+    40,
+    doc.y,
+    { align: "center", width: 515 }
+  );
+}
+
 /**
  * Sinh buffer file PDF chuẩn từ hồ sơ IT Profile của Ứng viên
  * Hỗ trợ font TrueType Unicode tiếng Việt (Roboto), fallback về Helvetica + toAscii nếu thiếu font
@@ -44,8 +250,6 @@ function generateItProfilePdf(candidate, jobTitle = "") {
   return new Promise((resolve, reject) => {
     try {
       const useUnicode = hasUnicodeFonts();
-      const txt = (val) => (useUnicode ? String(val || "") : toAscii(val || ""));
-
       const safeCandidateName = capText(candidate?.fullName, 120);
       const safeJobTitle = capText(jobTitle, 200);
 
@@ -66,197 +270,15 @@ function generateItProfilePdf(candidate, jobTitle = "") {
       doc.on("end", () => resolve(Buffer.concat(buffers)));
       doc.on("error", (err) => reject(err));
 
-      let fontRegular = "Helvetica";
-      let fontBold = "Helvetica-Bold";
-      if (useUnicode) {
-        doc.registerFont("VN-Regular", REGULAR_FONT_PATH);
-        doc.registerFont("VN-Bold", BOLD_FONT_PATH);
-        fontRegular = "VN-Regular";
-        fontBold = "VN-Bold";
-      }
-
+      const ctx = createPdfRenderContext(doc, useUnicode);
       const profile = candidate?.itProfile || {};
-      const rawFullName = safeCandidateName || (useUnicode ? "Ứng viên IT" : "UNG VIEN IT");
-      const fullName = txt(rawFullName);
-      const displayName = useUnicode ? fullName.toLocaleUpperCase("vi-VN") : fullName.toUpperCase();
-      const title = txt(capText(profile.title || "Software Engineer", 150));
-      const email = txt(capText(candidate?.email || "", 254));
-      const phone = txt(capText(candidate?.phone || "", 30));
-      const preferredCityLabel = profile.preferredCity ? txt(capText(getCityLabel(profile.preferredCity), 100)) : "";
-      const expYears = profile.yearsOfExperience
-        ? txt(capText(`${profile.yearsOfExperience} năm kinh nghiệm`, 60))
-        : "";
-      const level = profile.level
-        ? txt(capText(`Cấp bậc: ${getPositionLabel(profile.level)}`, 60))
-        : "";
 
-      // 1. Header Banner
-      doc.rect(40, 36, 515, 70).fill("#000071");
-
-      doc.fillColor("#FFFFFF").fontSize(19).font(fontBold);
-      doc.text(displayName, 55, 48, { width: 485 });
-
-      const subtitleParts = [title, level, expYears].filter(Boolean);
-      doc.fillColor("#9FDB7C").fontSize(11).font(fontRegular);
-      doc.text(subtitleParts.join("  |  "), 55, 76, { width: 485 });
-
-      // 2. Contact Information Bar
-      const contacts = [
-        email ? `Email: ${email}` : null,
-        phone ? `${txt("Điện thoại")}: ${phone}` : null,
-        preferredCityLabel ? `${txt("Khu vực")}: ${preferredCityLabel}` : null,
-        profile.githubUrl ? `GitHub: ${txt(capText(profile.githubUrl, 300))}` : null,
-        profile.linkedinUrl ? `LinkedIn: ${txt(capText(profile.linkedinUrl, 300))}` : null,
-        profile.portfolioUrl ? `Portfolio: ${txt(capText(profile.portfolioUrl, 300))}` : null,
-      ].filter(Boolean);
-
-      const contactText = contacts.join("   |   ");
-      doc.fontSize(8.5).font(fontRegular);
-      const contactHeight = Math.max(24, doc.heightOfString(contactText, { width: 495 }) + 12);
-      const contactTop = 112;
-      doc.rect(40, contactTop, 515, contactHeight).fill("#F3F4F6");
-      doc.fillColor("#374151").fontSize(8.5).font(fontRegular);
-      doc.text(contactText, 50, contactTop + 6, { width: 495, align: "center" });
-
-      doc.y = contactTop + contactHeight + 10;
-
-      function ensureSpace(minHeight = 60) {
-        if (doc.y + minHeight > doc.page.height - 56) {
-          doc.addPage();
-        }
-      }
-
-      // Helper function to draw Section Header
-      function drawSection(titleText) {
-        ensureSpace(70);
-        doc.moveDown(0.5);
-        const y = doc.y;
-        doc.rect(40, y, 515, 22).fill("#EEF2F6");
-        doc.fillColor("#000071").fontSize(10.5).font(fontBold);
-        const heading = useUnicode ? titleText.toLocaleUpperCase("vi-VN") : toAscii(titleText).toUpperCase();
-        doc.text(heading, 48, y + 5, { width: 500 });
-        doc.y = y + 28;
-      }
-
-      // 3. Professional Summary (Bio)
-      const safeBio = typeof profile.bio === "string" ? capText(profile.bio.trim(), 2000) : "";
-      if (safeBio) {
-        drawSection("1. Giới thiệu bản thân (Summary)");
-        doc.fillColor("#1F2937").fontSize(9.5).font(fontRegular);
-        doc.text(txt(safeBio), 45, doc.y, { width: 505, lineGap: 3 });
-      }
-
-      // 4. Technical Skills
-      const skills = Array.isArray(profile.skills)
-        ? profile.skills
-            .filter(Boolean)
-            .slice(0, 50)
-            .map((s) => capText(s, 60))
-        : [];
-      if (skills.length > 0) {
-        drawSection("2. Kỹ năng chuyên môn (Technical Skills)");
-        doc.fillColor("#1F2937").fontSize(9.5).font(fontBold);
-        doc.text(txt("Công nghệ & Kiến thức chuyên môn: "), 45, doc.y, { continued: true, width: 505 });
-        doc.font(fontRegular).text(txt(skills.join(", ")));
-      }
-
-      // 5. Work Experience
-      const works = Array.isArray(profile.workExperience) ? profile.workExperience : [];
-      const validWorks = works.filter((w) => w && (w.company || w.position)).slice(0, 20);
-      if (validWorks.length > 0) {
-        drawSection("3. Kinh nghiệm làm việc (Work Experience)");
-        validWorks.forEach((w) => {
-          ensureSpace(55);
-          doc.fillColor("#111827").fontSize(10).font(fontBold);
-          const comp = txt(capText(w.company || "Công ty IT", 150));
-          const pos = txt(capText(w.position || "Developer", 150));
-          const startStr = txt(capText(w.startDate || "", 40));
-          const endStr = w.isCurrent ? txt("Hiện tại") : txt(capText(w.endDate || "", 40));
-          const period = [startStr, endStr].filter(Boolean).join(" - ");
-
-          doc.text(`${pos} @ ${comp}`, 45, doc.y, { continued: Boolean(period), width: 505 });
-          if (period) {
-            doc.font(fontRegular).fillColor("#6B7280").fontSize(9).text(`  (${period})`);
-          }
-
-          if (typeof w.description === "string" && w.description.trim()) {
-            doc.fillColor("#374151").fontSize(9.2).font(fontRegular);
-            doc.text(txt(capText(w.description.trim(), 1500)), 55, doc.y + 2, { width: 495, lineGap: 2 });
-          }
-          doc.moveDown(0.5);
-        });
-      }
-
-      // 6. Featured Projects
-      const projects = Array.isArray(profile.projects) ? profile.projects : [];
-      const validProjects = projects.filter((p) => p && p.name).slice(0, 20);
-      if (validProjects.length > 0) {
-        drawSection("4. Dự án tiêu biểu (Projects)");
-        validProjects.forEach((p) => {
-          ensureSpace(55);
-          doc.fillColor("#111827").fontSize(10).font(fontBold);
-          doc.text(`• ${txt("Dự án")}: ${txt(capText(p.name, 150))}`, 45, doc.y, { width: 505 });
-          if (p.role || p.techStack || p.link) {
-            doc.fillColor("#4B5563").fontSize(9).font(fontRegular);
-            const meta = [
-              p.role ? `${txt("Vai trò")}: ${txt(capText(p.role, 120))}` : null,
-              p.techStack ? `Tech Stack: ${txt(capText(p.techStack, 300))}` : null,
-              p.link ? `Link: ${txt(capText(p.link, 300))}` : null,
-            ].filter(Boolean);
-            doc.text(meta.join(" | "), 55, doc.y + 1, { width: 495 });
-          }
-          if (typeof p.description === "string" && p.description.trim()) {
-            doc.fillColor("#374151").fontSize(9.2).font(fontRegular);
-            doc.text(txt(capText(p.description.trim(), 1500)), 55, doc.y + 2, { width: 495, lineGap: 2 });
-          }
-          doc.moveDown(0.45);
-        });
-      }
-
-      // 7. Education & Certificates
-      const edu = (Array.isArray(profile.education) ? profile.education : [])
-        .filter((e) => e && e.school)
-        .slice(0, 10);
-      const certs = (Array.isArray(profile.certificates) ? profile.certificates : [])
-        .filter((c) => c && c.name)
-        .slice(0, 20);
-      if (edu.length > 0 || certs.length > 0) {
-        drawSection("5. Học vấn & Chứng chỉ (Education & Certifications)");
-        edu.forEach((e) => {
-          ensureSpace(30);
-          doc.fillColor("#111827").fontSize(9.5).font(fontBold);
-          doc.text(`• ${txt(capText(e.school, 150))}`, 45, doc.y, { continued: true, width: 505 });
-          const majorPart = txt(capText(e.major || "Công nghệ thông tin", 150));
-          const yearPart = e.gradYear ? ` (${txt(capText(e.gradYear, 30))})` : "";
-          doc.font(fontRegular).fillColor("#4B5563").text(` — ${majorPart}${yearPart}`);
-          doc.moveDown(0.25);
-        });
-        certs.forEach((c) => {
-          ensureSpace(30);
-          doc.fillColor("#111827").fontSize(9.5).font(fontBold);
-          doc.text(`• ${txt("Chứng chỉ")}: ${txt(capText(c.name, 150))}`, 45, doc.y, { continued: true, width: 505 });
-          const metaParts = [
-            c.organization ? txt(capText(c.organization, 150)) : "",
-            c.year ? txt(capText(c.year, 30)) : "",
-          ].filter(Boolean);
-          doc.font(fontRegular).fillColor("#4B5563").text(metaParts.length ? ` (${metaParts.join(" - ")})` : "");
-          doc.moveDown(0.25);
-        });
-      }
-
-      // Footer
-      doc.moveDown(1);
-      ensureSpace(24);
-      doc.fillColor("#9CA3AF").fontSize(8).font(fontRegular);
-      doc.text(
-        txt("Hồ sơ được tạo tự động từ VN.ITJobs Profile Builder (tuyen-dung-it.vercel.app)"),
-        40,
-        doc.y,
-        {
-          align: "center",
-          width: 515,
-        }
-      );
+      renderHeaderAndContacts(ctx, candidate, profile, safeCandidateName);
+      renderSummaryAndSkills(ctx, profile);
+      renderWorkExperience(ctx, profile);
+      renderFeaturedProjects(ctx, profile);
+      renderEducationAndCerts(ctx, profile);
+      renderFooter(ctx);
 
       doc.end();
     } catch (err) {

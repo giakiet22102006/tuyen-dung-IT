@@ -9,7 +9,6 @@ const {
   Skill,
   Job,
   Application,
-  Otp,
   AuditLog,
   SavedJob,
 } = require("../models");
@@ -21,7 +20,8 @@ function escapeSql(val) {
   if (val instanceof Date) {
     return `'${val.toISOString().slice(0, 19).replace("T", " ")}'`;
   }
-  const str = String(val).replace(/[\0\x08\x09\x1a\n\r"'\\\%]/g, (char) => {
+  // eslint-disable-next-line no-control-regex
+  const str = String(val).replace(/[\0\x08\x09\x1a\n\r"'\\%]/g, (char) => {
     switch (char) {
       case "\0":
         return "\\0";
@@ -47,26 +47,19 @@ function escapeSql(val) {
   return `'${str}'`;
 }
 
-async function exportToSql() {
-  await connectDB();
-  console.log("🚀 Bắt đầu đọc dữ liệu từ MongoDB và chuyển đổi sang định dạng SQL...\n");
+function buildInsertBlock(tableName, columns, rows) {
+  if (rows.length === 0) return "";
+  const colList = columns.map((c) => `\`${c}\``).join(", ");
+  return `INSERT INTO \`${tableName}\` (${colList}) VALUES\n${rows.join(",\n")};\n\n`;
+}
 
-  let sql = "";
-  sql += `-- ==================================================================\n`;
-  sql += `-- HỆ THỐNG TUYỂN DỤNG IT - VN.ITJOBS\n`;
-  sql += `-- Script Cơ Sở Dữ Liệu SQL (Exported from MongoDB Atlas)\n`;
-  sql += `-- Ngày tạo: ${new Date().toLocaleString("vi-VN")}\n`;
-  sql += `-- Tương thích: MySQL 8.x / MariaDB / PostgreSQL / SQLite\n`;
-  sql += `-- ==================================================================\n\n`;
+function sqlRow(values) {
+  return `(${values.map(escapeSql).join(", ")})`;
+}
 
-  sql += `CREATE DATABASE IF NOT EXISTS \`vn_itjobs\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n`;
-  sql += `USE \`vn_itjobs\`;\n\n`;
-
-  sql += `SET FOREIGN_KEY_CHECKS = 0;\n\n`;
-
-  // 1. Table Admins
+async function exportAdminsSql() {
   console.log("👉 Đang xuất bảng 'admins'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: admins (Quản trị viên hệ thống)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`admins\`;\n`;
@@ -83,18 +76,15 @@ async function exportToSql() {
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
   const admins = await Admin.find({}).lean();
-  if (admins.length > 0) {
-    sql += `INSERT INTO \`admins\` (\`id\`, \`full_name\`, \`email\`, \`password\`, \`role\`, \`status\`, \`token_version\`, \`created_at\`, \`updated_at\`) VALUES\n`;
-    const adminValues = admins.map(
-      (a) =>
-        `(${escapeSql(a._id.toString())}, ${escapeSql(a.fullName)}, ${escapeSql(a.email)}, ${escapeSql(a.password)}, ${escapeSql(a.role)}, ${escapeSql(a.status)}, ${escapeSql(a.tokenVersion || 0)}, ${escapeSql(a.createdAt)}, ${escapeSql(a.updatedAt)})`
-    );
-    sql += adminValues.join(",\n") + ";\n\n";
-  }
+  const rows = admins.map((a) =>
+    sqlRow([a._id.toString(), a.fullName, a.email, a.password, a.role, a.status, a.tokenVersion || 0, a.createdAt, a.updatedAt])
+  );
+  return sql + buildInsertBlock("admins", ["id", "full_name", "email", "password", "role", "status", "token_version", "created_at", "updated_at"], rows);
+}
 
-  // 2. Table Skills
+async function exportSkillsSql() {
   console.log("👉 Đang xuất bảng 'skills'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: skills (Danh mục Kỹ năng IT)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`skills\`;\n`;
@@ -107,18 +97,13 @@ async function exportToSql() {
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
   const skills = await Skill.find({}).lean();
-  if (skills.length > 0) {
-    sql += `INSERT INTO \`skills\` (\`id\`, \`name\`, \`slug\`, \`created_at\`, \`updated_at\`) VALUES\n`;
-    const skillValues = skills.map(
-      (s) =>
-        `(${escapeSql(s._id.toString())}, ${escapeSql(s.name)}, ${escapeSql(s.slug)}, ${escapeSql(s.createdAt)}, ${escapeSql(s.updatedAt)})`
-    );
-    sql += skillValues.join(",\n") + ";\n\n";
-  }
+  const rows = skills.map((s) => sqlRow([s._id.toString(), s.name, s.slug, s.createdAt, s.updatedAt]));
+  return sql + buildInsertBlock("skills", ["id", "name", "slug", "created_at", "updated_at"], rows);
+}
 
-  // 3. Table Candidates
+async function exportCandidatesSql() {
   console.log("👉 Đang xuất bảng 'candidates'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: candidates (Ứng viên)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`candidates\`;\n`;
@@ -136,18 +121,20 @@ async function exportToSql() {
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
   const candidates = await Candidate.find({}).lean();
-  if (candidates.length > 0) {
-    sql += `INSERT INTO \`candidates\` (\`id\`, \`full_name\`, \`email\`, \`password\`, \`phone\`, \`status\`, \`is_email_verified\`, \`token_version\`, \`created_at\`, \`updated_at\`) VALUES\n`;
-    const candValues = candidates.map(
-      (c) =>
-        `(${escapeSql(c._id.toString())}, ${escapeSql(c.fullName)}, ${escapeSql(c.email)}, ${escapeSql(c.password)}, ${escapeSql(c.phone)}, ${escapeSql(c.status)}, ${escapeSql(c.isEmailVerified)}, ${escapeSql(c.tokenVersion || 0)}, ${escapeSql(c.createdAt)}, ${escapeSql(c.updatedAt)})`
-    );
-    sql += candValues.join(",\n") + ";\n\n";
-  }
+  const rows = candidates.map((c) =>
+    sqlRow([c._id.toString(), c.fullName, c.email, c.password, c.phone, c.status, c.isEmailVerified, c.tokenVersion || 0, c.createdAt, c.updatedAt])
+  );
+  return sql + buildInsertBlock("candidates", ["id", "full_name", "email", "password", "phone", "status", "is_email_verified", "token_version", "created_at", "updated_at"], rows);
+}
 
-  // 4. Table Employers
+function extractLogoUrl(logo) {
+  if (!logo) return null;
+  return typeof logo === "string" ? logo : logo.url;
+}
+
+async function exportEmployersSql() {
   console.log("👉 Đang xuất bảng 'employers'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: employers (Nhà tuyển dụng / Doanh nghiệp)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`employers\`;\n`;
@@ -170,18 +157,23 @@ async function exportToSql() {
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
   const employers = await Employer.find({}).lean();
-  if (employers.length > 0) {
-    sql += `INSERT INTO \`employers\` (\`id\`, \`company_name\`, \`slug\`, \`email\`, \`password\`, \`city\`, \`address\`, \`logo_url\`, \`description\`, \`status\`, \`is_email_verified\`, \`token_version\`, \`approved_at\`, \`created_at\`, \`updated_at\`) VALUES\n`;
-    const empValues = employers.map((e) => {
-      const logoUrl = e.logo ? (typeof e.logo === "string" ? e.logo : e.logo.url) : null;
-      return `(${escapeSql(e._id.toString())}, ${escapeSql(e.companyName)}, ${escapeSql(e.slug)}, ${escapeSql(e.email)}, ${escapeSql(e.password)}, ${escapeSql(e.city)}, ${escapeSql(e.address)}, ${escapeSql(logoUrl)}, ${escapeSql(e.description)}, ${escapeSql(e.status)}, ${escapeSql(e.isEmailVerified)}, ${escapeSql(e.tokenVersion || 0)}, ${escapeSql(e.approvedAt)}, ${escapeSql(e.createdAt)}, ${escapeSql(e.updatedAt)})`;
-    });
-    sql += empValues.join(",\n") + ";\n\n";
-  }
+  const rows = employers.map((e) =>
+    sqlRow([
+      e._id.toString(), e.companyName, e.slug, e.email, e.password, e.city, e.address,
+      extractLogoUrl(e.logo), e.description, e.status, e.isEmailVerified, e.tokenVersion || 0,
+      e.approvedAt, e.createdAt, e.updatedAt,
+    ])
+  );
+  return sql + buildInsertBlock(
+    "employers",
+    ["id", "company_name", "slug", "email", "password", "city", "address", "logo_url", "description", "status", "is_email_verified", "token_version", "approved_at", "created_at", "updated_at"],
+    rows
+  );
+}
 
-  // 5. Table Jobs
+async function exportJobsSql() {
   console.log("👉 Đang xuất bảng 'jobs'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: jobs (Tin tuyển dụng việc làm IT)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`jobs\`;\n`;
@@ -205,7 +197,6 @@ async function exportToSql() {
   sql += `  FOREIGN KEY (\`employer_id\`) REFERENCES \`employers\` (\`id\`) ON DELETE CASCADE\n`;
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
-  // 6. Table Job_Skills (Quan hệ N-N giữa Jobs và Skills)
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: job_skills (Bảng trung gian N-N giữa Jobs và Skills)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
@@ -220,28 +211,29 @@ async function exportToSql() {
 
   const jobs = await Job.find({}).lean();
   const jobSkillRows = [];
-
-  if (jobs.length > 0) {
-    sql += `INSERT INTO \`jobs\` (\`id\`, \`employer_id\`, \`title\`, \`slug\`, \`salary_min\`, \`salary_max\`, \`position\`, \`working_form\`, \`city\`, \`address\`, \`description\`, \`employer_active\`, \`moderation\`, \`deleted_at\`, \`created_at\`, \`updated_at\`) VALUES\n`;
-    const jobValues = jobs.map((j) => {
-      if (Array.isArray(j.skills)) {
-        j.skills.forEach((sk) => {
-          jobSkillRows.push(`(${escapeSql(j._id.toString())}, ${escapeSql(sk.name)}, ${escapeSql(sk.slug)})`);
-        });
-      }
-      return `(${escapeSql(j._id.toString())}, ${escapeSql(j.employerId.toString())}, ${escapeSql(j.title)}, ${escapeSql(j.slug)}, ${escapeSql(j.salaryMin)}, ${escapeSql(j.salaryMax)}, ${escapeSql(j.position)}, ${escapeSql(j.workingForm)}, ${escapeSql(j.city)}, ${escapeSql(j.address)}, ${escapeSql(j.description)}, ${escapeSql(j.employerActive)}, ${escapeSql(j.moderation)}, ${escapeSql(j.deletedAt)}, ${escapeSql(j.createdAt)}, ${escapeSql(j.updatedAt)})`;
-    });
-    sql += jobValues.join(",\n") + ";\n\n";
-
-    if (jobSkillRows.length > 0) {
-      sql += `INSERT INTO \`job_skills\` (\`job_id\`, \`skill_name\`, \`skill_slug\`) VALUES\n`;
-      sql += jobSkillRows.join(",\n") + ";\n\n";
+  const jobRows = jobs.map((j) => {
+    if (Array.isArray(j.skills)) {
+      j.skills.forEach((sk) => jobSkillRows.push(sqlRow([j._id.toString(), sk.name, sk.slug])));
     }
-  }
+    return sqlRow([
+      j._id.toString(), j.employerId.toString(), j.title, j.slug, j.salaryMin, j.salaryMax,
+      j.position, j.workingForm, j.city, j.address, j.description, j.employerActive,
+      j.moderation, j.deletedAt, j.createdAt, j.updatedAt,
+    ]);
+  });
 
-  // 7. Table Applications
+  sql += buildInsertBlock(
+    "jobs",
+    ["id", "employer_id", "title", "slug", "salary_min", "salary_max", "position", "working_form", "city", "address", "description", "employer_active", "moderation", "deleted_at", "created_at", "updated_at"],
+    jobRows
+  );
+  sql += buildInsertBlock("job_skills", ["job_id", "skill_name", "skill_slug"], jobSkillRows);
+  return sql;
+}
+
+async function exportApplicationsSql() {
   console.log("👉 Đang xuất bảng 'applications'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: applications (Hồ sơ đơn nộp CV ứng tuyển)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`applications\`;\n`;
@@ -271,19 +263,24 @@ async function exportToSql() {
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
   const applications = await Application.find({}).lean();
-  if (applications.length > 0) {
-    sql += `INSERT INTO \`applications\` (\`id\`, \`job_id\`, \`employer_id\`, \`candidate_id\`, \`full_name\`, \`email\`, \`phone\`, \`cv_file_key\`, \`cv_original_name\`, \`status\`, \`rejection_reason\`, \`rejection_note\`, \`viewed\`, \`hidden_by_candidate\`, \`hidden_by_employer\`, \`reviewed_at\`, \`created_at\`, \`updated_at\`) VALUES\n`;
-    const appValues = applications.map((a) => {
-      const fileKey = a.cv ? a.cv.key : null;
-      const originalName = a.cv ? a.cv.originalName : null;
-      return `(${escapeSql(a._id.toString())}, ${escapeSql(a.jobId.toString())}, ${escapeSql(a.employerId.toString())}, ${escapeSql(a.candidateId.toString())}, ${escapeSql(a.fullName)}, ${escapeSql(a.email)}, ${escapeSql(a.phone)}, ${escapeSql(fileKey)}, ${escapeSql(originalName)}, ${escapeSql(a.status)}, ${escapeSql(a.rejectionReason || null)}, ${escapeSql(a.rejectionNote || null)}, ${escapeSql(a.viewed)}, ${escapeSql(a.hiddenByCandidate)}, ${escapeSql(a.hiddenByEmployer)}, ${escapeSql(a.reviewedAt)}, ${escapeSql(a.createdAt)}, ${escapeSql(a.updatedAt)})`;
-    });
-    sql += appValues.join(",\n") + ";\n\n";
-  }
+  const rows = applications.map((a) =>
+    sqlRow([
+      a._id.toString(), a.jobId.toString(), a.employerId.toString(), a.candidateId.toString(),
+      a.fullName, a.email, a.phone, a.cv ? a.cv.key : null, a.cv ? a.cv.originalName : null,
+      a.status, a.rejectionReason || null, a.rejectionNote || null, a.viewed,
+      a.hiddenByCandidate, a.hiddenByEmployer, a.reviewedAt, a.createdAt, a.updatedAt,
+    ])
+  );
+  return sql + buildInsertBlock(
+    "applications",
+    ["id", "job_id", "employer_id", "candidate_id", "full_name", "email", "phone", "cv_file_key", "cv_original_name", "status", "rejection_reason", "rejection_note", "viewed", "hidden_by_candidate", "hidden_by_employer", "reviewed_at", "created_at", "updated_at"],
+    rows
+  );
+}
 
-  // 7b. Table Saved_Jobs (Việc làm đã lưu của ứng viên)
+async function exportSavedJobsSql() {
   console.log("👉 Đang xuất bảng 'saved_jobs'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: saved_jobs (Việc làm đã lưu của ứng viên)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`saved_jobs\`;\n`;
@@ -299,15 +296,15 @@ async function exportToSql() {
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
   const savedJobs = await SavedJob.find({}).lean();
-  if (savedJobs.length > 0) {
-    sql += `INSERT INTO \`saved_jobs\` (\`id\`, \`candidate_id\`, \`job_id\`, \`created_at\`, \`updated_at\`) VALUES\n`;
-    const savedValues = savedJobs.map((s) => `(${escapeSql(s._id.toString())}, ${escapeSql(s.candidateId.toString())}, ${escapeSql(s.jobId.toString())}, ${escapeSql(s.createdAt)}, ${escapeSql(s.updatedAt)})`);
-    sql += savedValues.join(",\n") + ";\n\n";
-  }
+  const rows = savedJobs.map((s) =>
+    sqlRow([s._id.toString(), s.candidateId.toString(), s.jobId.toString(), s.createdAt, s.updatedAt])
+  );
+  return sql + buildInsertBlock("saved_jobs", ["id", "candidate_id", "job_id", "created_at", "updated_at"], rows);
+}
 
-  // 8. Table Audit Logs
+async function exportAuditLogsSql() {
   console.log("👉 Đang xuất bảng 'audit_logs'...");
-  sql += `-- ------------------------------------------------------------------\n`;
+  let sql = `-- ------------------------------------------------------------------\n`;
   sql += `-- Table: audit_logs (Nhật ký kiểm toán hệ thống)\n`;
   sql += `-- ------------------------------------------------------------------\n`;
   sql += `DROP TABLE IF EXISTS \`audit_logs\`;\n`;
@@ -322,20 +319,55 @@ async function exportToSql() {
   sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
 
   const logs = await AuditLog.find({}).lean();
-  if (logs.length > 0) {
-    sql += `INSERT INTO \`audit_logs\` (\`id\`, \`admin_id\`, \`action\`, \`target_type\`, \`target_id\`, \`ip\`, \`created_at\`) VALUES\n`;
-    const logValues = logs.map(
-      (l) =>
-        `(${escapeSql(l._id.toString())}, ${escapeSql(l.adminId ? l.adminId.toString() : null)}, ${escapeSql(l.action)}, ${escapeSql(l.targetType)}, ${escapeSql(l.targetId ? l.targetId.toString() : null)}, ${escapeSql(l.ip)}, ${escapeSql(l.createdAt)})`
-    );
-    sql += logValues.join(",\n") + ";\n\n";
-  }
+  const rows = logs.map((l) =>
+    sqlRow([
+      l._id.toString(),
+      l.adminId ? l.adminId.toString() : null,
+      l.action,
+      l.targetType,
+      l.targetId ? l.targetId.toString() : null,
+      l.ip,
+      l.createdAt,
+    ])
+  );
+  return sql + buildInsertBlock("audit_logs", ["id", "admin_id", "action", "target_type", "target_id", "ip", "created_at"], rows);
+}
 
-  sql += `SET FOREIGN_KEY_CHECKS = 1;\n`;
-  sql += `-- ==================================================================\n`;
-  sql += `-- KẾT THÚC FILE SQL\n`;
-  sql += `-- ==================================================================\n`;
+async function exportToSql() {
+  await connectDB();
+  console.log("🚀 Bắt đầu đọc dữ liệu từ MongoDB và chuyển đổi sang định dạng SQL...\n");
 
+  const header = [
+    `-- ==================================================================`,
+    `-- HỆ THỐNG TUYỂN DỤNG IT - VN.ITJOBS`,
+    `-- Script Cơ Sở Dữ Liệu SQL (Exported from MongoDB Atlas)`,
+    `-- Ngày tạo: ${new Date().toLocaleString("vi-VN")}`,
+    `-- Tương thích: MySQL 8.x / MariaDB / PostgreSQL / SQLite`,
+    `-- ==================================================================\n`,
+    `CREATE DATABASE IF NOT EXISTS \`vn_itjobs\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`,
+    `USE \`vn_itjobs\`;\n`,
+    `SET FOREIGN_KEY_CHECKS = 0;\n`,
+  ].join("\n");
+
+  const sections = [
+    await exportAdminsSql(),
+    await exportSkillsSql(),
+    await exportCandidatesSql(),
+    await exportEmployersSql(),
+    await exportJobsSql(),
+    await exportApplicationsSql(),
+    await exportSavedJobsSql(),
+    await exportAuditLogsSql(),
+  ];
+
+  const footer = [
+    `SET FOREIGN_KEY_CHECKS = 1;`,
+    `-- ==================================================================`,
+    `-- KẾT THÚC FILE SQL`,
+    `-- ==================================================================\n`,
+  ].join("\n");
+
+  const sql = header + "\n" + sections.join("") + footer;
   const outPath = path.join(__dirname, "../../tuyen_dung_it.sql");
   fs.writeFileSync(outPath, sql, "utf8");
 

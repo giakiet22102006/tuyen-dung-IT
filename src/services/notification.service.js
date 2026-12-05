@@ -94,6 +94,7 @@ async function getUnreadCount(recipientId, recipientType) {
       isRead: false,
     });
   } catch (err) {
+    logger.error({ err }, "Lỗi đếm thông báo chưa đọc");
     return 0;
   }
 }
@@ -109,6 +110,7 @@ async function markAsRead(notificationId, recipientId) {
       { new: true }
     );
   } catch (err) {
+    logger.error({ err }, "Lỗi đánh dấu đã đọc thông báo");
     return null;
   }
 }
@@ -124,6 +126,7 @@ async function markAllAsRead(recipientId, recipientType) {
     );
     return true;
   } catch (err) {
+    logger.error({ err }, "Lỗi đánh dấu tất cả thông báo đã đọc");
     return false;
   }
 }

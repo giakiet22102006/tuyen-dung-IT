@@ -1,17 +1,11 @@
 // src/scripts/benchmark.js
 const { connectDB, closeDB } = require("../config/db");
-const { Job, Application, Employer, Candidate, Skill } = require("../models");
+const { Job, Application, Employer, Candidate } = require("../models");
 const { JOB_MODERATION, EMPLOYER_STATUS, POSITIONS, WORKING_FORMS, CITIES } = require("../config/constants");
 const normalizeVi = require("../utils/normalizeVi");
 const slugify = require("../utils/slugify");
 
-async function populateJobsIfEmpty() {
-  let count = await Job.countDocuments();
-  if (count >= 10000) return count;
-
-  console.log(`📦 Đang tự động nạp dữ liệu lớn (10.000 Jobs) để thực hiện Benchmark...`);
-
-  // Tạo employer mẫu nếu chưa có
+async function ensureSampleActors() {
   let emp = await Employer.findOne({ status: EMPLOYER_STATUS.ACTIVE });
   if (!emp) {
     emp = await Employer.create({
@@ -36,11 +30,38 @@ async function populateJobsIfEmpty() {
     });
   }
 
+  return { emp, cand };
+}
+
+async function populateApplicationsIfNeeded(cand) {
+  const appCount = await Application.countDocuments();
+  if (appCount >= 1000) return;
+
+  const jobs = await Job.find({}).limit(1000).select("_id employerId").lean();
+  const appsToCreate = jobs.map((job, j) => ({
+    jobId: job._id,
+    employerId: job.employerId,
+    candidateId: cand._id,
+    fullName: "Nguyễn Văn Benchmark",
+    email: "benchmark@candidate.com",
+    phone: "0912345678",
+    cv: { key: `cv-${j}.pdf`, originalName: "CV.pdf" },
+    status: "pending",
+  }));
+  await Application.insertMany(appsToCreate, { ordered: false });
+}
+
+async function populateJobsIfEmpty() {
+  const count = await Job.countDocuments();
+  if (count >= 10000) return count;
+
+  console.log(`📦 Đang tự động nạp dữ liệu lớn (10.000 Jobs) để thực hiện Benchmark...`);
+  const { emp, cand } = await ensureSampleActors();
+
   const jobsToCreate = [];
   const positions = POSITIONS.map((p) => p.value);
   const workingForms = WORKING_FORMS.map((w) => w.value);
   const cities = CITIES.map((c) => c.value);
-
   const sampleTitles = [
     "Frontend Engineer (ReactJS, NextJS)",
     "Backend Developer (NodeJS, Express)",
@@ -54,24 +75,19 @@ async function populateJobsIfEmpty() {
 
   for (let i = count; i < 10000; i++) {
     const title = sampleTitles[i % sampleTitles.length];
-    const pos = positions[i % positions.length];
-    const wf = workingForms[i % workingForms.length];
-    const ct = cities[i % cities.length];
-    const slug = `${slugify(title)}-bm-${i + 1}`;
-
     jobsToCreate.push({
       employerId: emp._id,
       title: `${title} #${i + 1}`,
-      slug,
+      slug: `${slugify(title)}-bm-${i + 1}`,
       salaryMin: 1000 + (i % 10) * 100,
       salaryMax: 2000 + (i % 10) * 100,
-      position: pos,
-      workingForm: wf,
+      position: positions[i % positions.length],
+      workingForm: workingForms[i % workingForms.length],
       skills: [
         { name: "ReactJS", slug: "reactjs" },
         { name: "NodeJS", slug: "nodejs" },
       ],
-      city: ct,
+      city: cities[i % cities.length],
       address: "Tòa nhà Keangnam, Hà Nội",
       employerActive: true,
       moderation: JOB_MODERATION.VISIBLE,
@@ -89,28 +105,38 @@ async function populateJobsIfEmpty() {
     await Job.insertMany(jobsToCreate);
   }
 
-  // Nạp 1000 applications
-  const appCount = await Application.countDocuments();
-  if (appCount < 1000) {
-    const appsToCreate = [];
-    const jobs = await Job.find({}).limit(1000).select("_id employerId").lean();
-    for (let j = 0; j < jobs.length; j++) {
-      appsToCreate.push({
-        jobId: jobs[j]._id,
-        employerId: jobs[j].employerId,
-        candidateId: cand._id,
-        fullName: "Nguyễn Văn Benchmark",
-        email: "benchmark@candidate.com",
-        phone: "0912345678",
-        cv: { key: `cv-${j}.pdf`, originalName: "CV.pdf" },
-        status: "pending",
-      });
-    }
-    await Application.insertMany(appsToCreate, { ordered: false });
-  }
-
+  await populateApplicationsIfNeeded(cand);
   console.log(`\n✅ Hoàn tất nạp dữ liệu! Bắt đầu đo lường hiệu năng trên 10.000 bản ghi.`);
   return await Job.countDocuments();
+}
+
+async function runExplainCase({ label, heading, model, query, strictNoCollscan = true }) {
+  console.log(`\n--- ${heading} ---`);
+  const start = process.hrtime.bigint();
+  const explain = await model.find(query).sort({ createdAt: -1 }).limit(9).explain("executionStats");
+  const timeMs = Number(process.hrtime.bigint() - start) / 1e6;
+
+  const stats = explain.executionStats;
+  const stage = stats.executionStages?.stage || stats.executionStages?.inputStage?.stage;
+  const serialized = JSON.stringify(explain);
+  const isIxscan = strictNoCollscan
+    ? serialized.includes("IXSCAN") && !serialized.includes("COLLSCAN")
+    : serialized.includes("IXSCAN");
+
+  console.log(`⏱️ Thời gian phản hồi: ${timeMs.toFixed(2)} ms (DB Server Time: ${stats.executionTimeMillis} ms)`);
+  console.log(`🔍 Winning Stage: ${stage} | IXSCAN: ${isIxscan ? "✅ YES" : "❌ NO"}`);
+  console.log(`📄 Docs Examined: ${stats.totalDocsExamined} | Returned: ${stats.nReturned}`);
+
+  return {
+    test: label,
+    totalJobs: "10,000",
+    timeMs: timeMs.toFixed(2),
+    dbTimeMs: stats.executionTimeMillis,
+    docsExamined: stats.totalDocsExamined,
+    returned: stats.nReturned,
+    stage,
+    zeroCollscan: isIxscan,
+  };
 }
 
 async function runBenchmark() {
@@ -120,178 +146,65 @@ async function runBenchmark() {
   const totalJobs = await populateJobsIfEmpty();
   console.log(`📊 Tổng số lượng Việc làm kiểm chuẩn: ${totalJobs}`);
 
-  const results = [];
-
-  // 1. Benchmark Query Tìm kiếm cơ bản (City + Position + WorkingForm)
-  console.log("\n--- [Test 1] Tìm kiếm theo Thành phố + Cấp bậc + Hình thức làm việc ---");
-  const query1 = {
-    city: "ha-noi",
-    position: "senior",
-    workingForm: "office",
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
-  };
-  const start1 = process.hrtime.bigint();
-  const explain1 = await Job.find(query1)
-    .sort({ createdAt: -1 })
-    .limit(9)
-    .explain("executionStats");
-  const end1 = process.hrtime.bigint();
-  const time1 = Number(end1 - start1) / 1e6;
-
-  const stats1 = explain1.executionStats;
-  const stage1 = stats1.executionStages?.stage || stats1.executionStages?.inputStage?.stage;
-  const isIxscan1 = JSON.stringify(explain1).includes("IXSCAN") && !JSON.stringify(explain1).includes("COLLSCAN");
-
-  console.log(`⏱️ Thời gian phản hồi: ${time1.toFixed(2)} ms (DB Server Time: ${stats1.executionTimeMillis} ms)`);
-  console.log(`🔍 Winning Stage: ${stage1} | IXSCAN: ${isIxscan1 ? '✅ YES' : '❌ NO'}`);
-  console.log(`📄 Docs Examined: ${stats1.totalDocsExamined} | Returned: ${stats1.nReturned}`);
-  results.push({
-    test: "Tìm kiếm City + Position + WorkingForm",
-    totalJobs: "10,000",
-    timeMs: time1.toFixed(2),
-    dbTimeMs: stats1.executionTimeMillis,
-    docsExamined: stats1.totalDocsExamined,
-    returned: stats1.nReturned,
-    stage: stage1,
-    zeroCollscan: isIxscan1,
-  });
-
-  // 2. Benchmark Query Lọc theo Kỹ năng (skills.slug)
-  console.log("\n--- [Test 2] Lọc theo Kỹ năng IT (skills.slug: 'reactjs') ---");
-  const query2 = {
-    "skills.slug": "reactjs",
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
-  };
-  const start2 = process.hrtime.bigint();
-  const explain2 = await Job.find(query2)
-    .sort({ createdAt: -1 })
-    .limit(9)
-    .explain("executionStats");
-  const end2 = process.hrtime.bigint();
-  const time2 = Number(end2 - start2) / 1e6;
-
-  const stats2 = explain2.executionStats;
-  const stage2 = stats2.executionStages?.stage || stats2.executionStages?.inputStage?.stage;
-  const isIxscan2 = JSON.stringify(explain2).includes("IXSCAN") && !JSON.stringify(explain2).includes("COLLSCAN");
-
-  console.log(`⏱️ Thời gian phản hồi: ${time2.toFixed(2)} ms (DB Server Time: ${stats2.executionTimeMillis} ms)`);
-  console.log(`🔍 Winning Stage: ${stage2} | IXSCAN: ${isIxscan2 ? '✅ YES' : '❌ NO'}`);
-  console.log(`📄 Docs Examined: ${stats2.totalDocsExamined} | Returned: ${stats2.nReturned}`);
-  results.push({
-    test: "Lọc theo Kỹ năng IT (skills.slug)",
-    totalJobs: "10,000",
-    timeMs: time2.toFixed(2),
-    dbTimeMs: stats2.executionTimeMillis,
-    docsExamined: stats2.totalDocsExamined,
-    returned: stats2.nReturned,
-    stage: stage2,
-    zeroCollscan: isIxscan2,
-  });
-
-  // 3. Benchmark Query Tìm kiếm Từ khóa không dấu (searchText)
-  console.log("\n--- [Test 3] Tìm kiếm Từ khóa tiếng Việt không dấu (searchText: 'nodejs') ---");
-  const keywordNormalized = normalizeVi("nodejs");
-  const query3 = {
-    searchText: new RegExp(keywordNormalized, "i"),
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
-  };
-  const start3 = process.hrtime.bigint();
-  const explain3 = await Job.find(query3)
-    .sort({ createdAt: -1 })
-    .limit(9)
-    .explain("executionStats");
-  const end3 = process.hrtime.bigint();
-  const time3 = Number(end3 - start3) / 1e6;
-
-  const stats3 = explain3.executionStats;
-  const stage3 = stats3.executionStages?.stage || stats3.executionStages?.inputStage?.stage;
-  const isIxscan3 = JSON.stringify(explain3).includes("IXSCAN");
-
-  console.log(`⏱️ Thời gian phản hồi: ${time3.toFixed(2)} ms (DB Server Time: ${stats3.executionTimeMillis} ms)`);
-  console.log(`🔍 Winning Stage: ${stage3} | IXSCAN: ${isIxscan3 ? '✅ YES' : '❌ NO'}`);
-  console.log(`📄 Docs Examined: ${stats3.totalDocsExamined} | Returned: ${stats3.nReturned}`);
-  results.push({
-    test: "Tìm kiếm từ khóa (searchText)",
-    totalJobs: "10,000",
-    timeMs: time3.toFixed(2),
-    dbTimeMs: stats3.executionTimeMillis,
-    docsExamined: stats3.totalDocsExamined,
-    returned: stats3.nReturned,
-    stage: stage3,
-    zeroCollscan: isIxscan3,
-  });
-
-  // 4. Benchmark Query Nhà tuyển dụng xem danh sách Job của mình (employerId + deletedAt)
-  console.log("\n--- [Test 4] Quản lý tin tuyển dụng của Nhà tuyển dụng (employerId + deletedAt) ---");
   const sampleEmp = await Employer.findOne({ status: EMPLOYER_STATUS.ACTIVE });
-  const query4 = {
-    employerId: sampleEmp ? sampleEmp._id : "67b8f9e01234567890abcdef",
-    deletedAt: null,
-  };
-  const start4 = process.hrtime.bigint();
-  const explain4 = await Job.find(query4)
-    .sort({ createdAt: -1 })
-    .limit(9)
-    .explain("executionStats");
-  const end4 = process.hrtime.bigint();
-  const time4 = Number(end4 - start4) / 1e6;
-
-  const stats4 = explain4.executionStats;
-  const stage4 = stats4.executionStages?.stage || stats4.executionStages?.inputStage?.stage;
-  const isIxscan4 = JSON.stringify(explain4).includes("IXSCAN") && !JSON.stringify(explain4).includes("COLLSCAN");
-
-  console.log(`⏱️ Thời gian phản hồi: ${time4.toFixed(2)} ms (DB Server Time: ${stats4.executionTimeMillis} ms)`);
-  console.log(`🔍 Winning Stage: ${stage4} | IXSCAN: ${isIxscan4 ? '✅ YES' : '❌ NO'}`);
-  console.log(`📄 Docs Examined: ${stats4.totalDocsExamined} | Returned: ${stats4.nReturned}`);
-  results.push({
-    test: "Quản lý Job của NTD (employerId + deletedAt)",
-    totalJobs: "10,000",
-    timeMs: time4.toFixed(2),
-    dbTimeMs: stats4.executionTimeMillis,
-    docsExamined: stats4.totalDocsExamined,
-    returned: stats4.nReturned,
-    stage: stage4,
-    zeroCollscan: isIxscan4,
-  });
-
-  // 5. Benchmark Query Ứng viên xem danh sách hồ sơ đã nộp (candidateId + hiddenByCandidate)
-  console.log("\n--- [Test 5] Quản lý CV đã nộp của Ứng viên (candidateId + hiddenByCandidate) ---");
   const sampleCand = await Candidate.findOne({});
-  const query5 = {
-    candidateId: sampleCand ? sampleCand._id : "67b8f9e01234567890abcdef",
-    hiddenByCandidate: false,
-  };
-  const start5 = process.hrtime.bigint();
-  const explain5 = await Application.find(query5)
-    .sort({ createdAt: -1 })
-    .limit(9)
-    .explain("executionStats");
-  const end5 = process.hrtime.bigint();
-  const time5 = Number(end5 - start5) / 1e6;
+  const fallbackId = "67b8f9e01234567890abcdef";
 
-  const stats5 = explain5.executionStats;
-  const stage5 = stats5.executionStages?.stage || stats5.executionStages?.inputStage?.stage;
-  const isIxscan5 = JSON.stringify(explain5).includes("IXSCAN") && !JSON.stringify(explain5).includes("COLLSCAN");
+  const cases = [
+    {
+      label: "Tìm kiếm City + Position + WorkingForm",
+      heading: "[Test 1] Tìm kiếm theo Thành phố + Cấp bậc + Hình thức làm việc",
+      model: Job,
+      query: {
+        city: "ha-noi",
+        position: "senior",
+        workingForm: "office",
+        employerActive: true,
+        moderation: JOB_MODERATION.VISIBLE,
+        deletedAt: null,
+      },
+    },
+    {
+      label: "Lọc theo Kỹ năng IT (skills.slug)",
+      heading: "[Test 2] Lọc theo Kỹ năng IT (skills.slug: 'reactjs')",
+      model: Job,
+      query: {
+        "skills.slug": "reactjs",
+        employerActive: true,
+        moderation: JOB_MODERATION.VISIBLE,
+        deletedAt: null,
+      },
+    },
+    {
+      label: "Tìm kiếm từ khóa (searchText)",
+      heading: "[Test 3] Tìm kiếm Từ khóa tiếng Việt không dấu (searchText: 'nodejs')",
+      model: Job,
+      query: {
+        searchText: new RegExp(normalizeVi("nodejs"), "i"),
+        employerActive: true,
+        moderation: JOB_MODERATION.VISIBLE,
+        deletedAt: null,
+      },
+      strictNoCollscan: false,
+    },
+    {
+      label: "Quản lý Job của NTD (employerId + deletedAt)",
+      heading: "[Test 4] Quản lý tin tuyển dụng của Nhà tuyển dụng (employerId + deletedAt)",
+      model: Job,
+      query: { employerId: sampleEmp ? sampleEmp._id : fallbackId, deletedAt: null },
+    },
+    {
+      label: "Quản lý CV đã nộp (candidateId + hiddenByCandidate)",
+      heading: "[Test 5] Quản lý CV đã nộp của Ứng viên (candidateId + hiddenByCandidate)",
+      model: Application,
+      query: { candidateId: sampleCand ? sampleCand._id : fallbackId, hiddenByCandidate: false },
+    },
+  ];
 
-  console.log(`⏱️ Thời gian phản hồi: ${time5.toFixed(2)} ms (DB Server Time: ${stats5.executionTimeMillis} ms)`);
-  console.log(`🔍 Winning Stage: ${stage5} | IXSCAN: ${isIxscan5 ? '✅ YES' : '❌ NO'}`);
-  console.log(`📄 Docs Examined: ${stats5.totalDocsExamined} | Returned: ${stats5.nReturned}`);
-  results.push({
-    test: "Quản lý CV đã nộp (candidateId + hiddenByCandidate)",
-    totalJobs: "10,000",
-    timeMs: time5.toFixed(2),
-    dbTimeMs: stats5.executionTimeMillis,
-    docsExamined: stats5.totalDocsExamined,
-    returned: stats5.nReturned,
-    stage: stage5,
-    zeroCollscan: isIxscan5,
-  });
+  const results = [];
+  for (const testCase of cases) {
+    results.push(await runExplainCase(testCase));
+  }
 
   console.log("\n=========================================================================================");
   console.log("🏁 TỔNG HỢP KẾT QUẢ BENCHMARK TRÊN 10.000 BẢN GHI:");

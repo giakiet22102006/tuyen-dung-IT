@@ -4,20 +4,16 @@ const { connectDB, closeDB } = require("../config/db");
 const {
   Candidate,
   Employer,
-  Admin,
   Job,
   Skill,
   Application,
   AuditLog,
 } = require("../models");
 const {
-  CITIES,
   POSITIONS,
   WORKING_FORMS,
   EMPLOYER_STATUS,
   CANDIDATE_STATUS,
-  ADMIN_ROLES,
-  ADMIN_STATUS,
   JOB_MODERATION,
   APPLICATION_STATUS,
 } = require("../config/constants");
@@ -164,34 +160,15 @@ const SAMPLE_NAMES = [
   "Lý Triều Vĩ", "Trịnh Thùy Trang", "Đinh Hữu Phước"
 ];
 
-async function seedData() {
-  await connectDB();
-  console.log(`\n🌱 Bắt đầu dọn dẹp và nạp dữ liệu mẫu (Chế độ: ${isBigMode ? "BIG 10.000 Jobs" : "Chuẩn Thực tế"})...`);
-
-  // Xóa dữ liệu cũ
-  await Promise.all([
-    Candidate.deleteMany({}),
-    Employer.deleteMany({}),
-    Job.deleteMany({}),
-    Skill.deleteMany({}),
-    Application.deleteMany({}),
-    AuditLog.deleteMany({}),
-  ]);
-  console.log("🧹 Đã làm sạch các collections cũ.");
-
-  // 1. Nạp Skills
+async function seedSkills() {
   console.log("👉 Đang nạp danh sách Kỹ năng IT...");
-  const skillDocs = SAMPLE_SKILLS.map((name) => ({
-    name,
-    slug: slugify(name),
-  }));
+  const skillDocs = SAMPLE_SKILLS.map((name) => ({ name, slug: slugify(name) }));
   const skills = await Skill.insertMany(skillDocs);
   console.log(`✅ Đã nạp ${skills.length} kỹ năng IT.`);
+  return skills;
+}
 
-  // Hash mật khẩu dùng chung cho seed (tiết kiệm CPU)
-  const defaultPassword = await bcrypt.hash("12345678aA", 12);
-
-  // 2. Nạp Employers (chống trùng tên công ty ở chế độ chuẩn)
+async function seedEmployers(defaultPassword) {
   console.log("👉 Đang nạp danh sách Nhà tuyển dụng...");
   const uniqueCompanies = [];
   const seenCompanyKeys = new Set();
@@ -205,16 +182,14 @@ async function seedData() {
 
   const employersToCreate = [];
   const employerCount = isBigMode ? 500 : uniqueCompanies.length;
-
   for (let i = 0; i < employerCount; i++) {
     const base = uniqueCompanies[i % uniqueCompanies.length];
     const companyName = isBigMode ? `${base.name} #${i + 1}` : base.name;
-    const slug = slugify(companyName, true);
     const email = `employer${i + 1}@${slugify(base.name)}.vn`;
 
     employersToCreate.push({
       companyName,
-      slug,
+      slug: slugify(companyName, true),
       email,
       password: defaultPassword,
       phone: `09${Math.floor(10000000 + Math.random() * 90000000)}`,
@@ -235,8 +210,10 @@ async function seedData() {
 
   const employers = await Employer.insertMany(employersToCreate);
   console.log(`✅ Đã nạp ${employers.length} nhà tuyển dụng.`);
+  return employers;
+}
 
-  // 3. Nạp Candidates
+async function seedCandidates(defaultPassword) {
   console.log("👉 Đang nạp danh sách Ứng viên...");
   const candidateCount = isBigMode ? 2000 : SAMPLE_NAMES.length;
   const candidatesToCreate = [];
@@ -261,20 +238,20 @@ async function seedData() {
 
   const candidates = await Candidate.insertMany(candidatesToCreate);
   console.log(`✅ Đã nạp ${candidates.length} ứng viên.`);
+  return candidates;
+}
 
-  // 4. Nạp Jobs
+async function seedJobs(employers, skills) {
   console.log("👉 Đang nạp danh sách Việc làm IT...");
   const jobCount = isBigMode ? 10000 : 45;
   const jobsToCreate = [];
   const positionKeys = POSITIONS.map((p) => p.value);
   const workingFormKeys = WORKING_FORMS.map((w) => w.value);
-
   const sampleImages = [
     { url: "/assets/images/demo/demo1.png", key: "" },
     { url: "/assets/images/demo/demo2.png", key: "" },
     { url: "/assets/images/demo/demo3.png", key: "" },
   ];
-
   const skillMap = new Map(skills.map((sk) => [sk.name, sk]));
 
   for (let i = 0; i < jobCount; i++) {
@@ -283,9 +260,7 @@ async function seedData() {
     const matchingTemplates = JOB_TEMPLATES.filter((t) => t.positions.includes(position));
     const template = matchingTemplates[i % matchingTemplates.length] || JOB_TEMPLATES[0];
     const title = template.title;
-    const workingForm = workingFormKeys[i % workingFormKeys.length];
 
-    // Gán kỹ năng khớp chính xác với chuyên môn công việc
     const jobSkills = template.skills
       .map((name) => skillMap.get(name))
       .filter(Boolean)
@@ -306,7 +281,7 @@ async function seedData() {
       salaryMin: minSal,
       salaryMax: maxSal,
       position,
-      workingForm,
+      workingForm: workingFormKeys[i % workingFormKeys.length],
       skills: jobSkills,
       images: employer.companyName && employer.companyName.toLowerCase().includes("lg") ? sampleImages : [],
       description: `<p>Tuyển dụng vị trí <strong>${title}</strong> tại <strong>${employer.companyName}</strong>.</p><p>Yêu cầu thành thạo các kỹ năng: ${skillText}. Môi trường làm việc năng động, chuyên nghiệp với chế độ đãi ngộ hấp dẫn.</p>`,
@@ -317,7 +292,6 @@ async function seedData() {
       searchText: normalizeVi(`${title} ${skillText}`),
     });
 
-    // Batch insert theo cụm 1000 items nếu ở chế độ big
     if (jobsToCreate.length === 1000) {
       await Job.insertMany(jobsToCreate);
       jobsToCreate.length = 0;
@@ -330,8 +304,20 @@ async function seedData() {
   }
   const totalJobs = await Job.countDocuments();
   console.log(`\n✅ Đã nạp thành công tổng cộng ${totalJobs} việc làm.`);
+  return totalJobs;
+}
 
-  // 5. Nạp Applications
+async function insertApplicationsIgnoringDuplicates(batch) {
+  try {
+    await Application.insertMany(batch, { ordered: false });
+  } catch (err) {
+    if (err && err.code !== 11000) {
+      throw err;
+    }
+  }
+}
+
+async function seedApplications(candidates) {
   console.log("👉 Đang nạp danh sách Đơn ứng tuyển...");
   const appCount = isBigMode ? 5000 : 25;
   const appsToCreate = [];
@@ -353,7 +339,7 @@ async function seedData() {
       cv: {
         key: `cv-${candidate._id}-${job._id}.pdf`,
         originalName: `CV_${slugify(candidate.fullName)}.pdf`,
-        size: 1024 * 350, // 350KB
+        size: 1024 * 350,
       },
       viewed: i % 2 === 0,
       status,
@@ -361,25 +347,40 @@ async function seedData() {
     });
 
     if (appsToCreate.length === 1000) {
-      try {
-        await Application.insertMany(appsToCreate, { ordered: false });
-      } catch (e) {
-        // bỏ qua trùng unique
-      }
+      await insertApplicationsIgnoringDuplicates(appsToCreate);
       appsToCreate.length = 0;
       process.stdout.write(`  ...đã nạp ${i + 1}/${appCount} đơn ứng tuyển\r`);
     }
   }
 
   if (appsToCreate.length > 0) {
-    try {
-      await Application.insertMany(appsToCreate, { ordered: false });
-    } catch (e) {
-      // bỏ qua trùng unique
-    }
+    await insertApplicationsIgnoringDuplicates(appsToCreate);
   }
   const totalApps = await Application.countDocuments();
   console.log(`\n✅ Đã nạp thành công tổng cộng ${totalApps} hồ sơ ứng tuyển.`);
+  return totalApps;
+}
+
+async function seedData() {
+  await connectDB();
+  console.log(`\n🌱 Bắt đầu dọn dẹp và nạp dữ liệu mẫu (Chế độ: ${isBigMode ? "BIG 10.000 Jobs" : "Chuẩn Thực tế"})...`);
+
+  await Promise.all([
+    Candidate.deleteMany({}),
+    Employer.deleteMany({}),
+    Job.deleteMany({}),
+    Skill.deleteMany({}),
+    Application.deleteMany({}),
+    AuditLog.deleteMany({}),
+  ]);
+  console.log("🧹 Đã làm sạch các collections cũ.");
+
+  const skills = await seedSkills();
+  const defaultPassword = await bcrypt.hash("12345678aA", 12);
+  const employers = await seedEmployers(defaultPassword);
+  const candidates = await seedCandidates(defaultPassword);
+  const totalJobs = await seedJobs(employers, skills);
+  const totalApps = await seedApplications(candidates);
 
   console.log("\n==========================================");
   console.log("🎉 TẤT CẢ DỮ LIỆU ĐÃ ĐƯỢC SEED THÀNH CÔNG!");

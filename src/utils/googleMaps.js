@@ -18,6 +18,20 @@ function isAllowedGoogleMapsHost(hostname) {
   return host.endsWith(".google.com") || host.endsWith(".google.com.vn");
 }
 
+function isGoogleEmbedUrl(parsed) {
+  const host = parsed.hostname.toLowerCase();
+  const isGoogleDomain =
+    host === "google.com" ||
+    host.endsWith(".google.com") ||
+    host === "google.com.vn" ||
+    host.endsWith(".google.com.vn");
+  if (!isGoogleDomain) return false;
+  return (
+    parsed.pathname.startsWith("/maps/embed") ||
+    (parsed.pathname.startsWith("/maps") && parsed.searchParams.get("output") === "embed")
+  );
+}
+
 /**
  * Validate một URL Google Maps tùy chỉnh:
  * - Bắt buộc https:
@@ -33,19 +47,12 @@ function validateGoogleMapsUrl(rawUrl, { forEmbed = false } = {}) {
 
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:") return "";
-    if (!isAllowedGoogleMapsHost(parsed.hostname)) return "";
-
-    if (forEmbed) {
-      const host = parsed.hostname.toLowerCase();
-      const isGoogleDomain = host === "google.com" || host.endsWith(".google.com") || host === "google.com.vn" || host.endsWith(".google.com.vn");
-      if (!isGoogleDomain) return "";
-      const isEmbedPath =
-        parsed.pathname.startsWith("/maps/embed") ||
-        (parsed.pathname.startsWith("/maps") && parsed.searchParams.get("output") === "embed");
-      if (!isEmbedPath) return "";
+    if (parsed.protocol !== "https:" || !isAllowedGoogleMapsHost(parsed.hostname)) {
+      return "";
     }
-
+    if (forEmbed && !isGoogleEmbedUrl(parsed)) {
+      return "";
+    }
     return parsed.href;
   } catch {
     return "";
@@ -71,6 +78,59 @@ function sanitizeGoogleMapsInput(rawInput) {
   );
 }
 
+function resolveCityLabel(cityCode) {
+  // "khac" (tỉnh/thành khác) không phải địa danh thật => không nối ", Khác" vào địa chỉ
+  if (cityCode === "khac") return "";
+  const cityObj = CITIES.find((c) => c.value === cityCode);
+  return cityObj ? cityObj.label : cityCode;
+}
+
+function buildFullAddress(address, cityLabel) {
+  if (address && cityLabel && !address.toLowerCase().includes(cityLabel.toLowerCase())) {
+    return `${address}, ${cityLabel}`;
+  }
+  if (!address && cityLabel) {
+    return cityLabel;
+  }
+  return address;
+}
+
+function parseCustomMapUrls(customMapUrl) {
+  if (!customMapUrl) {
+    return { embedUrl: "", searchUrl: "" };
+  }
+  const iframeSrcMatch = customMapUrl.match(/src=["']([^"']+)["']/i);
+  if (iframeSrcMatch && iframeSrcMatch[1]) {
+    return {
+      embedUrl: validateGoogleMapsUrl(iframeSrcMatch[1], { forEmbed: true }),
+      searchUrl: "",
+    };
+  }
+  const validEmbed = validateGoogleMapsUrl(customMapUrl, { forEmbed: true });
+  if (validEmbed) {
+    return { embedUrl: validEmbed, searchUrl: "" };
+  }
+  return {
+    embedUrl: "",
+    searchUrl: validateGoogleMapsUrl(customMapUrl, { forEmbed: false }),
+  };
+}
+
+function resolveAddressInputs(company, job) {
+  return {
+    address: (job?.address || company.address || "").trim(),
+    cityCode: (job?.city || company.city || "").trim(),
+    customMapUrl: (company.googleMapsUrl || "").trim(),
+  };
+}
+
+function buildMapQuery(company, address, fullAddress) {
+  if (company.companyName && address) {
+    return `${company.companyName}, ${fullAddress}`;
+  }
+  return fullAddress || company.companyName;
+}
+
 /**
  * Trích xuất và chuẩn hóa thông tin bản đồ Google Maps cho công ty
  * @param {Object} company - Đối tượng thông tin công ty (Employer)
@@ -80,62 +140,26 @@ function sanitizeGoogleMapsInput(rawInput) {
 function getCompanyMapData(company, job = null) {
   if (!company) return null;
 
-  // Ưu tiên địa chỉ công việc nếu có, hoặc địa chỉ công ty
-  const address = (job && job.address ? job.address : company.address || "").trim();
-  const cityCode = (job && job.city ? job.city : company.city || "").trim();
-  const customMapUrl = (company.googleMapsUrl || "").trim();
-
-  // Tra cứu tên thành phố hiển thị tiếng Việt (Hà Nội, TP. Hồ Chí Minh, Đà Nẵng...)
-  // "khac" (tỉnh/thành khác) không phải địa danh thật => không nối ", Khác" vào địa chỉ
-  const cityObj = CITIES.find((c) => c.value === cityCode);
-  const cityLabel = cityCode === "khac" ? "" : cityObj ? cityObj.label : cityCode;
-
-  let embedUrl = "";
-  let searchUrl = "";
-  let fullAddress = address;
-
-  if (address && cityLabel && !address.toLowerCase().includes(cityLabel.toLowerCase())) {
-    fullAddress = `${address}, ${cityLabel}`;
-  } else if (!address && cityLabel) {
-    fullAddress = cityLabel;
-  }
-
-  // 1. Kiểm tra & validate nghiêm ngặt link nhúng Google Maps iframe hoặc URL ghim tùy chỉnh
-  if (customMapUrl) {
-    const iframeSrcMatch = customMapUrl.match(/src=["']([^"']+)["']/i);
-    if (iframeSrcMatch && iframeSrcMatch[1]) {
-      embedUrl = validateGoogleMapsUrl(iframeSrcMatch[1], { forEmbed: true });
-    } else {
-      const validEmbed = validateGoogleMapsUrl(customMapUrl, { forEmbed: true });
-      if (validEmbed) {
-        embedUrl = validEmbed;
-      } else {
-        searchUrl = validateGoogleMapsUrl(customMapUrl, { forEmbed: false });
-      }
-    }
-  }
+  const { address, cityCode, customMapUrl } = resolveAddressInputs(company, job);
+  const cityLabel = resolveCityLabel(cityCode);
+  const fullAddress = buildFullAddress(address, cityLabel);
+  let { embedUrl, searchUrl } = parseCustomMapUrls(customMapUrl);
 
   // Nếu không có địa chỉ cụ thể và customMapUrl không hợp lệ => trả về null
   if (!address && !embedUrl && !searchUrl) {
     return null;
   }
 
+  const encodedQuery = encodeURIComponent(buildMapQuery(company, address, fullAddress));
+
   // 2. Tự động tạo link Embed chuẩn của Google Maps (không phụ thuộc billing key)
   if (!embedUrl) {
-    const query = company.companyName && address
-      ? `${company.companyName}, ${fullAddress}`
-      : (fullAddress || company.companyName);
-
-    embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+    embedUrl = `https://maps.google.com/maps?q=${encodedQuery}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
   }
 
   // 3. Tự động tạo URL mở ứng dụng Google Maps / Chỉ đường
   if (!searchUrl) {
-    const query = company.companyName && address
-      ? `${company.companyName}, ${fullAddress}`
-      : (fullAddress || company.companyName);
-
-    searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+    searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
   }
 
   return {

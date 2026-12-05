@@ -29,22 +29,57 @@ async function ensureSeedArticles() {
   }
 }
 
+const CATEGORY_KEYWORD_MAP = [
+  { keywords: ["tuyen dung"], category: ARTICLE_CATEGORIES.RECRUITMENT_TIPS },
+  { keywords: ["phong van"], category: ARTICLE_CATEGORIES.INTERVIEW_TIPS },
+  { keywords: ["luong", "dai ngo"], category: ARTICLE_CATEGORIES.SALARY_INSIGHTS },
+  { keywords: ["lo trinh", "career", "sinh vien"], category: ARTICLE_CATEGORIES.CAREER_ROADMAP },
+  { keywords: ["xu huong", "cong nghe", "tech"], category: ARTICLE_CATEGORIES.TECH_TRENDS },
+];
+
 function normalizeCategory(cat) {
   if (!cat || typeof cat !== "string") return ARTICLE_CATEGORIES.CAREER_ROADMAP;
   const trimmed = cat.trim();
-  for (const val of Object.values(ARTICLE_CATEGORIES)) {
-    if (trimmed === val || trimmed.toLowerCase() === val.toLowerCase()) return val;
+  const lower = trimmed.toLowerCase();
+
+  const exactVal = Object.values(ARTICLE_CATEGORIES).find((val) => lower === val.toLowerCase());
+  if (exactVal) return exactVal;
+
+  const labelEntry = Object.entries(ARTICLE_CATEGORY_LABELS).find(([, label]) => lower === label.toLowerCase());
+  if (labelEntry) return labelEntry[0];
+
+  const slug = lower.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const matched = CATEGORY_KEYWORD_MAP.find((item) => item.keywords.some((kw) => slug.includes(kw)));
+  return matched ? matched.category : trimmed;
+}
+
+function buildCategoryFilterCondition(category, { includeRegex = false } = {}) {
+  if (typeof category !== "string" || !category.trim()) return null;
+  const cleanCat = category.trim().slice(0, 80);
+  const normalizedCat = normalizeCategory(cleanCat);
+  const labelForCat = ARTICLE_CATEGORY_LABELS[normalizedCat];
+  const orConditions = [{ category: normalizedCat }, { category: cleanCat }];
+  if (labelForCat) {
+    orConditions.push({ category: labelForCat });
+    if (includeRegex) {
+      orConditions.push({ category: new RegExp(escapeRegex(labelForCat), "i") });
+    }
   }
-  for (const [val, label] of Object.entries(ARTICLE_CATEGORY_LABELS)) {
-    if (trimmed.toLowerCase() === label.toLowerCase()) return val;
-  }
-  const slug = trimmed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (slug.includes("tuyen dung")) return ARTICLE_CATEGORIES.RECRUITMENT_TIPS;
-  if (slug.includes("phong van")) return ARTICLE_CATEGORIES.INTERVIEW_TIPS;
-  if (slug.includes("luong") || slug.includes("dai ngo")) return ARTICLE_CATEGORIES.SALARY_INSIGHTS;
-  if (slug.includes("lo trinh") || slug.includes("career") || slug.includes("sinh vien")) return ARTICLE_CATEGORIES.CAREER_ROADMAP;
-  if (slug.includes("xu huong") || slug.includes("cong nghe") || slug.includes("tech")) return ARTICLE_CATEGORIES.TECH_TRENDS;
-  return trimmed;
+  return { $or: orConditions };
+}
+
+function buildSearchFilterCondition(search) {
+  if (typeof search !== "string" || !search.trim()) return null;
+  const escaped = escapeRegex(search);
+  if (!escaped) return null;
+  return {
+    $or: [
+      { title: { $regex: escaped, $options: "i" } },
+      { summary: { $regex: escaped, $options: "i" } },
+      { tags: { $in: [new RegExp(escaped, "i")] } },
+      { sourceName: { $regex: escaped, $options: "i" } },
+    ],
+  };
 }
 
 /**
@@ -56,42 +91,15 @@ async function getArticles({ category = "", audience = "", search = "", page = 1
   const filter = { isPublished: true };
   const andConditions = [];
 
-  if (typeof category === "string" && category.trim()) {
-    const cleanCat = category.trim().slice(0, 80);
-    const normalizedCat = normalizeCategory(cleanCat);
-    const labelForCat = ARTICLE_CATEGORY_LABELS[normalizedCat];
-    const categoryOrConditions = [
-      { category: normalizedCat },
-      { category: cleanCat },
-    ];
-    if (labelForCat) {
-      categoryOrConditions.push({ category: labelForCat });
-      categoryOrConditions.push({ category: new RegExp(escapeRegex(labelForCat), "i") });
-    }
-    andConditions.push({ $or: categoryOrConditions });
+  const categoryCond = buildCategoryFilterCondition(category, { includeRegex: true });
+  if (categoryCond) andConditions.push(categoryCond);
+
+  if (audience === TARGET_AUDIENCES.CANDIDATE || audience === TARGET_AUDIENCES.EMPLOYER) {
+    andConditions.push({ targetAudience: { $in: [audience, TARGET_AUDIENCES.ALL] } });
   }
 
-  if (audience && Object.values(TARGET_AUDIENCES).includes(audience)) {
-    if (audience === TARGET_AUDIENCES.CANDIDATE) {
-      andConditions.push({ targetAudience: { $in: [TARGET_AUDIENCES.CANDIDATE, TARGET_AUDIENCES.ALL] } });
-    } else if (audience === TARGET_AUDIENCES.EMPLOYER) {
-      andConditions.push({ targetAudience: { $in: [TARGET_AUDIENCES.EMPLOYER, TARGET_AUDIENCES.ALL] } });
-    }
-  }
-
-  if (typeof search === "string" && search.trim()) {
-    const s = escapeRegex(search);
-    if (s) {
-      andConditions.push({
-        $or: [
-          { title: { $regex: s, $options: "i" } },
-          { summary: { $regex: s, $options: "i" } },
-          { tags: { $in: [new RegExp(s, "i")] } },
-          { sourceName: { $regex: s, $options: "i" } },
-        ],
-      });
-    }
-  }
+  const searchCond = buildSearchFilterCondition(search);
+  if (searchCond) andConditions.push(searchCond);
 
   if (andConditions.length > 0) {
     filter.$and = andConditions;
@@ -165,17 +173,8 @@ async function getAdminArticles({ search = "", category = "", audience = "", isP
   const filter = {};
   const andConditions = [];
 
-  if (typeof category === "string" && category.trim()) {
-    const cleanCat = category.trim().slice(0, 80);
-    const normalizedCat = normalizeCategory(cleanCat);
-    const labelForCat = ARTICLE_CATEGORY_LABELS[normalizedCat];
-    const categoryOrConditions = [
-      { category: normalizedCat },
-      { category: cleanCat },
-    ];
-    if (labelForCat) categoryOrConditions.push({ category: labelForCat });
-    andConditions.push({ $or: categoryOrConditions });
-  }
+  const categoryCond = buildCategoryFilterCondition(category);
+  if (categoryCond) andConditions.push(categoryCond);
 
   if (audience && Object.values(TARGET_AUDIENCES).includes(audience)) {
     filter.targetAudience = audience;
@@ -185,19 +184,8 @@ async function getAdminArticles({ search = "", category = "", audience = "", isP
     filter.isPublished = isPublished === "true" || isPublished === true;
   }
 
-  if (typeof search === "string" && search.trim()) {
-    const s = escapeRegex(search);
-    if (s) {
-      andConditions.push({
-        $or: [
-          { title: { $regex: s, $options: "i" } },
-          { summary: { $regex: s, $options: "i" } },
-          { sourceName: { $regex: s, $options: "i" } },
-          { tags: { $in: [new RegExp(s, "i")] } },
-        ],
-      });
-    }
-  }
+  const searchCond = buildSearchFilterCondition(search);
+  if (searchCond) andConditions.push(searchCond);
 
   if (andConditions.length > 0) {
     filter.$and = andConditions;
@@ -248,82 +236,50 @@ function normalizeTagsInput(rawTags) {
   return [];
 }
 
-/**
- * Tạo mới bài viết
- */
-async function createArticle(data) {
-  const cleanTitle = boundedString(data.title, 300);
-  const cleanSummary = boundedString(data.summary, 1000);
-  const rawContent = typeof data.content === "string" ? data.content.slice(0, 200000) : "";
-  const rawSlug = boundedString(data.slug, 200);
+function isTruthyFlag(val) {
+  return val === "true" || val === true || val === "on";
+}
+
+function isNotFalseFlag(val) {
+  return val !== "false" && val !== false;
+}
+
+function resolveGatedStatus(targetAudience, rawGated) {
+  const isTargeted =
+    targetAudience === TARGET_AUDIENCES.CANDIDATE ||
+    targetAudience === TARGET_AUDIENCES.EMPLOYER;
+  return isTargeted && isTruthyFlag(rawGated);
+}
+
+function resolveTargetAudience(rawAudience, fallback = TARGET_AUDIENCES.ALL) {
+  if (typeof rawAudience === "string" && Object.values(TARGET_AUDIENCES).includes(rawAudience)) {
+    return rawAudience;
+  }
+  return fallback;
+}
+
+async function resolveCreateSlug(rawSlug, cleanTitle) {
   let baseSlug = rawSlug ? slugify(rawSlug) : slugify(cleanTitle);
   if (!baseSlug) baseSlug = slugify(cleanTitle) || `bai-viet-${Date.now()}`;
 
-  // Kiểm tra trùng lặp slug
-  let finalSlug = baseSlug;
-  const existing = await Article.findOne({ slug: finalSlug });
-  if (existing) {
-    finalSlug = slugify(rawSlug || cleanTitle, true) || `${baseSlug}-${Date.now().toString(36)}`;
-  }
-
-  const tags = normalizeTagsInput(data.tags);
-  const cleanAudience =
-    typeof data.targetAudience === "string" && Object.values(TARGET_AUDIENCES).includes(data.targetAudience)
-      ? data.targetAudience
-      : TARGET_AUDIENCES.ALL;
-
-  const isGated =
-    (cleanAudience === TARGET_AUDIENCES.CANDIDATE || cleanAudience === TARGET_AUDIENCES.EMPLOYER) &&
-    (data.isGated === "true" || data.isGated === true || data.isGated === "on");
-
-  const cleanThumb = boundedString(data.thumbnail, 1000);
-  const cleanSourceUrl = boundedString(data.sourceUrl, 1000);
-
-  const article = new Article({
-    title: cleanTitle,
-    slug: finalSlug,
-    category: normalizeCategory(data.category) || ARTICLE_CATEGORIES.TECH_TRENDS,
-    targetAudience: cleanAudience,
-    isGated,
-    summary: cleanSummary,
-    content: sanitizeArticleHtml(rawContent),
-    thumbnail: safeUrl(cleanThumb, { allowRelative: true }) || "/assets/images/demo/demo1.png",
-    tags,
-    readingTime: parseInt(data.readingTime, 10) || 5,
-    isOriginal: data.isOriginal === "false" || data.isOriginal === false ? false : true,
-    sourceName: boundedString(data.sourceName, 200),
-    sourceUrl: cleanSourceUrl ? safeUrl(cleanSourceUrl) : "",
-    originalAuthor: boundedString(data.originalAuthor, 200),
-    isPublished: data.isPublished === "false" || data.isPublished === false ? false : true,
-    publishedAt: data.isPublished === false ? null : new Date(),
-  });
-
-  return await article.save();
+  const existing = await Article.findOne({ slug: baseSlug });
+  if (!existing) return baseSlug;
+  return slugify(rawSlug || cleanTitle, true) || `${baseSlug}-${Date.now().toString(36)}`;
 }
 
-/**
- * Cập nhật bài viết
- */
-async function updateArticle(id, data) {
-  const article = await Article.findById(id);
-  if (!article) {
-    throw new Error("Không tìm thấy bài viết");
-  }
+async function resolveUpdatedSlug(rawSlug, currentSlug, articleId) {
+  if (typeof rawSlug !== "string" || !rawSlug.trim()) return currentSlug;
+  const cleanSlugInput = rawSlug.trim().slice(0, 200);
+  const normalizedSlug = slugify(cleanSlugInput);
+  if (!normalizedSlug || normalizedSlug === currentSlug) return currentSlug;
 
+  const slugExists = await Article.findOne({ slug: normalizedSlug, _id: { $ne: articleId } });
+  return slugExists ? slugify(cleanSlugInput, true) : normalizedSlug;
+}
+
+function applyArticleContentUpdates(article, data) {
   if (typeof data.title === "string" && data.title.trim()) {
     article.title = boundedString(data.title, 300);
-  }
-  if (typeof data.slug === "string" && data.slug.trim()) {
-    const cleanSlugInput = data.slug.trim().slice(0, 200);
-    const normalizedSlug = slugify(cleanSlugInput);
-    if (normalizedSlug && normalizedSlug !== article.slug) {
-      const slugExists = await Article.findOne({ slug: normalizedSlug, _id: { $ne: id } });
-      if (slugExists) {
-        article.slug = slugify(cleanSlugInput, true);
-      } else {
-        article.slug = normalizedSlug;
-      }
-    }
   }
   if (typeof data.category === "string" && data.category.trim()) {
     article.category = normalizeCategory(data.category);
@@ -341,14 +297,17 @@ async function updateArticle(id, data) {
     const cleanThumb = safeUrl(data.thumbnail.trim().slice(0, 1000), { allowRelative: true });
     if (cleanThumb) article.thumbnail = cleanThumb;
   }
+}
 
+function applyArticleMetaUpdates(article, data) {
   if (data.tags !== undefined) {
     article.tags = normalizeTagsInput(data.tags);
   }
+  if (data.readingTime) {
+    article.readingTime = parseInt(data.readingTime, 10) || 5;
+  }
 
-  if (data.readingTime) article.readingTime = parseInt(data.readingTime, 10) || 5;
-
-  article.isOriginal = data.isOriginal === "false" || data.isOriginal === false ? false : true;
+  article.isOriginal = isNotFalseFlag(data.isOriginal);
   article.sourceName = boundedString(data.sourceName, 200);
   const cleanSourceUrl = boundedString(data.sourceUrl, 1000);
   article.sourceUrl = cleanSourceUrl ? safeUrl(cleanSourceUrl) : "";
@@ -357,9 +316,7 @@ async function updateArticle(id, data) {
   if (data.isGated !== undefined || data.targetAudience !== undefined) {
     const aud = data.targetAudience || article.targetAudience;
     const gated = data.isGated !== undefined ? data.isGated : article.isGated;
-    article.isGated =
-      (aud === TARGET_AUDIENCES.CANDIDATE || aud === TARGET_AUDIENCES.EMPLOYER) &&
-      (gated === "true" || gated === true || gated === "on");
+    article.isGated = resolveGatedStatus(aud, gated);
   }
 
   if (data.isPublished !== undefined) {
@@ -369,6 +326,55 @@ async function updateArticle(id, data) {
       article.publishedAt = new Date();
     }
   }
+}
+
+/**
+ * Tạo mới bài viết
+ */
+async function createArticle(data) {
+  const cleanTitle = boundedString(data.title, 300);
+  const cleanSummary = boundedString(data.summary, 1000);
+  const rawContent = typeof data.content === "string" ? data.content.slice(0, 200000) : "";
+  const finalSlug = await resolveCreateSlug(boundedString(data.slug, 200), cleanTitle);
+
+  const cleanAudience = resolveTargetAudience(data.targetAudience);
+  const cleanThumb = boundedString(data.thumbnail, 1000);
+  const cleanSourceUrl = boundedString(data.sourceUrl, 1000);
+
+  const article = new Article({
+    title: cleanTitle,
+    slug: finalSlug,
+    category: normalizeCategory(data.category) || ARTICLE_CATEGORIES.TECH_TRENDS,
+    targetAudience: cleanAudience,
+    isGated: resolveGatedStatus(cleanAudience, data.isGated),
+    summary: cleanSummary,
+    content: sanitizeArticleHtml(rawContent),
+    thumbnail: safeUrl(cleanThumb, { allowRelative: true }) || "/assets/images/demo/demo1.png",
+    tags: normalizeTagsInput(data.tags),
+    readingTime: parseInt(data.readingTime, 10) || 5,
+    isOriginal: isNotFalseFlag(data.isOriginal),
+    sourceName: boundedString(data.sourceName, 200),
+    sourceUrl: cleanSourceUrl ? safeUrl(cleanSourceUrl) : "",
+    originalAuthor: boundedString(data.originalAuthor, 200),
+    isPublished: isNotFalseFlag(data.isPublished),
+    publishedAt: data.isPublished === false ? null : new Date(),
+  });
+
+  return await article.save();
+}
+
+/**
+ * Cập nhật bài viết
+ */
+async function updateArticle(id, data) {
+  const article = await Article.findById(id);
+  if (!article) {
+    throw new Error("Không tìm thấy bài viết");
+  }
+
+  article.slug = await resolveUpdatedSlug(data.slug, article.slug, id);
+  applyArticleContentUpdates(article, data);
+  applyArticleMetaUpdates(article, data);
 
   return await article.save();
 }
