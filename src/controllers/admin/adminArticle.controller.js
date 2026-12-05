@@ -6,9 +6,68 @@ const { uploadArticleThumbnail } = require("../../services/storage.service");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
 
-/**
- * Hiển thị danh sách cẩm nang IT trong trang Quản trị
- */
+function hasRequiredArticleFields(body) {
+  const { title, summary, content } = body;
+  return (
+    typeof title === "string" &&
+    Boolean(title.trim()) &&
+    typeof summary === "string" &&
+    Boolean(summary.trim()) &&
+    typeof content === "string" &&
+    Boolean(content.trim())
+  );
+}
+
+function toTruthyFlag(val) {
+  return val === "true" || val === true || val === "on";
+}
+
+function buildArticlePayload(body, finalThumbnail, includeDefaultThumbnail) {
+  const payload = {
+    title: body.title,
+    slug: body.slug,
+    category: body.category,
+    targetAudience: body.targetAudience,
+    summary: body.summary,
+    content: body.content,
+    tags: body.tags,
+    readingTime: body.readingTime,
+    isGated: toTruthyFlag(body.isGated),
+    isOriginal: !(body.isOriginal === "false" || body.isOriginal === false),
+    sourceName: body.sourceName,
+    sourceUrl: body.sourceUrl,
+    originalAuthor: body.originalAuthor,
+    isPublished: toTruthyFlag(body.isPublished),
+  };
+
+  if (includeDefaultThumbnail) {
+    payload.thumbnail = finalThumbnail || "/assets/images/demo/demo1.png";
+  } else if (finalThumbnail) {
+    payload.thumbnail = finalThumbnail;
+  }
+
+  return payload;
+}
+
+async function resolveUploadedThumbnail(req, fallbackThumbnail, logContext, extraMeta = {}) {
+  const baseThumbnail = typeof fallbackThumbnail === "string" ? fallbackThumbnail.trim().slice(0, 1000) : "";
+  if (!req.file) {
+    return { ok: true, thumbnail: baseThumbnail };
+  }
+
+  try {
+    const uploaded = await uploadArticleThumbnail(req.file);
+    return { ok: true, thumbnail: uploaded?.url || baseThumbnail };
+  } catch (uploadErr) {
+    logger.error({ err: uploadErr, ...extraMeta }, logContext);
+    const message =
+      env.NODE_ENV === "production"
+        ? "Không thể tải ảnh đại diện lên. Vui lòng kiểm tra định dạng hoặc dung lượng ảnh và thử lại."
+        : `Lỗi tải ảnh lên: ${uploadErr.message}`;
+    return { ok: false, errorMessage: message };
+  }
+}
+
 async function renderList(req, res) {
   const { search = "", category = "", audience = "", isPublished = "", page = 1 } = req.query;
 
@@ -35,9 +94,6 @@ async function renderList(req, res) {
   });
 }
 
-/**
- * Hiển thị form tạo bài viết mới
- */
 function renderCreate(req, res) {
   res.render("admin/articles/create", {
     title: "Thêm Cẩm Nang IT Mới | Admin VN.ITJobs",
@@ -49,77 +105,26 @@ function renderCreate(req, res) {
   });
 }
 
-/**
- * Xử lý lưu bài viết mới
- */
 async function postCreate(req, res) {
-  const {
-    title,
-    slug,
-    category,
-    targetAudience,
-    summary,
-    content,
-    thumbnail,
-    tags,
-    readingTime,
-    isGated,
-    isOriginal,
-    sourceName,
-    sourceUrl,
-    originalAuthor,
-    isPublished,
-  } = req.body;
-
-  if (
-    typeof title !== "string" ||
-    !title.trim() ||
-    typeof summary !== "string" ||
-    !summary.trim() ||
-    typeof content !== "string" ||
-    !content.trim()
-  ) {
+  if (!hasRequiredArticleFields(req.body)) {
     req.flash("error", "Vui lòng nhập đầy đủ tiêu đề, đoạn tóm tắt và nội dung bài viết.");
     return res.redirect(`/${res.locals.adminPath}/articles/create`);
   }
 
-  try {
-    let finalThumbnail = typeof thumbnail === "string" ? thumbnail.trim().slice(0, 1000) : "";
-    if (req.file) {
-      try {
-        const uploaded = await uploadArticleThumbnail(req.file);
-        if (uploaded && uploaded.url) {
-          finalThumbnail = uploaded.url;
-        }
-      } catch (uploadErr) {
-        logger.error({ err: uploadErr }, "Lỗi tải ảnh đại diện bài viết khi tạo mới");
-        req.flash(
-          "error",
-          env.NODE_ENV === "production"
-            ? "Không thể tải ảnh đại diện lên. Vui lòng kiểm tra định dạng hoặc dung lượng ảnh và thử lại."
-            : `Lỗi tải ảnh lên: ${uploadErr.message}`
-        );
-        return res.redirect(`/${res.locals.adminPath}/articles/create`);
-      }
-    }
+  const thumbResult = await resolveUploadedThumbnail(
+    req,
+    req.body.thumbnail,
+    "Lỗi tải ảnh đại diện bài viết khi tạo mới"
+  );
+  if (!thumbResult.ok) {
+    req.flash("error", thumbResult.errorMessage);
+    return res.redirect(`/${res.locals.adminPath}/articles/create`);
+  }
 
-    const article = await blogService.createArticle({
-      title,
-      slug,
-      category,
-      targetAudience,
-      summary,
-      content,
-      thumbnail: finalThumbnail || "/assets/images/demo/demo1.png",
-      tags,
-      readingTime,
-      isGated: isGated === "true" || isGated === true || isGated === "on",
-      isOriginal: isOriginal === "false" || isOriginal === false ? false : true,
-      sourceName,
-      sourceUrl,
-      originalAuthor,
-      isPublished: isPublished === "true" || isPublished === true || isPublished === "on",
-    });
+  try {
+    const article = await blogService.createArticle(
+      buildArticlePayload(req.body, thumbResult.thumbnail, true)
+    );
 
     await logAdminAction({
       adminId: req.admin._id,
@@ -144,13 +149,8 @@ async function postCreate(req, res) {
   }
 }
 
-/**
- * Hiển thị form chỉnh sửa bài viết
- */
 async function renderEdit(req, res) {
-  const { id } = req.params;
-  const article = await blogService.getArticleById(id);
-
+  const article = await blogService.getArticleById(req.params.id);
   if (!article) {
     req.flash("error", "Bài viết không tồn tại hoặc đã bị xóa.");
     return res.redirect(`/${res.locals.adminPath}/articles`);
@@ -167,83 +167,29 @@ async function renderEdit(req, res) {
   });
 }
 
-/**
- * Xử lý cập nhật bài viết
- */
 async function postEdit(req, res) {
   const { id } = req.params;
-  const {
-    title,
-    slug,
-    category,
-    targetAudience,
-    summary,
-    content,
-    thumbnail,
-    tags,
-    readingTime,
-    isGated,
-    isOriginal,
-    sourceName,
-    sourceUrl,
-    originalAuthor,
-    isPublished,
-  } = req.body;
-
-  if (
-    typeof title !== "string" ||
-    !title.trim() ||
-    typeof summary !== "string" ||
-    !summary.trim() ||
-    typeof content !== "string" ||
-    !content.trim()
-  ) {
+  if (!hasRequiredArticleFields(req.body)) {
     req.flash("error", "Vui lòng nhập đầy đủ tiêu đề, đoạn tóm tắt và nội dung bài viết.");
     return res.redirect(`/${res.locals.adminPath}/articles/${id}/edit`);
   }
 
+  const thumbResult = await resolveUploadedThumbnail(
+    req,
+    req.body.thumbnail,
+    "Lỗi tải ảnh đại diện bài viết khi cập nhật",
+    { id }
+  );
+  if (!thumbResult.ok) {
+    req.flash("error", thumbResult.errorMessage);
+    return res.redirect(`/${res.locals.adminPath}/articles/${id}/edit`);
+  }
+
   try {
-    let finalThumbnail = typeof thumbnail === "string" ? thumbnail.trim().slice(0, 1000) : "";
-    if (req.file) {
-      try {
-        const uploaded = await uploadArticleThumbnail(req.file);
-        if (uploaded && uploaded.url) {
-          finalThumbnail = uploaded.url;
-        }
-      } catch (uploadErr) {
-        logger.error({ err: uploadErr, id }, "Lỗi tải ảnh đại diện bài viết khi cập nhật");
-        req.flash(
-          "error",
-          env.NODE_ENV === "production"
-            ? "Không thể tải ảnh đại diện lên. Vui lòng kiểm tra định dạng hoặc dung lượng ảnh và thử lại."
-            : `Lỗi tải ảnh lên: ${uploadErr.message}`
-        );
-        return res.redirect(`/${res.locals.adminPath}/articles/${id}/edit`);
-      }
-    }
-
-    const updatePayload = {
-      title,
-      slug,
-      category,
-      targetAudience,
-      summary,
-      content,
-      tags,
-      readingTime,
-      isGated: isGated === "true" || isGated === true || isGated === "on",
-      isOriginal: isOriginal === "false" || isOriginal === false ? false : true,
-      sourceName,
-      sourceUrl,
-      originalAuthor,
-      isPublished: isPublished === "true" || isPublished === true || isPublished === "on",
-    };
-
-    if (finalThumbnail) {
-      updatePayload.thumbnail = finalThumbnail;
-    }
-
-    const updated = await blogService.updateArticle(id, updatePayload);
+    const updated = await blogService.updateArticle(
+      id,
+      buildArticlePayload(req.body, thumbResult.thumbnail, false)
+    );
 
     await logAdminAction({
       adminId: req.admin._id,
@@ -268,9 +214,6 @@ async function postEdit(req, res) {
   }
 }
 
-/**
- * Bật/Tắt trạng thái xuất bản
- */
 async function postTogglePublish(req, res) {
   const { id } = req.params;
   try {
@@ -305,9 +248,6 @@ async function postTogglePublish(req, res) {
   }
 }
 
-/**
- * Xóa bài viết
- */
 async function postDelete(req, res) {
   const { id } = req.params;
   try {
@@ -337,9 +277,6 @@ async function postDelete(req, res) {
   return res.redirect(`/${res.locals.adminPath}/articles`);
 }
 
-/**
- * API: AI Tự Động Viết Bài Cẩm Nang IT Theo Chủ Đề
- */
 async function postAiGenerate(req, res) {
   const { topic, targetAudience = "all", category = "tech_trends" } = req.body;
 
@@ -356,11 +293,7 @@ async function postAiGenerate(req, res) {
       targetAudience,
       category,
     });
-
-    return res.json({
-      success: true,
-      data: generated,
-    });
+    return res.json({ success: true, data: generated });
   } catch (err) {
     logger.error({ err }, "Lỗi API postAiGenerate");
     return res.status(500).json({
@@ -373,9 +306,6 @@ async function postAiGenerate(req, res) {
   }
 }
 
-/**
- * API: AI Biên Tập & Trích Xuất Cẩm Nang Từ Nguồn Ngoài (Link hoặc Text)
- */
 async function postAiCurate(req, res) {
   const { sourceUrl = "", rawContent = "", targetAudience = "all" } = req.body || {};
 
@@ -395,14 +325,12 @@ async function postAiCurate(req, res) {
       message: "Vui lòng dán link bài viết gốc hoặc văn bản thô cần biên tập.",
     });
   }
-
   if (trimmedUrl.length > 2048) {
     return res.status(400).json({
       success: false,
       message: "Đường dẫn bài viết nguồn vượt quá giới hạn cho phép (tối đa 2.048 ký tự).",
     });
   }
-
   if (trimmedContent.length > 50000) {
     return res.status(400).json({
       success: false,
@@ -416,11 +344,7 @@ async function postAiCurate(req, res) {
       rawContent: trimmedContent,
       targetAudience,
     });
-
-    return res.json({
-      success: true,
-      data: curated,
-    });
+    return res.json({ success: true, data: curated });
   } catch (err) {
     logger.error({ err }, "Lỗi API postAiCurate");
     return res.status(500).json({

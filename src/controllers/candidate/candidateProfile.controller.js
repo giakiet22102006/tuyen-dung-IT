@@ -17,6 +17,126 @@ const logger = require("../../utils/logger");
 const VALID_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const safeStr = (val, maxLen = 500) => (typeof val === "string" ? val.trim().slice(0, maxLen) : "");
 
+function safeParseArray(data) {
+  if (Array.isArray(data)) return data;
+  if (typeof data !== "string") return [];
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseSkillsInput(skills) {
+  if (typeof skills === "string") {
+    return skills.split(",").map((s) => s.trim().slice(0, 60)).filter(Boolean).slice(0, 50);
+  }
+  if (Array.isArray(skills)) {
+    return skills
+      .filter((s) => typeof s === "string")
+      .map((s) => s.trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 50);
+  }
+  return [];
+}
+
+function buildItProfilePayload(body, existingCity) {
+  const workList = safeParseArray(body.workExperience)
+    .filter((w) => w && typeof w === "object" && (w.company || w.position || w.description))
+    .slice(0, 20)
+    .map((w) => ({
+      company: safeStr(w.company, 150),
+      position: safeStr(w.position, 150),
+      duration: safeStr(w.duration, 100),
+      description: safeStr(w.description, 2000),
+    }));
+
+  const projectList = safeParseArray(body.projects)
+    .filter((p) => p && typeof p === "object" && (p.name || p.role || p.techStack || p.description))
+    .slice(0, 20)
+    .map((p) => ({
+      name: safeStr(p.name, 150),
+      role: safeStr(p.role, 120),
+      techStack: safeStr(p.techStack, 300),
+      link: safeUrl(p.link),
+      description: safeStr(p.description, 2000),
+    }));
+
+  const eduList = safeParseArray(body.education)
+    .filter((e) => e && typeof e === "object" && (e.school || e.major || e.gradYear))
+    .slice(0, 20)
+    .map((e) => ({
+      school: safeStr(e.school, 150),
+      major: safeStr(e.major, 150),
+      gradYear: safeStr(e.gradYear, 30),
+    }));
+
+  const certList = safeParseArray(body.certificates)
+    .filter((c) => c && typeof c === "object" && (c.name || c.organization || c.year))
+    .slice(0, 20)
+    .map((c) => ({
+      name: safeStr(c.name, 150),
+      organization: safeStr(c.organization, 150),
+      year: safeStr(c.year, 30),
+    }));
+
+  const { openToWork, preferredCity, expectedSalary, yearsOfExperience } = body;
+  const isOpenToWork =
+    openToWork === "true" ||
+    openToWork === "on" ||
+    openToWork === true ||
+    openToWork === 1 ||
+    openToWork === "1";
+
+  const rawCity = typeof preferredCity === "string" ? preferredCity.trim() : "";
+  const resolvedCity = rawCity && VALID_CITY_VALUES.has(rawCity) ? rawCity : existingCity;
+  const parsedSalary = Number(expectedSalary);
+  const parsedYears = Number(yearsOfExperience);
+
+  return {
+    title: safeStr(body.title, 200),
+    level: safeStr(body.level, 50) || "junior",
+    yearsOfExperience: Number.isFinite(parsedYears) && parsedYears >= 0 ? Math.min(50, parsedYears) : 0,
+    openToWork: isOpenToWork,
+    expectedSalary: Number.isFinite(parsedSalary) && parsedSalary >= 0 ? parsedSalary : 0,
+    preferredCity: resolvedCity,
+    hideFromCurrentCompany: safeStr(body.hideFromCurrentCompany, 200),
+    bio: safeStr(body.bio, 5000),
+    githubUrl: safeUrl(body.githubUrl),
+    linkedinUrl: safeUrl(body.linkedinUrl),
+    portfolioUrl: safeUrl(body.portfolioUrl),
+    skills: parseSkillsInput(body.skills),
+    workExperience: workList,
+    projects: projectList,
+    education: eduList,
+    certificates: certList,
+    updatedAt: new Date(),
+  };
+}
+
+async function applyUploadedAvatar(req, candidate) {
+  if (!req.file) return { ok: true };
+  try {
+    const uploaded = await uploadAvatar(req.file);
+    if (uploaded) {
+      if (candidate.avatar && candidate.avatar.key) {
+        deleteFile(candidate.avatar.key, "avatars");
+      }
+      candidate.avatar = uploaded;
+    }
+    return { ok: true };
+  } catch (uploadErr) {
+    logger.warn({ err: uploadErr, candidateId: req.user?._id }, "Lỗi tải lên ảnh đại diện ứng viên");
+    const safeAvatarErr =
+      env.NODE_ENV === "production"
+        ? "Không thể tải lên ảnh đại diện. Vui lòng kiểm tra định dạng JPG, PNG hoặc WebP và thử lại."
+        : uploadErr.message;
+    return { ok: false, errorMessage: safeAvatarErr };
+  }
+}
+
 const renderProfile = async (req, res) => {
   const candidate = await Candidate.findById(req.user._id).lean();
   res.render("pages/candidate-profile", {
@@ -33,45 +153,24 @@ const postProfile = async (req, res) => {
   }
 
   const { fullName, phone } = req.body;
-  const errors = {};
-
   if (typeof fullName !== "string" || !fullName.trim()) {
-    errors.fullName = "Họ tên không được để trống";
-  }
-
-  if (Object.keys(errors).length > 0) {
     return res.status(400).render("pages/candidate-profile", {
       title: "Thông tin cá nhân (Ứng viên)",
       candidate: { ...candidate.toObject(), ...req.body },
-      errors,
+      errors: { fullName: "Họ tên không được để trống" },
     });
   }
 
   candidate.fullName = fullName.trim().slice(0, 120);
   candidate.phone = safeStr(phone, 30);
 
-  // Xử lý upload Avatar nếu có
-  if (req.file) {
-    try {
-      const uploaded = await uploadAvatar(req.file);
-      if (uploaded) {
-        if (candidate.avatar && candidate.avatar.key) {
-          deleteFile(candidate.avatar.key, "avatars");
-        }
-        candidate.avatar = uploaded;
-      }
-    } catch (uploadErr) {
-      logger.warn({ err: uploadErr, candidateId: req.user?._id }, "Lỗi tải lên ảnh đại diện ứng viên");
-      const safeAvatarErr =
-        env.NODE_ENV === "production"
-          ? "Không thể tải lên ảnh đại diện. Vui lòng kiểm tra định dạng JPG, PNG hoặc WebP và thử lại."
-          : uploadErr.message;
-      return res.status(400).render("pages/candidate-profile", {
-        title: "Thông tin cá nhân (Ứng viên)",
-        candidate: { ...candidate.toObject(), ...req.body },
-        errors: { avatar: safeAvatarErr },
-      });
-    }
+  const avatarResult = await applyUploadedAvatar(req, candidate);
+  if (!avatarResult.ok) {
+    return res.status(400).render("pages/candidate-profile", {
+      title: "Thông tin cá nhân (Ứng viên)",
+      candidate: { ...candidate.toObject(), ...req.body },
+      errors: { avatar: avatarResult.errorMessage },
+    });
   }
 
   await candidate.save();
@@ -100,121 +199,9 @@ const postItProfile = async (req, res) => {
     return res.redirect("/candidate/login");
   }
 
-  const {
-    title,
-    level,
-    yearsOfExperience,
-    bio,
-    githubUrl,
-    linkedinUrl,
-    portfolioUrl,
-    skills,
-    openToWork,
-    expectedSalary,
-    preferredCity,
-    hideFromCurrentCompany,
-    workExperience,
-    projects,
-    education,
-    certificates,
-  } = req.body;
-
-  // Parse skills
-  let skillList = [];
-  if (typeof skills === "string") {
-    skillList = skills.split(",").map((s) => s.trim().slice(0, 60)).filter(Boolean).slice(0, 50);
-  } else if (Array.isArray(skills)) {
-    skillList = skills
-      .filter((s) => typeof s === "string")
-      .map((s) => s.trim().slice(0, 60))
-      .filter(Boolean)
-      .slice(0, 50);
-  }
-
-  function safeParseArray(data) {
-    if (Array.isArray(data)) return data;
-    if (typeof data === "string") {
-      try {
-        const parsed = JSON.parse(data);
-        if (Array.isArray(parsed)) return parsed;
-      } catch {
-        // Bỏ qua JSON không hợp lệ
-      }
-    }
-    return [];
-  }
-
-  const workList = safeParseArray(workExperience)
-    .filter((w) => w && typeof w === "object" && (w.company || w.position || w.description))
-    .slice(0, 20)
-    .map((w) => ({
-      company: safeStr(w.company, 150),
-      position: safeStr(w.position, 150),
-      duration: safeStr(w.duration, 100),
-      description: safeStr(w.description, 2000),
-    }));
-  const projectList = safeParseArray(projects)
-    .filter((p) => p && typeof p === "object" && (p.name || p.role || p.techStack || p.description))
-    .slice(0, 20)
-    .map((p) => ({
-      name: safeStr(p.name, 150),
-      role: safeStr(p.role, 120),
-      techStack: safeStr(p.techStack, 300),
-      link: safeUrl(p.link),
-      description: safeStr(p.description, 2000),
-    }));
-  const eduList = safeParseArray(education)
-    .filter((e) => e && typeof e === "object" && (e.school || e.major || e.gradYear))
-    .slice(0, 20)
-    .map((e) => ({
-      school: safeStr(e.school, 150),
-      major: safeStr(e.major, 150),
-      gradYear: safeStr(e.gradYear, 30),
-    }));
-  const certList = safeParseArray(certificates)
-    .filter((c) => c && typeof c === "object" && (c.name || c.organization || c.year))
-    .slice(0, 20)
-    .map((c) => ({
-      name: safeStr(c.name, 150),
-      organization: safeStr(c.organization, 150),
-      year: safeStr(c.year, 30),
-    }));
-
-  const isOpenToWork =
-    openToWork === "true" ||
-    openToWork === "on" ||
-    openToWork === true ||
-    openToWork === 1 ||
-    openToWork === "1";
-
   // Giữ nguyên preferredCity hiện tại nếu form không gửi lên hoặc gửi rỗng
   const existingCity = candidate.itProfile?.preferredCity || "ha-noi";
-  const rawCity = typeof preferredCity === "string" ? preferredCity.trim() : "";
-  const resolvedCity = rawCity && VALID_CITY_VALUES.has(rawCity) ? rawCity : existingCity;
-  const resolvedLevel = safeStr(level, 50) || "junior";
-
-  const parsedSalary = Number(expectedSalary);
-  const parsedYears = Number(yearsOfExperience);
-
-  candidate.itProfile = {
-    title: safeStr(title, 200),
-    level: resolvedLevel,
-    yearsOfExperience: Number.isFinite(parsedYears) && parsedYears >= 0 ? Math.min(50, parsedYears) : 0,
-    openToWork: isOpenToWork,
-    expectedSalary: Number.isFinite(parsedSalary) && parsedSalary >= 0 ? parsedSalary : 0,
-    preferredCity: resolvedCity,
-    hideFromCurrentCompany: safeStr(hideFromCurrentCompany, 200),
-    bio: safeStr(bio, 5000),
-    githubUrl: safeUrl(githubUrl),
-    linkedinUrl: safeUrl(linkedinUrl),
-    portfolioUrl: safeUrl(portfolioUrl),
-    skills: skillList,
-    workExperience: workList,
-    projects: projectList,
-    education: eduList,
-    certificates: certList,
-    updatedAt: new Date(),
-  };
+  candidate.itProfile = buildItProfilePayload(req.body, existingCity);
 
   await candidate.save();
   req.flash("success", "Cập nhật hồ sơ IT Profile thành công!");

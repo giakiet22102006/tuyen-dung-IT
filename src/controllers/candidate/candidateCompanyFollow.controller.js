@@ -4,6 +4,14 @@ const { JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
 const { isValidObjectId } = require("../../utils/securityHelpers");
 const logger = require("../../utils/logger");
 
+async function createFollowIdempotent(candidateId, employerId) {
+  try {
+    await CompanyFollow.create({ candidateId, employerId });
+  } catch (createErr) {
+    if (createErr.code !== 11000) throw createErr;
+  }
+}
+
 /**
  * AJAX Toggle theo dõi / bỏ theo dõi một công ty
  */
@@ -14,13 +22,11 @@ async function postToggleFollowCompany(req, res) {
       return res.status(400).json({ success: false, message: "Mã công ty không hợp lệ." });
     }
 
-    // Kiểm tra employer có tồn tại không
     const employer = await Employer.findOne({
       _id: id,
       status: EMPLOYER_STATUS.ACTIVE,
       deletedAt: null,
     });
-
     if (!employer) {
       return res.status(404).json({ success: false, message: "Công ty không tồn tại hoặc đã ngừng hoạt động." });
     }
@@ -31,18 +37,12 @@ async function postToggleFollowCompany(req, res) {
     let followed = false;
     if (existing) {
       await CompanyFollow.deleteOne({ _id: existing._id });
-      followed = false;
     } else {
-      try {
-        await CompanyFollow.create({ candidateId, employerId: employer._id });
-      } catch (createErr) {
-        if (createErr.code !== 11000) throw createErr;
-      }
+      await createFollowIdempotent(candidateId, employer._id);
       followed = true;
     }
 
     const followersCount = await CompanyFollow.countDocuments({ employerId: employer._id });
-
     return res.json({
       success: true,
       followed,
@@ -71,10 +71,7 @@ async function renderFollowedCompanies(req, res) {
     .limit(200)
     .lean();
 
-  // Lọc ra các follow mà employer vẫn hợp lệ
   const validFollows = follows.filter((f) => f.employerId);
-
-  // Đếm số lượng việc làm đang mở của từng công ty
   const companyIds = validFollows.map((f) => f.employerId._id);
   const jobCounts = await Job.aggregate([
     {

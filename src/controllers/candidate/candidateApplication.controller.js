@@ -5,6 +5,7 @@ const { ensureCVBuffer, setPdfInlineHeaders, deleteCV } = require("../../service
 const { generateIcsEvent } = require("../../utils/calendar");
 const paginate = require("../../utils/pagination");
 const { htmlToPlainText, isValidObjectId } = require("../../utils/securityHelpers");
+const logger = require("../../utils/logger");
 
 const renderAppliedJobs = async (req, res) => {
   const page = req.query.page || 1;
@@ -119,6 +120,47 @@ const streamCandidateCv = async (req, res) => {
   return res.send(pdfBuffer);
 };
 
+function formatInterviewLocation(schedule) {
+  if (schedule.locationType === "online") {
+    return schedule.meetingLink || "Phỏng vấn trực tuyến (Online)";
+  }
+  return schedule.locationAddress || "Văn phòng công ty";
+}
+
+function buildInterviewDescription(schedule, jobTitle, companyName, durationMinutes) {
+  const vnTimeStr = new Date(schedule.scheduledAt).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+  });
+  const lines = [
+    `Phỏng vấn vị trí ${jobTitle} tại ${companyName}.`,
+    `Thời gian (Giờ Việt Nam): ${vnTimeStr} (${durationMinutes} phút).`,
+  ];
+  if (schedule.interviewers) lines.push(`Người phỏng vấn: ${schedule.interviewers}`);
+  if (schedule.notes) lines.push(`Ghi chú: ${htmlToPlainText(schedule.notes)}`);
+  return lines.join("\n");
+}
+
+function buildInterviewIcsPayload(application, reqUser) {
+  const schedule = application.interviewSchedule;
+  const jobTitle = application.jobId?.title || "Vị trí IT";
+  const companyName = application.employerId?.companyName || "Nhà tuyển dụng";
+  const durationMinutes = schedule.durationMinutes || 60;
+  const isOnline = schedule.locationType === "online";
+
+  return {
+    title: `Phỏng vấn: ${jobTitle} - ${companyName}`,
+    description: buildInterviewDescription(schedule, jobTitle, companyName, durationMinutes),
+    location: formatInterviewLocation(schedule),
+    startDate: schedule.scheduledAt,
+    durationMinutes,
+    organizerName: companyName,
+    organizerEmail: application.employerId?.email || "recruitment@vn-itjobs.com",
+    attendeeName: application.fullName || reqUser.fullName || "Ứng viên",
+    attendeeEmail: application.email || reqUser.email || "",
+    meetingUrl: isOnline ? schedule.meetingLink : "",
+  };
+}
+
 const downloadInterviewIcs = async (req, res) => {
   const application = await Application.findOne({
     _id: req.params.id,
@@ -129,41 +171,11 @@ const downloadInterviewIcs = async (req, res) => {
     .populate("employerId", "companyName email")
     .lean();
 
-  if (!application || !application.interviewSchedule || !application.interviewSchedule.scheduledAt) {
+  if (!application?.interviewSchedule?.scheduledAt) {
     return res.status(404).send("Không tìm thấy lịch phỏng vấn.");
   }
 
-  const schedule = application.interviewSchedule;
-  const jobTitle = application.jobId ? application.jobId.title : "Vị trí IT";
-  const companyName = application.employerId ? application.employerId.companyName : "Nhà tuyển dụng";
-  const locationText =
-    schedule.locationType === "online"
-      ? schedule.meetingLink || "Phỏng vấn trực tuyến (Online)"
-      : schedule.locationAddress || "Văn phòng công ty";
-
-  const vnTimeStr = new Date(schedule.scheduledAt).toLocaleString("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-  });
-
-  const descriptionLines = [
-    `Phỏng vấn vị trí ${jobTitle} tại ${companyName}.`,
-    `Thời gian (Giờ Việt Nam): ${vnTimeStr} (${schedule.durationMinutes || 60} phút).`,
-    schedule.interviewers ? `Người phỏng vấn: ${schedule.interviewers}` : "",
-    schedule.notes ? `Ghi chú: ${htmlToPlainText(schedule.notes)}` : "",
-  ].filter(Boolean);
-
-  const icsContent = generateIcsEvent({
-    title: `Phỏng vấn: ${jobTitle} - ${companyName}`,
-    description: descriptionLines.join("\n"),
-    location: locationText,
-    startDate: schedule.scheduledAt,
-    durationMinutes: schedule.durationMinutes || 60,
-    organizerName: companyName,
-    organizerEmail: application.employerId?.email || "recruitment@vn-itjobs.com",
-    attendeeName: application.fullName || req.user.fullName || "Ứng viên",
-    attendeeEmail: application.email || req.user.email || "",
-    meetingUrl: schedule.locationType === "online" ? schedule.meetingLink : "",
-  });
+  const icsContent = generateIcsEvent(buildInterviewIcsPayload(application, req.user));
 
   res.set({
     "Content-Type": "text/calendar; charset=utf-8",
@@ -173,9 +185,57 @@ const downloadInterviewIcs = async (req, res) => {
   return res.send(icsContent);
 };
 
+const INTERVIEW_SCHEDULE_STATUS_MAP = {
+  confirmed: "confirmed",
+  rescheduled: "rescheduled",
+  declined: "cancelled",
+};
+
+const INTERVIEW_ACTION_TEXT_MAP = {
+  confirmed: "đã XÁC NHẬN tham gia",
+  rescheduled: "đã ĐỀ NGHỊ ĐỔI LỊCH",
+  declined: "đã TỪ CHỐI lịch",
+};
+
+const INTERVIEW_FLASH_MAP = {
+  confirmed: "Đã xác nhận tham gia phỏng vấn thành công!",
+  rescheduled: "Đã gửi đề xuất dời lịch phỏng vấn đến nhà tuyển dụng!",
+  declined: "Đã gửi thông báo từ chối lịch phỏng vấn đến nhà tuyển dụng.",
+};
+
+function isDuplicateInterviewResponse(prevResponse, responseStatus) {
+  if (!prevResponse || prevResponse.status !== responseStatus || !prevResponse.respondedAt) {
+    return false;
+  }
+  const prevRespondedAtMs = new Date(prevResponse.respondedAt).getTime();
+  return Boolean(prevRespondedAtMs && Date.now() - prevRespondedAtMs < 60 * 1000);
+}
+
+function notifyEmployerInterviewResponse(application, responseStatus, cleanNote) {
+  if (!application.employerId?._id) return;
+  const { createNotification } = require("../../services/notification.service");
+  const actionText = INTERVIEW_ACTION_TEXT_MAP[responseStatus];
+  const jobTitle = application.jobId?.title || "việc làm";
+  const noteSuffix = cleanNote ? `Ghi chú: ${cleanNote}` : "";
+
+  createNotification({
+    recipientId: application.employerId._id,
+    recipientType: "employer",
+    title: `Ứng viên ${actionText} phỏng vấn`,
+    message: `Ứng viên ${application.fullName} ${actionText} phỏng vấn vị trí "${jobTitle}". ${noteSuffix}`,
+    link: `/employer/cvs/${application._id}`,
+    type: "interview_response",
+  }).catch((err) => {
+    logger.warn(
+      { err, applicationId: application._id, employerId: application.employerId._id },
+      "Không thể tạo thông báo phản hồi phỏng vấn cho nhà tuyển dụng"
+    );
+  });
+}
+
 const postRespondInterview = async (req, res) => {
   const { responseStatus, note } = req.body;
-  if (!["confirmed", "rescheduled", "declined"].includes(responseStatus)) {
+  if (!INTERVIEW_SCHEDULE_STATUS_MAP[responseStatus]) {
     req.flash("error", "Trạng thái phản hồi không hợp lệ.");
     return res.redirect("/candidate/applied-jobs");
   }
@@ -190,21 +250,15 @@ const postRespondInterview = async (req, res) => {
     .populate("jobId", "title")
     .populate("employerId", "companyName");
 
-  if (!application || !application.interviewSchedule || !application.interviewSchedule.scheduledAt) {
+  if (!application?.interviewSchedule?.scheduledAt) {
     req.flash("error", "Hồ sơ hiện không ở vòng phỏng vấn hoặc lịch phỏng vấn không còn hiệu lực.");
     return res.redirect("/candidate/applied-jobs");
   }
 
-  const prevResponse = application.interviewSchedule.candidateResponse;
-  const prevRespondedAtMs =
-    prevResponse && prevResponse.respondedAt ? new Date(prevResponse.respondedAt).getTime() : 0;
-  const isDuplicateRecentResponse = Boolean(
-    prevResponse &&
-      prevResponse.status === responseStatus &&
-      prevRespondedAtMs &&
-      Date.now() - prevRespondedAtMs < 60 * 1000
+  const isDuplicateRecentResponse = isDuplicateInterviewResponse(
+    application.interviewSchedule.candidateResponse,
+    responseStatus
   );
-
   const cleanNote = note ? String(note).trim().slice(0, 1000) : "";
 
   application.interviewSchedule.candidateResponse = {
@@ -212,44 +266,15 @@ const postRespondInterview = async (req, res) => {
     note: cleanNote,
     respondedAt: new Date(),
   };
-
-  if (responseStatus === "confirmed") {
-    application.interviewSchedule.status = "confirmed";
-  } else if (responseStatus === "rescheduled") {
-    application.interviewSchedule.status = "rescheduled";
-  } else if (responseStatus === "declined") {
-    application.interviewSchedule.status = "cancelled";
-  }
-
+  application.interviewSchedule.status = INTERVIEW_SCHEDULE_STATUS_MAP[responseStatus];
   await application.save();
 
   // Bắn thông báo In-App cho Nhà tuyển dụng (bỏ qua nếu ứng viên gửi lặp cùng phản hồi trong vòng 60s)
-  const { createNotification } = require("../../services/notification.service");
-  const actionMap = {
-    confirmed: "đã XÁC NHẬN tham gia",
-    rescheduled: "đã ĐỀ NGHỊ ĐỔI LỊCH",
-    declined: "đã TỪ CHỐI lịch",
-  };
-  const actionText = actionMap[responseStatus];
-
-  if (!isDuplicateRecentResponse && application.employerId && application.employerId._id) {
-    createNotification({
-      recipientId: application.employerId._id,
-      recipientType: "employer",
-      title: `Ứng viên ${actionText} phỏng vấn`,
-      message: `Ứng viên ${application.fullName} ${actionText} phỏng vấn vị trí "${application.jobId ? application.jobId.title : "việc làm"}". ${cleanNote ? `Ghi chú: ${cleanNote}` : ""}`,
-      link: `/employer/cvs/${application._id}`,
-      type: "interview_response",
-    }).catch(() => {});
+  if (!isDuplicateRecentResponse) {
+    notifyEmployerInterviewResponse(application, responseStatus, cleanNote);
   }
 
-  const flashMap = {
-    confirmed: "Đã xác nhận tham gia phỏng vấn thành công!",
-    rescheduled: "Đã gửi đề xuất dời lịch phỏng vấn đến nhà tuyển dụng!",
-    declined: "Đã gửi thông báo từ chối lịch phỏng vấn đến nhà tuyển dụng.",
-  };
-
-  req.flash("success", flashMap[responseStatus]);
+  req.flash("success", INTERVIEW_FLASH_MAP[responseStatus]);
   res.redirect("/candidate/applied-jobs");
 };
 
