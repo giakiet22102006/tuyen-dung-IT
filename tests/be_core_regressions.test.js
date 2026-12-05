@@ -217,7 +217,7 @@ describe("employerAuth regressions", () => {
 
     await employerAuth.postResendRegistrationOtp(req, res);
 
-    expect(res.redirectedTo).toBe("/employer/login");
+    expect(res.redirectedTo).toBe("/employer/verify-registration?email=deleted%40emp.vn");
     expect(await Otp.countDocuments({ email: "deleted@emp.vn" })).toBe(0);
   });
 });

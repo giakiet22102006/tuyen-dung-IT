@@ -245,6 +245,12 @@ const postVerifyRegistration = async (req, res) => {
     return res.redirect("/candidate/signup");
   }
 
+  if (candidate.status === CANDIDATE_STATUS.BANNED) {
+    const reasonMsg = candidate.banReason ? ` Lí do: ${candidate.banReason}` : "";
+    req.flash("error", `Tài khoản của bạn đã bị khóa.${reasonMsg}`);
+    return res.redirect("/candidate/login");
+  }
+
   candidate.isEmailVerified = true;
   candidate.tokenVersion = (candidate.tokenVersion || 0) + 1;
   await candidate.save();
@@ -257,15 +263,19 @@ const postVerifyRegistration = async (req, res) => {
 };
 
 // Gửi lại mã OTP đăng ký
+const UNIFORM_RESEND_OTP_MSG =
+  "Nếu email này đang chờ xác thực, mã OTP mới đã được gửi tới hòm thư của bạn.";
+
 const postResendRegistrationOtp = async (req, res) => {
   const { email } = req.body;
   const cleanEmail = (typeof email === "string" ? email : "").toLowerCase().trim();
   const nextUrl = getSafeNext(req.body.next, req.query.next, req.cookies?.[SIGNUP_NEXT_COOKIE]);
+  const verifyUrl = buildVerifyRegistrationUrl(cleanEmail, nextUrl);
 
   const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
-  if (!candidate || candidate.isEmailVerified) {
-    req.flash("error", "Tài khoản không tồn tại hoặc đã được xác thực trước đó.");
-    return res.redirect(nextUrl ? `/candidate/login?next=${encodeURIComponent(nextUrl)}` : "/candidate/login");
+  if (!candidate || candidate.isEmailVerified || candidate.status === CANDIDATE_STATUS.BANNED) {
+    req.flash("success", UNIFORM_RESEND_OTP_MSG);
+    return res.redirect(verifyUrl);
   }
 
   const { otpCode, record: createdOtp } = await issueOtp({
@@ -280,11 +290,11 @@ const postResendRegistrationOtp = async (req, res) => {
     logger.error({ err }, "Lỗi gửi lại mã OTP");
     await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
     req.flash("error", "Không thể gửi lại email xác thực OTP lúc này. Vui lòng thử lại sau.");
-    return res.redirect(buildVerifyRegistrationUrl(cleanEmail, nextUrl));
+    return res.redirect(verifyUrl);
   }
 
-  req.flash("success", `Đã gửi lại mã OTP mới tới hòm thư ${cleanEmail}. Vui lòng kiểm tra email!`);
-  res.redirect(buildVerifyRegistrationUrl(cleanEmail, nextUrl));
+  req.flash("success", UNIFORM_RESEND_OTP_MSG);
+  res.redirect(verifyUrl);
 };
 
 const renderLogin = (req, res) => {
@@ -465,7 +475,15 @@ const handleGoogleCallback = async (req, res) => {
       if (!candidate.googleId) {
         candidate.googleId = profile.sub;
       }
+      const wasUnverified = candidate.isEmailVerified === false;
       candidate.isEmailVerified = true;
+      if (wasUnverified) {
+        // Chống Pre-Account Takeover: vô hiệu hóa mật khẩu/họ tên do kẻ tấn công tạo trước khi chủ email xác thực qua Google
+        candidate.password = await hashPassword(generateRandomOAuthPassword());
+        candidate.authProvider = "google";
+        candidate.fullName = profile.name || cleanEmail.split("@")[0];
+        await Otp.deleteMany({ email: cleanEmail, userType: "candidate", type: "register" });
+      }
       if (!candidate.avatar || !candidate.avatar.url) {
         candidate.avatar = { url: profile.picture || "", key: "" };
       }

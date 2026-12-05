@@ -247,6 +247,10 @@ const postResetPassword = (userType) => async (req, res) => {
     return renderWithError("Mật khẩu mới phải có ít nhất 8 ký tự.");
   }
 
+  if (newPassword.length > 72) {
+    return renderWithError("Mật khẩu mới tối đa 72 ký tự.");
+  }
+
   if (!/(?=.*[a-zA-Z])(?=.*[0-9])/.test(newPassword)) {
     return renderWithError("Mật khẩu phải chứa ít nhất một chữ cái và một chữ số.");
   }
@@ -310,6 +314,7 @@ const postResetPassword = (userType) => async (req, res) => {
     await user.save();
   } else {
     user.password = await hashPassword(newPassword);
+    user.authProvider = "local"; // Đã có mật khẩu thật -> buộc xác thực currentPassword khi đổi mật khẩu sau này
     user.tokenVersion = (user.tokenVersion || 0) + 1; // Hủy mọi session cũ
     user.isEmailVerified = true; // Đã chứng minh quyền sở hữu hòm thư qua mã OTP
     await user.save();

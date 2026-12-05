@@ -152,11 +152,11 @@ describe("employerAuth.controller unit tests", () => {
     expect(resVerified.cookie).toHaveBeenCalledWith("itj_token", "signed-jwt", expect.any(Object));
     expect(resVerified.redirect).toHaveBeenCalledWith("/employer/company-profile");
 
-    // Resend OTP when already verified
+    // Resend OTP when already verified (uniform anti-enumeration redirect, no OTP issued)
     mockEmployer.findOne.mockResolvedValue({ isEmailVerified: true });
     const resAlready = makeRes();
     await controller.postResendRegistrationOtp(makeReq({ body: { email: "a@b.com" } }), resAlready);
-    expect(resAlready.redirect).toHaveBeenCalledWith("/employer/login");
+    expect(resAlready.redirect).toHaveBeenCalledWith("/employer/verify-registration?email=a%40b.com");
   });
 
   test("postLogin handles banned, unverified, teamMember login, and postLogout", async () => {

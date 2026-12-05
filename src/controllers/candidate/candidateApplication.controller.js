@@ -4,7 +4,7 @@ const { APPLICATION_STATUS } = require("../../config/constants");
 const { ensureCVBuffer, setPdfInlineHeaders, deleteCV } = require("../../services/storage.service");
 const { generateIcsEvent } = require("../../utils/calendar");
 const paginate = require("../../utils/pagination");
-const { htmlToPlainText } = require("../../utils/securityHelpers");
+const { htmlToPlainText, isValidObjectId } = require("../../utils/securityHelpers");
 
 const renderAppliedJobs = async (req, res) => {
   const page = req.query.page || 1;
@@ -57,28 +57,38 @@ const renderAppliedJobs = async (req, res) => {
 };
 
 const postWithdrawApplication = async (req, res) => {
-  const application = await Application.findOne({
-    _id: req.params.id,
-    candidateId: req.user._id,
-    hiddenByCandidate: false,
-  });
-
-  if (!application) {
+  if (!isValidObjectId(req.params.id)) {
     req.flash("error", "Không tìm thấy hồ sơ ứng tuyển.");
     return res.redirect("/candidate/applied-jobs");
   }
 
-  // Nút Rút hồ sơ chỉ khả dụng khi status === pending
-  if (application.status !== APPLICATION_STATUS.PENDING) {
-    req.flash("error", "Hồ sơ đã được nhà tuyển dụng xem xét, bạn không thể rút vào lúc này.");
+  // Xóa nguyên tử chỉ khi status === pending để chặn race condition (TOCTOU) khi HR vừa chuyển trạng thái
+  const deleted = await Application.findOneAndDelete({
+    _id: req.params.id,
+    candidateId: req.user._id,
+    hiddenByCandidate: false,
+    status: APPLICATION_STATUS.PENDING,
+  });
+
+  if (!deleted) {
+    const existing = await Application.findOne({
+      _id: req.params.id,
+      candidateId: req.user._id,
+      hiddenByCandidate: false,
+    })
+      .select("status")
+      .lean();
+
+    if (existing) {
+      req.flash("error", "Hồ sơ đã được nhà tuyển dụng xem xét, bạn không thể rút vào lúc này.");
+    } else {
+      req.flash("error", "Không tìm thấy hồ sơ ứng tuyển.");
+    }
     return res.redirect("/candidate/applied-jobs");
   }
 
-  const cvKey = application.cv?.key;
-  // Xóa hẳn bản ghi để phía Nhà tuyển dụng không còn thấy hồ sơ đã rút và ứng viên có thể nộp lại CV mới
-  await Application.deleteOne({ _id: application._id });
-  if (cvKey) {
-    deleteCV(cvKey);
+  if (deleted.cv && deleted.cv.key) {
+    deleteCV(deleted.cv.key);
   }
 
   req.flash("success", "Đã rút hồ sơ ứng tuyển thành công. Bạn có thể nộp lại CV mới nếu cần.");

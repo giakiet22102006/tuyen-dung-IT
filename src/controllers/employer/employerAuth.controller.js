@@ -221,6 +221,12 @@ const postVerifyRegistration = async (req, res) => {
     return res.redirect("/employer/signup");
   }
 
+  if (employer.status === EMPLOYER_STATUS.BANNED) {
+    const reasonMsg = employer.banReason ? ` Lí do: ${employer.banReason}` : "";
+    req.flash("error", `Tài khoản công ty của bạn đã bị khóa.${reasonMsg}`);
+    return res.redirect("/employer/login");
+  }
+
   employer.isEmailVerified = true;
   employer.tokenVersion = (employer.tokenVersion || 0) + 1;
   await employer.save();
@@ -232,6 +238,9 @@ const postVerifyRegistration = async (req, res) => {
 };
 
 // Gửi lại mã OTP đăng ký nhà tuyển dụng
+const UNIFORM_RESEND_OTP_MSG =
+  "Nếu email này đang chờ xác thực, mã OTP mới đã được gửi tới hòm thư của bạn.";
+
 const postResendRegistrationOtp = async (req, res) => {
   const { email } = req.body;
   const cleanEmail = (typeof email === "string" ? email : "").toLowerCase().trim();
@@ -239,9 +248,9 @@ const postResendRegistrationOtp = async (req, res) => {
   const verifyUrl = buildEmployerVerifyUrl(cleanEmail, resendNext);
 
   const employer = await Employer.findOne({ email: cleanEmail, deletedAt: null });
-  if (!employer || employer.isEmailVerified) {
-    req.flash("error", "Tài khoản không tồn tại hoặc đã được xác thực trước đó.");
-    return res.redirect("/employer/login");
+  if (!employer || employer.isEmailVerified || employer.status === EMPLOYER_STATUS.BANNED) {
+    req.flash("success", UNIFORM_RESEND_OTP_MSG);
+    return res.redirect(verifyUrl);
   }
 
   const { otpCode, record: createdOtp } = await issueOtp({
@@ -259,7 +268,7 @@ const postResendRegistrationOtp = async (req, res) => {
     return res.redirect(verifyUrl);
   }
 
-  req.flash("success", `Đã gửi lại mã OTP mới tới hòm thư ${cleanEmail}. Vui lòng kiểm tra email!`);
+  req.flash("success", UNIFORM_RESEND_OTP_MSG);
   res.redirect(verifyUrl);
 };
 
@@ -541,7 +550,17 @@ const handleGoogleCallback = async (req, res) => {
       if (!employer.googleId) {
         employer.googleId = profile.sub;
       }
+      const wasUnverified = employer.isEmailVerified === false;
       employer.isEmailVerified = true;
+      if (wasUnverified) {
+        // Chống Pre-Account Takeover: vô hiệu hóa mật khẩu/tên công ty do kẻ tấn công tạo trước khi chủ email xác thực qua Google
+        employer.password = await hashPassword(generateRandomOAuthPassword());
+        employer.authProvider = "google";
+        employer.companyName = profile.name
+          ? `Công ty ${profile.name}`
+          : `Công ty ${cleanEmail.split("@")[0]}`;
+        await Otp.deleteMany({ email: cleanEmail, userType: "employer", type: "register" });
+      }
       if (!employer.logo || !employer.logo.url) {
         employer.logo = { url: profile.picture || "", key: "" };
       }

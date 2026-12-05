@@ -328,14 +328,11 @@ const postInviteCandidate = async (req, res) => {
   }
 
   const [candidate, job] = await Promise.all([
-    Candidate.findOne({
-      _id: candidateId,
-      deletedAt: null,
-      status: "active",
-      "itProfile.openToWork": { $ne: false },
-    })
-      .select("fullName itProfile.hideFromCurrentCompany")
-      .lean(),
+    findVisibleCandidate(
+      candidateId,
+      req.user.companyName,
+      "fullName itProfile.hideFromCurrentCompany"
+    ),
     Job.findOne({
       _id: jobId,
       employerId: req.user._id,
@@ -345,10 +342,7 @@ const postInviteCandidate = async (req, res) => {
     }),
   ]);
 
-  const hiddenFromThisCompany = candidate &&
-    isHiddenFromEmployer(candidate.itProfile && candidate.itProfile.hideFromCurrentCompany, req.user.companyName);
-
-  if (!candidate || !job || hiddenFromThisCompany) {
+  if (!candidate || !job) {
     req.flash("error", "Không tìm thấy ứng viên phù hợp hoặc công việc tuyển dụng.");
     return res.redirect("/employer/candidates");
   }

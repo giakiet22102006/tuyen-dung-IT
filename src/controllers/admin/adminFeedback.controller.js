@@ -1,8 +1,9 @@
 // src/controllers/admin/adminFeedback.controller.js
 const { Feedback } = require("../../models");
+const { logAdminAction } = require("../../services/audit.service");
 const paginate = require("../../utils/pagination");
 const env = require("../../config/env");
-const { getSafeBackRedirect } = require("../../utils/securityHelpers");
+const { getSafeBackRedirect, isValidObjectId } = require("../../utils/securityHelpers");
 
 const renderFeedbacks = async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
@@ -71,12 +72,18 @@ const postUpdateStatus = async (req, res) => {
   const { id } = req.params;
   const { status, adminNote } = req.body;
 
+  if (!isValidObjectId(id)) {
+    req.flash("error", "Mã phản hồi không hợp lệ.");
+    return res.redirect(`/${adminPath}/feedbacks`);
+  }
+
   const feedback = await Feedback.findById(id);
   if (!feedback) {
     req.flash("error", "Không tìm thấy phản hồi.");
     return res.redirect(`/${adminPath}/feedbacks`);
   }
 
+  const previousStatus = feedback.status;
   if (status && ["new", "in_progress", "resolved", "closed"].includes(status)) {
     feedback.status = status;
     if (status === "resolved") {
@@ -89,6 +96,19 @@ const postUpdateStatus = async (req, res) => {
   }
 
   await feedback.save();
+  await logAdminAction({
+    adminId: req.admin._id,
+    action: "admin.feedback_update_status",
+    targetType: "Feedback",
+    targetId: feedback._id,
+    meta: {
+      previousStatus,
+      status: feedback.status,
+      hasAdminNote: Boolean(feedback.adminNote),
+    },
+    ip: req.ip,
+  });
+
   req.flash("success", "Cập nhật trạng thái phản hồi thành công!");
   res.redirect(getSafeBackRedirect(req, `/${adminPath}/feedbacks`));
 };
@@ -96,7 +116,27 @@ const postUpdateStatus = async (req, res) => {
 const postDeleteFeedback = async (req, res) => {
   const adminPath = env.ADMIN_PATH || "admin";
   const { id } = req.params;
-  await Feedback.findByIdAndDelete(id);
+
+  if (!isValidObjectId(id)) {
+    req.flash("error", "Mã phản hồi không hợp lệ.");
+    return res.redirect(`/${adminPath}/feedbacks`);
+  }
+
+  const deleted = await Feedback.findByIdAndDelete(id);
+  if (!deleted) {
+    req.flash("error", "Không tìm thấy phản hồi.");
+    return res.redirect(`/${adminPath}/feedbacks`);
+  }
+
+  await logAdminAction({
+    adminId: req.admin._id,
+    action: "admin.feedback_delete",
+    targetType: "Feedback",
+    targetId: deleted._id,
+    meta: { type: deleted.type, status: deleted.status },
+    ip: req.ip,
+  });
+
   req.flash("success", "Đã xóa phản hồi / báo cáo sự cố thành công.");
   res.redirect(`/${adminPath}/feedbacks`);
 };
