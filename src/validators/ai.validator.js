@@ -22,6 +22,19 @@ const aiChatHistoryItemSchema = z.object({
     .max(1000, "Tin nhắn lịch sử tối đa 1.000 ký tự."),
 });
 
+const ALLOWED_PAGE_CONTEXT_QUERY_KEYS = new Set([
+  "keyword",
+  "q",
+  "city",
+  "position",
+  "workingForm",
+  "skill",
+  "salary",
+  "page",
+  "sort",
+  "company",
+]);
+
 const aiChatSchema = z.object({
   message: z
     .string({
@@ -42,7 +55,24 @@ const aiChatSchema = z.object({
       pathname: z.string().max(200).optional(),
       activeJobSlug: z.string().max(160).optional(),
       activeCompanySlug: z.string().max(160).optional(),
-      query: z.record(z.string(), z.string().max(100)).optional(),
+      query: z
+        .record(
+          z.string().max(40, "Tên tham số truy vấn tối đa 40 ký tự."),
+          z.string().max(100, "Giá trị tham số truy vấn tối đa 100 ký tự.")
+        )
+        .refine((obj) => Object.keys(obj).length <= 10, {
+          message: "Tham số truy vấn trang tối đa 10 mục.",
+        })
+        .transform((obj) => {
+          const filtered = {};
+          for (const [k, v] of Object.entries(obj)) {
+            if (ALLOWED_PAGE_CONTEXT_QUERY_KEYS.has(k)) {
+              filtered[k] = v;
+            }
+          }
+          return filtered;
+        })
+        .optional(),
     })
     .optional()
     .nullable(),

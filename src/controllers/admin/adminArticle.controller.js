@@ -85,7 +85,13 @@ async function postCreate(req, res) {
           finalThumbnail = uploaded.url;
         }
       } catch (uploadErr) {
-        req.flash("error", `Lỗi tải ảnh lên: ${uploadErr.message}`);
+        logger.error({ err: uploadErr }, "Lỗi tải ảnh đại diện bài viết khi tạo mới");
+        req.flash(
+          "error",
+          env.NODE_ENV === "production"
+            ? "Không thể tải ảnh đại diện lên. Vui lòng kiểm tra định dạng hoặc dung lượng ảnh và thử lại."
+            : `Lỗi tải ảnh lên: ${uploadErr.message}`
+        );
         return res.redirect(`/${res.locals.adminPath}/articles/create`);
       }
     }
@@ -191,7 +197,13 @@ async function postEdit(req, res) {
           finalThumbnail = uploaded.url;
         }
       } catch (uploadErr) {
-        req.flash("error", `Lỗi tải ảnh lên: ${uploadErr.message}`);
+        logger.error({ err: uploadErr, id }, "Lỗi tải ảnh đại diện bài viết khi cập nhật");
+        req.flash(
+          "error",
+          env.NODE_ENV === "production"
+            ? "Không thể tải ảnh đại diện lên. Vui lòng kiểm tra định dạng hoặc dung lượng ảnh và thử lại."
+            : `Lỗi tải ảnh lên: ${uploadErr.message}`
+        );
         return res.redirect(`/${res.locals.adminPath}/articles/${id}/edit`);
       }
     }
@@ -351,19 +363,43 @@ async function postAiGenerate(req, res) {
  * API: AI Biên Tập & Trích Xuất Cẩm Nang Từ Nguồn Ngoài (Link hoặc Text)
  */
 async function postAiCurate(req, res) {
-  const { sourceUrl = "", rawContent = "", targetAudience = "all" } = req.body;
+  const { sourceUrl = "", rawContent = "", targetAudience = "all" } = req.body || {};
 
-  if ((!sourceUrl || !sourceUrl.trim()) && (!rawContent || !rawContent.trim())) {
+  if (typeof sourceUrl !== "string" || typeof rawContent !== "string") {
+    return res.status(400).json({
+      success: false,
+      message: "Dữ liệu đầu vào (sourceUrl, rawContent) phải là chuỗi văn bản hợp lệ.",
+    });
+  }
+
+  const trimmedUrl = sourceUrl.trim();
+  const trimmedContent = rawContent.trim();
+
+  if (!trimmedUrl && !trimmedContent) {
     return res.status(400).json({
       success: false,
       message: "Vui lòng dán link bài viết gốc hoặc văn bản thô cần biên tập.",
     });
   }
 
+  if (trimmedUrl.length > 2048) {
+    return res.status(400).json({
+      success: false,
+      message: "Đường dẫn bài viết nguồn vượt quá giới hạn cho phép (tối đa 2.048 ký tự).",
+    });
+  }
+
+  if (trimmedContent.length > 50000) {
+    return res.status(400).json({
+      success: false,
+      message: "Nội dung văn bản thô vượt quá giới hạn cho phép (tối đa 50.000 ký tự).",
+    });
+  }
+
   try {
     const curated = await aiService.curateArticleFromSourceWithAi({
-      sourceUrl: sourceUrl.trim(),
-      rawContent: rawContent.trim(),
+      sourceUrl: trimmedUrl,
+      rawContent: trimmedContent,
       targetAudience,
     });
 
