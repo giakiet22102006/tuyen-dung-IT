@@ -4,12 +4,48 @@ const { Candidate, Employer, Otp } = require("../../models");
 const { hashPassword } = require("../../services/auth.service");
 const { sendOtpEmail } = require("../../services/mail.service");
 const { issueOtp, verifyOtp } = require("../../services/otp.service");
+const { isSecureCookie } = require("../../utils/cookieOptions");
 
 // Helper lấy tên hiển thị role
 const getRoleLabel = (userType) => (userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên");
 
 const HEX_TOKEN_REGEX = /^[a-f0-9]{64}$/i;
+const RESET_COOKIE_NAME = "itj_pwd_reset";
+const GENERIC_OTP_SENT_MSG =
+  "Nếu địa chỉ email tồn tại và đủ điều kiện, mã xác thực OTP đã được gửi tới hộp thư của bạn.";
 const hashResetToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
+function getResetCookieBaseOptions() {
+  return {
+    httpOnly: true,
+    secure: isSecureCookie(),
+    signed: true,
+    sameSite: "strict",
+    path: "/",
+  };
+}
+
+function readResetCookie(req, expectedUserType) {
+  const raw = req.signedCookies && req.signedCookies[RESET_COOKIE_NAME];
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.email !== "string" ||
+      typeof parsed.token !== "string" ||
+      parsed.userType !== expectedUserType ||
+      !HEX_TOKEN_REGEX.test(parsed.token)
+    ) {
+      return null;
+    }
+    const cleanEmail = parsed.email.toLowerCase().trim();
+    if (!cleanEmail) return null;
+    return { email: cleanEmail, userType: parsed.userType, token: parsed.token };
+  } catch {
+    return null;
+  }
+}
 
 // 1. Giao diện Nhập Email quên mật khẩu
 const renderForgotPassword = (userType) => (req, res) => {
@@ -45,22 +81,9 @@ const postForgotPassword = (userType) => async (req, res) => {
     );
   }
 
-  if (!user) {
-    return res.status(400).render("pages/forgot-password", {
-      title: `Quên mật khẩu (${getRoleLabel(userType)})`,
-      userRole: userType,
-      errors: { email: "Không tìm thấy tài khoản với email này trên hệ thống." },
-      old: req.body,
-    });
-  }
-
-  if (user.status === "banned") {
-    return res.status(403).render("pages/forgot-password", {
-      title: `Quên mật khẩu (${getRoleLabel(userType)})`,
-      userRole: userType,
-      errors: { email: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ ban quản trị." },
-      old: req.body,
-    });
+  if (!user || user.status === "banned") {
+    req.flash("success", GENERIC_OTP_SENT_MSG);
+    return res.redirect(`/${userType}/verify-otp?email=${encodeURIComponent(cleanEmail)}`);
   }
 
   // Sinh mã OTP 6 số ngẫu nhiên và lưu DB
@@ -83,7 +106,7 @@ const postForgotPassword = (userType) => async (req, res) => {
     });
   }
 
-  req.flash("success", `Mã xác thực OTP gồm 6 chữ số đã được gửi tới email ${cleanEmail}. Vui lòng kiểm tra hộp thư!`);
+  req.flash("success", GENERIC_OTP_SENT_MSG);
   res.redirect(`/${userType}/verify-otp?email=${encodeURIComponent(cleanEmail)}`);
 };
 
@@ -141,30 +164,39 @@ const postVerifyOtp = (userType) => async (req, res) => {
     });
   }
 
-  // Khớp OTP thành công -> Tạo resetToken ngẫu nhiên 256-bit và lưu dạng SHA-256 hash vào DB
+  // Khớp OTP thành công -> Tạo resetToken ngẫu nhiên 256-bit, lưu SHA-256 hash vào DB và cấp signed HttpOnly cookie
   const resetToken = crypto.randomBytes(32).toString("hex");
   const { otpRecord } = verifyResult;
   otpRecord.isVerified = true;
   otpRecord.resetToken = hashResetToken(resetToken);
   await otpRecord.save();
 
-  res.redirect(`/${userType}/reset-password?email=${encodeURIComponent(cleanEmail)}&token=${resetToken}`);
+  res.cookie(
+    RESET_COOKIE_NAME,
+    JSON.stringify({ email: cleanEmail, userType, token: resetToken }),
+    {
+      ...getResetCookieBaseOptions(),
+      maxAge: 10 * 60 * 1000,
+    }
+  );
+
+  res.redirect(`/${userType}/reset-password`);
 };
 
 // 5. Giao diện Đặt lại mật khẩu mới
 const renderResetPassword = (userType) => async (req, res) => {
-  const { email, token } = req.query;
-
-  // Chặn rò rỉ resetToken qua Referer header hoặc cache trình duyệt
+  // Chặn rò rỉ thông tin phiên đặt lại mật khẩu qua Referer header hoặc cache trình duyệt
   res.set("Referrer-Policy", "no-referrer");
   res.set("Cache-Control", "no-store");
 
-  if (typeof email !== "string" || typeof token !== "string" || !HEX_TOKEN_REGEX.test(token)) {
+  const resetSession = readResetCookie(req, userType);
+  if (!resetSession) {
+    res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
     req.flash("error", "Đường dẫn không hợp lệ hoặc đã hết hạn.");
     return res.redirect(`/${userType}/forgot-password`);
   }
 
-  const cleanEmail = email.toLowerCase().trim();
+  const { email: cleanEmail, token } = resetSession;
   const tokenHash = hashResetToken(token);
   const otpRecord = await Otp.findOne({
     email: cleanEmail,
@@ -176,6 +208,7 @@ const renderResetPassword = (userType) => async (req, res) => {
   });
 
   if (!otpRecord) {
+    res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
     req.flash("error", "Phiên xác thực đã hết hạn. Vui lòng thực hiện lại từ đầu.");
     return res.redirect(`/${userType}/forgot-password`);
   }
@@ -184,28 +217,28 @@ const renderResetPassword = (userType) => async (req, res) => {
     title: `Đặt lại mật khẩu mới (${getRoleLabel(userType)})`,
     userRole: userType,
     email: cleanEmail,
-    token,
     errors: {},
   });
 };
 
 // 6. Xử lý Đặt lại mật khẩu mới
 const postResetPassword = (userType) => async (req, res) => {
-  const { email, token, newPassword, confirmPassword } = req.body;
-  const cleanEmail = typeof email === "string" ? email.toLowerCase().trim() : "";
-  const safeToken = typeof token === "string" && HEX_TOKEN_REGEX.test(token) ? token : "";
+  const { newPassword, confirmPassword } = req.body;
+  const resetSession = readResetCookie(req, userType);
 
-  if (!cleanEmail || !safeToken) {
+  if (!resetSession) {
+    res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
     req.flash("error", "Yêu cầu đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.");
     return res.redirect(`/${userType}/forgot-password`);
   }
+
+  const { email: cleanEmail, token: safeToken } = resetSession;
 
   const renderWithError = (errMsg) => {
     return res.status(400).render("pages/reset-password", {
       title: `Đặt lại mật khẩu mới (${getRoleLabel(userType)})`,
       userRole: userType,
       email: cleanEmail,
-      token: safeToken,
       errors: { newPassword: errMsg },
     });
   };
@@ -234,6 +267,7 @@ const postResetPassword = (userType) => async (req, res) => {
   });
 
   if (!otpRecord) {
+    res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
     req.flash("error", "Yêu cầu đặt lại mật khẩu đã hết hạn. Vui lòng thử lại.");
     return res.redirect(`/${userType}/forgot-password`);
   }
@@ -255,6 +289,7 @@ const postResetPassword = (userType) => async (req, res) => {
   }
 
   if (!user || user.status === "banned") {
+    res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
     await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
     req.flash("error", "Tài khoản không tồn tại hoặc đã bị khóa.");
     return res.redirect(`/${userType}/login`);
@@ -265,6 +300,7 @@ const postResetPassword = (userType) => async (req, res) => {
       (m) => m.email && m.email.toLowerCase().trim() === cleanEmail
     );
     if (!member) {
+      res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
       await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
       req.flash("error", "Không tìm thấy tài khoản thành viên tương ứng.");
       return res.redirect(`/${userType}/login`);
@@ -279,8 +315,9 @@ const postResetPassword = (userType) => async (req, res) => {
     await user.save();
   }
 
-  // Xóa sạch mọi OTP forgot_password còn sót lại của email này
+  // Xóa sạch mọi OTP forgot_password còn sót lại của email này và xóa cookie phiên đặt lại mật khẩu
   await Otp.deleteMany({ email: cleanEmail, userType, type: "forgot_password" });
+  res.clearCookie(RESET_COOKIE_NAME, getResetCookieBaseOptions());
 
   req.flash("success", "Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.");
   res.redirect(`/${userType}/login`);

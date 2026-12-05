@@ -9,16 +9,31 @@ const { logAdminAction } = require("../../services/audit.service");
 const mailService = require("../../services/mail.service");
 const { issueOtp, verifyOtp } = require("../../services/otp.service");
 const env = require("../../config/env");
+const { isSecureCookie } = require("../../utils/cookieOptions");
 
-const isProd = env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 const ADMIN_2FA_COOKIE = "itj_admin_2fa_challenge";
-const ADMIN_2FA_COOKIE_OPTIONS = {
+const getAdmin2faCookieOptions = () => ({
   httpOnly: true,
-  secure: isProd,
+  secure: isSecureCookie(),
   sameSite: "strict",
   path: "/",
   maxAge: 5 * 60 * 1000, // 5 phút
-};
+});
+
+const getAdminTokenCookieOptions = () => ({
+  httpOnly: true,
+  secure: isSecureCookie(),
+  sameSite: "strict",
+  path: "/",
+  maxAge: 24 * 60 * 60 * 1000,
+});
+
+const getAdminTokenClearOptions = () => ({
+  httpOnly: true,
+  secure: isSecureCookie(),
+  sameSite: "strict",
+  path: "/",
+});
 
 function signAdmin2faChallenge(admin) {
   return jwt.sign(
@@ -64,7 +79,7 @@ const renderLogin = (req, res) => {
   if (req.cookies?.itj_admin_session_conflict) {
     res.clearCookie("itj_admin_session_conflict", {
       httpOnly: true,
-      secure: env.NODE_ENV === "production",
+      secure: isSecureCookie(),
       sameSite: "lax",
       path: "/",
     });
@@ -122,12 +137,7 @@ const postLogin = async (req, res) => {
     await admin.save();
 
     const token = signAdminToken(admin);
-    res.cookie("itj_admin_token", token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000,
-    });
+    res.cookie("itj_admin_token", token, getAdminTokenCookieOptions());
 
     await logAdminAction({
       adminId: admin._id,
@@ -167,7 +177,7 @@ const postLogin = async (req, res) => {
 
   // Cấp cookie challenge đã ký để chứng minh đã vượt qua bước xác thực mật khẩu (chống 2FA Password Bypass)
   const challengeToken = signAdmin2faChallenge(admin);
-  res.cookie(ADMIN_2FA_COOKIE, challengeToken, ADMIN_2FA_COOKIE_OPTIONS);
+  res.cookie(ADMIN_2FA_COOKIE, challengeToken, getAdmin2faCookieOptions());
 
   return res.render("admin/verify-2fa", {
     title: "Xác thực 2 bước (2FA) - VN.ITJobs Admin",
@@ -182,7 +192,7 @@ const renderVerify2Fa = (req, res) => {
   const adminPath = env.ADMIN_PATH || "admin";
   const challenge = readAdmin2faChallenge(req);
   if (!challenge) {
-    res.clearCookie(ADMIN_2FA_COOKIE, { ...ADMIN_2FA_COOKIE_OPTIONS, maxAge: undefined });
+    res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
     req.flash("error", "Phiên xác thực 2FA không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
     return res.redirect(`/${adminPath}/login`);
   }
@@ -201,7 +211,7 @@ const postVerify2Fa = async (req, res) => {
   const challenge = readAdmin2faChallenge(req);
 
   if (!challenge) {
-    res.clearCookie(ADMIN_2FA_COOKIE, { ...ADMIN_2FA_COOKIE_OPTIONS, maxAge: undefined });
+    res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
     req.flash("error", "Phiên xác thực 2FA không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
     return res.redirect(`/${adminPath}/login`);
   }
@@ -243,7 +253,7 @@ const postVerify2Fa = async (req, res) => {
   }
 
   // OTP chính xác -> xóa challenge cookie
-  res.clearCookie(ADMIN_2FA_COOKIE, { ...ADMIN_2FA_COOKIE_OPTIONS, maxAge: undefined });
+  res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
 
   const admin = await Admin.findOne({ _id: challenge.adminId, email: cleanEmail, status: ADMIN_STATUS.ACTIVE });
   if (!admin) {
@@ -257,12 +267,7 @@ const postVerify2Fa = async (req, res) => {
   await admin.save();
 
   const token = signAdminToken(admin);
-  res.cookie("itj_admin_token", token, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    maxAge: 24 * 60 * 60 * 1000,
-  });
+  res.cookie("itj_admin_token", token, getAdminTokenCookieOptions());
 
   await logAdminAction({
     adminId: admin._id,
@@ -283,7 +288,7 @@ const postResend2Fa = async (req, res) => {
 
   // Tuyệt đối không tin req.body.email — bắt buộc có challenge cookie đã xác thực mật khẩu
   if (!challenge) {
-    res.clearCookie(ADMIN_2FA_COOKIE, { ...ADMIN_2FA_COOKIE_OPTIONS, maxAge: undefined });
+    res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
     req.flash("error", "Phiên xác thực 2FA không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
     return res.redirect(`/${adminPath}/login`);
   }
@@ -294,7 +299,7 @@ const postResend2Fa = async (req, res) => {
     status: ADMIN_STATUS.ACTIVE,
   });
   if (!admin) {
-    res.clearCookie(ADMIN_2FA_COOKIE, { ...ADMIN_2FA_COOKIE_OPTIONS, maxAge: undefined });
+    res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
     req.flash("error", "Phiên xác thực 2FA không hợp lệ. Vui lòng đăng nhập lại.");
     return res.redirect(`/${adminPath}/login`);
   }
@@ -318,7 +323,7 @@ const postResend2Fa = async (req, res) => {
   }
 
   // Gia hạn challenge cookie mới khớp với mã OTP mới
-  res.cookie(ADMIN_2FA_COOKIE, signAdmin2faChallenge(admin), ADMIN_2FA_COOKIE_OPTIONS);
+  res.cookie(ADMIN_2FA_COOKIE, signAdmin2faChallenge(admin), getAdmin2faCookieOptions());
 
   req.flash("success", `Đã gửi mã xác thực 2FA mới tới email ${maskEmail(admin.email)}. Vui lòng kiểm tra hòm thư!`);
   res.redirect(`/${adminPath}/verify-2fa`);
@@ -382,12 +387,7 @@ const postChangePassword = async (req, res) => {
   await admin.save();
 
   const freshToken = signAdminToken(admin);
-  res.cookie("itj_admin_token", freshToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    maxAge: 24 * 60 * 60 * 1000,
-  });
+  res.cookie("itj_admin_token", freshToken, getAdminTokenCookieOptions());
 
   await logAdminAction({
     adminId: admin._id,
@@ -407,13 +407,8 @@ const postLogout = async (req, res) => {
     // Hủy hiệu lực JWT phía server ngay lập tức
     await Admin.updateOne({ _id: req.admin._id }, { $inc: { tokenVersion: 1 } }).catch(() => {});
   }
-  res.clearCookie("itj_admin_token", {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-  });
-  res.clearCookie(ADMIN_2FA_COOKIE, { ...ADMIN_2FA_COOKIE_OPTIONS, maxAge: undefined });
+  res.clearCookie("itj_admin_token", getAdminTokenClearOptions());
+  res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
   const adminPath = env.ADMIN_PATH || "admin";
   req.flash("success", "Đã đăng xuất khỏi trang Quản trị.");
   res.redirect(`/${adminPath}/login`);

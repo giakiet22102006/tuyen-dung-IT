@@ -1,6 +1,7 @@
 // src/middlewares/csrf.middleware.js
 const { doubleCsrf } = require("csrf-csrf");
 const env = require("../config/env");
+const { isSecureCookie } = require("../utils/cookieOptions");
 
 function isAdminRouteContext(req) {
   const adminPrefix = `/${env.ADMIN_PATH || "admin"}`;
@@ -61,7 +62,7 @@ const commonDoubleCsrfOptions = {
   getSecret: () => env.COOKIE_SECRET,
   cookieOptions: {
     sameSite: "lax",
-    secure: env.NODE_ENV === "production",
+    secure: isSecureCookie(),
     httpOnly: true,
     path: "/",
   },
@@ -79,6 +80,10 @@ const userCsrf = doubleCsrf({
 
 const adminCsrf = doubleCsrf({
   ...commonDoubleCsrfOptions,
+  cookieOptions: {
+    ...commonDoubleCsrfOptions.cookieOptions,
+    sameSite: "strict",
+  },
   cookieName: "itj_admin_csrf",
   getSessionIdentifier: resolveAdminCsrfSessionIdentifier,
 });

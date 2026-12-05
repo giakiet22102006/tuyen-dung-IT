@@ -2,13 +2,14 @@
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const env = require("../config/env");
+const { isSecureCookie } = require("../utils/cookieOptions");
 
 const JWT_ALGORITHM = "HS256";
 const MAX_JWT_LENGTH = 4096;
 
 const AUTH_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: env.NODE_ENV === "production",
+  secure: isSecureCookie(),
   sameSite: "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };

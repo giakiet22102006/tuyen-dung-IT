@@ -6,22 +6,30 @@ const { ADMIN_STATUS, ADMIN_ROLES, CANDIDATE_STATUS, EMPLOYER_STATUS } = require
 const env = require("../config/env");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
 const { getSafeBackRedirect } = require("../utils/securityHelpers");
+const { isSecureCookie } = require("../utils/cookieOptions");
 const logger = require("../utils/logger");
 
-const AUTH_COOKIE_CLEAR_OPTIONS = {
-  httpOnly: true,
-  secure: env.NODE_ENV === "production",
-  sameSite: "lax",
-  path: "/",
-};
+function getCookieClearOptions(cookieName) {
+  return {
+    httpOnly: true,
+    secure: isSecureCookie(),
+    sameSite: cookieName === "itj_admin_token" ? "strict" : "lax",
+    path: "/",
+  };
+}
 
-const CONFLICT_COOKIE_OPTIONS = {
-  ...AUTH_COOKIE_CLEAR_OPTIONS,
-  maxAge: 60 * 1000,
-};
+function getConflictCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: isSecureCookie(),
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 1000,
+  };
+}
 
 function clearCookieCleanly(req, res, cookieName) {
-  res.clearCookie(cookieName, AUTH_COOKIE_CLEAR_OPTIONS);
+  res.clearCookie(cookieName, getCookieClearOptions(cookieName));
   if (req.cookies && cookieName in req.cookies) {
     delete req.cookies[cookieName];
   }
@@ -83,7 +91,7 @@ async function authenticateUser(req, res, next) {
       if (user.tokenVersion !== payload.tv) {
         clearCookieCleanly(req, res, "itj_token");
         req.sessionTerminatedByNewLogin = true;
-        res.cookie("itj_session_conflict", "1", CONFLICT_COOKIE_OPTIONS);
+        res.cookie("itj_session_conflict", "1", getConflictCookieOptions());
         return next();
       }
     } else if (payload.role === "employer") {
@@ -108,7 +116,7 @@ async function authenticateUser(req, res, next) {
         if (!member || (member.tokenVersion || 0) !== payload.tv) {
           clearCookieCleanly(req, res, "itj_token");
           req.sessionTerminatedByNewLogin = true;
-          res.cookie("itj_session_conflict", "1", CONFLICT_COOKIE_OPTIONS);
+          res.cookie("itj_session_conflict", "1", getConflictCookieOptions());
           return next();
         }
         user.currentMember = member;
@@ -117,7 +125,7 @@ async function authenticateUser(req, res, next) {
         if (user.tokenVersion !== payload.tv) {
           clearCookieCleanly(req, res, "itj_token");
           req.sessionTerminatedByNewLogin = true;
-          res.cookie("itj_session_conflict", "1", CONFLICT_COOKIE_OPTIONS);
+          res.cookie("itj_session_conflict", "1", getConflictCookieOptions());
           return next();
         }
       }
@@ -169,7 +177,7 @@ async function authenticateAdmin(req, res, next) {
     if (admin.tokenVersion !== payload.tv) {
       clearCookieCleanly(req, res, "itj_admin_token");
       req.adminSessionTerminatedByNewLogin = true;
-      res.cookie("itj_admin_session_conflict", "1", CONFLICT_COOKIE_OPTIONS);
+      res.cookie("itj_admin_session_conflict", "1", getConflictCookieOptions());
       return next();
     }
 

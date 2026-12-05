@@ -23,7 +23,9 @@ async function postSubscribeJobAlert(req, res) {
     const cleanCity = typeof city === "string" ? city.trim().slice(0, 50) : "";
     const cleanPosition = typeof position === "string" ? position.trim().slice(0, 50) : "";
     const cleanFrequency = ["instant", "daily", "weekly"].includes(frequency) ? frequency : "instant";
-    const candidateId = req.user && req.role === "candidate" ? req.user._id : null;
+    // Chỉ gắn candidateId khi email đăng ký khớp chính xác email đã xác thực của ứng viên hiện tại
+    const callerEmail = req.user && req.role === "candidate" ? (req.user.email || "").toLowerCase().trim() : "";
+    const candidateId = req.user && req.role === "candidate" && cleanEmail === callerEmail ? req.user._id : null;
 
     let alert = await JobAlert.findOne({
       email: cleanEmail,
@@ -32,10 +34,20 @@ async function postSubscribeJobAlert(req, res) {
       position: cleanPosition,
     });
 
+    let ownedByAnother = false;
+
     if (alert) {
-      alert.isActive = true;
-      if (candidateId) alert.candidateId = candidateId;
-      await alert.save();
+      ownedByAnother =
+        Boolean(alert.candidateId) &&
+        (!candidateId || String(alert.candidateId) !== String(candidateId));
+      // Tuyệt đối không ghi đè chủ sở hữu hoặc kích hoạt lại alert thuộc về tài khoản khác
+      if (!ownedByAnother) {
+        alert.isActive = true;
+        if (!alert.candidateId && candidateId) {
+          alert.candidateId = candidateId;
+        }
+        await alert.save();
+      }
     } else {
       alert = await JobAlert.create({
         email: cleanEmail,
@@ -51,7 +63,11 @@ async function postSubscribeJobAlert(req, res) {
     const successMsg = "🎉 Đăng ký nhận thông báo việc làm thành công! Hệ thống sẽ gửi email cho bạn ngay khi có cơ hội mới.";
 
     if (req.xhr || req.headers.accept?.includes("application/json")) {
-      return res.json({ success: true, message: successMsg, alertId: alert._id });
+      const payload = { success: true, message: successMsg };
+      if (!ownedByAnother && alert && alert._id) {
+        payload.alertId = alert._id;
+      }
+      return res.json(payload);
     }
 
     req.flash("success", successMsg);

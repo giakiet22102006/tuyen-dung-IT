@@ -18,7 +18,8 @@ const env = require("../config/env");
 const { requireCandidate } = require("../middlewares/auth.middleware");
 const { uploadCvMiddleware } = require("../middlewares/upload.middleware");
 const { doubleCsrfProtection } = require("../middlewares/csrf.middleware");
-const { apiRateLimiter, aiRateLimiter } = require("../middlewares/rateLimit.middleware");
+const { jobAlertLimiter, aiRateLimiter } = require("../middlewares/rateLimit.middleware");
+const { isSecureCookie } = require("../utils/cookieOptions");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
 
 router.get("/", asyncHandler(clientController.renderIndex));
@@ -89,7 +90,7 @@ router.get("/api/salary/calculate", asyncHandler(salaryController.getSalaryApi))
 router.get("/api/v1/salary/calculate", asyncHandler(salaryController.getSalaryApi));
 
 // Đăng ký nhận thông báo việc làm mới (Job Alert)
-router.post("/job-alerts", apiRateLimiter, doubleCsrfProtection, asyncHandler(jobAlertController.postSubscribeJobAlert));
+router.post("/job-alerts", jobAlertLimiter, doubleCsrfProtection, asyncHandler(jobAlertController.postSubscribeJobAlert));
 router.get("/job-alerts/unsubscribe/:token", asyncHandler(jobAlertController.getUnsubscribeJobAlert));
 
 // Cron endpoint chạy lịch gửi Job Alert (Vercel Cron gọi GET + Authorization: Bearer $CRON_SECRET)
@@ -168,7 +169,7 @@ if (env.NODE_ENV === "test") {
       });
     }
     const token = signAdminToken(admin);
-    res.cookie("itj_admin_token", token, { httpOnly: true, sameSite: "lax" });
+    res.cookie("itj_admin_token", token, { httpOnly: true, secure: isSecureCookie(), sameSite: "strict" });
     res.redirect(isSafeRedirect(req.query.to) ? req.query.to : `/${env.ADMIN_PATH}`);
   });
 }

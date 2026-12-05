@@ -2,6 +2,7 @@
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const env = require("../config/env");
 const UpstashRateLimitStore = require("../utils/upstashRateLimitStore");
+const { getSafeBackRedirect } = require("../utils/securityHelpers");
 
 const MAX_EMAIL_KEY_LENGTH = 254;
 
@@ -145,6 +146,22 @@ function aiLimitHandler(_req, res) {
     code: "AI_RATE_LIMITED",
     message: "Bạn đã sử dụng tính năng AI quá nhiều lần trong thời gian ngắn. Vui lòng thử lại sau ít phút.",
   });
+}
+
+function jobAlertLimitHandler(req, res) {
+  const message = "Bạn đã đăng ký thông báo việc làm quá nhiều lần. Vui lòng thử lại sau 15 phút.";
+  res.setHeader("Retry-After", 900);
+  if (req.xhr || req.headers?.accept?.includes("application/json")) {
+    return res.status(429).json({
+      success: false,
+      code: "RATE_LIMITED",
+      message,
+    });
+  }
+  if (req.flash) {
+    req.flash("error", message);
+  }
+  return res.redirect(getSafeBackRedirect(req, "/"));
 }
 
 /**
@@ -319,6 +336,17 @@ function createRateLimiters(options = {}) {
     ...buildStoreOption("ai_ip"),
   });
 
+  // 6. Job Alert Subscribe: 5 lần/15p theo IP chuẩn hóa (chống spam/email flooding)
+  const jobAlertLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 1000 : (maxCfg.jobAlertPerIp ?? 5),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => `job_alert_ip_${normalizeClientIp(req)}`,
+    handler: jobAlertLimitHandler,
+    ...buildStoreOption("job_alert"),
+  });
+
   return {
     loginRateLimiter: composeLimiters(loginIpLimiter, loginAccountLimiter),
     adminLoginRateLimiter: composeLimiters(adminIpLimiter, adminAccountLimiter),
@@ -328,6 +356,7 @@ function createRateLimiters(options = {}) {
     otpVerifyRateLimiter: composeLimiters(otpVerifyIpLimiter, otpVerifyAccountLimiter),
     apiRateLimiter,
     aiRateLimiter: composeLimiters(aiIpLimiter, aiPrincipalLimiter),
+    jobAlertLimiter,
   };
 }
 
