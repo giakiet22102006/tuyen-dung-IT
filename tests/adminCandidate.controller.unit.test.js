@@ -231,12 +231,14 @@ describe("adminCandidate.controller unit tests", () => {
       save: jest.fn().mockResolvedValue(true),
     };
     mockCandidate.findById.mockResolvedValue(cand);
+    mockCandidate.findOne.mockResolvedValue(cand);
 
     await controller.postBan(makeReq({ params: { id: VALID_ID }, body: { reason: "Spam" } }), makeRes());
     expect(cand.status).toBe(CANDIDATE_STATUS.BANNED);
     expect(cand.tokenVersion).toBe(1);
 
     await controller.postUnban(makeReq({ params: { id: VALID_ID } }), makeRes());
+    expect(mockCandidate.findOne).toHaveBeenCalledWith({ _id: VALID_ID, deletedAt: null });
     expect(cand.status).toBe(CANDIDATE_STATUS.ACTIVE);
 
     await controller.postResetPassword(makeReq({ params: { id: VALID_ID } }), makeRes());
