@@ -9,8 +9,14 @@ services:
       - mongo_data:/data/db
     environment:
       MONGO_INITDB_DATABASE: vn_itjobs
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?MONGO_ROOT_USER must be set}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD must be set}
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\"",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -32,11 +38,11 @@ services:
       NODE_ENV: production
       PORT: 3000
       TRUST_PROXY: ${TRUST_PROXY:-false}
-      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongodb:27017/vn_itjobs}
-      # Lưu ý: Các fallback secret bên dưới CHỈ dành cho local dev/test, BẮT BUỘC truyền secret thật qua .env khi deploy production
-      COOKIE_SECRET: ${COOKIE_SECRET:-docker_local_dev_cookie_secret_change_in_prod_32c}
-      JWT_SECRET: ${JWT_SECRET:-docker_local_dev_jwt_secret_change_in_prod_32c}
-      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-docker_local_dev_admin_jwt_secret_change_prod_32c}
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://${MONGO_ROOT_USER:?MONGO_ROOT_USER must be set}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD must be set}@mongodb:27017/vn_itjobs?authSource=admin}
+      # BẮT BUỘC truyền secret mạnh (>= 32 ký tự) qua biến môi trường hoặc file .env
+      COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET must be set}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?ADMIN_JWT_SECRET must be set}
       ADMIN_PATH: ${ADMIN_PATH:-admin}
       EMPLOYER_REQUIRE_APPROVAL: ${EMPLOYER_REQUIRE_APPROVAL:-true}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}

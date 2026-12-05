@@ -10,6 +10,18 @@ const REDACT_PATHS = [
   "*.secret",
 ];
 
+const SENSITIVE_QUERY_PARAM_REGEX =
+  /([?&#])(token|resetToken|code|otp|secret|password|key|access_token)=([^&#]*)/gi;
+
+/**
+ * Thay thế giá trị các query/fragment parameter nhạy cảm trong URL thành [Redacted]
+ * trước khi ghi vào structured access logs.
+ */
+const redactUrlSecrets = (rawUrl) => {
+  if (typeof rawUrl !== "string" || !rawUrl) return rawUrl;
+  return rawUrl.replace(SENSITIVE_QUERY_PARAM_REGEX, "$1$2=[Redacted]");
+};
+
 const resolveLogLevel = () => {
   if (process.env.NODE_ENV === "test" && !process.env.LOG_LEVEL) {
     return "silent";
@@ -40,3 +52,4 @@ module.exports.logger = logger;
 module.exports.createLogger = createLogger;
 module.exports.REDACT_PATHS = REDACT_PATHS;
 module.exports.resolveLogLevel = resolveLogLevel;
+module.exports.redactUrlSecrets = redactUrlSecrets;

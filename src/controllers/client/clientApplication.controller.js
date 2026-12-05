@@ -4,6 +4,8 @@ const { Job, Application, Candidate } = require("../../models");
 const { uploadCV, saveCvBuffer, deleteCV } = require("../../services/storage.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { createNotification } = require("../../services/notification.service");
+const env = require("../../config/env");
+const logger = require("../../utils/logger");
 
 async function prepareItProfileCv(req, job, contactInfo) {
   const candidate = await Candidate.findById(req.user._id);
@@ -30,7 +32,13 @@ async function prepareItProfileCv(req, job, contactInfo) {
     const cvData = await saveCvBuffer(pdfBuffer, safeName);
     return { cvData };
   } catch (err) {
-    return { error: "Không thể tạo file CV từ hồ sơ IT Profile: " + err.message };
+    logger.error({ err, candidateId: req.user?._id }, "Lỗi tạo file CV từ hồ sơ IT Profile");
+    return {
+      error:
+        env.NODE_ENV === "production"
+          ? "Không thể tạo file CV từ hồ sơ IT Profile lúc này. Vui lòng thử lại sau."
+          : "Không thể tạo file CV từ hồ sơ IT Profile: " + err.message,
+    };
   }
 }
 

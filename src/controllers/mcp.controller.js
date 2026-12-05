@@ -11,8 +11,13 @@ const SERVER_INFO = {
   description: "Model Context Protocol (MCP) Server for VN.ITJobs - Vietnam's Leading IT Job Board & Developer Career Platform",
 };
 
-const MAX_BATCH_SIZE = 10;
+const MAX_BATCH_SIZE = 5;
 const SSE_TIMEOUT_MS = 60 * 1000;
+const MAX_SSE_PER_IP = 3;
+const MAX_TOTAL_SSE = 50;
+
+const activeSseByIp = new Map();
+let activeSseTotal = 0;
 
 /**
  * Xử lý yêu cầu JSON-RPC 2.0 cho MCP Protocol
@@ -201,8 +206,24 @@ const postMcp = async (req, res) => {
 const getMcp = (req, res) => {
   const accept = req.get("accept") || "";
 
-  // Support Streamable HTTP / Server-Sent Events (SSE) handshake với timeout & cleanup chống cạn kiệt socket
+  // Support Streamable HTTP / Server-Sent Events (SSE) handshake với concurrency cap, timeout & cleanup chống cạn kiệt socket
   if (accept.includes("text/event-stream")) {
+    const clientIp = req.ip || req.socket?.remoteAddress || "unknown";
+    const ipCount = activeSseByIp.get(clientIp) || 0;
+    if (ipCount >= MAX_SSE_PER_IP || activeSseTotal >= MAX_TOTAL_SSE) {
+      return res.status(429).json({
+        jsonrpc: "2.0",
+        error: {
+          code: -32000,
+          message: "Too many concurrent SSE connections",
+        },
+        id: null,
+      });
+    }
+
+    activeSseByIp.set(clientIp, ipCount + 1);
+    activeSseTotal += 1;
+
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache",
@@ -217,9 +238,19 @@ const getMcp = (req, res) => {
     }, 15000);
     if (typeof keepAliveTimer.unref === "function") keepAliveTimer.unref();
 
+    let cleanedUp = false;
     const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
       clearInterval(keepAliveTimer);
       clearTimeout(closeTimer);
+      activeSseTotal = Math.max(0, activeSseTotal - 1);
+      const current = activeSseByIp.get(clientIp) || 0;
+      if (current <= 1) {
+        activeSseByIp.delete(clientIp);
+      } else {
+        activeSseByIp.set(clientIp, current - 1);
+      }
     };
 
     const closeTimer = setTimeout(() => {
@@ -268,10 +299,19 @@ const getMcpManifest = (req, res) => {
   });
 };
 
+const getActiveSseStats = () => ({
+  total: activeSseTotal,
+  byIp: Object.fromEntries(activeSseByIp),
+});
+
 module.exports = {
   postMcp,
   getMcp,
   getMcpManifest,
   TOOLS_MANIFEST,
   executeTool,
+  MAX_BATCH_SIZE,
+  MAX_SSE_PER_IP,
+  MAX_TOTAL_SSE,
+  getActiveSseStats,
 };
