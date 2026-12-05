@@ -399,13 +399,13 @@ describe("Round 3 Security Fixes — SSRF, Logging, Crypto, PDF, Multer, OTP & A
       expect(resBadCreate.status).toHaveBeenCalledWith(400);
     });
 
-    test("admin controllers generate >= 96-bit CSPRNG temp passwords with letters and digits", () => {
+    test("admin services generate >= 96-bit CSPRNG temp passwords with letters and digits", () => {
       const empSrc = fs.readFileSync(
-        path.join(__dirname, "../src/controllers/admin/adminEmployer.controller.js"),
+        path.join(__dirname, "../src/services/adminEmployer.service.js"),
         "utf8"
       );
       const candSrc = fs.readFileSync(
-        path.join(__dirname, "../src/controllers/admin/adminCandidate.controller.js"),
+        path.join(__dirname, "../src/services/adminCandidate.service.js"),
         "utf8"
       );
       expect(empSrc).not.toContain("randomBytes(4)");
