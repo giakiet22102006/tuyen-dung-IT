@@ -91,7 +91,7 @@ function createSeedArticles(now = Date.now()) {
       summary: "Quy tắc 5 bước 'Nói to suy nghĩ' (Think Aloud) và cách tối ưu độ phức tạp thuật toán O(N) khi phỏng vấn trực tiếp trước hội đồng tuyển dụng.",
       readingTime: 7,
       tags: ["Live Coding", "Algorithms", "Data Structures", "LeetCode"],
-      thumbnail: "/assets/images/demo/demo4.png",
+      thumbnail: "/assets/images/demo/demo2.png",
       isOriginal: true,
       publishedAt: new Date(now - 1000 * 60 * 90),
       content: `

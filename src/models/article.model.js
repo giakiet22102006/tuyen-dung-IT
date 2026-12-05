@@ -103,7 +103,7 @@ const articleSchema = new mongoose.Schema(
     author: {
       name: { type: String, default: "Ban Biên Tập VN.ITJobs" },
       role: { type: String, default: "Senior IT Technical Recruiter" },
-      avatar: { type: String, default: "/assets/images/demo/demo4.png" },
+      avatar: { type: String, default: "/assets/images/logo.svg" },
     },
     readingTime: {
       type: Number,

@@ -42,7 +42,10 @@ block main
                         //- Tác giả & Ngày đăng
                         div(class="flex flex-wrap items-center justify-between gap-[14px] text-[13px] text-gray-500")
                             div(class="flex items-center gap-[10px]")
-                                img(src=article.author.avatar alt=article.author.name class="w-[40px] h-[40px] rounded-full object-cover border border-gray-200")
+                                - const rawAuthorAvatar = (article.author && article.author.avatar) ? article.author.avatar : ""
+                                - const isLegacyDemo4Avatar = !rawAuthorAvatar || rawAuthorAvatar.includes("/assets/images/demo/demo4.png")
+                                - const authorAvatar = isLegacyDemo4Avatar ? "/assets/images/logo.svg" : rawAuthorAvatar
+                                img(src=authorAvatar alt=(article.author && article.author.name ? article.author.name : "VN.ITJobs") class=`w-[40px] h-[40px] rounded-full border border-gray-200 ${isLegacyDemo4Avatar ? 'object-contain bg-slate-50 p-[4px]' : 'object-cover'}`)
                                 div
                                     div(class="font-[700] text-gray-800") #{article.author.name}
                                     div(class="text-[12px] text-gray-400") #{article.author.role}
@@ -66,7 +69,9 @@ block main
                                 <i class="fa-solid fa-circle-info text-[16px]"></i>
                             div(class="text-[13px] text-gray-700 leading-relaxed")
                                 div(class="font-[700] text-gray-900 mb-[2px]") Trích dẫn & Nguồn tham khảo
-                                p Bài viết được Ban Biên Tập VN.ITJobs tổng hợp và biên tập từ #[strong #{article.sourceName || "Nguồn internet"}]#{article.originalAuthor ? ` của tác giả ${article.originalAuthor}` : ''} nhằm mục đích chia sẻ kiến thức công nghệ hữu ích cho cộng đồng.
+                                - const rawOriginalAuthor = (article.originalAuthor || "").trim()
+                                - const validOriginalAuthor = rawOriginalAuthor && !/^(n\/a|na|none|unknown|-)$/i.test(rawOriginalAuthor) ? rawOriginalAuthor : ""
+                                p Bài viết được Ban Biên Tập VN.ITJobs tổng hợp và biên tập từ #[strong #{article.sourceName || "Nguồn internet"}]#{validOriginalAuthor ? ` của tác giả ${validOriginalAuthor}` : ''} nhằm mục đích chia sẻ kiến thức công nghệ hữu ích cho cộng đồng.
                                 - const safeSourceUrl = safeUrl(article.sourceUrl)
                                 if safeSourceUrl
                                     div(class="mt-[6px]")
@@ -80,8 +85,9 @@ block main
 
                     //- Ảnh bìa cẩm nang (Thumbnail)
                     if article.thumbnail
+                        - const safeArticleThumb = article.thumbnail.includes("/assets/images/demo/demo4.png") ? "/assets/images/demo/demo2.png" : article.thumbnail
                         div(class="mb-[25px] rounded-[12px] overflow-hidden shadow-sm border border-gray-100 bg-gray-50 text-center")
-                            img(src=article.thumbnail alt=article.title class="w-full max-h-[460px] object-cover mx-auto" loading="eager" data-hide-parent-on-error="true")
+                            img(src=safeArticleThumb alt=article.title class="w-full max-h-[460px] object-cover mx-auto" loading="eager" data-hide-parent-on-error="true")
 
                     //- Nội dung chính hoặc Khung khóa độc quyền
                     if isLocked
@@ -162,8 +168,9 @@ block main
                                 | Bài Viết Cùng Chuyên Mục
                             div(class="space-y-[14px]")
                                 each rel in relatedArticles
+                                    - const safeRelThumb = (rel.thumbnail && !rel.thumbnail.includes("/assets/images/demo/demo4.png")) ? rel.thumbnail : "/assets/images/demo/demo2.png"
                                     div(class="flex gap-[12px] group")
-                                        img(src=rel.thumbnail alt=rel.title class="w-[70px] h-[55px] object-cover rounded-[6px] bg-gray-100 shrink-0 group-hover:opacity-90")
+                                        img(src=safeRelThumb alt=rel.title class="w-[70px] h-[55px] object-cover rounded-[6px] bg-gray-100 shrink-0 group-hover:opacity-90")
                                         div(class="min-w-0 flex-1")
                                             h4(class="text-[13px] font-[600] text-gray-800 group-hover:text-[#0088FF] line-clamp-2 leading-snug transition")
                                                 a(href=`/blog/${rel.slug}`) #{rel.title}
