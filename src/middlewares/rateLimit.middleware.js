@@ -256,17 +256,11 @@ function pdfExportLimitHandler(req, res) {
   return res.redirect(getSafeBackRedirect(req, "/"));
 }
 
-/**
- * Khởi tạo bộ Rate Limiters (cho phép truyền maxOverrides trong unit test bảo mật mà không ảnh hưởng suite chung)
- */
-function createRateLimiters(options = {}) {
-  const enforceInTest = Boolean(options.enforceLimits);
-  const isTest = process.env.NODE_ENV === "test" && !enforceInTest;
-  const maxCfg = options.maxOverrides || {};
-  const useUpstash = Boolean(
-    env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN && !isTest
-  );
+const WINDOW_15_MIN = 15 * 60 * 1000;
+const WINDOW_10_MIN = 10 * 60 * 1000;
+const WINDOW_1_MIN = 60 * 1000;
 
+function createLimiterBuilder({ isTest, useUpstash }) {
   // Mỗi limiter gắn một instance UpstashRateLimitStore riêng với prefix riêng để tránh trùng key
   // và tuân thủ ràng buộc express-rate-limit v8 (không dùng chung 1 store instance).
   const buildStoreOption = (name) =>
@@ -280,232 +274,183 @@ function createRateLimiters(options = {}) {
         }
       : {};
 
+  return (name, { windowMs = WINDOW_15_MIN, max, standardHeaders = true, legacyHeaders = false, keyGenerator, handler }) =>
+    rateLimit({
+      windowMs,
+      max: isTest ? 1000 : max,
+      standardHeaders,
+      legacyHeaders,
+      keyGenerator,
+      handler,
+      ...buildStoreOption(name),
+    });
+}
+
+function createAuthLimiters(buildLimiter, maxCfg) {
   // 1. Login: Lớp IP+Email (10 lần/15p) + Trần cứng theo IP (25 lần/15p chống xoay email Credential Stuffing)
-  const loginAccountLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.loginPerEmail ?? 10),
-    standardHeaders: true,
-    legacyHeaders: false,
+  const loginAccountLimiter = buildLimiter("login_acc", {
+    max: maxCfg.loginPerEmail ?? 10,
     keyGenerator: (req) => `login_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
     handler: loginLimitHandler,
-    ...buildStoreOption("login_acc"),
   });
-
-  const loginIpLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.loginPerIp ?? 25),
+  const loginIpLimiter = buildLimiter("login_ip", {
+    max: maxCfg.loginPerIp ?? 25,
     standardHeaders: false,
-    legacyHeaders: false,
     keyGenerator: (req) => `login_ip_${normalizeClientIp(req)}`,
     handler: loginLimitHandler,
-    ...buildStoreOption("login_ip"),
   });
 
   // 2. Admin Login: Lớp IP+Email (5 lần/15p) + Trần cứng theo IP (10 lần/15p)
-  const adminAccountLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.adminPerEmail ?? 5),
-    standardHeaders: true,
-    legacyHeaders: false,
+  const adminAccountLimiter = buildLimiter("admin_acc", {
+    max: maxCfg.adminPerEmail ?? 5,
     keyGenerator: (req) => `admin_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
     handler: adminLoginLimitHandler,
-    ...buildStoreOption("admin_acc"),
   });
-
-  const adminIpLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.adminPerIp ?? 10),
+  const adminIpLimiter = buildLimiter("admin_ip", {
+    max: maxCfg.adminPerIp ?? 10,
     standardHeaders: false,
-    legacyHeaders: false,
     keyGenerator: (req) => `admin_ip_${normalizeClientIp(req)}`,
     handler: adminLoginLimitHandler,
-    ...buildStoreOption("admin_ip"),
   });
 
   // 2b. Admin 2FA Verify: tách bộ đếm riêng khỏi bước nhập mật khẩu (10 lần/15p theo IP)
-  const admin2faVerifyRateLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.admin2faVerifyPerIp ?? 10),
-    standardHeaders: true,
-    legacyHeaders: false,
+  const admin2faVerifyRateLimiter = buildLimiter("admin_2fa_verify", {
+    max: maxCfg.admin2faVerifyPerIp ?? 10,
     keyGenerator: (req) => `admin_2fa_verify_ip_${normalizeClientIp(req)}`,
     handler: admin2faVerifyLimitHandler,
-    ...buildStoreOption("admin_2fa_verify"),
-  });
-
-  // 3. OTP Legacy (giữ tương thích đầy đủ với suite kiểm thử bảo mật): 5 lần/15p email, 10 lần/15p IP
-  const otpAccountLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.otpPerEmail ?? 5),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => `otp_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
-    handler: otpLimitHandler,
-    ...buildStoreOption("otp_acc"),
-  });
-
-  const otpIpLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.otpPerIp ?? 10),
-    standardHeaders: false,
-    legacyHeaders: false,
-    keyGenerator: (req) => `otp_ip_${normalizeClientIp(req)}`,
-    handler: otpLimitHandler,
-    ...buildStoreOption("otp_ip"),
-  });
-
-  // 3b. OTP Send (gửi/gửi lại mã OTP): 5 lần/15p email (cả theo IP+Email lẫn toàn cục bất kể IP), 10 lần/15p IP chống SMTP OTP Bombing
-  const otpSendEmailOnlyLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.otpSendPerEmailGlobal ?? 5),
-    standardHeaders: false,
-    legacyHeaders: false,
-    keyGenerator: (req) => {
-      const email = extractSafeEmail(req);
-      if (email && email !== "unknown") {
-        return `otp_send_email_${email}`;
-      }
-      return `otp_send_email_ip_${normalizeClientIp(req)}`;
-    },
-    handler: otpLimitHandler,
-    ...buildStoreOption("otp_send_email"),
-  });
-
-  const otpSendAccountLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.otpSendPerEmail ?? maxCfg.otpPerEmail ?? 5),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => `otp_send_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
-    handler: otpLimitHandler,
-    ...buildStoreOption("otp_send_acc"),
-  });
-
-  const otpSendIpLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.otpSendPerIp ?? maxCfg.otpPerIp ?? 10),
-    standardHeaders: false,
-    legacyHeaders: false,
-    keyGenerator: (req) => `otp_send_ip_${normalizeClientIp(req)}`,
-    handler: otpLimitHandler,
-    ...buildStoreOption("otp_send_ip"),
-  });
-
-  // 3c. OTP Verify & Reset Password (nhập mã OTP / lưu mật khẩu mới): 15 lần/15p email, 30 lần/15p IP
-  const otpVerifyAccountLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.otpVerifyPerEmail ?? 15),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => `otp_verify_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
-    handler: otpLimitHandler,
-    ...buildStoreOption("otp_verify_acc"),
-  });
-
-  const otpVerifyIpLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.otpVerifyPerIp ?? 30),
-    standardHeaders: false,
-    legacyHeaders: false,
-    keyGenerator: (req) => `otp_verify_ip_${normalizeClientIp(req)}`,
-    handler: otpLimitHandler,
-    ...buildStoreOption("otp_verify_ip"),
-  });
-
-  // 4. REST & MCP API: 120 req/phút theo IP chuẩn hóa
-  const apiRateLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.apiPerIp ?? 120),
-    standardHeaders: "draft-7",
-    legacyHeaders: true,
-    keyGenerator: (req) => `api_${normalizeClientIp(req)}`,
-    handler: apiLimitHandler,
-    ...buildStoreOption("api"),
-  });
-
-  // 5. AI Endpoints: Lớp IP+VerifiedPrincipal (12 lần/10p) + Trần cứng theo IP (30 lần/10p)
-  const aiPrincipalLimiter = rateLimit({
-    windowMs: 10 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.aiPerPrincipal ?? 12),
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    keyGenerator: buildAiRateLimitKey,
-    handler: aiLimitHandler,
-    ...buildStoreOption("ai_principal"),
-  });
-
-  const aiIpLimiter = rateLimit({
-    windowMs: 10 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.aiPerIp ?? 30),
-    standardHeaders: false,
-    legacyHeaders: false,
-    keyGenerator: (req) => `ai_ip_${normalizeClientIp(req)}`,
-    handler: aiLimitHandler,
-    ...buildStoreOption("ai_ip"),
-  });
-
-  // 6. Job Alert Subscribe: 5 lần/15p theo IP chuẩn hóa (chống spam/email flooding)
-  const jobAlertLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.jobAlertPerIp ?? 5),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => `job_alert_ip_${normalizeClientIp(req)}`,
-    handler: jobAlertLimitHandler,
-    ...buildStoreOption("job_alert"),
-  });
-
-  // 7. Feedback / Contact Submit: 5 lần/15p theo IP chuẩn hóa (chống spam)
-  const feedbackLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.feedbackPerIp ?? 5),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => `feedback_ip_${normalizeClientIp(req)}`,
-    handler: feedbackLimitHandler,
-    ...buildStoreOption("feedback"),
-  });
-
-  // 8. Employer Actions (chuyển trạng thái CV, gửi thư mời, đặt lịch phỏng vấn, mời ứng viên): 20 req/15p
-  const employerActionRateLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.employerAction ?? 20),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => buildPrincipalRateLimitKey("emp_action", req),
-    handler: employerActionLimitHandler,
-    ...buildStoreOption("emp_action"),
-  });
-
-  // 9. Candidate Actions (nộp CV, gửi đánh giá công ty, phản hồi phỏng vấn): 15 req/15p
-  const candidateActionRateLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.candidateAction ?? 15),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => buildPrincipalRateLimitKey("cand_action", req),
-    handler: candidateActionLimitHandler,
-    ...buildStoreOption("cand_action"),
-  });
-
-  // 10. PDF Export (xuất IT Profile PDF tốn CPU/RAM): 15 req/15p
-  const pdfExportRateLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isTest ? 1000 : (maxCfg.pdfExport ?? 15),
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => buildPrincipalRateLimitKey("pdf_export", req),
-    handler: pdfExportLimitHandler,
-    ...buildStoreOption("pdf_export"),
   });
 
   return {
     loginRateLimiter: composeLimiters(loginIpLimiter, loginAccountLimiter),
     adminLoginRateLimiter: composeLimiters(adminIpLimiter, adminAccountLimiter),
     admin2faVerifyRateLimiter,
+  };
+}
+
+function buildOtpEmailOnlyKey(req) {
+  const email = extractSafeEmail(req);
+  if (email && email !== "unknown") {
+    return `otp_send_email_${email}`;
+  }
+  return `otp_send_email_ip_${normalizeClientIp(req)}`;
+}
+
+function createOtpLimiters(buildLimiter, maxCfg) {
+  // 3. OTP Legacy (giữ tương thích đầy đủ với suite kiểm thử bảo mật): 5 lần/15p email, 10 lần/15p IP
+  const otpAccountLimiter = buildLimiter("otp_acc", {
+    max: maxCfg.otpPerEmail ?? 5,
+    keyGenerator: (req) => `otp_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
+    handler: otpLimitHandler,
+  });
+  const otpIpLimiter = buildLimiter("otp_ip", {
+    max: maxCfg.otpPerIp ?? 10,
+    standardHeaders: false,
+    keyGenerator: (req) => `otp_ip_${normalizeClientIp(req)}`,
+    handler: otpLimitHandler,
+  });
+
+  // 3b. OTP Send (gửi/gửi lại mã OTP): 5 lần/15p email (cả theo IP+Email lẫn toàn cục bất kể IP), 10 lần/15p IP chống SMTP OTP Bombing
+  const otpSendEmailOnlyLimiter = buildLimiter("otp_send_email", {
+    max: maxCfg.otpSendPerEmailGlobal ?? 5,
+    standardHeaders: false,
+    keyGenerator: buildOtpEmailOnlyKey,
+    handler: otpLimitHandler,
+  });
+  const otpSendAccountLimiter = buildLimiter("otp_send_acc", {
+    max: maxCfg.otpSendPerEmail ?? maxCfg.otpPerEmail ?? 5,
+    keyGenerator: (req) => `otp_send_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
+    handler: otpLimitHandler,
+  });
+  const otpSendIpLimiter = buildLimiter("otp_send_ip", {
+    max: maxCfg.otpSendPerIp ?? maxCfg.otpPerIp ?? 10,
+    standardHeaders: false,
+    keyGenerator: (req) => `otp_send_ip_${normalizeClientIp(req)}`,
+    handler: otpLimitHandler,
+  });
+
+  // 3c. OTP Verify & Reset Password (nhập mã OTP / lưu mật khẩu mới): 15 lần/15p email, 30 lần/15p IP
+  const otpVerifyAccountLimiter = buildLimiter("otp_verify_acc", {
+    max: maxCfg.otpVerifyPerEmail ?? 15,
+    keyGenerator: (req) => `otp_verify_acc_${normalizeClientIp(req)}_${extractSafeEmail(req)}`,
+    handler: otpLimitHandler,
+  });
+  const otpVerifyIpLimiter = buildLimiter("otp_verify_ip", {
+    max: maxCfg.otpVerifyPerIp ?? 30,
+    standardHeaders: false,
+    keyGenerator: (req) => `otp_verify_ip_${normalizeClientIp(req)}`,
+    handler: otpLimitHandler,
+  });
+
+  return {
     otpRateLimiter: composeLimiters(otpIpLimiter, otpAccountLimiter),
     otpSendRateLimiter: composeLimiters(otpSendIpLimiter, otpSendEmailOnlyLimiter, otpSendAccountLimiter),
     otpVerifyRateLimiter: composeLimiters(otpVerifyIpLimiter, otpVerifyAccountLimiter),
+  };
+}
+
+function createApiAndActionLimiters(buildLimiter, maxCfg) {
+  // 4. REST & MCP API: 120 req/phút theo IP chuẩn hóa
+  const apiRateLimiter = buildLimiter("api", {
+    windowMs: WINDOW_1_MIN,
+    max: maxCfg.apiPerIp ?? 120,
+    standardHeaders: "draft-7",
+    legacyHeaders: true,
+    keyGenerator: (req) => `api_${normalizeClientIp(req)}`,
+    handler: apiLimitHandler,
+  });
+
+  // 5. AI Endpoints: Lớp IP+VerifiedPrincipal (12 lần/10p) + Trần cứng theo IP (30 lần/10p)
+  const aiPrincipalLimiter = buildLimiter("ai_principal", {
+    windowMs: WINDOW_10_MIN,
+    max: maxCfg.aiPerPrincipal ?? 12,
+    standardHeaders: "draft-7",
+    keyGenerator: buildAiRateLimitKey,
+    handler: aiLimitHandler,
+  });
+  const aiIpLimiter = buildLimiter("ai_ip", {
+    windowMs: WINDOW_10_MIN,
+    max: maxCfg.aiPerIp ?? 30,
+    standardHeaders: false,
+    keyGenerator: (req) => `ai_ip_${normalizeClientIp(req)}`,
+    handler: aiLimitHandler,
+  });
+
+  // 6. Job Alert Subscribe: 5 lần/15p theo IP chuẩn hóa (chống spam/email flooding)
+  const jobAlertLimiter = buildLimiter("job_alert", {
+    max: maxCfg.jobAlertPerIp ?? 5,
+    keyGenerator: (req) => `job_alert_ip_${normalizeClientIp(req)}`,
+    handler: jobAlertLimitHandler,
+  });
+
+  // 7. Feedback / Contact Submit: 5 lần/15p theo IP chuẩn hóa (chống spam)
+  const feedbackLimiter = buildLimiter("feedback", {
+    max: maxCfg.feedbackPerIp ?? 5,
+    keyGenerator: (req) => `feedback_ip_${normalizeClientIp(req)}`,
+    handler: feedbackLimitHandler,
+  });
+
+  // 8. Employer Actions (chuyển trạng thái CV, gửi thư mời, đặt lịch phỏng vấn, mời ứng viên): 20 req/15p
+  const employerActionRateLimiter = buildLimiter("emp_action", {
+    max: maxCfg.employerAction ?? 20,
+    keyGenerator: (req) => buildPrincipalRateLimitKey("emp_action", req),
+    handler: employerActionLimitHandler,
+  });
+
+  // 9. Candidate Actions (nộp CV, gửi đánh giá công ty, phản hồi phỏng vấn): 15 req/15p
+  const candidateActionRateLimiter = buildLimiter("cand_action", {
+    max: maxCfg.candidateAction ?? 15,
+    keyGenerator: (req) => buildPrincipalRateLimitKey("cand_action", req),
+    handler: candidateActionLimitHandler,
+  });
+
+  // 10. PDF Export (xuất IT Profile PDF tốn CPU/RAM): 15 req/15p
+  const pdfExportRateLimiter = buildLimiter("pdf_export", {
+    max: maxCfg.pdfExport ?? 15,
+    keyGenerator: (req) => buildPrincipalRateLimitKey("pdf_export", req),
+    handler: pdfExportLimitHandler,
+  });
+
+  return {
     apiRateLimiter,
     aiRateLimiter: composeLimiters(aiIpLimiter, aiPrincipalLimiter),
     jobAlertLimiter,
@@ -513,6 +458,25 @@ function createRateLimiters(options = {}) {
     employerActionRateLimiter,
     candidateActionRateLimiter,
     pdfExportRateLimiter,
+  };
+}
+
+/**
+ * Khởi tạo bộ Rate Limiters (cho phép truyền maxOverrides trong unit test bảo mật mà không ảnh hưởng suite chung)
+ */
+function createRateLimiters(options = {}) {
+  const enforceInTest = Boolean(options.enforceLimits);
+  const isTest = process.env.NODE_ENV === "test" && !enforceInTest;
+  const maxCfg = options.maxOverrides || {};
+  const useUpstash = Boolean(
+    env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN && !isTest
+  );
+  const buildLimiter = createLimiterBuilder({ isTest, useUpstash });
+
+  return {
+    ...createAuthLimiters(buildLimiter, maxCfg),
+    ...createOtpLimiters(buildLimiter, maxCfg),
+    ...createApiAndActionLimiters(buildLimiter, maxCfg),
   };
 }
 

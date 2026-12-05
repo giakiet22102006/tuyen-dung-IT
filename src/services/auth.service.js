@@ -60,7 +60,7 @@ function verifyUserToken(token) {
   }
   try {
     return jwt.verify(token, env.JWT_SECRET, { algorithms: [JWT_ALGORITHM] });
-  } catch (err) {
+  } catch {
     return null;
   }
 }
@@ -74,7 +74,7 @@ function verifyAdminToken(token) {
   }
   try {
     return jwt.verify(token, env.ADMIN_JWT_SECRET, { algorithms: [JWT_ALGORITHM] });
-  } catch (err) {
+  } catch {
     return null;
   }
 }
