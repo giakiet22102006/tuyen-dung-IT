@@ -277,7 +277,9 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       ];
 
       const findSpy = jest.spyOn(JobAlert, "find").mockReturnValue({
-        lean: jest.fn().mockResolvedValue(mockAlerts),
+        limit: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue(mockAlerts),
+        }),
       });
       const bulkWriteSpy = jest.spyOn(JobAlert, "bulkWrite").mockResolvedValue({ modifiedCount: 1 });
       const sendSpy = jest.spyOn(mailService, "sendJobAlertEmail").mockResolvedValue({ success: true });
@@ -357,13 +359,17 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       const jobFindSpy = jest.spyOn(Job, "find").mockReturnValue({
         populate: jest.fn().mockReturnValue({
           sort: jest.fn().mockReturnValue({
-            lean: jest.fn().mockResolvedValue(recentJobs),
+            limit: jest.fn().mockReturnValue({
+              lean: jest.fn().mockResolvedValue(recentJobs),
+            }),
           }),
         }),
       });
 
       const alertFindSpy = jest.spyOn(JobAlert, "find").mockReturnValue({
-        lean: jest.fn().mockResolvedValue(eligibleAlerts),
+        limit: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue(eligibleAlerts),
+        }),
       });
 
       const bulkWriteSpy = jest.spyOn(JobAlert, "bulkWrite").mockResolvedValue({ modifiedCount: 50 });
@@ -402,7 +408,9 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       jest.spyOn(Job, "find").mockReturnValue({
         populate: jest.fn().mockReturnValue({
           sort: jest.fn().mockReturnValue({
-            lean: jest.fn().mockResolvedValue([]),
+            limit: jest.fn().mockReturnValue({
+              lean: jest.fn().mockResolvedValue([]),
+            }),
           }),
         }),
       });
