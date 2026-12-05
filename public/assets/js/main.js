@@ -307,7 +307,12 @@
       } else {
         currentIndex = index;
       }
-      slides.forEach((slide, idx) => slide.classList.toggle("active", idx === currentIndex));
+      slides.forEach((slide, idx) => {
+        const isActive = idx === currentIndex;
+        slide.classList.toggle("active", isActive);
+        slide.inert = !isActive;
+        slide.setAttribute("aria-hidden", String(!isActive));
+      });
       updateCarouselDots(dots, currentIndex);
     };
 

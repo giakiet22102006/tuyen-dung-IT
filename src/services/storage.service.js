@@ -472,14 +472,16 @@ async function savePublicWebpAsset(file, { subfolder, prefix, width, height = nu
 }
 
 /**
- * Xử lý và lưu trữ ảnh Logo (resize tối đa 400x400, format WebP)
+ * Xử lý và lưu trữ ảnh Logo (resize tối đa 220x220 — đủ chuẩn 2x Retina cho box 100-110px, format WebP)
  */
+const LOGO_MAX_DIMENSION = 220;
+
 async function uploadLogo(file) {
   return savePublicWebpAsset(file, {
     subfolder: "logos",
     prefix: "logo",
-    width: 400,
-    height: 400,
+    width: LOGO_MAX_DIMENSION,
+    height: LOGO_MAX_DIMENSION,
     fit: "inside",
   });
 }
@@ -638,6 +640,33 @@ async function ensureCVBuffer(key) {
 }
 
 /**
+ * Tự động downscale logo cũ còn quá khổ (>220px) khi phục hồi từ StoredFile
+ * để tránh tải dư băng thông mà không cần migrate dữ liệu gốc trong DB.
+ */
+async function optimizeStoredLogoBuffer(buf, contentType) {
+  try {
+    const image = sharp(buf, { limitInputPixels: 25_000_000 });
+    const meta = await image.metadata();
+    if (
+      (meta.width && meta.width > LOGO_MAX_DIMENSION) ||
+      (meta.height && meta.height > LOGO_MAX_DIMENSION)
+    ) {
+      const resized = await image
+        .resize(LOGO_MAX_DIMENSION, LOGO_MAX_DIMENSION, {
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 82 })
+        .toBuffer();
+      return { buffer: resized, contentType: "image/webp" };
+    }
+  } catch {
+    // Fail-safe: nếu không phải ảnh raster chuẩn (vd SVG) thì giữ nguyên buffer gốc
+  }
+  return { buffer: buf, contentType };
+}
+
+/**
  * Phục hồi file ảnh public từ StoredFile khi Vercel /tmp bị xóa sau cold start
  */
 async function getStoredPublicFile(subfolder, key) {
@@ -649,7 +678,16 @@ async function getStoredPublicFile(subfolder, key) {
   try {
     const stored = await StoredFile.findOne({ key, folder: subfolder }).lean();
     if (!stored || !stored.data) return null;
-    const buf = Buffer.isBuffer(stored.data) ? stored.data : Buffer.from(stored.data.buffer || stored.data);
+    const rawBuf = Buffer.isBuffer(stored.data) ? stored.data : Buffer.from(stored.data.buffer || stored.data);
+    let contentType = stored.contentType || "image/webp";
+    let buf = rawBuf;
+
+    if (subfolder === "logos") {
+      const optimized = await optimizeStoredLogoBuffer(rawBuf, contentType);
+      buf = optimized.buffer;
+      contentType = optimized.contentType;
+    }
+
     try {
       const targetDir = path.join(BASE_UPLOAD_DIR, subfolder);
       if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
@@ -659,7 +697,7 @@ async function getStoredPublicFile(subfolder, key) {
     }
     return {
       buffer: buf,
-      contentType: stored.contentType || "image/webp",
+      contentType,
     };
   } catch {
     return null;

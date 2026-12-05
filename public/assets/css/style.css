@@ -379,20 +379,19 @@ select.appearance-none::-ms-expand {
 .hero-carousel-slide {
   grid-area: 1 / 1 / 2 / 2;
   opacity: 0;
-  visibility: hidden;
   transform: translateY(4px);
+  /* Chỉ animate opacity & transform để chạy 100% trên GPU Compositor thread (tránh non-composited visibility) */
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-              visibility 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
   pointer-events: none;
   position: relative;
   overflow: hidden;
+  z-index: 0;
 }
 
 .hero-carousel-slide.active {
   opacity: 1;
-  visibility: visible;
   transform: translateY(0);
   pointer-events: auto;
   z-index: 10;
@@ -431,19 +430,23 @@ select.appearance-none::-ms-expand {
 }
 
 .carousel-dot-pill {
-  width: 8px;
+  width: 20px;
   height: 8px;
-  background-color: rgba(255, 255, 255, 0.45);
-  transition: width 0.25s ease, background-color 0.25s ease;
+  background-color: #FFFFFF;
+  opacity: 0.45;
+  transform: scaleX(0.4);
+  /* Animate transform + opacity trên GPU thay vì width/background-color để tránh Layout/Paint trên Main thread */
+  transition: transform 0.25s ease, opacity 0.25s ease;
+  will-change: transform, opacity;
 }
 
 .carousel-dot:hover .carousel-dot-pill {
-  background-color: rgba(255, 255, 255, 0.85);
+  opacity: 0.85;
 }
 
 .carousel-dot.active .carousel-dot-pill {
-  width: 20px;
-  background-color: #FFFFFF;
+  transform: scaleX(1);
+  opacity: 1;
 }
 
 /* Carousel Nav Buttons */

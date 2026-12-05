@@ -208,16 +208,24 @@ app.use(noSqlSanitizeMiddleware);
 app.use(hpp({ whitelist: ["skill", "city", "position", "workingForm", "benefit", "benefits", "ids"] }));
 app.use(cookieParser(env.COOKIE_SECRET));
 
-// Static files với maxAge tối ưu
+// Static files với maxAge 1 năm + immutable (assets dùng ?v=... và uploads dùng random 24-hex key)
 app.use(
   "/assets",
   express.static(path.join(__dirname, "../public/assets"), {
-    maxAge: "7d",
+    maxAge: "365d",
+    immutable: true,
     etag: true,
   })
 );
 const uploadStaticDir = process.env.VERCEL ? "/tmp/uploads" : path.join(__dirname, "../public/uploads");
-app.use("/uploads", express.static(uploadStaticDir));
+app.use(
+  "/uploads",
+  express.static(uploadStaticDir, {
+    maxAge: "365d",
+    immutable: true,
+    etag: true,
+  })
+);
 
 // Phục hồi ảnh đã upload từ StoredFile (MongoDB) nếu Vercel /tmp cold-start làm mất file cache
 const { getStoredPublicFile } = require("./services/storage.service");
@@ -229,7 +237,7 @@ app.get("/uploads/:subfolder/:key", async (req, res, next) => {
     const stored = await getStoredPublicFile(req.params.subfolder, req.params.key);
     if (!stored) return next();
     res.setHeader("Content-Type", stored.contentType || "image/webp");
-    res.setHeader("Cache-Control", "public, max-age=604800");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     return res.send(stored.buffer);
   } catch {
     return next();
