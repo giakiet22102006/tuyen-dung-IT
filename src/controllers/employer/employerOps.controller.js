@@ -26,6 +26,7 @@ const renderAnalytics = async (req, res) => {
   const jobs = await Job.find({ employerId, deletedAt: null })
     .select("title slug position city viewsCount employerActive moderation createdAt")
     .sort({ createdAt: -1 })
+    .limit(500)
     .lean();
 
   // Chỉ đếm hồ sơ thuộc các tin tuyển dụng còn tồn tại (bỏ job đã xóa mềm) để tử số khớp mẫu số
@@ -33,6 +34,7 @@ const renderAnalytics = async (req, res) => {
   const applications = jobIds.length
     ? await Application.find({ employerId, hiddenByEmployer: false, jobId: { $in: jobIds } })
       .select("jobId status createdAt")
+      .limit(5000)
       .lean()
     : [];
 
@@ -173,11 +175,30 @@ const postAddTeamMember = async (req, res) => {
     createdAt: new Date(),
   };
 
-  // Dùng $push nguyên tử để tránh lỗi Mongoose validate lại trường password bị ẩn (select: false) của các thành viên cũ
-  await Employer.updateOne(
-    { _id: req.user._id },
-    { $push: { teamMembers: newMember } }
-  );
+  // Dùng $push nguyên tử kèm guard điều kiện (chống TOCTOU vượt trần 50 hoặc chèn trùng email song song)
+  // đồng thời tránh lỗi Mongoose validate lại trường password bị ẩn (select: false) của các thành viên cũ
+  let updateResult;
+  try {
+    updateResult = await Employer.updateOne(
+      {
+        _id: req.user._id,
+        "teamMembers.email": { $ne: cleanEmail },
+        "teamMembers.49": { $exists: false },
+      },
+      { $push: { teamMembers: newMember } }
+    );
+  } catch (err) {
+    if (err && err.code === 11000) {
+      req.flash("error", "Email này đã được sử dụng trên hệ thống Nhà tuyển dụng.");
+      return res.redirect("/employer/team");
+    }
+    throw err;
+  }
+
+  if (!updateResult || updateResult.modifiedCount === 0) {
+    req.flash("error", "Không thể thêm thành viên: email đã tồn tại hoặc nhóm đã đạt giới hạn tối đa 50 thành viên.");
+    return res.redirect("/employer/team");
+  }
   req.flash("success", `Đã thêm chuyên viên tuyển dụng "${fullName.trim()}" (${cleanEmail}) thành công!`);
   res.redirect("/employer/team");
 };

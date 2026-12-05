@@ -39,6 +39,18 @@ function buildAiRateLimitKey(req) {
 }
 
 /**
+ * Định danh Principal Rate Limit cho hành động nghiệp vụ & xuất PDF dựa trên IP chuẩn hóa + req.user._id đã xác thực.
+ * Không dùng cookie thô để tránh bypass bằng xoay vòng cookie.
+ */
+function buildPrincipalRateLimitKey(prefix, req) {
+  const ip = normalizeClientIp(req);
+  if (req && req.user && req.user._id) {
+    return `${prefix}_${ip}_user_${String(req.user._id)}`;
+  }
+  return `${prefix}_${ip}_anon`;
+}
+
+/**
  * Ghép tuần tự nhiều lớp rate-limiter thành một Express middleware duy nhất
  * (VD: Lớp 1 giới hạn theo IP+Email, Lớp 2 trần cứng theo IP để chặn Credential Stuffing & OTP Bombing).
  */
@@ -182,6 +194,66 @@ function feedbackLimitHandler(req, res) {
     req.flash("error", message);
   }
   return res.redirect(getSafeBackRedirect(req, "/contact"));
+}
+
+function employerActionLimitHandler(req, res) {
+  const message = "Bạn đã thực hiện quá nhiều thao tác xử lý hồ sơ trong thời gian ngắn. Vui lòng thử lại sau 15 phút.";
+  res.setHeader("Retry-After", 900);
+  if (
+    req.xhr ||
+    req.headers?.accept?.includes("application/json") ||
+    Boolean(req.is && req.is("application/json"))
+  ) {
+    return res.status(429).json({
+      success: false,
+      code: "RATE_LIMITED",
+      message,
+    });
+  }
+  if (req.flash) {
+    req.flash("error", message);
+  }
+  return res.redirect(getSafeBackRedirect(req, "/employer/cvs"));
+}
+
+function candidateActionLimitHandler(req, res) {
+  const message = "Bạn đã gửi quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau 15 phút.";
+  res.setHeader("Retry-After", 900);
+  if (
+    req.xhr ||
+    req.headers?.accept?.includes("application/json") ||
+    Boolean(req.is && req.is("application/json"))
+  ) {
+    return res.status(429).json({
+      success: false,
+      code: "RATE_LIMITED",
+      message,
+    });
+  }
+  if (req.flash) {
+    req.flash("error", message);
+  }
+  return res.redirect(getSafeBackRedirect(req, "/"));
+}
+
+function pdfExportLimitHandler(req, res) {
+  const message = "Bạn đã xuất file PDF quá nhiều lần trong thời gian ngắn. Vui lòng thử lại sau 15 phút.";
+  res.setHeader("Retry-After", 900);
+  if (
+    req.xhr ||
+    req.headers?.accept?.includes("application/json") ||
+    Boolean(req.is && req.is("application/json"))
+  ) {
+    return res.status(429).json({
+      success: false,
+      code: "RATE_LIMITED",
+      message,
+    });
+  }
+  if (req.flash) {
+    req.flash("error", message);
+  }
+  return res.redirect(getSafeBackRedirect(req, "/"));
 }
 
 /**
@@ -378,6 +450,39 @@ function createRateLimiters(options = {}) {
     ...buildStoreOption("feedback"),
   });
 
+  // 8. Employer Actions (chuyển trạng thái CV, gửi thư mời, đặt lịch phỏng vấn, mời ứng viên): 20 req/15p
+  const employerActionRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 1000 : (maxCfg.employerAction ?? 20),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => buildPrincipalRateLimitKey("emp_action", req),
+    handler: employerActionLimitHandler,
+    ...buildStoreOption("emp_action"),
+  });
+
+  // 9. Candidate Actions (nộp CV, gửi đánh giá công ty, phản hồi phỏng vấn): 15 req/15p
+  const candidateActionRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 1000 : (maxCfg.candidateAction ?? 15),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => buildPrincipalRateLimitKey("cand_action", req),
+    handler: candidateActionLimitHandler,
+    ...buildStoreOption("cand_action"),
+  });
+
+  // 10. PDF Export (xuất IT Profile PDF tốn CPU/RAM): 15 req/15p
+  const pdfExportRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 1000 : (maxCfg.pdfExport ?? 15),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => buildPrincipalRateLimitKey("pdf_export", req),
+    handler: pdfExportLimitHandler,
+    ...buildStoreOption("pdf_export"),
+  });
+
   return {
     loginRateLimiter: composeLimiters(loginIpLimiter, loginAccountLimiter),
     adminLoginRateLimiter: composeLimiters(adminIpLimiter, adminAccountLimiter),
@@ -389,6 +494,9 @@ function createRateLimiters(options = {}) {
     aiRateLimiter: composeLimiters(aiIpLimiter, aiPrincipalLimiter),
     jobAlertLimiter,
     feedbackLimiter,
+    employerActionRateLimiter,
+    candidateActionRateLimiter,
+    pdfExportRateLimiter,
   };
 }
 
@@ -400,5 +508,6 @@ module.exports = {
   normalizeClientIp,
   extractSafeEmail,
   buildAiRateLimitKey,
+  buildPrincipalRateLimitKey,
   otpLimitHandler,
 };

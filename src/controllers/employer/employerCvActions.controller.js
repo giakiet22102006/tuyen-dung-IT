@@ -15,6 +15,46 @@ const {
   buildInterviewIcs,
 } = require("./employerCvHelpers");
 
+const INVITE_RESEND_COOLDOWN_MS = 60 * 1000;
+
+// Ma trận chuyển trạng thái ATS hợp lệ — giữ nguyên luồng Kanban của HR nhưng khóa chặt trạng thái kết thúc (hired)
+const ALLOWED_TRANSITIONS = Object.freeze({
+  [APPLICATION_STATUS.PENDING]: new Set([
+    APPLICATION_STATUS.PENDING,
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.APPROVED]: new Set([
+    APPLICATION_STATUS.PENDING,
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.HIRED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.INTERVIEWING]: new Set([
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.HIRED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.OFFERED]: new Set([
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.HIRED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.REJECTED]: new Set([
+    APPLICATION_STATUS.PENDING,
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.HIRED]: new Set([APPLICATION_STATUS.HIRED]),
+});
+
 async function applyStatusRejection(application, { rejectionReason, rejectionNote, sendEmail }, actor) {
   application.rejectionReason =
     typeof rejectionReason === "string" && rejectionReason.trim()
@@ -153,12 +193,31 @@ const postCvStatus = async (req, res) => {
   }
 
   const previousStatus = application.status;
+  const allowedNext = ALLOWED_TRANSITIONS[previousStatus];
+  if (allowedNext && !allowedNext.has(status)) {
+    const msg =
+      previousStatus === APPLICATION_STATUS.HIRED
+        ? "Hồ sơ đã ở trạng thái Đã tuyển (hired) nên không thể chuyển sang trạng thái khác."
+        : "Không thể chuyển đổi trạng thái hồ sơ theo bước này.";
+    if (wantsJson(req) || isJsonReq) {
+      return res.status(400).json({ success: false, message: msg });
+    }
+    req.flash("error", msg);
+    return res.redirect(getSafeBackRedirect(req, `/employer/cvs/${application._id}`));
+  }
+
   const actor = getActorIdentity(req);
   application.status = status;
   application.reviewedAt = new Date();
 
   if (status === APPLICATION_STATUS.REJECTED) {
-    await applyStatusRejection(application, { rejectionReason, rejectionNote, sendEmail }, actor);
+    // Chống spam email từ chối lặp lại nếu hồ sơ đã ở trạng thái rejected trước đó
+    const effectiveSendEmail = previousStatus === APPLICATION_STATUS.REJECTED ? false : sendEmail;
+    await applyStatusRejection(
+      application,
+      { rejectionReason, rejectionNote, sendEmail: effectiveSendEmail },
+      actor
+    );
   } else {
     application.rejectionReason = "";
     application.rejectionNote = "";
@@ -207,8 +266,26 @@ const postSendInterviewInvite = async (req, res) => {
     return res.redirect("/employer/cvs");
   }
 
+  if (
+    application.status === APPLICATION_STATUS.HIRED ||
+    application.status === APPLICATION_STATUS.REJECTED
+  ) {
+    req.flash("error", "Không thể gửi thư mời phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
+    return res.redirect(`/employer/cvs/${application._id}`);
+  }
+
   if (typeof content !== "string" || !content.trim()) {
     req.flash("error", "Nội dung thư mời phỏng vấn không được để trống.");
+    return res.redirect(`/employer/cvs/${application._id}`);
+  }
+
+  // Giới hạn tần suất gửi lại thư mời phỏng vấn (cooldown 60s) để chống spam SMTP
+  const lastSentAtMs =
+    application.interviewInvitation && application.interviewInvitation.sentAt
+      ? new Date(application.interviewInvitation.sentAt).getTime()
+      : 0;
+  if (lastSentAtMs && Date.now() - lastSentAtMs < INVITE_RESEND_COOLDOWN_MS) {
+    req.flash("error", "Bạn vừa gửi thư mời phỏng vấn cho hồ sơ này. Vui lòng đợi ít nhất 60 giây trước khi gửi lại.");
     return res.redirect(`/employer/cvs/${application._id}`);
   }
 
@@ -324,20 +401,6 @@ const postAddInternalNote = async (req, res) => {
     return res.redirect(`/employer/cvs/${req.params.id}`);
   }
 
-  const application = await Application.findOne({
-    _id: req.params.id,
-    employerId: req.user._id,
-    hiddenByEmployer: false,
-  });
-
-  if (!application) {
-    if (wantsJson(req)) {
-      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ CV." });
-    }
-    req.flash("error", "Không tìm thấy hồ sơ CV.");
-    return res.redirect("/employer/cvs");
-  }
-
   const actor = getActorIdentity(req);
   const newNote = {
     author: actor.isMember ? actor.name : actor.companyName,
@@ -345,8 +408,38 @@ const postAddInternalNote = async (req, res) => {
     createdAt: new Date(),
   };
 
-  application.internalNotes.push(newNote);
-  await application.save();
+  // Giới hạn nguyên tử tối đa 100 ghi chú nội bộ trên mỗi hồ sơ (chống phình document MongoDB)
+  const application = await Application.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+      "internalNotes.99": { $exists: false },
+    },
+    { $push: { internalNotes: newNote } },
+    { new: true }
+  );
+
+  if (!application) {
+    const exists = await Application.exists({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    });
+    if (exists) {
+      const capMsg = "Hồ sơ đã đạt giới hạn tối đa 100 ghi chú nội bộ.";
+      if (wantsJson(req)) {
+        return res.status(400).json({ success: false, message: capMsg });
+      }
+      req.flash("error", capMsg);
+      return res.redirect(`/employer/cvs/${req.params.id}`);
+    }
+    if (wantsJson(req)) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ CV." });
+    }
+    req.flash("error", "Không tìm thấy hồ sơ CV.");
+    return res.redirect("/employer/cvs");
+  }
 
   if (wantsJson(req)) {
     return res.json({ success: true, message: "Đã thêm ghi chú nội bộ.", note: newNote });
@@ -393,6 +486,14 @@ const postScheduleInterview = async (req, res) => {
   if (!application) {
     req.flash("error", "Không tìm thấy hồ sơ ứng viên.");
     return res.redirect("/employer/cvs");
+  }
+
+  if (
+    application.status === APPLICATION_STATUS.HIRED ||
+    application.status === APPLICATION_STATUS.REJECTED
+  ) {
+    req.flash("error", "Không thể lên lịch phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
+    return res.redirect(`/employer/cvs/${application._id}`);
   }
 
   const actor = getActorIdentity(req);

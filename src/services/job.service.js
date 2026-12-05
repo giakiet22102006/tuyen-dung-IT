@@ -437,6 +437,7 @@ async function getCompanyDetails(slug) {
     deletedAt: null,
   })
     .sort({ createdAt: -1 })
+    .limit(100)
     .populate("employerId", "companyName slug logo")
     .select(PUBLIC_JOB_CARD_FIELDS)
     .lean();

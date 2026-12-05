@@ -21,6 +21,8 @@ const {
   otpSendRateLimiter,
   otpVerifyRateLimiter,
   aiRateLimiter,
+  employerActionRateLimiter,
+  pdfExportRateLimiter,
 } = require("../middlewares/rateLimit.middleware");
 const { uploadLogoMiddleware, uploadJobImagesMiddleware } = require("../middlewares/upload.middleware");
 const asyncHandler = require("../utils/asyncHandler");
@@ -83,13 +85,13 @@ router.post("/jobs/:id/toggle-active", requireEmployerAdmin, requireActiveEmploy
 router.get("/cvs", requireEmployer, asyncHandler(employerCv.renderManageCv));
 router.get("/pipeline", requireEmployer, asyncHandler(employerCv.renderHiringPipeline));
 router.get("/cvs/:id", requireEmployer, asyncHandler(employerCv.renderCvDetails));
-router.post("/cvs/:id/status", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postCvStatus));
-router.post("/cvs/:id/invite", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postSendInterviewInvite));
-router.post("/cvs/:id/ai-draft-invite", requireEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftInterviewInvite));
-router.post("/cvs/:id/ai-draft-rejection", requireEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftRejection));
+router.post("/cvs/:id/status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postCvStatus));
+router.post("/cvs/:id/invite", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postSendInterviewInvite));
+router.post("/cvs/:id/ai-draft-invite", requireEmployer, requireActiveEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftInterviewInvite));
+router.post("/cvs/:id/ai-draft-rejection", requireEmployer, requireActiveEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftRejection));
 router.post("/cvs/:id/notes", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postAddInternalNote));
 router.post("/cvs/:id/rating", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postUpdateRating));
-router.post("/cvs/:id/schedule", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postScheduleInterview));
+router.post("/cvs/:id/schedule", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postScheduleInterview));
 router.get("/cvs/:id/ics", requireEmployer, asyncHandler(employerCv.downloadEmployerInterviewIcs));
 router.post("/cvs/:id/delete", requireEmployerAdmin, doubleCsrfProtection, asyncHandler(employerCv.postDeleteCv));
 router.get("/cvs/:id/pdf", requireEmployer, asyncHandler(employerCv.streamEmployerCvPdf));
@@ -97,16 +99,16 @@ router.get("/cvs/:id/pdf", requireEmployer, asyncHandler(employerCv.streamEmploy
 // Kho Ứng viên IT & Săn đầu người (Talent Pool)
 router.get("/candidates", requireEmployer, asyncHandler(employerTalent.renderTalentPool));
 router.get("/candidates/:id", requireActiveEmployer, asyncHandler(employerTalent.renderCandidateProfile));
-router.get("/candidates/:id/pdf", requireActiveEmployer, asyncHandler(employerTalent.streamCandidateProfilePdf));
-router.post("/candidates/:id/invite", requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerTalent.postInviteCandidate));
+router.get("/candidates/:id/pdf", requireActiveEmployer, pdfExportRateLimiter, asyncHandler(employerTalent.streamCandidateProfilePdf));
+router.post("/candidates/:id/invite", requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerTalent.postInviteCandidate));
 
 // Báo cáo & Phân tích tuyển dụng (Analytics)
 router.get("/analytics", requireEmployer, asyncHandler(employerOps.renderAnalytics));
 
-// Quản lý Đội ngũ Tuyển dụng (Multi-Recruiter Team) — chỉ Admin công ty mới được thao tác
-router.get("/team", requireEmployer, requireEmployerAdmin, asyncHandler(employerOps.renderTeam));
-router.post("/team", requireEmployer, requireEmployerAdmin, doubleCsrfProtection, asyncHandler(employerOps.postAddTeamMember));
-router.post("/team/:memberId/delete", requireEmployer, requireEmployerAdmin, doubleCsrfProtection, asyncHandler(employerOps.postRemoveTeamMember));
-router.post("/team/:memberId/reset-password", requireEmployer, requireEmployerAdmin, doubleCsrfProtection, asyncHandler(employerOps.postResetTeamMemberPassword));
+// Quản lý Đội ngũ Tuyển dụng (Multi-Recruiter Team) — chỉ Admin công ty đã duyệt mới được thao tác
+router.get("/team", requireEmployer, requireEmployerAdmin, requireActiveEmployer, asyncHandler(employerOps.renderTeam));
+router.post("/team", requireEmployer, requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerOps.postAddTeamMember));
+router.post("/team/:memberId/delete", requireEmployer, requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerOps.postRemoveTeamMember));
+router.post("/team/:memberId/reset-password", requireEmployer, requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerOps.postResetTeamMemberPassword));
 
 module.exports = router;

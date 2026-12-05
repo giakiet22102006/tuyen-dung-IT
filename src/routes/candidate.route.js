@@ -15,6 +15,8 @@ const {
   otpRateLimiter,
   otpSendRateLimiter,
   otpVerifyRateLimiter,
+  candidateActionRateLimiter,
+  pdfExportRateLimiter,
 } = require("../middlewares/rateLimit.middleware");
 const { uploadAvatarMiddleware } = require("../middlewares/upload.middleware");
 const asyncHandler = require("../utils/asyncHandler");
@@ -72,12 +74,12 @@ router.post("/profile", requireCandidate, uploadAvatarMiddleware, doubleCsrfProt
 // Hồ sơ IT Profile trực tuyến (Chuẩn ITviec Profile Builder)
 router.get("/it-profile", requireCandidate, asyncHandler(candidateProfile.renderItProfile));
 router.post("/it-profile", requireCandidate, doubleCsrfProtection, asyncHandler(candidateProfile.postItProfile));
-router.get("/it-profile/pdf", requireCandidate, asyncHandler(candidateProfile.streamItProfilePdf));
+router.get("/it-profile/pdf", requireCandidate, pdfExportRateLimiter, asyncHandler(candidateProfile.streamItProfilePdf));
 
 // Quản lý CV đã nộp (Ứng tuyển)
 router.get("/applied-jobs", requireCandidate, asyncHandler(candidateApplication.renderAppliedJobs));
 router.post("/applied-jobs/:id/delete", requireCandidate, doubleCsrfProtection, asyncHandler(candidateApplication.postWithdrawApplication));
-router.post("/applied-jobs/:id/respond-interview", requireCandidate, doubleCsrfProtection, asyncHandler(candidateApplication.postRespondInterview));
+router.post("/applied-jobs/:id/respond-interview", requireCandidate, candidateActionRateLimiter, doubleCsrfProtection, asyncHandler(candidateApplication.postRespondInterview));
 router.get("/applied-jobs/:id/pdf", requireCandidate, asyncHandler(candidateApplication.streamCandidateCv));
 router.get("/applied-jobs/:id/ics", requireCandidate, asyncHandler(candidateApplication.downloadInterviewIcs));
 

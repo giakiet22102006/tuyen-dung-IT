@@ -20,8 +20,8 @@ router.post("/interview-prep", doubleCsrfProtection, asyncHandler(aiController.p
 // 3. AI sinh mô tả việc làm JD (Nhà tuyển dụng đã được duyệt — chặn tài khoản pending đốt quota AI)
 router.post("/generate-jd", requireEmployer, requireActiveEmployer, doubleCsrfProtection, asyncHandler(aiController.postGenerateJobDescription));
 
-// 4. AI sàng lọc & tóm tắt CV (Nhà tuyển dụng)
-router.post("/screen-cv/:applicationId", requireEmployer, doubleCsrfProtection, asyncHandler(aiController.postScreenCv));
+// 4. AI sàng lọc & tóm tắt CV (Nhà tuyển dụng đã được duyệt)
+router.post("/screen-cv/:applicationId", requireEmployer, requireActiveEmployer, doubleCsrfProtection, asyncHandler(aiController.postScreenCv));
 
 // 5. AI kiểm tra gian lận & vi phạm chính sách tin tuyển dụng (Admin)
 router.post("/moderate-job/:jobId", requireAdmin, doubleCsrfProtection, asyncHandler(aiController.postModerateJob));
