@@ -11,7 +11,7 @@ const SERVER_INFO = {
   description: "Model Context Protocol (MCP) Server for VN.ITJobs - Vietnam's Leading IT Job Board & Developer Career Platform",
 };
 
-const MAX_BATCH_SIZE = 5;
+const MAX_BATCH_SIZE = 10;
 const SSE_TIMEOUT_MS = 60 * 1000;
 const MAX_SSE_PER_IP = 3;
 const MAX_TOTAL_SSE = 50;
