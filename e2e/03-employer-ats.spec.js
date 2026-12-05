@@ -22,7 +22,7 @@ test.describe("Employer Login -> ATS Applications -> View & Update Status", () =
     await expect(page.locator("body")).toContainText("Senior Node.js Backend Engineer");
 
     // 3. View CV detail page
-    const viewLink = page.locator('a[href^="/employer/cvs/"]').first();
+    const viewLink = page.locator('a[href^="/employer/cvs/"]:not([href*="export.csv"]):not([download])').first();
     await expect(viewLink).toBeVisible();
     await viewLink.click();
     await expect(page).toHaveURL(/\/employer\/cvs\/[a-f0-9]{24}$/i);
