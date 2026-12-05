@@ -161,15 +161,22 @@ describe("employerAuth.controller unit tests", () => {
 
   test("postLogin handles banned, unverified, teamMember login, and postLogout", async () => {
     mockEmployer.findOne.mockReturnValue({
-      select: jest.fn().mockResolvedValue({ status: EMPLOYER_STATUS.BANNED, banReason: "Violate" }),
+      select: jest.fn().mockResolvedValue({ status: EMPLOYER_STATUS.BANNED, banReason: "Violate", password: "hash" }),
     });
+    mockAuthService.comparePassword.mockResolvedValueOnce(true);
     const resBanned = makeRes();
     await controller.postLogin(makeReq({ body: { email: "a@b.com", password: "Password123@" } }), resBanned);
     expect(resBanned.status).toHaveBeenCalledWith(403);
 
     mockEmployer.findOne.mockReturnValue({
-      select: jest.fn().mockResolvedValue({ status: EMPLOYER_STATUS.ACTIVE, isEmailVerified: false, email: "a@b.com" }),
+      select: jest.fn().mockResolvedValue({
+        status: EMPLOYER_STATUS.ACTIVE,
+        isEmailVerified: false,
+        email: "a@b.com",
+        password: "hash",
+      }),
     });
+    mockAuthService.comparePassword.mockResolvedValueOnce(true);
     const resUnverified = makeRes();
     await controller.postLogin(makeReq({ body: { email: "a@b.com", password: "Password123@" } }), resUnverified);
     expect(resUnverified.status).toHaveBeenCalledWith(403);

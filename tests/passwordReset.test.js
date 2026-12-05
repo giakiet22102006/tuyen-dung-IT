@@ -74,7 +74,7 @@ describe("Password Reset & OTP via Gmail Suite", () => {
       expect(res.text).toContain("Quên mật khẩu (Ứng viên)");
     });
 
-    it("should return 400 if email is not found", async () => {
+    it("should return generic 302 redirect without issuing OTP if email is not found", async () => {
       const { cookies, csrfToken } = await getCsrfAndCookies("/candidate/forgot-password");
       const res = await request(app)
         .post("/candidate/forgot-password")
@@ -84,8 +84,10 @@ describe("Password Reset & OTP via Gmail Suite", () => {
           _csrf: csrfToken,
         });
 
-      expect(res.status).toBe(400);
-      expect(res.text).toContain("Không tìm thấy tài khoản");
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe("/candidate/verify-otp?email=nonexistent%40example.com");
+      const otpRecord = await Otp.findOne({ email: "nonexistent@example.com", userType: "candidate" });
+      expect(otpRecord).toBeNull();
     });
 
     it("should generate OTP and redirect to verify-otp for valid email", async () => {
@@ -149,23 +151,19 @@ describe("Password Reset & OTP via Gmail Suite", () => {
         });
 
       expect(verifyRes.status).toBe(302);
-      expect(verifyRes.headers.location).toContain("/candidate/reset-password");
-
-      const urlParams = new URL("http://localhost" + verifyRes.headers.location);
-      const resetToken = urlParams.searchParams.get("token");
-      expect(resetToken).toBeDefined();
+      expect(verifyRes.headers.location).toBe("/candidate/reset-password");
+      const verifyCookies = mergeCookies(cookies, verifyRes.headers["set-cookie"] || []);
+      expect((verifyRes.headers["set-cookie"] || []).some((c) => c.startsWith("itj_pwd_reset="))).toBe(true);
 
       const { cookies: resetCookies, csrfToken: tokenReset } = await getCsrfAndCookies(
-        `/candidate/reset-password?email=${encodeURIComponent(testCandidateEmail)}&token=${resetToken}`,
-        cookies
+        "/candidate/reset-password",
+        verifyCookies
       );
 
       const resetRes = await request(app)
         .post("/candidate/reset-password")
         .set("Cookie", resetCookies)
         .send({
-          email: testCandidateEmail,
-          token: resetToken,
           newPassword: "NewSecretPassword123",
           confirmPassword: "NewSecretPassword123",
           _csrf: tokenReset,

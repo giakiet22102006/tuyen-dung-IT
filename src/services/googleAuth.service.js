@@ -2,9 +2,9 @@
 const crypto = require("crypto");
 const env = require("../config/env");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
+const { isSecureCookie } = require("../utils/cookieOptions");
 
 const OAUTH_STATE_COOKIE = "itj_oauth_state";
-const isProd = env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 
 /**
  * Kiểm tra xem ứng dụng đã được cấu hình Google OAuth Client hay chưa
@@ -28,7 +28,7 @@ function createOAuthState(role, next = "/", res = null) {
   if (res && typeof res.cookie === "function") {
     res.cookie(OAUTH_STATE_COOKIE, nonce, {
       httpOnly: true,
-      secure: isProd,
+      secure: isSecureCookie(),
       sameSite: "lax",
       path: "/",
       maxAge: 10 * 60 * 1000, // 10 phút
@@ -47,7 +47,7 @@ function verifyOAuthState(rawState, expectedRole, req, res = null, defaultNext =
   if (res && typeof res.clearCookie === "function") {
     res.clearCookie(OAUTH_STATE_COOKIE, {
       httpOnly: true,
-      secure: isProd,
+      secure: isSecureCookie(),
       sameSite: "lax",
       path: "/",
     });
@@ -114,6 +114,12 @@ function getGoogleAuthUrl(role, next = "/", req = null, res = null) {
 function getCallbackUrl(role, req) {
   if (env.GOOGLE_CALLBACK_URL && env.GOOGLE_CALLBACK_URL.trim()) {
     const base = env.GOOGLE_CALLBACK_URL.trim().replace(/\/+$/, "");
+    return `${base}/${role}/auth/google/callback`;
+  }
+
+  // Trên production, ưu tiên APP_URL đã cấu hình sẵn thay vì tin tưởng Host header từ client
+  if (env.NODE_ENV === "production" && env.APP_URL && env.APP_URL.trim()) {
+    const base = env.APP_URL.trim().replace(/\/+$/, "");
     return `${base}/${role}/auth/google/callback`;
   }
 

@@ -2,13 +2,18 @@
 const { JobAlert } = require("../../models");
 const logger = require("../../utils/logger");
 
+function buildCandidateAlertOwnershipFilter(user) {
+  const cleanEmail = (user.email || "").toLowerCase().trim();
+  return {
+    $or: [{ candidateId: user._id }, { email: cleanEmail, candidateId: null }],
+  };
+}
+
 /**
  * Hiển thị trang quản lý thông báo việc làm của ứng viên
  */
 async function renderCandidateJobAlerts(req, res) {
-  const alerts = await JobAlert.find({
-    $or: [{ candidateId: req.user._id }, { email: req.user.email }],
-  })
+  const alerts = await JobAlert.find(buildCandidateAlertOwnershipFilter(req.user))
     .sort({ createdAt: -1 })
     .lean();
 
@@ -26,7 +31,7 @@ async function postToggleJobAlert(req, res) {
     const { id } = req.params;
     const alert = await JobAlert.findOne({
       _id: id,
-      $or: [{ candidateId: req.user._id }, { email: req.user.email }],
+      ...buildCandidateAlertOwnershipFilter(req.user),
     });
 
     if (!alert) {
@@ -68,7 +73,7 @@ async function postDeleteJobAlert(req, res) {
     const { id } = req.params;
     await JobAlert.deleteOne({
       _id: id,
-      $or: [{ candidateId: req.user._id }, { email: req.user.email }],
+      ...buildCandidateAlertOwnershipFilter(req.user),
     });
 
     if (req.xhr || req.headers.accept?.includes("application/json")) {

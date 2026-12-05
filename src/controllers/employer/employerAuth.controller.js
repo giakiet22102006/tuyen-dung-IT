@@ -36,6 +36,9 @@ const EMPLOYER_OAUTH_CONFIG = {
   defaultNext: "/employer/company-profile",
 };
 
+// Hash bcrypt cost-12 giả dùng khi tài khoản không tồn tại để đồng nhất thời gian phản hồi (chống timing enumeration)
+const DUMMY_BCRYPT_HASH = "$2b$12$pWPdQdb5ft4tUYLONWPzi.NUgF9ovEvU2PvfC82OP0cVcYyks5DMi";
+
 /**
  * Tài khoản Chủ công ty tạo qua Google chưa từng tự đặt mật khẩu (mật khẩu ngẫu nhiên 64 ký tự)
  */
@@ -304,7 +307,10 @@ const postLogin = async (req, res) => {
     }
   }
 
-  if (!employer) {
+  const targetHash = loggedInMember ? loggedInMember.password : employer?.password;
+  const isMatch = await comparePassword(password, targetHash || DUMMY_BCRYPT_HASH);
+
+  if (!employer || !isMatch) {
     return renderLoginError({ general: "Email hoặc mật khẩu không đúng" });
   }
 
@@ -324,11 +330,6 @@ const postLogin = async (req, res) => {
   const redirectUrl = isSafeRedirect(req.body.next) ? req.body.next : "/employer/company-profile";
 
   if (loggedInMember) {
-    const isMemberMatch = await comparePassword(password, loggedInMember.password || "");
-    if (!isMemberMatch) {
-      return renderLoginError({ general: "Email hoặc mật khẩu không đúng" });
-    }
-
     loggedInMember.tokenVersion = (loggedInMember.tokenVersion || 0) + 1;
     loggedInMember.lastLoginAt = new Date();
     await employer.save();
@@ -343,11 +344,6 @@ const postLogin = async (req, res) => {
 
     req.flash("success", `Chào mừng chuyên viên ${loggedInMember.fullName} đăng nhập thành công!`);
     return res.redirect(redirectUrl);
-  }
-
-  const isMatch = await comparePassword(password, employer.password);
-  if (!isMatch) {
-    return renderLoginError({ general: "Email hoặc mật khẩu không đúng" });
   }
 
   // Tăng tokenVersion để hủy phiên trên các thiết bị cũ (Single Active Session)
@@ -479,7 +475,15 @@ async function handleTeamMemberGoogleLogin(req, res, teamEmployer, cleanEmail, n
     req.flash("error", `Tài khoản công ty của bạn đã bị khóa.${reasonMsg}`);
     return res.redirect("/employer/login");
   }
+  if (teamEmployer.isEmailVerified === false) {
+    req.flash("error", "Tài khoản công ty chưa xác thực email. Vui lòng xác thực trước khi đăng nhập.");
+    return res.redirect("/employer/login");
+  }
   const member = (teamEmployer.teamMembers || []).find((m) => m.email === cleanEmail);
+  if (!member) {
+    req.flash("error", "Không tìm thấy thông tin thành viên tuyển dụng.");
+    return res.redirect("/employer/login");
+  }
   member.tokenVersion = (member.tokenVersion || 0) + 1;
   member.lastLoginAt = new Date();
   await teamEmployer.save();

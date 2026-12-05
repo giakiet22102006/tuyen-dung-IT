@@ -450,39 +450,48 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
       status: CANDIDATE_STATUS.ACTIVE,
     });
 
-    const rawToken = crypto.randomBytes(32).toString("hex");
-    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
     await Otp.create({
       email: unverifiedCand.email,
       otpHash: await bcrypt.hash("123456", 10),
       userType: "candidate",
       type: "forgot_password",
-      isVerified: true,
-      resetToken: tokenHash,
+      isVerified: false,
       expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
-    const resetPage = await getCsrfAndCookies(
-      `/candidate/reset-password?email=${encodeURIComponent(unverifiedCand.email)}&token=${rawToken}`
+    const otpPage = await getCsrfAndCookies(
+      `/candidate/verify-otp?email=${encodeURIComponent(unverifiedCand.email)}`
     );
+    const otpVerifyRes = await request(app)
+      .post("/candidate/verify-otp")
+      .set("Cookie", otpPage.cookies)
+      .type("form")
+      .send({
+        _csrf: otpPage.csrfToken,
+        email: unverifiedCand.email,
+        otp: "123456",
+      });
+    expect(otpVerifyRes.status).toBe(302);
+    expect(otpVerifyRes.headers.location).toBe("/candidate/reset-password");
+    const postVerifyCookies = mergeCookies(otpPage.cookies, otpVerifyRes.headers["set-cookie"] || []);
+
+    const resetPage = await getCsrfAndCookies("/candidate/reset-password", postVerifyCookies);
     expect(resetPage.res.status).toBe(200);
     expect(resetPage.res.text).toContain("resetPasswordReplaceState");
-    expect(resetPage.res.text).toContain(`token=${rawToken}`);
+    expect(resetPage.res.text).not.toContain("token=");
 
-    // Nhập mật khẩu quá ngắn -> trả 400 nhưng vẫn giữ token trong data-url của replaceState & không tiêu hủy token DB
+    // Nhập mật khẩu quá ngắn -> trả 400, không lộ token trong HTML & không tiêu hủy cookie/token DB
     const weakRes = await request(app)
       .post("/candidate/reset-password")
       .set("Cookie", resetPage.cookies)
       .type("form")
       .send({
         _csrf: resetPage.csrfToken,
-        email: unverifiedCand.email,
-        token: rawToken,
         newPassword: "short",
         confirmPassword: "short",
       });
     expect(weakRes.status).toBe(400);
-    expect(weakRes.text).toContain(`token=${rawToken}`);
+    expect(weakRes.text).not.toContain("token=");
 
     // Đặt mật khẩu hợp lệ -> thành công và isEmailVerified === true
     const okResetRes = await request(app)
@@ -491,8 +500,6 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
       .type("form")
       .send({
         _csrf: resetPage.csrfToken,
-        email: unverifiedCand.email,
-        token: rawToken,
         newPassword: "StrongPassword123",
         confirmPassword: "StrongPassword123",
       });
@@ -558,18 +565,16 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
         otp: "654321",
       });
     expect(verifyRes.status).toBe(302);
-    const resetUrl = new URL("http://localhost" + verifyRes.headers.location);
-    const resetToken = resetUrl.searchParams.get("token");
+    expect(verifyRes.headers.location).toBe("/employer/reset-password");
+    const verifyCookies = mergeCookies(verifyPage.cookies, verifyRes.headers["set-cookie"] || []);
 
-    const resetPage = await getCsrfAndCookies(verifyRes.headers.location, verifyPage.cookies);
+    const resetPage = await getCsrfAndCookies(verifyRes.headers.location, verifyCookies);
     const resetRes = await request(app)
       .post("/employer/reset-password")
       .set("Cookie", resetPage.cookies)
       .type("form")
       .send({
         _csrf: resetPage.csrfToken,
-        email: "recruiter@teamreset.vn",
-        token: resetToken,
         newPassword: "NewMemberPass999",
         confirmPassword: "NewMemberPass999",
       });
@@ -584,7 +589,7 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
     expect(await bcrypt.compare("NewMemberPass999", updatedEmp.teamMembers[0].password)).toBe(true);
     expect(updatedEmp.teamMembers[0].tokenVersion).toBe(3);
 
-    // 3. Nếu công ty bị khóa (banned), teamMember không được phép yêu cầu OTP quên mật khẩu
+    // 3. Nếu công ty bị khóa (banned), teamMember nhận response chung 302 (chống enumeration) nhưng KHÔNG được cấp OTP
     await Employer.updateOne({ _id: employer._id }, { $set: { status: EMPLOYER_STATUS.BANNED } });
     const bannedForgotPage = await getCsrfAndCookies("/employer/forgot-password");
     const bannedRes = await request(app)
@@ -595,7 +600,11 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
         _csrf: bannedForgotPage.csrfToken,
         email: "recruiter@teamreset.vn",
       });
-    expect(bannedRes.status).toBe(403);
+    expect(bannedRes.status).toBe(302);
+    expect(bannedRes.headers.location).toBe("/employer/verify-otp?email=recruiter%40teamreset.vn");
+    expect(
+      await Otp.countDocuments({ email: "recruiter@teamreset.vn", userType: "employer", type: "forgot_password" })
+    ).toBe(0);
   });
 
   test("QA-M14 & QA-m06: Bulk Approve không bật job của công ty banned/deleted; Unban khôi phục đúng PENDING nếu chưa từng được duyệt", async () => {

@@ -63,7 +63,7 @@ router.post("/reset-password", requireGuest, verifyOtpLimiter, doubleCsrfProtect
 router.post("/logout", bypassCsrfIfLoggedOut("employer", "/employer/login"), doubleCsrfProtection, asyncHandler(employerAuth.postLogout));
 
 router.get("/change-password", requireEmployer, employerAuth.renderChangePassword);
-router.post("/change-password", requireEmployer, doubleCsrfProtection, asyncHandler(employerAuth.postChangePassword));
+router.post("/change-password", requireEmployer, loginRateLimiter, doubleCsrfProtection, asyncHandler(employerAuth.postChangePassword));
 
 // Hồ sơ công ty (Chuyên viên recruiter chỉ được xem, không được sửa)
 router.get("/company-profile", requireEmployer, asyncHandler(employerJob.renderCompanyProfile));

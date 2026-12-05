@@ -31,6 +31,8 @@ const {
 } = require("../../utils/authFlowHelpers");
 
 const SIGNUP_NEXT_COOKIE = "itj_signup_next";
+// Hash bcrypt cost-12 giả dùng khi tài khoản không tồn tại để đồng nhất thời gian phản hồi (chống timing enumeration)
+const DUMMY_BCRYPT_HASH = "$2b$12$pWPdQdb5ft4tUYLONWPzi.NUgF9ovEvU2PvfC82OP0cVcYyks5DMi";
 const CANDIDATE_OAUTH_CONFIG = {
   role: "candidate",
   loginPath: "/candidate/login",
@@ -315,8 +317,9 @@ const postLogin = async (req, res) => {
   const { email, password } = result.data;
   const cleanEmail = email.toLowerCase().trim();
   const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null }).select("+password");
+  const isMatch = await comparePassword(password, candidate?.password || DUMMY_BCRYPT_HASH);
 
-  if (!candidate) {
+  if (!candidate || !isMatch) {
     return renderLoginError({ general: "Email hoặc mật khẩu không đúng" });
   }
 
@@ -331,11 +334,6 @@ const postLogin = async (req, res) => {
       403,
       { unverifiedEmail: cleanEmail }
     );
-  }
-
-  const isMatch = await comparePassword(password, candidate.password);
-  if (!isMatch) {
-    return renderLoginError({ general: "Email hoặc mật khẩu không đúng" });
   }
 
   // Tăng tokenVersion để hủy phiên trên các thiết bị cũ (Single Active Session)

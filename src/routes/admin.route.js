@@ -43,7 +43,7 @@ router.get("/verify-2fa", adminAuth.renderVerify2Fa);
 router.post("/verify-2fa", admin2faVerifyRateLimiter, doubleCsrfProtection, asyncHandler(adminAuth.postVerify2Fa));
 router.post("/resend-2fa", adminLoginRateLimiter, doubleCsrfProtection, asyncHandler(adminAuth.postResend2Fa));
 router.get("/change-password", requireAdmin, adminAuth.renderChangePassword);
-router.post("/change-password", requireAdmin, doubleCsrfProtection, asyncHandler(adminAuth.postChangePassword));
+router.post("/change-password", requireAdmin, adminLoginRateLimiter, doubleCsrfProtection, asyncHandler(adminAuth.postChangePassword));
 router.post(
   "/logout",
   bypassCsrfIfLoggedOut("admin", "/" + (env.ADMIN_PATH || "admin") + "/login"),
