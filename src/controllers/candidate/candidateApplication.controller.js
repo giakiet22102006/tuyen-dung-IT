@@ -182,14 +182,26 @@ const postRespondInterview = async (req, res) => {
     _id: req.params.id,
     candidateId: req.user._id,
     hiddenByCandidate: false,
+    hiddenByEmployer: false,
+    status: APPLICATION_STATUS.INTERVIEWING,
   })
     .populate("jobId", "title")
     .populate("employerId", "companyName");
 
   if (!application || !application.interviewSchedule || !application.interviewSchedule.scheduledAt) {
-    req.flash("error", "Không tìm thấy lịch phỏng vấn cần phản hồi.");
+    req.flash("error", "Hồ sơ hiện không ở vòng phỏng vấn hoặc lịch phỏng vấn không còn hiệu lực.");
     return res.redirect("/candidate/applied-jobs");
   }
+
+  const prevResponse = application.interviewSchedule.candidateResponse;
+  const prevRespondedAtMs =
+    prevResponse && prevResponse.respondedAt ? new Date(prevResponse.respondedAt).getTime() : 0;
+  const isDuplicateRecentResponse = Boolean(
+    prevResponse &&
+      prevResponse.status === responseStatus &&
+      prevRespondedAtMs &&
+      Date.now() - prevRespondedAtMs < 60 * 1000
+  );
 
   const cleanNote = note ? String(note).trim().slice(0, 1000) : "";
 
@@ -209,7 +221,7 @@ const postRespondInterview = async (req, res) => {
 
   await application.save();
 
-  // Bắn thông báo In-App cho Nhà tuyển dụng
+  // Bắn thông báo In-App cho Nhà tuyển dụng (bỏ qua nếu ứng viên gửi lặp cùng phản hồi trong vòng 60s)
   const { createNotification } = require("../../services/notification.service");
   const actionMap = {
     confirmed: "đã XÁC NHẬN tham gia",
@@ -218,7 +230,7 @@ const postRespondInterview = async (req, res) => {
   };
   const actionText = actionMap[responseStatus];
 
-  if (application.employerId && application.employerId._id) {
+  if (!isDuplicateRecentResponse && application.employerId && application.employerId._id) {
     createNotification({
       recipientId: application.employerId._id,
       recipientType: "employer",

@@ -85,7 +85,7 @@ async function notifyMatchingSubscribers(job, employer = null) {
       position: { $in: Array.from(new Set(["", jobPosition])) },
     };
 
-    const alerts = await JobAlert.find(query).lean();
+    const alerts = await JobAlert.find(query).limit(500).lean();
     if (!alerts || alerts.length === 0) return;
 
     const nowMs = Date.now();
@@ -161,6 +161,7 @@ async function runScheduledJobAlerts(frequency = "daily") {
   })
     .populate("employerId", "companyName")
     .sort({ createdAt: -1 })
+    .limit(500)
     .lean();
 
   if (!recentJobs || recentJobs.length === 0) {
@@ -171,7 +172,9 @@ async function runScheduledJobAlerts(frequency = "daily") {
     isActive: true,
     frequency,
     $or: [{ lastSentAt: null }, { lastSentAt: { $lte: windowStart } }],
-  }).lean();
+  })
+    .limit(500)
+    .lean();
 
   if (!eligibleAlerts || eligibleAlerts.length === 0) {
     return { frequency, matchedAlerts: 0, emailsSent: 0 };

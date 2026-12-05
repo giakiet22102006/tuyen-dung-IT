@@ -1,5 +1,5 @@
 // src/controllers/employer/employerTalent.controller.js
-const { Candidate, Job } = require("../../models");
+const { Candidate, Job, Notification } = require("../../models");
 const { CITIES, POSITIONS, JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
 const { createNotification } = require("../../services/notification.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
@@ -183,6 +183,7 @@ const renderTalentPool = async (req, res) => {
     "itProfile.hideFromCurrentCompany": { $exists: true, $nin: [null, ""] },
   })
     .select("_id itProfile.hideFromCurrentCompany")
+    .limit(500)
     .lean();
   const hiddenIds = restricted
     .filter((c) => isHiddenFromEmployer(c.itProfile && c.itProfile.hideFromCurrentCompany, companyName))
@@ -208,6 +209,7 @@ const renderTalentPool = async (req, res) => {
       deletedAt: null,
     })
       .select("title slug")
+      .limit(200)
       .lean(),
   ]);
 
@@ -347,6 +349,18 @@ const postInviteCandidate = async (req, res) => {
     return res.redirect("/employer/candidates");
   }
 
+  const targetLink = `/jobs/${job.slug}`;
+  const recentInviteExists = await Notification.exists({
+    recipientId: candidate._id,
+    type: "talent_invite",
+    link: targetLink,
+    createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+  });
+  if (recentInviteExists) {
+    req.flash("error", "Bạn đã gửi lời mời ứng tuyển cho ứng viên này vào vị trí này trong 24 giờ qua.");
+    return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+  }
+
   const inviteMsg = typeof message === "string" && message.trim()
     ? message.trim().slice(0, 1000)
     : `Công ty ${req.user.companyName} rất ấn tượng với hồ sơ của bạn và trân trọng mời bạn tham khảo, ứng tuyển vào vị trí "${job.title}".`;
@@ -357,7 +371,7 @@ const postInviteCandidate = async (req, res) => {
     recipientType: "candidate",
     title: `Lời mời ứng tuyển từ ${req.user.companyName}`,
     message: inviteMsg,
-    link: `/jobs/${job.slug}`,
+    link: targetLink,
     type: "talent_invite",
   });
 

@@ -18,7 +18,12 @@ const env = require("../config/env");
 const { requireCandidate } = require("../middlewares/auth.middleware");
 const { uploadCvMiddleware } = require("../middlewares/upload.middleware");
 const { doubleCsrfProtection } = require("../middlewares/csrf.middleware");
-const { jobAlertLimiter, aiRateLimiter, feedbackLimiter } = require("../middlewares/rateLimit.middleware");
+const {
+  jobAlertLimiter,
+  aiRateLimiter,
+  feedbackLimiter,
+  candidateActionRateLimiter,
+} = require("../middlewares/rateLimit.middleware");
 const { isSecureCookie } = require("../utils/cookieOptions");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
 
@@ -80,6 +85,7 @@ router.post(
 );
 router.post(
   "/companies/:slug/reviews",
+  candidateActionRateLimiter,
   doubleCsrfProtection,
   asyncHandler(clientController.postCompanyReview)
 );
@@ -128,6 +134,7 @@ router.get("/jobs/:slug", asyncHandler(clientController.renderJobDetails));
 router.post(
   "/jobs/:slug/apply",
   requireCandidate,
+  candidateActionRateLimiter,
   uploadCvMiddleware,
   doubleCsrfProtection,
   asyncHandler(clientController.postApplyJob)

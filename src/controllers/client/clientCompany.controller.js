@@ -93,23 +93,32 @@ const renderCompanyDetails = async (req, res) => {
     });
   }
 
-  const reviews = await Review.find({
-    employerId: data.company._id,
-    isApproved: true,
-  })
-    .sort({ createdAt: -1 })
-    .lean();
-
-  const totalReviews = reviews.length;
-  const avgRating =
-    totalReviews > 0
-      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / totalReviews).toFixed(1)
-      : null;
+  const [reviews, ratingAgg] = await Promise.all([
+    Review.find({
+      employerId: data.company._id,
+      isApproved: true,
+    })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean(),
+    Review.aggregate([
+      { $match: { employerId: data.company._id, isApproved: true } },
+      { $group: { _id: "$rating", count: { $sum: 1 } } },
+    ]),
+  ]);
 
   const ratingCounts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-  reviews.forEach((r) => {
-    if (ratingCounts[r.rating] !== undefined) ratingCounts[r.rating]++;
+  let totalReviews = 0;
+  let ratingSum = 0;
+  ratingAgg.forEach((bucket) => {
+    const star = Number(bucket._id);
+    if (ratingCounts[star] !== undefined) {
+      ratingCounts[star] = bucket.count;
+    }
+    totalReviews += bucket.count;
+    ratingSum += star * bucket.count;
   });
+  const avgRating = totalReviews > 0 ? (ratingSum / totalReviews).toFixed(1) : null;
 
   const followersCount = await CompanyFollow.countDocuments({ employerId: data.company._id });
   let isFollowed = false;
@@ -150,6 +159,12 @@ const postCompanyReview = async (req, res) => {
   if (!req.user) {
     req.flash("error", "Vui lòng đăng nhập (Ứng viên hoặc Doanh nghiệp) để gửi đánh giá.");
     return res.redirect(`/companies/${slug}`);
+  }
+
+  // Chặn tài khoản doanh nghiệp đang chờ duyệt gửi đánh giá
+  if (req.role === "employer" && req.user.status !== EMPLOYER_STATUS.ACTIVE) {
+    req.flash("error", "Tài khoản doanh nghiệp đang chờ phê duyệt nên chưa thể gửi đánh giá.");
+    return res.redirect(reviewRedirect);
   }
 
   // Chặn doanh nghiệp tự đánh giá chính công ty mình

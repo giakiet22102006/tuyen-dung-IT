@@ -27,6 +27,7 @@ const renderHiringPipeline = async (req, res) => {
   const [applications, jobs] = await Promise.all([
     Application.find(filter)
       .sort({ updatedAt: -1 })
+      .limit(500)
       .populate({
         path: "jobId",
         select: "title slug salaryMin salaryMax position workingForm skills",
@@ -38,6 +39,7 @@ const renderHiringPipeline = async (req, res) => {
       .lean(),
     Job.find({ employerId: req.user._id, deletedAt: null })
       .select("title _id")
+      .limit(500)
       .lean(),
   ]);
 
