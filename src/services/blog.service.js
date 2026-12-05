@@ -226,46 +226,74 @@ async function getArticleById(id) {
   return await Article.findById(id).lean();
 }
 
+function boundedString(val, maxLen) {
+  return typeof val === "string" ? val.trim().slice(0, maxLen) : "";
+}
+
+function normalizeTagsInput(rawTags) {
+  if (Array.isArray(rawTags)) {
+    return rawTags
+      .filter((t) => typeof t === "string")
+      .map((t) => t.trim().slice(0, 50))
+      .filter(Boolean)
+      .slice(0, 20);
+  }
+  if (typeof rawTags === "string") {
+    return rawTags
+      .split(",")
+      .map((t) => t.trim().slice(0, 50))
+      .filter(Boolean)
+      .slice(0, 20);
+  }
+  return [];
+}
+
 /**
  * Tạo mới bài viết
  */
 async function createArticle(data) {
-  const rawSlug = typeof data.slug === "string" ? data.slug.trim() : "";
-  let baseSlug = rawSlug ? slugify(rawSlug) : slugify(data.title);
-  if (!baseSlug) baseSlug = slugify(data.title) || `bai-viet-${Date.now()}`;
+  const cleanTitle = boundedString(data.title, 300);
+  const cleanSummary = boundedString(data.summary, 1000);
+  const rawContent = typeof data.content === "string" ? data.content.slice(0, 200000) : "";
+  const rawSlug = boundedString(data.slug, 200);
+  let baseSlug = rawSlug ? slugify(rawSlug) : slugify(cleanTitle);
+  if (!baseSlug) baseSlug = slugify(cleanTitle) || `bai-viet-${Date.now()}`;
 
   // Kiểm tra trùng lặp slug
   let finalSlug = baseSlug;
   const existing = await Article.findOne({ slug: finalSlug });
   if (existing) {
-    finalSlug = slugify(rawSlug || data.title, true) || `${baseSlug}-${Date.now().toString(36)}`;
+    finalSlug = slugify(rawSlug || cleanTitle, true) || `${baseSlug}-${Date.now().toString(36)}`;
   }
 
-  const tags = Array.isArray(data.tags)
-    ? data.tags
-    : typeof data.tags === "string"
-    ? data.tags.split(",").map((t) => t.trim()).filter(Boolean)
-    : [];
+  const tags = normalizeTagsInput(data.tags);
+  const cleanAudience =
+    typeof data.targetAudience === "string" && Object.values(TARGET_AUDIENCES).includes(data.targetAudience)
+      ? data.targetAudience
+      : TARGET_AUDIENCES.ALL;
 
   const isGated =
-    (data.targetAudience === TARGET_AUDIENCES.CANDIDATE || data.targetAudience === TARGET_AUDIENCES.EMPLOYER) &&
+    (cleanAudience === TARGET_AUDIENCES.CANDIDATE || cleanAudience === TARGET_AUDIENCES.EMPLOYER) &&
     (data.isGated === "true" || data.isGated === true || data.isGated === "on");
 
+  const cleanThumb = boundedString(data.thumbnail, 1000);
+  const cleanSourceUrl = boundedString(data.sourceUrl, 1000);
+
   const article = new Article({
-    title: data.title.trim(),
+    title: cleanTitle,
     slug: finalSlug,
     category: normalizeCategory(data.category) || ARTICLE_CATEGORIES.TECH_TRENDS,
-    targetAudience: data.targetAudience || TARGET_AUDIENCES.ALL,
+    targetAudience: cleanAudience,
     isGated,
-    summary: data.summary.trim(),
-    content: sanitizeArticleHtml(data.content),
-    thumbnail: safeUrl(data.thumbnail, { allowRelative: true }) || "/assets/images/demo/demo1.png",
+    summary: cleanSummary,
+    content: sanitizeArticleHtml(rawContent),
+    thumbnail: safeUrl(cleanThumb, { allowRelative: true }) || "/assets/images/demo/demo1.png",
     tags,
     readingTime: parseInt(data.readingTime, 10) || 5,
     isOriginal: data.isOriginal === "false" || data.isOriginal === false ? false : true,
-    sourceName: data.sourceName ? data.sourceName.trim() : "",
-    sourceUrl: data.sourceUrl ? safeUrl(data.sourceUrl.trim()) : "",
-    originalAuthor: data.originalAuthor ? data.originalAuthor.trim() : "",
+    sourceName: boundedString(data.sourceName, 200),
+    sourceUrl: cleanSourceUrl ? safeUrl(cleanSourceUrl) : "",
+    originalAuthor: boundedString(data.originalAuthor, 200),
     isPublished: data.isPublished === "false" || data.isPublished === false ? false : true,
     publishedAt: data.isPublished === false ? null : new Date(),
   });
@@ -282,41 +310,49 @@ async function updateArticle(id, data) {
     throw new Error("Không tìm thấy bài viết");
   }
 
-  if (data.title) article.title = data.title.trim();
+  if (typeof data.title === "string" && data.title.trim()) {
+    article.title = boundedString(data.title, 300);
+  }
   if (typeof data.slug === "string" && data.slug.trim()) {
-    const normalizedSlug = slugify(data.slug.trim());
+    const cleanSlugInput = data.slug.trim().slice(0, 200);
+    const normalizedSlug = slugify(cleanSlugInput);
     if (normalizedSlug && normalizedSlug !== article.slug) {
       const slugExists = await Article.findOne({ slug: normalizedSlug, _id: { $ne: id } });
       if (slugExists) {
-        article.slug = slugify(data.slug.trim(), true);
+        article.slug = slugify(cleanSlugInput, true);
       } else {
         article.slug = normalizedSlug;
       }
     }
   }
-  if (data.category) article.category = normalizeCategory(data.category);
-  if (data.targetAudience) article.targetAudience = data.targetAudience;
-  if (data.summary) article.summary = data.summary.trim();
-  if (data.content) article.content = sanitizeArticleHtml(data.content);
-  if (data.thumbnail) {
-    const cleanThumb = safeUrl(data.thumbnail.trim(), { allowRelative: true });
+  if (typeof data.category === "string" && data.category.trim()) {
+    article.category = normalizeCategory(data.category);
+  }
+  if (typeof data.targetAudience === "string" && Object.values(TARGET_AUDIENCES).includes(data.targetAudience)) {
+    article.targetAudience = data.targetAudience;
+  }
+  if (typeof data.summary === "string" && data.summary.trim()) {
+    article.summary = boundedString(data.summary, 1000);
+  }
+  if (typeof data.content === "string" && data.content.trim()) {
+    article.content = sanitizeArticleHtml(data.content.slice(0, 200000));
+  }
+  if (typeof data.thumbnail === "string" && data.thumbnail.trim()) {
+    const cleanThumb = safeUrl(data.thumbnail.trim().slice(0, 1000), { allowRelative: true });
     if (cleanThumb) article.thumbnail = cleanThumb;
   }
 
   if (data.tags !== undefined) {
-    article.tags = Array.isArray(data.tags)
-      ? data.tags
-      : typeof data.tags === "string"
-      ? data.tags.split(",").map((t) => t.trim()).filter(Boolean)
-      : [];
+    article.tags = normalizeTagsInput(data.tags);
   }
 
   if (data.readingTime) article.readingTime = parseInt(data.readingTime, 10) || 5;
 
   article.isOriginal = data.isOriginal === "false" || data.isOriginal === false ? false : true;
-  article.sourceName = data.sourceName ? data.sourceName.trim() : "";
-  article.sourceUrl = data.sourceUrl ? safeUrl(data.sourceUrl.trim()) : "";
-  article.originalAuthor = data.originalAuthor ? data.originalAuthor.trim() : "";
+  article.sourceName = boundedString(data.sourceName, 200);
+  const cleanSourceUrl = boundedString(data.sourceUrl, 1000);
+  article.sourceUrl = cleanSourceUrl ? safeUrl(cleanSourceUrl) : "";
+  article.originalAuthor = boundedString(data.originalAuthor, 200);
 
   if (data.isGated !== undefined || data.targetAudience !== undefined) {
     const aud = data.targetAudience || article.targetAudience;

@@ -68,6 +68,7 @@ async function renderFollowedCompanies(req, res) {
       select: "companyName logo city address companyModel companySize slug",
     })
     .sort({ createdAt: -1 })
+    .limit(200)
     .lean();
 
   // Lọc ra các follow mà employer vẫn hợp lệ

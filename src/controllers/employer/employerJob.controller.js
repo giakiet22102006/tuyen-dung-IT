@@ -18,6 +18,11 @@ const { parseWithSchema } = require("../../validators/validate.middleware");
 
 const FOLLOWER_NOTIFY_LIMIT = 2000;
 const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
+const MAX_PREVIOUS_COMPANY_NAMES = 20;
+
+function boundedString(val, maxLen) {
+  return typeof val === "string" ? val.trim().slice(0, maxLen) : "";
+}
 
 /**
  * Văn bản thuần từ <textarea> → HTML an toàn (đoạn <p>, xuống dòng <br>).
@@ -137,19 +142,32 @@ const postCompanyProfile = async (req, res) => {
     });
   }
 
-  company.companyName = companyName.trim();
+  const nextCompanyName = boundedString(companyName, 150);
+  const oldCompanyName = typeof company.companyName === "string" ? company.companyName.trim() : "";
+  if (oldCompanyName && oldCompanyName.toLowerCase() !== nextCompanyName.toLowerCase()) {
+    const existingAliases = Array.isArray(company.previousCompanyNames)
+      ? company.previousCompanyNames.filter((n) => typeof n === "string" && n.trim())
+      : [];
+    const seenLower = new Set(existingAliases.map((n) => n.trim().toLowerCase()));
+    if (!seenLower.has(oldCompanyName.toLowerCase())) {
+      existingAliases.push(oldCompanyName);
+    }
+    company.previousCompanyNames = existingAliases.slice(-MAX_PREVIOUS_COMPANY_NAMES);
+  }
+
+  company.companyName = nextCompanyName;
   if (typeof city === "string" && ALLOWED_CITY_VALUES.has(city)) {
     company.city = city;
   }
-  company.address = (address || "").trim();
-  company.googleMapsUrl = sanitizeGoogleMapsInput(googleMapsUrl || "");
-  company.companyModel = (companyModel || "").trim();
-  company.companySize = (companySize || "").trim();
-  company.workingTime = (workingTime || "").trim();
-  company.overtime = (overtime || "").trim();
+  company.address = boundedString(address, 300);
+  company.googleMapsUrl = sanitizeGoogleMapsInput(typeof googleMapsUrl === "string" ? googleMapsUrl.slice(0, 500) : "");
+  company.companyModel = boundedString(companyModel, 100);
+  company.companySize = boundedString(companySize, 100);
+  company.workingTime = boundedString(workingTime, 100);
+  company.overtime = boundedString(overtime, 100);
   // Textarea gửi văn bản thuần → chuyển sang HTML an toàn để trang công ty hiển thị đúng đoạn văn
-  company.description = plainTextToHtml(description);
-  company.phone = (phone || "").trim();
+  company.description = plainTextToHtml(typeof description === "string" ? description.slice(0, 20000) : "");
+  company.phone = boundedString(phone, 30);
 
   // Xử lý upload Logo nếu có
   if (req.file) {

@@ -54,7 +54,7 @@ const jobAlertSchema = new mongoose.Schema(
   }
 );
 
-jobAlertSchema.index({ email: 1, keyword: 1, city: 1, position: 1 });
+jobAlertSchema.index({ email: 1, keyword: 1, city: 1, position: 1 }, { unique: true });
 jobAlertSchema.index({ isActive: 1, frequency: 1, city: 1, position: 1, lastSentAt: 1 });
 
 const JobAlert = mongoose.model("JobAlert", jobAlertSchema);

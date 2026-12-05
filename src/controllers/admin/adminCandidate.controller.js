@@ -96,6 +96,7 @@ const renderDetail = async (req, res) => {
       .populate("jobId", "title slug salaryMin salaryMax position workingForm")
       .populate("employerId", "companyName slug")
       .sort({ createdAt: -1 })
+      .limit(200)
       .lean(),
     AuditLog.find({ targetType: "Candidate", targetId: String(candidate._id) })
       .populate("adminId", "fullName email")

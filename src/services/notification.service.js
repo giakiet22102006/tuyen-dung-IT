@@ -27,6 +27,45 @@ async function createNotification({ recipientId, recipientType, title, message, 
 }
 
 /**
+ * Tạo thông báo mới có chống trùng lặp nguyên tử qua sparse unique dedupeKey
+ */
+async function createUniqueNotification({
+  recipientId,
+  recipientType,
+  title,
+  message,
+  link = "#",
+  type = "system",
+  dedupeKey,
+}) {
+  try {
+    if (!recipientId || !recipientType || !title || !message) {
+      return { notification: null, duplicate: false };
+    }
+    const payload = {
+      recipientId,
+      recipientType,
+      title,
+      message,
+      link,
+      type,
+      isRead: false,
+    };
+    if (typeof dedupeKey === "string" && dedupeKey.trim()) {
+      payload.dedupeKey = dedupeKey.trim();
+    }
+    const notification = await Notification.create(payload);
+    return { notification, duplicate: false };
+  } catch (err) {
+    if (err && err.code === 11000) {
+      return { notification: null, duplicate: true };
+    }
+    logger.error({ err }, "Lỗi tạo thông báo duy nhất");
+    return { notification: null, duplicate: false };
+  }
+}
+
+/**
  * Lấy danh sách thông báo của người dùng
  */
 async function getNotifications(recipientId, recipientType, limit = 15) {
@@ -91,6 +130,7 @@ async function markAllAsRead(recipientId, recipientType) {
 
 module.exports = {
   createNotification,
+  createUniqueNotification,
   getNotifications,
   getUnreadCount,
   markAsRead,

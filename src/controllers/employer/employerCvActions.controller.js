@@ -16,6 +16,7 @@ const {
 } = require("./employerCvHelpers");
 
 const INVITE_RESEND_COOLDOWN_MS = 60 * 1000;
+const SCHEDULE_RESEND_COOLDOWN_MS = 60 * 1000;
 
 // Ma trận chuyển trạng thái ATS hợp lệ — giữ nguyên luồng Kanban của HR nhưng khóa chặt trạng thái kết thúc (hired)
 const ALLOWED_TRANSITIONS = Object.freeze({
@@ -55,32 +56,22 @@ const ALLOWED_TRANSITIONS = Object.freeze({
   [APPLICATION_STATUS.HIRED]: new Set([APPLICATION_STATUS.HIRED]),
 });
 
-async function applyStatusRejection(application, { rejectionReason, rejectionNote, sendEmail }, actor) {
-  application.rejectionReason =
-    typeof rejectionReason === "string" && rejectionReason.trim()
-      ? rejectionReason.trim().slice(0, 500)
-      : application.rejectionReason || "Chưa phù hợp với yêu cầu vị trí tại thời điểm này";
-  application.rejectionNote =
-    typeof rejectionNote === "string" && rejectionNote.trim()
-      ? sanitizeHtml(rejectionNote.trim().slice(0, 5000))
-      : "";
-  application.rejectedAt = new Date();
-
+async function dispatchRejectionEmail(previousApp, { reason, note, sendEmail }, actor) {
   const shouldSendEmail = sendEmail === "true" || sendEmail === "on" || sendEmail === true;
-  if (shouldSendEmail && application.email) {
-    try {
-      await sendRejectionEmail({
-        toEmail: application.email,
-        candidateName: application.fullName,
-        companyName: actor.companyName,
-        jobTitle: application.jobId ? application.jobId.title : "Vị trí tuyển dụng",
-        reason: application.rejectionReason,
-        note: application.rejectionNote,
-        replyTo: actor.email,
-      });
-    } catch (err) {
-      logger.error({ err }, "Lỗi khi gửi email từ chối");
-    }
+  if (!shouldSendEmail || !previousApp.email) return;
+
+  try {
+    await sendRejectionEmail({
+      toEmail: previousApp.email,
+      candidateName: previousApp.fullName,
+      companyName: actor.companyName,
+      jobTitle: previousApp.jobId ? previousApp.jobId.title : "Vị trí tuyển dụng",
+      reason,
+      note,
+      replyTo: actor.email,
+    });
+  } catch (err) {
+    logger.error({ err }, "Lỗi khi gửi email từ chối");
   }
 }
 
@@ -167,7 +158,7 @@ async function dispatchInterviewScheduleNotifications(application, scheduleMeta,
 }
 
 const postCvStatus = async (req, res) => {
-  const { status, rejectionReason, rejectionNote, sendEmail } = req.body;
+  const { status, rejectionReason, rejectionNote, sendEmail } = req.body || {};
   const isJsonReq = Boolean(req.xhr || req.headers.accept?.includes("application/json"));
 
   if (!Object.values(APPLICATION_STATUS).includes(status)) {
@@ -178,63 +169,89 @@ const postCvStatus = async (req, res) => {
     return res.redirect(getSafeBackRedirect(req, "/employer/cvs"));
   }
 
-  const application = await Application.findOne({
-    _id: req.params.id,
-    employerId: req.user._id,
-    hiddenByEmployer: false,
-  }).populate("jobId", "title slug");
+  const allowedFromStatuses = Object.entries(ALLOWED_TRANSITIONS)
+    .filter(([, allowedSet]) => allowedSet.has(status))
+    .map(([fromStatus]) => fromStatus);
 
-  if (!application) {
-    if (isJsonReq) {
-      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ CV yêu cầu." });
-    }
-    req.flash("error", "Không tìm thấy hồ sơ CV yêu cầu.");
-    return res.redirect("/employer/cvs");
+  const now = new Date();
+  const updateFields = { status, reviewedAt: now };
+  if (status === APPLICATION_STATUS.REJECTED) {
+    updateFields.rejectionReason =
+      typeof rejectionReason === "string" && rejectionReason.trim()
+        ? rejectionReason.trim().slice(0, 500)
+        : "Chưa phù hợp với yêu cầu vị trí tại thời điểm này";
+    updateFields.rejectionNote =
+      typeof rejectionNote === "string" && rejectionNote.trim()
+        ? sanitizeHtml(rejectionNote.trim().slice(0, 5000))
+        : "";
+    updateFields.rejectedAt = now;
+  } else {
+    updateFields.rejectionReason = "";
+    updateFields.rejectionNote = "";
+    updateFields.rejectedAt = null;
   }
 
-  const previousStatus = application.status;
-  const allowedNext = ALLOWED_TRANSITIONS[previousStatus];
-  if (allowedNext && !allowedNext.has(status)) {
+  // Cập nhật nguyên tử với { new: false } để bắt chính xác trạng thái trước khi cập nhật,
+  // chống race condition gửi trùng email từ chối khi 2 request cùng chuyển sang REJECTED song song.
+  const previousApp = await Application.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+      status: { $in: allowedFromStatuses },
+    },
+    { $set: updateFields },
+    { new: false }
+  ).populate("jobId", "title slug");
+
+  if (!previousApp) {
+    const existing = await Application.findOne({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    })
+      .select("_id status")
+      .lean();
+
+    if (!existing) {
+      if (isJsonReq) {
+        return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ CV yêu cầu." });
+      }
+      req.flash("error", "Không tìm thấy hồ sơ CV yêu cầu.");
+      return res.redirect("/employer/cvs");
+    }
+
     const msg =
-      previousStatus === APPLICATION_STATUS.HIRED
+      existing.status === APPLICATION_STATUS.HIRED
         ? "Hồ sơ đã ở trạng thái Đã tuyển (hired) nên không thể chuyển sang trạng thái khác."
         : "Không thể chuyển đổi trạng thái hồ sơ theo bước này.";
     if (wantsJson(req) || isJsonReq) {
       return res.status(400).json({ success: false, message: msg });
     }
     req.flash("error", msg);
-    return res.redirect(getSafeBackRedirect(req, `/employer/cvs/${application._id}`));
+    return res.redirect(getSafeBackRedirect(req, `/employer/cvs/${existing._id}`));
   }
 
   const actor = getActorIdentity(req);
-  application.status = status;
-  application.reviewedAt = new Date();
+  const previousStatus = previousApp.status;
 
-  if (status === APPLICATION_STATUS.REJECTED) {
-    // Chống spam email từ chối lặp lại nếu hồ sơ đã ở trạng thái rejected trước đó
-    const effectiveSendEmail = previousStatus === APPLICATION_STATUS.REJECTED ? false : sendEmail;
-    await applyStatusRejection(
-      application,
-      { rejectionReason, rejectionNote, sendEmail: effectiveSendEmail },
+  if (status === APPLICATION_STATUS.REJECTED && previousStatus !== APPLICATION_STATUS.REJECTED) {
+    await dispatchRejectionEmail(
+      previousApp,
+      { reason: updateFields.rejectionReason, note: updateFields.rejectionNote, sendEmail },
       actor
     );
-  } else {
-    application.rejectionReason = "";
-    application.rejectionNote = "";
-    application.rejectedAt = null;
   }
-
-  await application.save();
 
   const statusLabel = APPLICATION_STATUS_LABELS[status] || status;
 
   // Thông báo chuông cho ứng viên khi hồ sơ chuyển vòng (chạy nền, không chặn response)
-  if (application.candidateId && previousStatus !== status) {
+  if (previousApp.candidateId && previousStatus !== status) {
     createNotification({
-      recipientId: application.candidateId,
+      recipientId: previousApp.candidateId,
       recipientType: "candidate",
       title: `Hồ sơ ứng tuyển được cập nhật: ${statusLabel}`,
-      message: `${actor.companyName} đã chuyển hồ sơ của bạn cho vị trí "${application.jobId ? application.jobId.title : "Vị trí tuyển dụng"}" sang vòng: ${statusLabel}.`,
+      message: `${actor.companyName} đã chuyển hồ sơ của bạn cho vị trí "${previousApp.jobId ? previousApp.jobId.title : "Vị trí tuyển dụng"}" sang vòng: ${statusLabel}.`,
       link: "/candidate/applied-jobs",
       type: "status_change",
     }).catch(() => {});
@@ -243,62 +260,50 @@ const postCvStatus = async (req, res) => {
   if (wantsJson(req)) {
     return res.json({
       success: true,
-      status: application.status,
+      status,
       statusLabel,
       message: `Đã chuyển ứng viên sang vòng: ${statusLabel}.`,
     });
   }
 
   req.flash("success", `Cập nhật trạng thái hồ sơ thành công: ${statusLabel}.`);
-  res.redirect(getSafeBackRedirect(req, `/employer/cvs/${application._id}`));
+  res.redirect(getSafeBackRedirect(req, `/employer/cvs/${previousApp._id}`));
 };
 
 const postSendInterviewInvite = async (req, res) => {
-  const { subject, content, interviewDate, location } = req.body;
-  const application = await Application.findOne({
-    _id: req.params.id,
-    employerId: req.user._id,
-    hiddenByEmployer: false,
-  }).populate("jobId", "title slug");
-
-  if (!application) {
-    req.flash("error", "Không tìm thấy hồ sơ CV yêu cầu.");
-    return res.redirect("/employer/cvs");
-  }
-
-  if (
-    application.status === APPLICATION_STATUS.HIRED ||
-    application.status === APPLICATION_STATUS.REJECTED
-  ) {
-    req.flash("error", "Không thể gửi thư mời phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
-    return res.redirect(`/employer/cvs/${application._id}`);
-  }
+  const { subject, content, interviewDate, location } = req.body || {};
 
   if (typeof content !== "string" || !content.trim()) {
+    const existing = await Application.findOne({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    })
+      .select("_id status")
+      .lean();
+
+    if (!existing) {
+      req.flash("error", "Không tìm thấy hồ sơ CV yêu cầu.");
+      return res.redirect("/employer/cvs");
+    }
+    if (
+      existing.status === APPLICATION_STATUS.HIRED ||
+      existing.status === APPLICATION_STATUS.REJECTED
+    ) {
+      req.flash("error", "Không thể gửi thư mời phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
+      return res.redirect(`/employer/cvs/${existing._id}`);
+    }
     req.flash("error", "Nội dung thư mời phỏng vấn không được để trống.");
-    return res.redirect(`/employer/cvs/${application._id}`);
+    return res.redirect(`/employer/cvs/${existing._id}`);
   }
 
-  // Giới hạn tần suất gửi lại thư mời phỏng vấn (cooldown 60s) để chống spam SMTP
-  const lastSentAtMs =
-    application.interviewInvitation && application.interviewInvitation.sentAt
-      ? new Date(application.interviewInvitation.sentAt).getTime()
-      : 0;
-  if (lastSentAtMs && Date.now() - lastSentAtMs < INVITE_RESEND_COOLDOWN_MS) {
-    req.flash("error", "Bạn vừa gửi thư mời phỏng vấn cho hồ sơ này. Vui lòng đợi ít nhất 60 giây trước khi gửi lại.");
-    return res.redirect(`/employer/cvs/${application._id}`);
-  }
-
-  // Cập nhật trạng thái duyệt nếu đang chờ
-  if (application.status === APPLICATION_STATUS.PENDING) {
-    application.status = APPLICATION_STATUS.APPROVED;
-    application.reviewedAt = new Date();
-  }
-
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - INVITE_RESEND_COOLDOWN_MS);
   const actor = getActorIdentity(req);
-  application.interviewInvitation = {
-    sentAt: new Date(),
-    subject: typeof subject === "string" && subject.trim() ? subject.trim().slice(0, 300) : `[Thư Mời Phỏng Vấn] ${application.jobId ? application.jobId.title : ""}`,
+  const cleanSubject = typeof subject === "string" && subject.trim() ? subject.trim().slice(0, 300) : "";
+  const invitationPayload = {
+    sentAt: now,
+    subject: cleanSubject,
     content: sanitizeHtml(content.trim()),
     employerEmail: actor.email,
     employerPhone: req.user.phone || "",
@@ -306,7 +311,60 @@ const postSendInterviewInvite = async (req, res) => {
     location: typeof location === "string" ? location.trim().slice(0, 300) : "",
   };
 
-  await application.save();
+  // Chiếm quyền gửi nguyên tử kèm điều kiện cooldown 60s & khóa trạng thái hired/rejected trước khi gọi SMTP
+  const application = await Application.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+      status: { $nin: [APPLICATION_STATUS.HIRED, APPLICATION_STATUS.REJECTED] },
+      $or: [
+        { "interviewInvitation.sentAt": { $exists: false } },
+        { "interviewInvitation.sentAt": null },
+        { "interviewInvitation.sentAt": { $lte: cutoff } },
+      ],
+    },
+    { $set: { interviewInvitation: invitationPayload } },
+    { new: true }
+  ).populate("jobId", "title slug");
+
+  if (!application) {
+    const existing = await Application.findOne({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    })
+      .select("_id status")
+      .lean();
+
+    if (!existing) {
+      req.flash("error", "Không tìm thấy hồ sơ CV yêu cầu.");
+      return res.redirect("/employer/cvs");
+    }
+    if (
+      existing.status === APPLICATION_STATUS.HIRED ||
+      existing.status === APPLICATION_STATUS.REJECTED
+    ) {
+      req.flash("error", "Không thể gửi thư mời phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
+      return res.redirect(`/employer/cvs/${existing._id}`);
+    }
+    req.flash("error", "Bạn vừa gửi thư mời phỏng vấn cho hồ sơ này. Vui lòng đợi ít nhất 60 giây trước khi gửi lại.");
+    return res.redirect(`/employer/cvs/${existing._id}`);
+  }
+
+  const finalSubject =
+    cleanSubject || `[Thư Mời Phỏng Vấn] ${application.jobId ? application.jobId.title : ""}`;
+  const postUpdate = {};
+  if (!cleanSubject) {
+    postUpdate["interviewInvitation.subject"] = finalSubject;
+  }
+  if (application.status === APPLICATION_STATUS.PENDING) {
+    postUpdate.status = APPLICATION_STATUS.APPROVED;
+    postUpdate.reviewedAt = now;
+  }
+  if (Object.keys(postUpdate).length > 0) {
+    await Application.updateOne({ _id: application._id }, { $set: postUpdate });
+  }
 
   try {
     await sendInterviewInvitationEmail({
@@ -314,10 +372,10 @@ const postSendInterviewInvite = async (req, res) => {
       candidateName: application.fullName,
       companyName: actor.companyName,
       jobTitle: application.jobId ? application.jobId.title : "Vị trí tuyển dụng",
-      subject: application.interviewInvitation.subject,
-      content: application.interviewInvitation.content,
-      interviewDate: application.interviewInvitation.interviewDate,
-      location: application.interviewInvitation.location,
+      subject: finalSubject,
+      content: invitationPayload.content,
+      interviewDate: invitationPayload.interviewDate,
+      location: invitationPayload.location,
       replyTo: actor.email,
       contactPhone: req.user.phone,
     });
@@ -477,39 +535,89 @@ const postUpdateRating = async (req, res) => {
  * Ngày/giờ luôn được hiểu theo giờ Việt Nam (+07:00) bất kể TZ của máy chủ
  */
 const postScheduleInterview = async (req, res) => {
-  const application = await Application.findOne({
-    _id: req.params.id,
-    employerId: req.user._id,
-    hiddenByEmployer: false,
-  }).populate("jobId", "title slug");
-
-  if (!application) {
-    req.flash("error", "Không tìm thấy hồ sơ ứng viên.");
-    return res.redirect("/employer/cvs");
-  }
-
-  if (
-    application.status === APPLICATION_STATUS.HIRED ||
-    application.status === APPLICATION_STATUS.REJECTED
-  ) {
-    req.flash("error", "Không thể lên lịch phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
-    return res.redirect(`/employer/cvs/${application._id}`);
-  }
-
   const actor = getActorIdentity(req);
   const parsed = parseSchedulePayload(req.body || {}, req.user, actor);
+
   if (parsed.error) {
+    const existing = await Application.findOne({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    })
+      .select("_id status")
+      .lean();
+
+    if (!existing) {
+      req.flash("error", "Không tìm thấy hồ sơ ứng viên.");
+      return res.redirect("/employer/cvs");
+    }
+    if (
+      existing.status === APPLICATION_STATUS.HIRED ||
+      existing.status === APPLICATION_STATUS.REJECTED
+    ) {
+      req.flash("error", "Không thể lên lịch phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
+      return res.redirect(`/employer/cvs/${existing._id}`);
+    }
     req.flash("error", parsed.error);
-    return res.redirect(`/employer/cvs/${application._id}`);
+    return res.redirect(`/employer/cvs/${existing._id}`);
   }
 
-  application.interviewSchedule = parsed.scheduleRecord;
-  application.status = APPLICATION_STATUS.INTERVIEWING;
-  application.reviewedAt = new Date();
-  application.rejectionReason = "";
-  application.rejectionNote = "";
-  application.rejectedAt = null;
-  await application.save();
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - SCHEDULE_RESEND_COOLDOWN_MS);
+  const scheduleRecord = {
+    ...parsed.scheduleRecord,
+    sentAt: now,
+  };
+
+  // Chiếm quyền đặt lịch nguyên tử kèm cooldown 60s & khóa trạng thái hired/rejected trước khi gửi email/thông báo
+  const application = await Application.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+      status: { $nin: [APPLICATION_STATUS.HIRED, APPLICATION_STATUS.REJECTED] },
+      $or: [
+        { "interviewSchedule.sentAt": { $exists: false } },
+        { "interviewSchedule.sentAt": null },
+        { "interviewSchedule.sentAt": { $lte: cutoff } },
+      ],
+    },
+    {
+      $set: {
+        interviewSchedule: scheduleRecord,
+        status: APPLICATION_STATUS.INTERVIEWING,
+        reviewedAt: now,
+        rejectionReason: "",
+        rejectionNote: "",
+        rejectedAt: null,
+      },
+    },
+    { new: true }
+  ).populate("jobId", "title slug");
+
+  if (!application) {
+    const existing = await Application.findOne({
+      _id: req.params.id,
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+    })
+      .select("_id status")
+      .lean();
+
+    if (!existing) {
+      req.flash("error", "Không tìm thấy hồ sơ ứng viên.");
+      return res.redirect("/employer/cvs");
+    }
+    if (
+      existing.status === APPLICATION_STATUS.HIRED ||
+      existing.status === APPLICATION_STATUS.REJECTED
+    ) {
+      req.flash("error", "Không thể lên lịch phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.");
+      return res.redirect(`/employer/cvs/${existing._id}`);
+    }
+    req.flash("error", "Bạn vừa lên lịch phỏng vấn cho hồ sơ này. Vui lòng đợi ít nhất 60 giây trước khi gửi lại.");
+    return res.redirect(`/employer/cvs/${existing._id}`);
+  }
 
   await dispatchInterviewScheduleNotifications(application, parsed, actor, req.user.phone);
 

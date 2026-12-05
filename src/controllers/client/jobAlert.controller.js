@@ -3,12 +3,14 @@ const { JobAlert } = require("../../models");
 const { getSafeBackRedirect } = require("../../utils/securityHelpers");
 const logger = require("../../utils/logger");
 
+const MAX_ALERTS_PER_EMAIL = 10;
+
 /**
  * Đăng ký nhận thông báo việc làm mới (Hỗ trợ cả AJAX và submit form)
  */
 async function postSubscribeJobAlert(req, res) {
   try {
-    const { email, keyword = "", city = "", position = "", frequency = "instant" } = req.body;
+    const { email, keyword = "", city = "", position = "", frequency = "instant" } = req.body || {};
 
     if (typeof email !== "string" || !email.trim() || !email.includes("@")) {
       if (req.xhr || req.headers.accept?.includes("application/json")) {
@@ -34,40 +36,65 @@ async function postSubscribeJobAlert(req, res) {
       position: cleanPosition,
     });
 
-    let ownedByAnother = false;
-
     if (alert) {
-      ownedByAnother =
-        Boolean(alert.candidateId) &&
-        (!candidateId || String(alert.candidateId) !== String(candidateId));
-      // Tuyệt đối không ghi đè chủ sở hữu hoặc kích hoạt lại alert thuộc về tài khoản khác
-      if (!ownedByAnother) {
-        alert.isActive = true;
-        if (!alert.candidateId && candidateId) {
-          alert.candidateId = candidateId;
+      const isVerifiedOwner =
+        Boolean(candidateId) &&
+        (!alert.candidateId || String(alert.candidateId) === String(candidateId));
+      // Chỉ chủ sở hữu đã xác thực mới được kích hoạt lại alert đã hủy (isActive: false) hoặc gắn candidateId
+      if (isVerifiedOwner) {
+        let needsSave = false;
+        if (!alert.isActive) {
+          alert.isActive = true;
+          needsSave = true;
         }
-        await alert.save();
+        if (!alert.candidateId) {
+          alert.candidateId = candidateId;
+          needsSave = true;
+        }
+        if (needsSave) {
+          await alert.save();
+        }
       }
     } else {
-      alert = await JobAlert.create({
-        email: cleanEmail,
-        keyword: cleanKeyword,
-        city: cleanCity,
-        position: cleanPosition,
-        frequency: cleanFrequency,
-        candidateId,
-        isActive: true,
-      });
+      const existingCount = await JobAlert.countDocuments({ email: cleanEmail });
+      if (existingCount >= MAX_ALERTS_PER_EMAIL) {
+        const limitMsg = `Email này đã đạt giới hạn tối đa ${MAX_ALERTS_PER_EMAIL} thông báo việc làm.`;
+        if (req.xhr || req.headers.accept?.includes("application/json")) {
+          return res.status(429).json({ success: false, message: limitMsg });
+        }
+        req.flash("error", limitMsg);
+        return res.redirect(getSafeBackRedirect(req, "/"));
+      }
+
+      try {
+        alert = await JobAlert.create({
+          email: cleanEmail,
+          keyword: cleanKeyword,
+          city: cleanCity,
+          position: cleanPosition,
+          frequency: cleanFrequency,
+          candidateId,
+          isActive: true,
+        });
+      } catch (createErr) {
+        if (createErr && createErr.code === 11000) {
+          // Concurrent creation race: một request khác vừa tạo đúng bản ghi này trước đó
+          alert = await JobAlert.findOne({
+            email: cleanEmail,
+            keyword: cleanKeyword,
+            city: cleanCity,
+            position: cleanPosition,
+          });
+        } else {
+          throw createErr;
+        }
+      }
     }
 
     const successMsg = "🎉 Đăng ký nhận thông báo việc làm thành công! Hệ thống sẽ gửi email cho bạn ngay khi có cơ hội mới.";
 
     if (req.xhr || req.headers.accept?.includes("application/json")) {
-      const payload = { success: true, message: successMsg };
-      if (!ownedByAnother && alert && alert._id) {
-        payload.alertId = alert._id;
-      }
-      return res.json(payload);
+      return res.json({ success: true, message: successMsg });
     }
 
     req.flash("success", successMsg);

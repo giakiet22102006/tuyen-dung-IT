@@ -71,13 +71,20 @@ async function postCreate(req, res) {
     isPublished,
   } = req.body;
 
-  if (!title || !title.trim() || !summary || !summary.trim() || !content || !content.trim()) {
+  if (
+    typeof title !== "string" ||
+    !title.trim() ||
+    typeof summary !== "string" ||
+    !summary.trim() ||
+    typeof content !== "string" ||
+    !content.trim()
+  ) {
     req.flash("error", "Vui lòng nhập đầy đủ tiêu đề, đoạn tóm tắt và nội dung bài viết.");
     return res.redirect(`/${res.locals.adminPath}/articles/create`);
   }
 
   try {
-    let finalThumbnail = (thumbnail || "").trim();
+    let finalThumbnail = typeof thumbnail === "string" ? thumbnail.trim().slice(0, 1000) : "";
     if (req.file) {
       try {
         const uploaded = await uploadArticleThumbnail(req.file);
@@ -183,13 +190,20 @@ async function postEdit(req, res) {
     isPublished,
   } = req.body;
 
-  if (!title || !title.trim() || !summary || !summary.trim() || !content || !content.trim()) {
+  if (
+    typeof title !== "string" ||
+    !title.trim() ||
+    typeof summary !== "string" ||
+    !summary.trim() ||
+    typeof content !== "string" ||
+    !content.trim()
+  ) {
     req.flash("error", "Vui lòng nhập đầy đủ tiêu đề, đoạn tóm tắt và nội dung bài viết.");
     return res.redirect(`/${res.locals.adminPath}/articles/${id}/edit`);
   }
 
   try {
-    let finalThumbnail = (thumbnail || "").trim();
+    let finalThumbnail = typeof thumbnail === "string" ? thumbnail.trim().slice(0, 1000) : "";
     if (req.file) {
       try {
         const uploaded = await uploadArticleThumbnail(req.file);
@@ -329,7 +343,7 @@ async function postDelete(req, res) {
 async function postAiGenerate(req, res) {
   const { topic, targetAudience = "all", category = "tech_trends" } = req.body;
 
-  if (!topic || !topic.trim()) {
+  if (typeof topic !== "string" || !topic.trim()) {
     return res.status(400).json({
       success: false,
       message: "Vui lòng nhập chủ đề hoặc ý tưởng bài viết để AI soạn thảo.",

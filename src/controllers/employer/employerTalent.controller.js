@@ -1,7 +1,7 @@
 // src/controllers/employer/employerTalent.controller.js
 const { Candidate, Job, Notification } = require("../../models");
 const { CITIES, POSITIONS, JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
-const { createNotification } = require("../../services/notification.service");
+const { createUniqueNotification } = require("../../services/notification.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { setPdfInlineHeaders } = require("../../services/storage.service");
 const paginate = require("../../utils/pagination");
@@ -58,27 +58,41 @@ function containsTokenSequence(haystack, needle) {
 
 /**
  * QA-B09: Ứng viên có muốn ẩn hồ sơ khỏi công ty của Nhà tuyển dụng hiện tại hay không.
+ * - Hỗ trợ employerNames dạng chuỗi đơn hoặc mảng tên (tên hiện tại, slug, các tên cũ)
  * - Tách danh sách chặn theo `, ; | / xuống dòng`
  * - Chuẩn hóa tiếng Việt + bỏ tiền tố/hậu tố pháp lý
- * - Ẩn nếu từ khóa chặn (≥ 2 ký tự) khớp dãy token trong tên công ty HR hoặc ngược lại
+ * - Ẩn nếu từ khóa chặn (≥ 2 ký tự) khớp dãy token trong bất kỳ tên công ty HR nào hoặc ngược lại
  */
-function isHiddenFromEmployer(hideFromCurrentCompany, employerCompanyName) {
+function isHiddenFromEmployer(hideFromCurrentCompany, employerNames) {
   if (!hideFromCurrentCompany || typeof hideFromCurrentCompany !== "string") return false;
-  const employerTokens = normalizeCompanyTokens(employerCompanyName);
-  if (!employerTokens.length) return false;
+  const rawNames = Array.isArray(employerNames) ? employerNames : [employerNames];
+  const employerTokenList = rawNames
+    .map((name) => normalizeCompanyTokens(name))
+    .filter((tokens) => tokens.length > 0);
+  if (!employerTokenList.length) return false;
 
   const blockedEntries = hideFromCurrentCompany.split(/[,;|/\n]+/);
   for (const entry of blockedEntries) {
     const blockedTokens = normalizeCompanyTokens(entry);
     if (!blockedTokens.length || blockedTokens.join(" ").length < 2) continue;
-    if (
-      containsTokenSequence(employerTokens, blockedTokens) ||
-      containsTokenSequence(blockedTokens, employerTokens)
-    ) {
-      return true;
+    for (const employerTokens of employerTokenList) {
+      if (
+        containsTokenSequence(employerTokens, blockedTokens) ||
+        containsTokenSequence(blockedTokens, employerTokens)
+      ) {
+        return true;
+      }
     }
   }
   return false;
+}
+
+function getEmployerIdentityNames(employer) {
+  if (!employer) return [];
+  const aliases = Array.isArray(employer.previousCompanyNames) ? employer.previousCompanyNames : [];
+  return [employer.companyName, employer.slug, ...aliases].filter(
+    (name) => typeof name === "string" && name.trim()
+  );
 }
 
 /**
@@ -175,19 +189,23 @@ const renderTalentPool = async (req, res) => {
     ];
   }
 
-  // Bảo vệ quyền riêng tư (QA-B09): chỉ quét nhóm ứng viên có cài đặt ẩn công ty (thường rất nhỏ),
-  // so khớp chuẩn hóa ở tầng ứng dụng rồi loại trừ bằng $nin để phân trang/đếm tổng vẫn chính xác.
-  const companyName = req.user.companyName || "";
-  const restricted = await Candidate.find({
+  // Bảo vệ quyền riêng tư (QA-B09): quét toàn bộ nhóm ứng viên có cài đặt ẩn công ty bằng cursor theo batch
+  // (không cắt limit fail-open), so khớp chuẩn hóa trên tên hiện tại + slug + tên cũ rồi loại trừ bằng $nin.
+  const employerNames = getEmployerIdentityNames(req.user);
+  const hiddenIds = [];
+  const restrictedCursor = Candidate.find({
     ...filter,
     "itProfile.hideFromCurrentCompany": { $exists: true, $nin: [null, ""] },
   })
     .select("_id itProfile.hideFromCurrentCompany")
-    .limit(500)
-    .lean();
-  const hiddenIds = restricted
-    .filter((c) => isHiddenFromEmployer(c.itProfile && c.itProfile.hideFromCurrentCompany, companyName))
-    .map((c) => c._id);
+    .lean()
+    .cursor({ batchSize: 500 });
+
+  for await (const cand of restrictedCursor) {
+    if (isHiddenFromEmployer(cand.itProfile && cand.itProfile.hideFromCurrentCompany, employerNames)) {
+      hiddenIds.push(cand._id);
+    }
+  }
   if (hiddenIds.length) {
     filter._id = { $nin: hiddenIds };
   }
@@ -243,7 +261,7 @@ const renderCandidateProfile = async (req, res) => {
 
   const candidate = await findVisibleCandidate(
     req.params.id,
-    req.user.companyName,
+    getEmployerIdentityNames(req.user),
     "fullName email phone avatar itProfile createdAt"
   );
 
@@ -297,7 +315,7 @@ const streamCandidateProfilePdf = async (req, res) => {
 
   const candidate = await findVisibleCandidate(
     req.params.id,
-    req.user.companyName,
+    getEmployerIdentityNames(req.user),
     "fullName email phone itProfile"
   );
   if (!candidate) {
@@ -332,7 +350,7 @@ const postInviteCandidate = async (req, res) => {
   const [candidate, job] = await Promise.all([
     findVisibleCandidate(
       candidateId,
-      req.user.companyName,
+      getEmployerIdentityNames(req.user),
       "fullName itProfile.hideFromCurrentCompany"
     ),
     Job.findOne({
@@ -365,15 +383,23 @@ const postInviteCandidate = async (req, res) => {
     ? message.trim().slice(0, 1000)
     : `Công ty ${req.user.companyName} rất ấn tượng với hồ sơ của bạn và trân trọng mời bạn tham khảo, ứng tuyển vào vị trí "${job.title}".`;
 
-  // Bắn thông báo In-App cho Ứng viên
-  await createNotification({
+  // Bắn thông báo In-App cho Ứng viên với khóa dedupeKey nguyên tử theo khung 24h chống race condition
+  const dayBucket = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
+  const dedupeKey = `talent_invite:${candidate._id}:${job._id}:${dayBucket}`;
+  const { duplicate } = await createUniqueNotification({
     recipientId: candidate._id,
     recipientType: "candidate",
     title: `Lời mời ứng tuyển từ ${req.user.companyName}`,
     message: inviteMsg,
     link: targetLink,
     type: "talent_invite",
+    dedupeKey,
   });
+
+  if (duplicate) {
+    req.flash("error", "Bạn đã gửi lời mời ứng tuyển cho ứng viên này vào vị trí này trong 24 giờ qua.");
+    return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+  }
 
   req.flash(
     "success",

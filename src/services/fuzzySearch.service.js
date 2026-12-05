@@ -144,7 +144,7 @@ async function getVocabulary() {
   try {
     // 1. Kỹ năng từ bảng skills
     if (Skill) {
-      const skills = await Skill.find({}).select("name slug").lean();
+      const skills = await Skill.find({}).select("name slug").limit(500).lean();
       skills.forEach((s) => {
         if (s.name) {
           const normName = normalizeVi(s.name);

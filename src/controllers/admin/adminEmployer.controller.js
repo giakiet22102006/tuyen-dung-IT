@@ -107,7 +107,7 @@ const renderDetail = async (req, res) => {
   }
 
   const [jobs, appCount, auditLogs] = await Promise.all([
-    Job.find({ employerId: employer._id }).sort({ createdAt: -1 }).lean(),
+    Job.find({ employerId: employer._id }).sort({ createdAt: -1 }).limit(200).lean(),
     Application.countDocuments({ employerId: employer._id }),
     AuditLog.find({ targetType: "Employer", targetId: String(employer._id) })
       .populate("adminId", "fullName email")

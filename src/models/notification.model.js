@@ -48,6 +48,10 @@ const notificationSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    dedupeKey: {
+      type: String,
+      default: undefined,
+    },
   },
   {
     timestamps: true,
@@ -55,5 +59,6 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ recipientId: 1, recipientType: 1, createdAt: -1 });
+notificationSchema.index({ dedupeKey: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("Notification", notificationSchema);

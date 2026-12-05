@@ -102,6 +102,7 @@ const applicationSchema = new mongoose.Schema(
     // Lập lịch phỏng vấn thông minh & Đồng bộ Calendar
     interviewSchedule: {
       scheduledAt: { type: Date, default: null },
+      sentAt: { type: Date, default: null },
       durationMinutes: { type: Number, default: 60 },
       locationType: {
         type: String,

@@ -10,6 +10,10 @@ const employerSchema = new mongoose.Schema(
       required: [true, "Tên công ty không được để trống"],
       trim: true,
     },
+    previousCompanyNames: {
+      type: [String],
+      default: [],
+    },
     slug: {
       type: String,
       required: true,

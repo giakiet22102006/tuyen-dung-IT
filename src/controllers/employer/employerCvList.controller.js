@@ -47,6 +47,7 @@ const renderManageCv = async (req, res) => {
       .lean(),
     Job.find({ employerId: req.user._id, deletedAt: null })
       .select("title _id")
+      .limit(200)
       .lean(),
   ]);
 
