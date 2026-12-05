@@ -64,6 +64,45 @@ function parseIpv6ToHextets(addr) {
   return hextets;
 }
 
+function isAllZeroHextets(hextets, count) {
+  for (let i = 0; i < count; i++) {
+    if (hextets[i] !== 0) return false;
+  }
+  return true;
+}
+
+function isIpv4MappedPrefix(h) {
+  return isAllZeroHextets(h, 5) && h[5] === 0xffff;
+}
+
+function extractMappedIpv4(h) {
+  return `${(h[6] >> 8) & 0xff}.${h[6] & 0xff}.${(h[7] >> 8) & 0xff}.${h[7] & 0xff}`;
+}
+
+function isNat64OrDiscardPrefix(h) {
+  // 64:ff9b::/96 (NAT64 well-known) & 64:ff9b:1::/48 (NAT64 local-use)
+  if (h[0] === 0x0064 && h[1] === 0xff9b) {
+    if (h[2] === 0x0001) return true;
+    if (h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) return true;
+  }
+  // 100::/64 (Discard-only)
+  return h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0;
+}
+
+function isReservedIpv6Range(h) {
+  // ::/96 (IPv4-compatible, bao gồm ::/128 và ::1/128)
+  if (isAllZeroHextets(h, 6)) return true;
+  // ::ffff:0:0/96 (IPv4-mapped IPv6 -> kiểm tra tiếp theo luật IPv4 nội bộ)
+  if (isIpv4MappedPrefix(h)) return isPrivateOrReservedIpv4(extractMappedIpv4(h));
+  if (isNat64OrDiscardPrefix(h)) return true;
+  // 2001::/32 (Teredo) & 2001:db8::/32 (Documentation)
+  if (h[0] === 0x2001 && (h[1] === 0x0000 || h[1] === 0x0db8)) return true;
+  // 2002::/16 (6to4)
+  if (h[0] === 0x2002) return true;
+  // fc00::/7 (ULA), fe80::/10 (Link-local), ff00::/8 (Multicast)
+  return (h[0] & 0xfe00) === 0xfc00 || (h[0] & 0xffc0) === 0xfe80 || (h[0] & 0xff00) === 0xff00;
+}
+
 /**
  * Kiểm tra IP (IPv4 / IPv6 / IPv4-mapped & transition IPv6) có thuộc dải nội bộ, loopback, link-local,
  * CGNAT, NAT64, Teredo, 6to4, multicast hay cloud metadata không — chống SSRF kể cả qua DNS rebinding / redirect.
@@ -77,52 +116,7 @@ function isPrivateOrReservedIp(ip) {
   }
 
   const h = parseIpv6ToHextets(addr);
-  if (h) {
-    // ::/96 (IPv4-compatible, bao gồm ::/128 và ::1/128)
-    if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
-      return true;
-    }
-    // ::ffff:0:0/96 (IPv4-mapped IPv6 -> kiểm tra tiếp theo luật IPv4 nội bộ)
-    if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0xffff) {
-      const mappedIpv4 = `${(h[6] >> 8) & 0xff}.${h[6] & 0xff}.${(h[7] >> 8) & 0xff}.${h[7] & 0xff}`;
-      return isPrivateOrReservedIpv4(mappedIpv4);
-    }
-    // 64:ff9b::/96 (NAT64 well-known prefix)
-    if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
-      return true;
-    }
-    // 64:ff9b:1::/48 (NAT64 local-use prefix)
-    if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0x0001) {
-      return true;
-    }
-    // 100::/64 (Discard-only)
-    if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) {
-      return true;
-    }
-    // 2001::/32 (Teredo) & 2001:db8::/32 (Documentation)
-    if (h[0] === 0x2001 && (h[1] === 0x0000 || h[1] === 0x0db8)) {
-      return true;
-    }
-    // 2002::/16 (6to4)
-    if (h[0] === 0x2002) {
-      return true;
-    }
-    // fc00::/7 (ULA)
-    if ((h[0] & 0xfe00) === 0xfc00) {
-      return true;
-    }
-    // fe80::/10 (Link-local)
-    if ((h[0] & 0xffc0) === 0xfe80) {
-      return true;
-    }
-    // ff00::/8 (Multicast)
-    if ((h[0] & 0xff00) === 0xff00) {
-      return true;
-    }
-    return false;
-  }
-
-  return true;
+  return h ? isReservedIpv6Range(h) : true;
 }
 
 function isSafeExternalUrl(urlStr) {

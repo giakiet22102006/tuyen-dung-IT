@@ -16,9 +16,12 @@ const { executeTool } = require("../aiTools.service");
 
 let aiClient = null;
 const cleanApiKey = (env.GEMINI_API_KEY || "").replace(/[\uFEFF\u200B-\u200D\s]/g, "");
-const isMockedGenAi = Boolean(
-  GoogleGenAI && (GoogleGenAI._isMockFunction || (typeof jest !== "undefined" && jest.isMockFunction(GoogleGenAI)))
-);
+const isJestMock =
+  typeof globalThis.jest !== "undefined" &&
+  typeof globalThis.jest.isMockFunction === "function" &&
+  globalThis.jest.isMockFunction(GoogleGenAI);
+const isMockedGenAi = Boolean(GoogleGenAI && (GoogleGenAI._isMockFunction || isJestMock));
+
 if ((process.env.NODE_ENV !== "test" || isMockedGenAi) && cleanApiKey) {
   try {
     aiClient = new GoogleGenAI({ apiKey: cleanApiKey });
@@ -41,6 +44,23 @@ function buildCandidateModels(fallbackOrder = ["gemini-3.5-flash-lite", "gemini-
 }
 
 /**
+ * Gọi một request generateContent duy nhất kèm timeout có unref và dọn timer an toàn.
+ */
+async function callGeminiModelWithTimeout(requestParams, timeoutMs) {
+  let timeoutHandle;
+  try {
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutHandle = setTimeout(() => reject(new Error("Timeout vượt quá hạn phản hồi")), timeoutMs);
+      if (timeoutHandle && timeoutHandle.unref) timeoutHandle.unref();
+    });
+    const callPromise = aiClient.models.generateContent(requestParams);
+    return await Promise.race([callPromise, timeoutPromise]);
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+  }
+}
+
+/**
  * Gọi Gemini API với cơ chế timeout an toàn, loại bỏ triệt để ký tự BOM và tối ưu hóa quota
  */
 async function callGemini(prompt, systemInstruction = "", timeoutMs = 28000) {
@@ -49,19 +69,15 @@ async function callGemini(prompt, systemInstruction = "", timeoutMs = 28000) {
 
   for (let i = 0; i < modelsToTry.length; i++) {
     const modelName = modelsToTry[i];
-    let timeoutHandle;
     try {
-      const timeoutPromise = new Promise((_, reject) => {
-        timeoutHandle = setTimeout(() => reject(new Error("Timeout vượt quá hạn phản hồi")), timeoutMs);
-        if (timeoutHandle && timeoutHandle.unref) timeoutHandle.unref();
-      });
-      const callPromise = aiClient.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: systemInstruction ? { systemInstruction } : undefined,
-      });
-
-      const response = await Promise.race([callPromise, timeoutPromise]);
+      const response = await callGeminiModelWithTimeout(
+        {
+          model: modelName,
+          contents: prompt,
+          config: systemInstruction ? { systemInstruction } : undefined,
+        },
+        timeoutMs
+      );
       if (response && response.text) {
         return response.text;
       }
@@ -70,12 +86,72 @@ async function callGemini(prompt, systemInstruction = "", timeoutMs = 28000) {
       if (i === modelsToTry.length - 1) {
         logger.error("Tất cả các model Gemini đều không phản hồi, chuyển sang phân tích thông minh nội bộ.");
       }
-    } finally {
-      if (timeoutHandle) clearTimeout(timeoutHandle);
     }
   }
 
   return null;
+}
+
+/**
+ * Thực thi 1 function call từ Gemini và đóng gói thành FunctionResponse part.
+ */
+async function executeToolCall(fc) {
+  let toolOutput;
+  try {
+    toolOutput = await executeTool(fc.name, fc.args || {});
+  } catch (toolErr) {
+    toolOutput = { error: toolErr.message };
+  }
+  return createPartFromFunctionResponse(fc.id || fc.name, fc.name, { result: toolOutput });
+}
+
+/**
+ * Chạy 1 vòng gọi model hỗ trợ Function Calling.
+ * Trả về { status: "text", text } | { status: "continue" } | { status: "stop" }.
+ */
+async function runToolCallingRound({
+  modelName,
+  conversation,
+  systemInstruction,
+  functionDeclarations,
+  timeoutMs,
+  round,
+}) {
+  try {
+    const response = await callGeminiModelWithTimeout(
+      {
+        model: modelName,
+        contents: conversation,
+        config: {
+          systemInstruction,
+          tools: [{ functionDeclarations }],
+        },
+      },
+      timeoutMs
+    );
+
+    const functionCalls = response && Array.isArray(response.functionCalls) ? response.functionCalls : [];
+    if (functionCalls.length > 0) {
+      const modelParts = response?.candidates?.[0]?.content?.parts || [];
+      if (modelParts.length > 0) {
+        conversation.push({ role: "model", parts: modelParts });
+      }
+      const toolResponseParts = [];
+      for (const fc of functionCalls) {
+        toolResponseParts.push(await executeToolCall(fc));
+      }
+      conversation.push({ role: "user", parts: toolResponseParts });
+      return { status: "continue" };
+    }
+
+    if (response && response.text && response.text.trim()) {
+      return { status: "text", text: response.text.trim() };
+    }
+    return { status: "stop" };
+  } catch (err) {
+    logger.warn({ err, modelName, round: round + 1 }, "Gemini Tool-Chat lỗi");
+    return { status: "stop" };
+  }
 }
 
 /**
@@ -85,68 +161,20 @@ async function callGeminiWithTools({ contents, systemInstruction, functionDeclar
   if (!aiClient) return null;
   const modelsToTry = buildCandidateModels(["gemini-3.5-flash", "gemini-3.5-flash-lite"]);
 
-  for (let mIdx = 0; mIdx < modelsToTry.length; mIdx++) {
-    const modelName = modelsToTry[mIdx];
+  for (const modelName of modelsToTry) {
     const conversation = [...contents];
-    let succeeded = false;
-
     for (let round = 0; round < 3; round++) {
-      let timeoutHandle;
-      try {
-        const timeoutPromise = new Promise((_, reject) => {
-          timeoutHandle = setTimeout(() => reject(new Error("Timeout vượt quá hạn phản hồi")), timeoutMs);
-          if (timeoutHandle && timeoutHandle.unref) timeoutHandle.unref();
-        });
-
-        const callPromise = aiClient.models.generateContent({
-          model: modelName,
-          contents: conversation,
-          config: {
-            systemInstruction,
-            tools: [{ functionDeclarations }],
-          },
-        });
-
-        const response = await Promise.race([callPromise, timeoutPromise]);
-        if (timeoutHandle) clearTimeout(timeoutHandle);
-
-        const functionCalls = response && Array.isArray(response.functionCalls) ? response.functionCalls : [];
-        if (functionCalls.length > 0) {
-          const modelParts = response?.candidates?.[0]?.content?.parts || [];
-          if (modelParts.length > 0) {
-            conversation.push({ role: "model", parts: modelParts });
-          }
-
-          const toolResponseParts = [];
-          for (const fc of functionCalls) {
-            let toolOutput;
-            try {
-              toolOutput = await executeTool(fc.name, fc.args || {});
-            } catch (toolErr) {
-              toolOutput = { error: toolErr.message };
-            }
-            toolResponseParts.push(
-              createPartFromFunctionResponse(fc.id || fc.name, fc.name, { result: toolOutput })
-            );
-          }
-
-          conversation.push({ role: "user", parts: toolResponseParts });
-          continue;
-        }
-
-        if (response && response.text && response.text.trim()) {
-          succeeded = true;
-          return response.text.trim();
-        }
-        break;
-      } catch (err) {
-        if (timeoutHandle) clearTimeout(timeoutHandle);
-        logger.warn({ err, modelName, round: round + 1 }, "Gemini Tool-Chat lỗi");
-        break;
-      }
+      const outcome = await runToolCallingRound({
+        modelName,
+        conversation,
+        systemInstruction,
+        functionDeclarations,
+        timeoutMs,
+        round,
+      });
+      if (outcome.status === "text") return outcome.text;
+      if (outcome.status === "stop") break;
     }
-
-    if (succeeded) break;
   }
 
   return null;
@@ -221,7 +249,7 @@ function parseJsonFromLlm(text) {
       .replace(/```\s*$/g, "")
       .trim();
     return JSON.parse(cleaned);
-  } catch (e) {
+  } catch {
     const match = text.match(/\{[\s\S]*\}/);
     if (match) {
       try {
