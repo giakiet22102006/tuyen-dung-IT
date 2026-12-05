@@ -130,8 +130,8 @@ const postAddTeamMember = async (req, res) => {
     return res.redirect("/employer/team");
   }
 
-  if (password.length < 8 || !PASSWORD_POLICY_REGEX.test(password)) {
-    req.flash("error", "Mật khẩu khởi tạo phải có tối thiểu 8 ký tự, gồm cả chữ và số.");
+  if (password.length < 8 || password.length > 72 || !PASSWORD_POLICY_REGEX.test(password)) {
+    req.flash("error", "Mật khẩu khởi tạo phải từ 8 đến 72 ký tự, gồm cả chữ và số.");
     return res.redirect("/employer/team");
   }
 
@@ -164,17 +164,20 @@ const postAddTeamMember = async (req, res) => {
   }
 
   const hashedPassword = await bcrypt.hash(password, 12);
-
-  employer.teamMembers.push({
+  const newMember = {
     fullName: fullName.trim().slice(0, 120),
     email: cleanEmail,
     password: hashedPassword,
     role: targetRole,
     tokenVersion: 0,
     createdAt: new Date(),
-  });
+  };
 
-  await employer.save();
+  // Dùng $push nguyên tử để tránh lỗi Mongoose validate lại trường password bị ẩn (select: false) của các thành viên cũ
+  await Employer.updateOne(
+    { _id: req.user._id },
+    { $push: { teamMembers: newMember } }
+  );
   req.flash("success", `Đã thêm chuyên viên tuyển dụng "${fullName.trim()}" (${cleanEmail}) thành công!`);
   res.redirect("/employer/team");
 };
@@ -210,11 +213,11 @@ const postRemoveTeamMember = async (req, res) => {
     return res.redirect("/employer/team");
   }
 
-  employer.teamMembers = (employer.teamMembers || []).filter(
-    (m) => m._id.toString() !== memberId
+  // Dùng $pull nguyên tử để tránh lỗi Mongoose validate lại password bị ẩn (select: false) của thành viên còn lại
+  await Employer.updateOne(
+    { _id: req.user._id },
+    { $pull: { teamMembers: { _id: target._id } } }
   );
-
-  await employer.save();
   req.flash("success", "Đã xóa thành viên khỏi nhóm tuyển dụng.");
   res.redirect("/employer/team");
 };

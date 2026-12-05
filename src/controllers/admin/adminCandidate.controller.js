@@ -291,6 +291,7 @@ const postResetPassword = async (req, res) => {
 
   const tempPassword = `Itj@${crypto.randomBytes(4).toString("hex")}`;
   candidate.password = await bcrypt.hash(tempPassword, 12);
+  candidate.authProvider = "local";
   candidate.tokenVersion += 1;
   await candidate.save();
 

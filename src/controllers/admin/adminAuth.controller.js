@@ -12,6 +12,8 @@ const env = require("../../config/env");
 const { isSecureCookie } = require("../../utils/cookieOptions");
 
 const ADMIN_2FA_COOKIE = "itj_admin_2fa_challenge";
+// Hash bcrypt cost-12 giả dùng khi tài khoản Admin không tồn tại để đồng nhất thời gian phản hồi (chống timing enumeration)
+const DUMMY_BCRYPT_HASH = "$2b$12$pWPdQdb5ft4tUYLONWPzi.NUgF9ovEvU2PvfC82OP0cVcYyks5DMi";
 const getAdmin2faCookieOptions = () => ({
   httpOnly: true,
   secure: isSecureCookie(),
@@ -40,6 +42,7 @@ function signAdmin2faChallenge(admin) {
     {
       adminId: admin._id.toString(),
       email: admin.email,
+      tv: admin.tokenVersion || 0,
       purpose: "admin_2fa_challenge",
       nonce: crypto.randomBytes(16).toString("hex"),
     },
@@ -57,7 +60,8 @@ function readAdmin2faChallenge(req) {
       !payload ||
       payload.purpose !== "admin_2fa_challenge" ||
       typeof payload.adminId !== "string" ||
-      typeof payload.email !== "string"
+      typeof payload.email !== "string" ||
+      typeof payload.tv !== "number"
     ) {
       return null;
     }
@@ -113,16 +117,8 @@ const postLogin = async (req, res) => {
     status: ADMIN_STATUS.ACTIVE,
   }).select("+password");
 
-  if (!admin) {
-    return res.status(400).render("admin/login", {
-      title: "Đăng nhập Quản trị viên - VN.ITJobs",
-      errors: { general: "Email hoặc mật khẩu không chính xác" },
-      old: req.body,
-    });
-  }
-
-  const isMatch = await bcrypt.compare(password, admin.password);
-  if (!isMatch) {
+  const isMatch = await bcrypt.compare(password, admin ? admin.password : DUMMY_BCRYPT_HASH);
+  if (!admin || !isMatch) {
     return res.status(400).render("admin/login", {
       title: "Đăng nhập Quản trị viên - VN.ITJobs",
       errors: { general: "Email hoặc mật khẩu không chính xác" },
@@ -217,6 +213,13 @@ const postVerify2Fa = async (req, res) => {
   }
 
   const cleanEmail = challenge.email;
+  const admin = await Admin.findOne({ _id: challenge.adminId, email: cleanEmail, status: ADMIN_STATUS.ACTIVE });
+  if (!admin || (admin.tokenVersion || 0) !== challenge.tv) {
+    res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
+    req.flash("error", "Phiên xác thực 2FA không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
+    return res.redirect(`/${adminPath}/login`);
+  }
+
   const cleanOtp = typeof otp === "string" ? otp.trim() : "";
 
   if (!cleanOtp || !/^\d{6}$/.test(cleanOtp)) {
@@ -255,12 +258,6 @@ const postVerify2Fa = async (req, res) => {
   // OTP chính xác -> xóa challenge cookie
   res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
 
-  const admin = await Admin.findOne({ _id: challenge.adminId, email: cleanEmail, status: ADMIN_STATUS.ACTIVE });
-  if (!admin) {
-    req.flash("error", "Tài khoản Quản trị viên không tồn tại hoặc đã bị khóa.");
-    return res.redirect(`/${adminPath}/login`);
-  }
-
   // Tăng tokenVersion để hủy toàn bộ phiên Admin trên các máy khác (Single Active Session)
   admin.tokenVersion = (admin.tokenVersion || 0) + 1;
   admin.lastLoginAt = new Date();
@@ -298,9 +295,9 @@ const postResend2Fa = async (req, res) => {
     email: challenge.email,
     status: ADMIN_STATUS.ACTIVE,
   });
-  if (!admin) {
+  if (!admin || (admin.tokenVersion || 0) !== challenge.tv) {
     res.clearCookie(ADMIN_2FA_COOKIE, { ...getAdmin2faCookieOptions(), maxAge: undefined });
-    req.flash("error", "Phiên xác thực 2FA không hợp lệ. Vui lòng đăng nhập lại.");
+    req.flash("error", "Phiên xác thực 2FA không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
     return res.redirect(`/${adminPath}/login`);
   }
 

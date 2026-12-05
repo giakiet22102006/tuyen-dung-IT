@@ -407,7 +407,7 @@ const postResetPassword = async (req, res) => {
   await Employer.updateOne(
     { _id: employer._id },
     {
-      $set: { password: passwordHash },
+      $set: { password: passwordHash, authProvider: "local" },
       $inc: { tokenVersion: 1, "teamMembers.$[].tokenVersion": 1 },
     }
   );
