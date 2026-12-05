@@ -47,6 +47,8 @@ const otpSchema = new mongoose.Schema(
   }
 );
 
+otpSchema.index({ email: 1, userType: 1, type: 1 }, { unique: true });
+
 const Otp = mongoose.model("Otp", otpSchema);
 
 module.exports = Otp;

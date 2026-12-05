@@ -7,21 +7,35 @@ const DEFAULT_OTP_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_MAX_ATTEMPTS = 5;
 
 /**
- * Sinh mã OTP 6 chữ số, băm bằng bcrypt, xóa OTP cũ cùng loại và lưu bản ghi mới.
+ * Sinh mã OTP 6 chữ số, băm bằng bcrypt và ghi đè nguyên tử (atomic upsert) bản ghi OTP cùng loại.
  */
 async function issueOtp({ email, userType, type, ttlMs = DEFAULT_OTP_TTL_MS }) {
   const cleanEmail = typeof email === "string" ? email.toLowerCase().trim() : "";
   const otpCode = crypto.randomInt(100000, 999999).toString();
   const otpHash = await bcrypt.hash(otpCode, 10);
 
-  await Otp.deleteMany({ email: cleanEmail, userType, type });
-  const record = await Otp.create({
-    email: cleanEmail,
-    otpHash,
-    userType,
-    type,
-    expiresAt: new Date(Date.now() + ttlMs),
-  });
+  const filter = { email: cleanEmail, userType, type };
+  const update = {
+    $set: {
+      otpHash,
+      attempts: 0,
+      isVerified: false,
+      resetToken: null,
+      expiresAt: new Date(Date.now() + ttlMs),
+    },
+  };
+  const options = { upsert: true, new: true, setDefaultsOnInsert: true };
+
+  let record;
+  try {
+    record = await Otp.findOneAndUpdate(filter, update, options);
+  } catch (err) {
+    if (err && err.code === 11000) {
+      record = await Otp.findOneAndUpdate(filter, update, options);
+    } else {
+      throw err;
+    }
+  }
 
   return { otpCode, record };
 }

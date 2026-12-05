@@ -19,6 +19,12 @@ const paginate = require("../../utils/pagination");
 const env = require("../../config/env");
 const { escapeRegex, isValidObjectId, getSafeBackRedirect } = require("../../utils/securityHelpers");
 
+const MAX_BULK_ACTION_IDS = 100;
+
+function generateTempPassword() {
+  return `Itj1@${crypto.randomBytes(12).toString("base64url")}`;
+}
+
 const renderList = async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
   const { keyword, status, sort } = req.query;
@@ -118,9 +124,12 @@ const postCreate = async (req, res) => {
   const adminPath = env.ADMIN_PATH || "admin";
   const { fullName, email, phone, status } = req.body;
 
+  const cleanFullName = typeof fullName === "string" ? fullName.trim() : "";
+  const cleanRawEmail = typeof email === "string" ? email.trim() : "";
+
   const errors = {};
-  if (!fullName || !fullName.trim()) errors.fullName = "Họ tên không được để trống";
-  if (!email || !email.trim()) errors.email = "Email không được để trống";
+  if (!cleanFullName) errors.fullName = "Họ tên không được để trống";
+  if (!cleanRawEmail) errors.email = "Email không được để trống";
 
   if (Object.keys(errors).length > 0) {
     return res.status(400).render("admin/candidates/create", {
@@ -130,7 +139,8 @@ const postCreate = async (req, res) => {
     });
   }
 
-  const existing = await Candidate.findOne({ email: email.toLowerCase().trim() });
+  const cleanEmail = cleanRawEmail.toLowerCase();
+  const existing = await Candidate.findOne({ email: cleanEmail });
   if (existing) {
     return res.status(400).render("admin/candidates/create", {
       title: "Thêm mới Ứng viên - VN.ITJobs Admin",
@@ -139,17 +149,17 @@ const postCreate = async (req, res) => {
     });
   }
 
-  const tempPassword = `Itj@${crypto.randomBytes(4).toString("hex")}`;
+  const tempPassword = generateTempPassword();
   const passwordHash = await bcrypt.hash(tempPassword, 12);
 
   const finalStatus =
     status && Object.values(CANDIDATE_STATUS).includes(status) ? status : CANDIDATE_STATUS.ACTIVE;
 
   const newCand = await Candidate.create({
-    fullName: fullName.trim(),
-    email: email.toLowerCase().trim(),
+    fullName: cleanFullName,
+    email: cleanEmail,
     password: passwordHash,
-    phone: (phone || "").trim(),
+    phone: typeof phone === "string" ? phone.trim() : "",
     status: finalStatus,
     isEmailVerified: true,
   });
@@ -199,7 +209,8 @@ const postEdit = async (req, res) => {
   }
 
   const { fullName, phone } = req.body;
-  if (!fullName || !fullName.trim()) {
+  const cleanFullName = typeof fullName === "string" ? fullName.trim() : "";
+  if (!cleanFullName) {
     return res.status(400).render("admin/candidates/edit", {
       title: `Sửa thông tin: ${candidate.fullName}`,
       candidate: { ...candidate.toObject(), ...req.body },
@@ -207,8 +218,8 @@ const postEdit = async (req, res) => {
     });
   }
 
-  candidate.fullName = fullName.trim();
-  candidate.phone = (phone || "").trim();
+  candidate.fullName = cleanFullName;
+  candidate.phone = typeof phone === "string" ? phone.trim() : "";
   await candidate.save();
 
   await logAdminAction({
@@ -227,7 +238,8 @@ const postEdit = async (req, res) => {
 const postBan = async (req, res) => {
   const adminPath = env.ADMIN_PATH || "admin";
   const { reason } = req.body;
-  if (!reason || !reason.trim()) {
+  const cleanReason = typeof reason === "string" ? reason.trim() : "";
+  if (!cleanReason) {
     req.flash("error", "Vui lòng nhập lý do khóa tài khoản bắt buộc.");
     return res.redirect(getSafeBackRedirect(req, `/${adminPath}/candidates`));
   }
@@ -239,7 +251,7 @@ const postBan = async (req, res) => {
   }
 
   candidate.status = CANDIDATE_STATUS.BANNED;
-  candidate.banReason = reason.trim();
+  candidate.banReason = cleanReason;
   candidate.tokenVersion += 1; // Hủy phiên lập tức
   await candidate.save();
 
@@ -258,9 +270,9 @@ const postBan = async (req, res) => {
 
 const postUnban = async (req, res) => {
   const adminPath = env.ADMIN_PATH || "admin";
-  const candidate = await Candidate.findById(req.params.id);
+  const candidate = await Candidate.findOne({ _id: req.params.id, deletedAt: null });
   if (!candidate) {
-    req.flash("error", "Không tìm thấy Ứng viên.");
+    req.flash("error", "Không tìm thấy Ứng viên hoặc tài khoản đã bị xóa mềm.");
     return res.redirect(`/${adminPath}/candidates`);
   }
 
@@ -289,7 +301,7 @@ const postResetPassword = async (req, res) => {
     return res.redirect(`/${adminPath}/candidates`);
   }
 
-  const tempPassword = `Itj@${crypto.randomBytes(4).toString("hex")}`;
+  const tempPassword = generateTempPassword();
   candidate.password = await bcrypt.hash(tempPassword, 12);
   candidate.authProvider = "local";
   candidate.tokenVersion += 1;
@@ -430,8 +442,16 @@ const postBulkAction = async (req, res) => {
     return res.redirect(`/${adminPath}/candidates`);
   }
 
+  if (targetIds.length > MAX_BULK_ACTION_IDS) {
+    req.flash("error", `Chỉ cho phép thao tác hàng loạt tối đa ${MAX_BULK_ACTION_IDS} Ứng viên mỗi lần.`);
+    return res.redirect(`/${adminPath}/candidates`);
+  }
+
   if (action === "ban") {
-    const reason = req.body.reason || "Khóa hàng loạt bởi Quản trị viên";
+    const reason =
+      typeof req.body.reason === "string" && req.body.reason.trim()
+        ? req.body.reason.trim()
+        : "Khóa hàng loạt bởi Quản trị viên";
     await Candidate.updateMany(
       { _id: { $in: targetIds } },
       { status: CANDIDATE_STATUS.BANNED, banReason: reason, $inc: { tokenVersion: 1 } }

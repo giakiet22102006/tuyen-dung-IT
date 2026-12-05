@@ -369,6 +369,13 @@ const postChangePassword = async (req, res) => {
     return renderFormError({ newPassword: "Mật khẩu mới phải có ít nhất 8 ký tự." });
   }
 
+  if (newPassword.length > 72) {
+    if (req.flash) {
+      req.flash("error", "Mật khẩu mới không được vượt quá 72 ký tự.");
+    }
+    return renderFormError({ newPassword: "Mật khẩu mới không được vượt quá 72 ký tự." });
+  }
+
   if (!/(?=.*[a-zA-Z])(?=.*[0-9])/.test(newPassword)) {
     return renderFormError({
       newPassword: "Mật khẩu mới phải chứa ít nhất một chữ cái và một chữ số.",

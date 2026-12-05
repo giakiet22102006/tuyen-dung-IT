@@ -115,6 +115,49 @@ async function checkFileType(buffer, allowedMimes = ["image/jpeg", "image/png", 
 }
 
 /**
+ * Loại bỏ các khối binary `stream...endstream` bằng vòng lặp tuyến tính O(N) (không backtracking)
+ * để tránh cảnh báo giả từ nội dung trang/font/ảnh nhị phân mà vẫn giữ nguyên toàn bộ dictionary PDF.
+ */
+function stripPdfStreams(raw) {
+  const parts = [];
+  let cursor = 0;
+  while (cursor < raw.length) {
+    const streamIdx = raw.indexOf("stream", cursor);
+    if (streamIdx === -1) {
+      parts.push(raw.slice(cursor));
+      break;
+    }
+
+    const prevChar = streamIdx > 0 ? raw[streamIdx - 1] : " ";
+    const afterIdx = streamIdx + 6;
+    const isStreamKeyword =
+      !/[A-Za-z0-9_]/.test(prevChar) &&
+      (raw[afterIdx] === "\n" || (raw[afterIdx] === "\r" && raw[afterIdx + 1] === "\n"));
+
+    if (!isStreamKeyword) {
+      parts.push(raw.slice(cursor, afterIdx));
+      cursor = afterIdx;
+      continue;
+    }
+
+    const endIdx = raw.indexOf("endstream", afterIdx);
+    if (endIdx === -1) {
+      // Stream không đóng hợp lệ -> không bỏ qua phần còn lại để tránh bypass quét action
+      parts.push(raw.slice(cursor, afterIdx));
+      cursor = afterIdx;
+      continue;
+    }
+
+    parts.push(raw.slice(cursor, streamIdx), " ");
+    cursor = endIdx + 9;
+  }
+  return parts.join("");
+}
+
+const PDF_DANGEROUS_ACTION_REGEX =
+  /(?:^|[^A-Za-z0-9_])\/(?:JavaScript|JS|Launch|RichMedia|XFA|OpenAction|AA|GoToR|SubmitForm|ImportData)(?=$|[\s<[\](){}>/%])/;
+
+/**
  * Kiểm tra nghiêm ngặt file PDF:
  * 1. Header chuẩn `%PDF-` (chặn polyglot chỉ gắn 4 byte `%PDF<html>`)
  * 2. Chứa dấu kết thúc `%%EOF`
@@ -146,17 +189,12 @@ async function checkPdf(buffer) {
     return false;
   }
 
-  // Chặn Active PDF Actions trong dictionary/object PDF (bỏ qua URI https://.../JavaScript trong CV dev)
-  // Giải mã tên hex-escaped (#XX -> ký tự ASCII, ví dụ /#4A#53 -> /JS) trước khi quét dictionary
-  const rawLatin1 = buffer
-    .toString("latin1")
+  // Quét O(N) không backtracking toàn bộ cấu trúc PDF (loại bỏ stream nhị phân & URL, giải mã #XX)
+  // Không dùng cửa sổ {0,2048} nên chặn được cả dictionary padding > 2KB mà vẫn cho phép CV chứa "Node/JS" hay URL
+  const structuralText = stripPdfStreams(buffer.toString("latin1"))
     .replace(/https?:\/\/[^\s()<>"]+/gi, " ")
     .replace(/#([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  if (
-    /<<[\s\S]{0,2048}?\/(?:JavaScript|JS|Launch|RichMedia|XFA|OpenAction|AA|GoToR|SubmitForm|ImportData)\b/.test(
-      rawLatin1
-    )
-  ) {
+  if (PDF_DANGEROUS_ACTION_REGEX.test(structuralText)) {
     return false;
   }
 

@@ -7,7 +7,7 @@ const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const hpp = require("hpp");
 const env = require("./config/env");
-const { logger } = require("./utils/logger");
+const { logger, redactUrlSecrets } = require("./utils/logger");
 const { initSentry, captureException } = require("./utils/sentry");
 
 const requestContextMiddleware = require("./middlewares/requestContext.middleware");
@@ -93,7 +93,6 @@ app.use(
           "'self'",
           "https://www.google.com",
           "https://maps.google.com",
-          "https://*.google.com",
           "https://accounts.google.com",
         ],
         objectSrc: ["'none'"],
@@ -173,7 +172,7 @@ app.use(async (req, res, next) => {
     await connectDB();
     next();
   } catch (err) {
-    logger.error({ err, reqId: req.id, path: req.originalUrl }, "Database connection failure");
+    logger.error({ err, reqId: req.id, path: redactUrlSecrets(req.originalUrl) }, "Database connection failure");
     if (env.NODE_ENV === "production") {
       return res.status(500).send(`
         <div style="font-family: sans-serif; padding: 40px; text-align: center;">
@@ -340,10 +339,10 @@ app.use((err, req, res, _next) => {
   }
 
   logger.error(
-    { err, reqId: req.id, path: req.originalUrl, method: req.method },
+    { err, reqId: req.id, path: redactUrlSecrets(req.originalUrl), method: req.method },
     "Unhandled server error"
   );
-  captureException(err, { reqId: req.id, path: req.originalUrl });
+  captureException(err, { reqId: req.id, path: req.path });
   if (req.xhr || req.headers.accept?.includes("json") || req.path.startsWith("/api")) {
     const message =
       env.NODE_ENV === "production"

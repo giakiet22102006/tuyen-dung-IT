@@ -153,6 +153,7 @@ async function exchangeCodeForTokens(code, redirectUri) {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
+    signal: AbortSignal.timeout(10000),
   });
 
   if (!response.ok) {
@@ -173,6 +174,7 @@ async function fetchGoogleUserInfo(accessToken) {
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(10000),
   });
 
   if (!response.ok) {

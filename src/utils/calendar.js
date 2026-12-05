@@ -1,4 +1,5 @@
 // src/utils/calendar.js
+const crypto = require("crypto");
 const { safeUrl } = require("./securityHelpers");
 
 /**
@@ -69,7 +70,7 @@ function generateIcsEvent({
   const start = new Date(startDate);
   const end = new Date(start.getTime() + durationMinutes * 60000);
   const now = new Date();
-  const uid = `interview-${Date.now()}-${Math.random().toString(36).substring(2, 9)}@vn-itjobs.com`;
+  const uid = `interview-${crypto.randomUUID()}@vn-itjobs.com`;
 
   const safeTitle = escapeIcsText(title || "Lịch phỏng vấn");
   const cleanDesc = escapeIcsText(description || "", { allowNewlines: true });
