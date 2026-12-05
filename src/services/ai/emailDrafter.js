@@ -1,5 +1,6 @@
 // src/services/ai/emailDrafter.js
 const formatJobDescription = require("../../utils/formatJobDescription");
+const { escapeHtml } = require("../../utils/securityHelpers");
 const { callGemini, parseJsonFromLlm } = require("./aiClient");
 const logger = require("../../utils/logger");
 
@@ -40,10 +41,12 @@ YÊU CẦU:
   }
 
   if (!htmlContent) {
+    const safeSkillsHtml = escapeHtml(skillsStr);
+    const safePositionHtml = escapeHtml(position || "chuyên môn");
     htmlContent = `
 <h3>Trách nhiệm công việc:</h3>
 <ul>
-  <li>Tham gia phát triển, bảo trì và mở rộng các hệ thống phần mềm sử dụng công nghệ cốt lõi: <strong>${skillsStr}</strong>.</li>
+  <li>Tham gia phát triển, bảo trì và mở rộng các hệ thống phần mềm sử dụng công nghệ cốt lõi: <strong>${safeSkillsHtml}</strong>.</li>
   <li>Thiết kế kiến trúc hệ thống hiệu năng cao, bảo mật và đáp ứng hàng triệu lượt truy cập.</li>
   <li>Phối hợp chặt chẽ với Product Owner, Designer và các thành viên trong team Agile/Scrum.</li>
   <li>Tham gia Code Review, tối ưu hóa câu lệnh truy vấn và nâng cao chất lượng mã nguồn chung.</li>
@@ -51,7 +54,7 @@ YÊU CẦU:
 
 <h3>Yêu cầu ứng viên:</h3>
 <ul>
-  <li>Có kinh nghiệm thực tế ở cấp bậc <strong>${position || "chuyên môn"}</strong> với các công nghệ: <strong>${skillsStr}</strong>.</li>
+  <li>Có kinh nghiệm thực tế ở cấp bậc <strong>${safePositionHtml}</strong> với các công nghệ: <strong>${safeSkillsHtml}</strong>.</li>
   <li>Hiểu sâu về Clean Code, Design Patterns, RESTful APIs và tối ưu hóa hiệu năng hệ thống.</li>
   <li>Thành thạo công cụ quản lý mã nguồn Git, làm việc quen thuộc với quy trình CI/CD.</li>
   <li>Tư duy phản biện tốt, kỹ năng giải quyết vấn đề độc lập và khả năng làm việc nhóm hiệu quả.</li>
