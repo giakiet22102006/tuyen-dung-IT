@@ -114,7 +114,7 @@ class UpstashRateLimitStore {
       const resetTime = new Date(now + Math.max(0, pttl));
       return { totalHits, resetTime };
     } catch (err) {
-      logger.warn({ err, prefix: this.prefix }, "[RateLimit:Upstash] Falling back to local in-memory counter");
+      logger.warn({ err, prefix: this.prefix }, "[RateLimit:Upstash] Fail-open to local in-memory fallback");
       const existing = this._fallbackHits.get(fullKey);
       let entry;
       if (!existing || existing.resetAt <= now) {
