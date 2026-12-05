@@ -3,15 +3,18 @@ const { doubleCsrf } = require("csrf-csrf");
 const env = require("../config/env");
 const { isSecureCookie } = require("../utils/cookieOptions");
 
+function matchesRoutePrefix(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
 function isAdminRouteContext(req) {
-  const adminPrefix = `/${env.ADMIN_PATH || "admin"}`;
-  const url = req.originalUrl || req.url || "";
+  const adminPrefix = `/${env.ADMIN_PATH || "admin"}`.toLowerCase();
+  const rawUrl = (req && (req.originalUrl || req.url)) || "";
+  const pathname = String(rawUrl).split("?")[0].toLowerCase();
   return (
-    url === adminPrefix ||
-    url.startsWith(`${adminPrefix}/`) ||
-    url.startsWith(`${adminPrefix}?`) ||
-    url.startsWith("/api/ai/moderate-job") ||
-    url.startsWith("/api/ai/market-insights")
+    matchesRoutePrefix(pathname, adminPrefix) ||
+    matchesRoutePrefix(pathname, "/api/ai/moderate-job") ||
+    matchesRoutePrefix(pathname, "/api/ai/market-insights")
   );
 }
 

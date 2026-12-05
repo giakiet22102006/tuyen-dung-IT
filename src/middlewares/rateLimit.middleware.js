@@ -354,7 +354,23 @@ function createRateLimiters(options = {}) {
     ...buildStoreOption("otp_ip"),
   });
 
-  // 3b. OTP Send (gửi/gửi lại mã OTP): 5 lần/15p email, 10 lần/15p IP chống SMTP OTP Bombing
+  // 3b. OTP Send (gửi/gửi lại mã OTP): 5 lần/15p email (cả theo IP+Email lẫn toàn cục bất kể IP), 10 lần/15p IP chống SMTP OTP Bombing
+  const otpSendEmailOnlyLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 1000 : (maxCfg.otpSendPerEmailGlobal ?? 5),
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const email = extractSafeEmail(req);
+      if (email && email !== "unknown") {
+        return `otp_send_email_${email}`;
+      }
+      return `otp_send_email_ip_${normalizeClientIp(req)}`;
+    },
+    handler: otpLimitHandler,
+    ...buildStoreOption("otp_send_email"),
+  });
+
   const otpSendAccountLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: isTest ? 1000 : (maxCfg.otpSendPerEmail ?? maxCfg.otpPerEmail ?? 5),
@@ -488,7 +504,7 @@ function createRateLimiters(options = {}) {
     adminLoginRateLimiter: composeLimiters(adminIpLimiter, adminAccountLimiter),
     admin2faVerifyRateLimiter,
     otpRateLimiter: composeLimiters(otpIpLimiter, otpAccountLimiter),
-    otpSendRateLimiter: composeLimiters(otpSendIpLimiter, otpSendAccountLimiter),
+    otpSendRateLimiter: composeLimiters(otpSendIpLimiter, otpSendEmailOnlyLimiter, otpSendAccountLimiter),
     otpVerifyRateLimiter: composeLimiters(otpVerifyIpLimiter, otpVerifyAccountLimiter),
     apiRateLimiter,
     aiRateLimiter: composeLimiters(aiIpLimiter, aiPrincipalLimiter),

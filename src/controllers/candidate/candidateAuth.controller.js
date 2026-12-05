@@ -49,6 +49,7 @@ const setInitialPasswordSchema = z
             : "Mật khẩu không được để trống",
       })
       .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
+      .max(72, "Mật khẩu tối đa 72 ký tự")
       .regex(/[A-Za-z]/, "Mật khẩu phải chứa ít nhất một chữ cái")
       .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất một chữ số"),
     confirmPassword: z
@@ -138,11 +139,20 @@ const postSignup = async (req, res) => {
     }
 
     // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè mật khẩu/họ tên trước khi xác minh quyền sở hữu OTP
-    const { otpCode, record: createdOtp } = await issueOtp({
+    const { otpCode, record: createdOtp, throttled, retryAfterSec } = await issueOtp({
       email: cleanEmail,
       userType: "candidate",
       type: "register",
     });
+
+    if (throttled) {
+      setSignupNextCookie(res, nextUrl);
+      req.flash(
+        "error",
+        `Mã OTP đã được gửi gần đây. Vui lòng kiểm tra hòm thư hoặc đợi ${retryAfterSec} giây để gửi lại.`
+      );
+      return res.redirect(buildVerifyRegistrationUrl(cleanEmail, nextUrl));
+    }
 
     try {
       await sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate");
@@ -166,19 +176,21 @@ const postSignup = async (req, res) => {
     isEmailVerified: false, // Bắt buộc phải xác thực email
   });
 
-  const { otpCode, record: createdOtp } = await issueOtp({
+  const { otpCode, record: createdOtp, throttled } = await issueOtp({
     email: cleanEmail,
     userType: "candidate",
     type: "register",
   });
 
-  try {
-    await sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate");
-  } catch (err) {
-    logger.error({ err }, "Lỗi gửi email đăng ký");
-    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
-    await Candidate.deleteOne({ _id: createdCandidate._id }).catch(() => {});
-    return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
+  if (!throttled) {
+    try {
+      await sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate");
+    } catch (err) {
+      logger.error({ err }, "Lỗi gửi email đăng ký");
+      await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+      await Candidate.deleteOne({ _id: createdCandidate._id }).catch(() => {});
+      return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
+    }
   }
 
   setSignupNextCookie(res, nextUrl);
@@ -278,11 +290,16 @@ const postResendRegistrationOtp = async (req, res) => {
     return res.redirect(verifyUrl);
   }
 
-  const { otpCode, record: createdOtp } = await issueOtp({
+  const { otpCode, record: createdOtp, throttled } = await issueOtp({
     email: cleanEmail,
     userType: "candidate",
     type: "register",
   });
+
+  if (throttled) {
+    req.flash("success", UNIFORM_RESEND_OTP_MSG);
+    return res.redirect(verifyUrl);
+  }
 
   try {
     await sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate");

@@ -149,26 +149,28 @@ const postLogin = async (req, res) => {
   }
 
   // Tạo mã xác thực 2 bước (2FA) 6 số có hiệu lực 5 phút
-  const { otpCode, record: createdOtp } = await issueOtp({
+  const { otpCode, record: createdOtp, throttled } = await issueOtp({
     email: admin.email,
     userType: "admin",
     type: "admin_login_2fa",
     ttlMs: 5 * 60 * 1000,
   });
 
-  // Gửi email 2FA (không nuốt lỗi SMTP và báo thành công giả)
-  try {
-    const mailResult = await mailService.sendAdmin2faOtpEmail(admin.email, otpCode, admin.fullName);
-    if (mailResult && mailResult.success === false) {
-      throw new Error(mailResult.error || "Không thể gửi email xác thực 2FA.");
+  // Gửi email 2FA (không gửi lại SMTP nếu đang trong thời gian cooldown, không nuốt lỗi SMTP)
+  if (!throttled) {
+    try {
+      const mailResult = await mailService.sendAdmin2faOtpEmail(admin.email, otpCode, admin.fullName);
+      if (mailResult && mailResult.success === false) {
+        throw new Error(mailResult.error || "Không thể gửi email xác thực 2FA.");
+      }
+    } catch (err) {
+      await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+      return res.status(500).render("admin/login", {
+        title: "Đăng nhập Quản trị viên - VN.ITJobs",
+        errors: { general: "Không thể gửi email xác thực 2FA lúc này. Vui lòng thử lại sau." },
+        old: { email: admin.email },
+      });
     }
-  } catch (err) {
-    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
-    return res.status(500).render("admin/login", {
-      title: "Đăng nhập Quản trị viên - VN.ITJobs",
-      errors: { general: "Không thể gửi email xác thực 2FA lúc này. Vui lòng thử lại sau." },
-      old: { email: admin.email },
-    });
   }
 
   // Cấp cookie challenge đã ký để chứng minh đã vượt qua bước xác thực mật khẩu (chống 2FA Password Bypass)
@@ -301,12 +303,17 @@ const postResend2Fa = async (req, res) => {
     return res.redirect(`/${adminPath}/login`);
   }
 
-  const { otpCode, record: createdOtp } = await issueOtp({
+  const { otpCode, record: createdOtp, throttled, retryAfterSec } = await issueOtp({
     email: admin.email,
     userType: "admin",
     type: "admin_login_2fa",
     ttlMs: 5 * 60 * 1000,
   });
+
+  if (throttled) {
+    req.flash("error", `Vui lòng đợi ${retryAfterSec} giây trước khi yêu cầu gửi lại mã xác thực 2FA.`);
+    return res.redirect(`/${adminPath}/verify-2fa`);
+  }
 
   try {
     const mailResult = await mailService.sendAdmin2faOtpEmail(admin.email, otpCode, admin.fullName);

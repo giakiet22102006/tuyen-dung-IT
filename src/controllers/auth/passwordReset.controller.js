@@ -87,11 +87,17 @@ const postForgotPassword = (userType) => async (req, res) => {
   }
 
   // Sinh mã OTP 6 số ngẫu nhiên và lưu DB
-  const { otpCode, record: createdOtp } = await issueOtp({
+  const { otpCode, record: createdOtp, throttled } = await issueOtp({
     email: cleanEmail,
     userType,
     type: "forgot_password",
   });
+
+  // Đang trong cooldown: giữ nguyên flash/redirect chung để không tạo email enumeration oracle và không gọi SMTP
+  if (throttled) {
+    req.flash("success", GENERIC_OTP_SENT_MSG);
+    return res.redirect(`/${userType}/verify-otp?email=${encodeURIComponent(cleanEmail)}`);
+  }
 
   // Gửi email qua Nodemailer / Gmail SMTP
   try {

@@ -261,8 +261,8 @@ const postResetTeamMemberPassword = async (req, res) => {
     return res.redirect("/employer/team");
   }
 
-  if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128 || !PASSWORD_POLICY_REGEX.test(newPassword)) {
-    req.flash("error", "Mật khẩu mới phải có tối thiểu 8 ký tự, gồm cả chữ và số.");
+  if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 72 || !PASSWORD_POLICY_REGEX.test(newPassword)) {
+    req.flash("error", "Mật khẩu mới phải từ 8 đến 72 ký tự, gồm cả chữ và số.");
     return res.redirect("/employer/team");
   }
 

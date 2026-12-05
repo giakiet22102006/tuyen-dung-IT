@@ -107,8 +107,8 @@ router.get("/analytics", requireEmployer, asyncHandler(employerOps.renderAnalyti
 
 // Quản lý Đội ngũ Tuyển dụng (Multi-Recruiter Team) — chỉ Admin công ty đã duyệt mới được thao tác
 router.get("/team", requireEmployer, requireEmployerAdmin, requireActiveEmployer, asyncHandler(employerOps.renderTeam));
-router.post("/team", requireEmployer, requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerOps.postAddTeamMember));
+router.post("/team", requireEmployer, requireEmployerAdmin, requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerOps.postAddTeamMember));
 router.post("/team/:memberId/delete", requireEmployer, requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerOps.postRemoveTeamMember));
-router.post("/team/:memberId/reset-password", requireEmployer, requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerOps.postResetTeamMemberPassword));
+router.post("/team/:memberId/reset-password", requireEmployer, requireEmployerAdmin, requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerOps.postResetTeamMemberPassword));
 
 module.exports = router;

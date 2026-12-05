@@ -117,11 +117,19 @@ const postSignup = async (req, res) => {
     }
 
     // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè companyName/password trước khi xác minh quyền sở hữu OTP
-    const { otpCode, record: createdOtp } = await issueOtp({
+    const { otpCode, record: createdOtp, throttled, retryAfterSec } = await issueOtp({
       email: cleanEmail,
       userType: "employer",
       type: "register",
     });
+
+    if (throttled) {
+      req.flash(
+        "error",
+        `Mã OTP đã được gửi gần đây. Vui lòng kiểm tra hòm thư hoặc đợi ${retryAfterSec} giây để gửi lại.`
+      );
+      return res.redirect(verifyUrl);
+    }
 
     try {
       await sendRegistrationOtpEmail(cleanEmail, otpCode, "employer");
@@ -149,19 +157,21 @@ const postSignup = async (req, res) => {
     approvedAt: status === EMPLOYER_STATUS.ACTIVE ? new Date() : null,
   });
 
-  const { otpCode, record: createdOtp } = await issueOtp({
+  const { otpCode, record: createdOtp, throttled } = await issueOtp({
     email: cleanEmail,
     userType: "employer",
     type: "register",
   });
 
-  try {
-    await sendRegistrationOtpEmail(cleanEmail, otpCode, "employer");
-  } catch (err) {
-    logger.error({ err }, "Lỗi gửi email đăng ký NTD");
-    await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
-    await Employer.deleteOne({ _id: createdEmployer._id }).catch(() => {});
-    return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
+  if (!throttled) {
+    try {
+      await sendRegistrationOtpEmail(cleanEmail, otpCode, "employer");
+    } catch (err) {
+      logger.error({ err }, "Lỗi gửi email đăng ký NTD");
+      await Otp.deleteOne({ _id: createdOtp._id }).catch(() => {});
+      await Employer.deleteOne({ _id: createdEmployer._id }).catch(() => {});
+      return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
+    }
   }
 
   req.flash("success", "Đăng ký thành công! Vui lòng nhập mã xác thực OTP gửi về Gmail để kích hoạt tài khoản công ty.");
@@ -253,11 +263,16 @@ const postResendRegistrationOtp = async (req, res) => {
     return res.redirect(verifyUrl);
   }
 
-  const { otpCode, record: createdOtp } = await issueOtp({
+  const { otpCode, record: createdOtp, throttled } = await issueOtp({
     email: cleanEmail,
     userType: "employer",
     type: "register",
   });
+
+  if (throttled) {
+    req.flash("success", UNIFORM_RESEND_OTP_MSG);
+    return res.redirect(verifyUrl);
+  }
 
   try {
     await sendRegistrationOtpEmail(cleanEmail, otpCode, "employer");
@@ -518,7 +533,14 @@ const handleGoogleCallback = async (req, res) => {
     const { profile, cleanEmail, nextUrl } = oauthResult;
 
     // Tìm nhà tuyển dụng theo googleId trước, sau đó mới theo email (KỂ CẢ tài khoản đã xóa mềm)
-    let employer = await Employer.findOne({ googleId: profile.sub, deletedAt: null });
+    let employer = await Employer.findOne({ googleId: profile.sub });
+    if (employer && employer.deletedAt) {
+      req.flash(
+        "error",
+        "Tài khoản công ty gắn với tài khoản Google này đã bị xóa. Vui lòng liên hệ quản trị viên để được hỗ trợ."
+      );
+      return res.redirect("/employer/login");
+    }
     if (!employer) {
       const ownerByEmail = await Employer.findOne({ email: cleanEmail });
       if (ownerByEmail && ownerByEmail.deletedAt) {
