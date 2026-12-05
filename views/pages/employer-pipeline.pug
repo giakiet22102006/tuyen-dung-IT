@@ -40,23 +40,28 @@ block title
 block main
     div(class="py-[30px] sm:py-[45px] bg-[#F4F5F7] min-h-[750px]")
         .contain
+            - const sharedQueryParts = []
+            - if (filterJobId) sharedQueryParts.push('jobId=' + encodeURIComponent(filterJobId))
+            - if (filterKeyword) sharedQueryParts.push('keyword=' + encodeURIComponent(filterKeyword))
+            - const sharedQuery = sharedQueryParts.length ? '?' + sharedQueryParts.join('&') : ''
+
             //- Header & Chuyển đổi giao diện
             div(class="flex flex-col md:flex-row items-start md:items-center justify-between gap-[16px] mb-[20px]")
                 div
                     h1(class="font-[800] text-[24px] sm:text-[30px] text-[#121212] flex items-center gap-[10px]")
                         i(class="fa-solid fa-table-columns text-[#0088FF]")
-                        | Hiring Pipeline (Kanban ATS)
+                        | Quản lý Ứng viên — Hiring Pipeline (Kanban ATS)
                     p(class="text-[14px] text-gray-500 mt-[4px]")
                         | Kéo thả ứng viên trực tiếp giữa các vòng tuyển dụng hoặc chọn nhanh từ menu.
 
-                //- Toggle Chế độ xem: Bảng Kanban vs Danh sách
+                //- Toggle Chế độ xem: Danh sách vs Bảng Kanban (giữ nguyên bộ lọc)
                 div(class="flex items-center gap-[8px] bg-white p-[4px] rounded-[8px] border border-gray-200 shadow-2xs shrink-0")
-                    a(href="/employer/pipeline" class="inline-flex items-center gap-[6px] px-[14px] py-[7px] rounded-[6px] text-[13px] font-[600] bg-[#0088FF] text-white shadow-xs whitespace-nowrap")
-                        i(class="fa-solid fa-table-columns")
-                        | Bảng Kanban
-                    a(href="/employer/cvs" class="inline-flex items-center gap-[6px] px-[14px] py-[7px] rounded-[6px] text-[13px] font-[500] text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition whitespace-nowrap")
+                    a(href="/employer/cvs" + sharedQuery class="inline-flex items-center gap-[6px] px-[14px] py-[7px] rounded-[6px] text-[13px] font-[500] text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition whitespace-nowrap")
                         i(class="fa-solid fa-list")
                         | Dạng danh sách
+                    a(href="/employer/pipeline" + sharedQuery class="inline-flex items-center gap-[6px] px-[14px] py-[7px] rounded-[6px] text-[13px] font-[600] bg-[#0088FF] text-white shadow-xs whitespace-nowrap")
+                        i(class="fa-solid fa-table-columns")
+                        | Bảng Kanban
 
             //- Thanh bộ lọc theo Job & Tìm kiếm
             div(class="bg-white rounded-[10px] p-[16px] mb-[24px] border border-gray-200 shadow-2xs")

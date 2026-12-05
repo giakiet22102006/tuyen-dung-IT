@@ -46,27 +46,41 @@ block main
                                         each sk in job.skills
                                             div(class="border border-[#DEDEDE] rounded-[20px] py-[4px] px-[12px] font-[400] text-[11px] sm:text-[12px] text-[#414042] bg-white/70") #{sk.name}
             
-                                div(class="text-center mt-[8px]")
+                                div(class="flex justify-center flex-wrap items-center gap-[6px] mt-[8px]")
                                     if job.moderation && job.moderation !== 'visible'
                                         span(class="inline-flex items-center gap-[4px] px-[8px] py-[2px] rounded-full bg-red-50 text-red-700 border border-red-200 text-[11.5px] font-[700] whitespace-nowrap") Bị ẩn bởi kiểm duyệt
+                                    else if job.isDraft
+                                        span(class="inline-flex items-center gap-[4px] px-[8px] py-[2px] rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11.5px] font-[700] whitespace-nowrap") 📝 Bản nháp
                                     else if job.employerActive
                                         span(class="inline-flex items-center gap-[4px] px-[8px] py-[2px] rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11.5px] font-[700] whitespace-nowrap") ● Đang hiển thị
                                     else
                                         span(class="inline-flex items-center gap-[4px] px-[8px] py-[2px] rounded-full bg-gray-100 text-gray-600 border border-gray-200 text-[11.5px] font-[700] whitespace-nowrap") ❚❚ Đang tạm dừng
 
+                                    if job.deadline
+                                        - const isExpiredDeadline = new Date(job.deadline).getTime() < Date.now()
+                                        if isExpiredDeadline
+                                            span(class="inline-flex items-center gap-[4px] px-[8px] py-[2px] rounded-full bg-red-50 text-red-700 border border-red-200 text-[11.5px] font-[600] whitespace-nowrap") Hết hạn #{formatDate(job.deadline)}
+                                        else
+                                            span(class="inline-flex items-center gap-[4px] px-[8px] py-[2px] rounded-full bg-blue-50 text-[#0066CC] border border-blue-200 text-[11.5px] font-[600] whitespace-nowrap") Hạn: #{formatDate(job.deadline)}
+
                                 if !isRecruiterRole
                                     div(class="flex justify-center flex-wrap gap-[8px] mt-[10px]")
                                         if !isPendingCompany
-                                            a(href="/employer/jobs/" + job._id + "/edit" class="bg-[#FFB200] hover:bg-[#e5a000] rounded-[6px] py-[7px] px-[18px] font-[600] text-[13px] text-black cursor-pointer shadow-xs") Sửa
+                                            a(href="/employer/jobs/" + job._id + "/edit" class="bg-[#FFB200] hover:bg-[#e5a000] rounded-[6px] py-[7px] px-[14px] font-[600] text-[13px] text-black cursor-pointer shadow-xs") Sửa
+                                            form(action="/employer/jobs/" + job._id + "/duplicate" method="POST" class="inline")
+                                                input(type="hidden" name="_csrf" value=csrfToken)
+                                                button(type="submit" class="bg-indigo-600 hover:bg-indigo-700 rounded-[6px] py-[7px] px-[12px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Nhân bản
                                             form(action="/employer/jobs/" + job._id + "/toggle-active" method="POST" class="inline")
                                                 input(type="hidden" name="_csrf" value=csrfToken)
-                                                if job.employerActive
-                                                    button(type="submit" class="bg-gray-700 hover:bg-gray-800 rounded-[6px] py-[7px] px-[14px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Tạm dừng
+                                                if job.isDraft
+                                                    button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 rounded-[6px] py-[7px] px-[12px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Đăng công khai
+                                                else if job.employerActive
+                                                    button(type="submit" class="bg-gray-700 hover:bg-gray-800 rounded-[6px] py-[7px] px-[12px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Tạm dừng
                                                 else
-                                                    button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 rounded-[6px] py-[7px] px-[14px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Mở lại
+                                                    button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 rounded-[6px] py-[7px] px-[12px] font-[600] text-[13px] text-white cursor-pointer shadow-xs whitespace-nowrap") Mở lại
                                         form(action="/employer/jobs/" + job._id + "/delete" method="POST" data-confirm="Bạn có chắc chắn muốn xóa tin tuyển dụng này không?" class="inline")
                                             input(type="hidden" name="_csrf" value=csrfToken)
-                                            button(type="submit" class="bg-[#FF0000] hover:bg-[#d60000] rounded-[6px] py-[7px] px-[18px] font-[600] text-[13px] text-white cursor-pointer shadow-xs") Xóa
+                                            button(type="submit" class="bg-[#FF0000] hover:bg-[#d60000] rounded-[6px] py-[7px] px-[14px] font-[600] text-[13px] text-white cursor-pointer shadow-xs") Xóa
                     else
                         div(class="col-span-full py-[40px] text-center text-[#717171] text-[16px]") Bạn chưa đăng tin tuyển dụng nào. Hãy nhấn nút "Thêm mới" để bắt đầu!
     

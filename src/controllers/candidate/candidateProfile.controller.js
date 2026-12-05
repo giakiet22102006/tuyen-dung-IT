@@ -1,6 +1,13 @@
 // src/controllers/candidate/candidateProfile.controller.js
 const { Candidate } = require("../../models");
-const { uploadAvatar, deleteFile, setPdfInlineHeaders } = require("../../services/storage.service");
+const {
+  uploadAvatar,
+  deleteFile,
+  uploadCV,
+  deleteCV,
+  ensureCVBuffer,
+  setPdfInlineHeaders,
+} = require("../../services/storage.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { CITIES, POSITIONS } = require("../../config/constants");
 const { safeUrl } = require("../../utils/securityHelpers");
@@ -234,10 +241,97 @@ const streamItProfilePdf = async (req, res) => {
   return res.send(pdfBuffer);
 };
 
+const postUploadDefaultCv = async (req, res) => {
+  const candidate = await Candidate.findById(req.user._id);
+  if (!candidate) {
+    return res.redirect("/candidate/login");
+  }
+
+  if (!req.file) {
+    req.flash("error", "Vui lòng chọn file CV định dạng PDF (tối đa 5MB).");
+    return res.redirect("/candidate/profile");
+  }
+
+  try {
+    const uploaded = await uploadCV(req.file);
+    if (!uploaded || !uploaded.key) {
+      req.flash("error", "Không thể lưu file CV mặc định. Vui lòng thử lại.");
+      return res.redirect("/candidate/profile");
+    }
+
+    const oldKey = candidate.defaultCv && candidate.defaultCv.key;
+    candidate.defaultCv = {
+      key: uploaded.key,
+      originalName: uploaded.originalName,
+      size: uploaded.size,
+      uploadedAt: new Date(),
+    };
+    await candidate.save();
+
+    if (oldKey && oldKey !== uploaded.key) {
+      deleteCV(oldKey);
+    }
+
+    req.flash("success", "Đã cập nhật CV PDF mặc định thành công!");
+    return res.redirect("/candidate/profile");
+  } catch (err) {
+    logger.warn({ err, candidateId: req.user?._id }, "Lỗi tải lên CV mặc định");
+    req.flash(
+      "error",
+      env.NODE_ENV === "production"
+        ? "File CV không đúng định dạng PDF hợp lệ hoặc không thể tải lên lúc này."
+        : err.message || "File CV không đúng định dạng PDF hợp lệ."
+    );
+    return res.redirect("/candidate/profile");
+  }
+};
+
+const postDeleteDefaultCv = async (req, res) => {
+  const candidate = await Candidate.findById(req.user._id);
+  if (!candidate) {
+    return res.redirect("/candidate/login");
+  }
+
+  if (candidate.defaultCv && candidate.defaultCv.key) {
+    deleteCV(candidate.defaultCv.key);
+  }
+
+  candidate.defaultCv = {
+    key: "",
+    originalName: "",
+    size: 0,
+    uploadedAt: null,
+  };
+  await candidate.save();
+
+  req.flash("success", "Đã xóa CV PDF mặc định.");
+  return res.redirect("/candidate/profile");
+};
+
+const streamDefaultCvPdf = async (req, res) => {
+  const candidate = await Candidate.findById(req.user._id).select("defaultCv").lean();
+  if (!candidate || !candidate.defaultCv || !candidate.defaultCv.key) {
+    return res.status(404).send("Không tìm thấy CV mặc định.");
+  }
+
+  const pdfBuffer = await ensureCVBuffer(candidate.defaultCv.key);
+  if (!pdfBuffer) {
+    return res.status(404).send("Không tìm thấy tệp CV mặc định.");
+  }
+
+  setPdfInlineHeaders(res, candidate.defaultCv.originalName || "Default_CV.pdf");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  return res.send(pdfBuffer);
+};
+
 module.exports = {
   renderProfile,
   postProfile,
   renderItProfile,
   postItProfile,
   streamItProfilePdf,
+  postUploadDefaultCv,
+  postDeleteDefaultCv,
+  streamDefaultCvPdf,
 };

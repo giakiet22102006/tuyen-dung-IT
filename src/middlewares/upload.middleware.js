@@ -68,7 +68,9 @@ function formatUploadErrorMessage(err, maxMb) {
 }
 
 function resolveFormFallbackUrl(req) {
-  const rawUrl = (req.originalUrl || "/").replace(/\/apply(?:\?.*)?$/, "");
+  const rawUrl = (req.originalUrl || "/")
+    .replace(/\/apply(?:\?.*)?$/, "")
+    .replace(/\/default-cv(?:\?.*)?$/, "");
   return isSafeRedirect(rawUrl) ? rawUrl : "/";
 }
 

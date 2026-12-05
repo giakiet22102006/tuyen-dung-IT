@@ -1,7 +1,12 @@
 // src/services/job.service.js
 const NodeCache = require("node-cache");
 const { Job, Employer } = require("../models");
-const { EMPLOYER_STATUS, JOB_MODERATION } = require("../config/constants");
+const {
+  EMPLOYER_STATUS,
+  JOB_MODERATION,
+  SALARY_RANGES,
+  JOB_SORT_OPTIONS,
+} = require("../config/constants");
 const normalizeVi = require("../utils/normalizeVi");
 const paginate = require("../utils/pagination");
 const slugify = require("../utils/slugify");
@@ -20,15 +25,83 @@ const searchCache = new NodeCache({
 const TOTAL_JOBS_KEY = "total_public_jobs";
 const TOP_EMPLOYERS_KEY = "top_employers_list";
 
+const VALID_SALARY_RANGES = new Set(SALARY_RANGES.map((s) => s.value));
+const VALID_SORT_OPTIONS = new Set(JOB_SORT_OPTIONS.map((s) => s.value));
+
+/**
+ * Filter chuẩn cho việc làm đang hiển thị công khai (chưa xóa, không phải nháp, chưa hết hạn).
+ * Giữ employerActive/moderation/deletedAt ở top-level để MongoDB luôn dùng IXSCAN (Zero COLLSCAN).
+ */
+function buildPublicActiveJobFilter(now = new Date()) {
+  return {
+    employerActive: true,
+    moderation: JOB_MODERATION.VISIBLE,
+    deletedAt: null,
+    isDraft: { $ne: true },
+    $and: [
+      {
+        $or: [
+          { deadline: null },
+          { deadline: { $exists: false } },
+          { deadline: { $gte: now } },
+        ],
+      },
+    ],
+  };
+}
+
+function buildSalaryRangeCondition(salaryRange) {
+  switch (salaryRange) {
+    case "under_1000":
+      return {
+        $or: [
+          { salaryMax: { $gt: 0, $lt: 1000 } },
+          { salaryMin: { $gt: 0, $lt: 1000 }, salaryMax: null },
+        ],
+      };
+    case "1000_2000":
+      return {
+        $and: [
+          { $or: [{ salaryMax: { $gte: 1000 } }, { salaryMax: null }] },
+          { $or: [{ salaryMin: { $lte: 2000 } }, { salaryMin: null }] },
+          { $or: [{ salaryMin: { $gt: 0 } }, { salaryMax: { $gt: 0 } }] },
+        ],
+      };
+    case "2000_3000":
+      return {
+        $and: [
+          { $or: [{ salaryMax: { $gte: 2000 } }, { salaryMax: null }] },
+          { $or: [{ salaryMin: { $lte: 3000 } }, { salaryMin: null }] },
+          { $or: [{ salaryMin: { $gt: 0 } }, { salaryMax: { $gt: 0 } }] },
+        ],
+      };
+    case "over_3000":
+      return {
+        $or: [{ salaryMax: { $gte: 3000 } }, { salaryMin: { $gte: 3000 } }],
+      };
+    case "negotiable":
+      return {
+        $and: [
+          { $or: [{ salaryMin: null }, { salaryMin: 0 }] },
+          { $or: [{ salaryMax: null }, { salaryMax: 0 }] },
+        ],
+      };
+    default:
+      return null;
+  }
+}
+
+function resolveJobSort(sortKey) {
+  if (sortKey === "salary_desc") return { salaryMax: -1, createdAt: -1 };
+  if (sortKey === "popular") return { viewsCount: -1, createdAt: -1 };
+  return { createdAt: -1 };
+}
+
 async function getTotalPublicJobsCount() {
   const cached = statsCache.get(TOTAL_JOBS_KEY);
   if (cached !== undefined) return cached;
 
-  const count = await Job.countDocuments({
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
-  });
+  const count = await Job.countDocuments(buildPublicActiveJobFilter());
   statsCache.set(TOTAL_JOBS_KEY, count);
   return count;
 }
@@ -50,11 +123,7 @@ async function getTopEmployers(limit = 9) {
   // Aggregate nhóm theo employerId và đếm số việc làm mở
   const topJobCounts = await Job.aggregate([
     {
-      $match: {
-        employerActive: true,
-        moderation: JOB_MODERATION.VISIBLE,
-        deletedAt: null,
-      },
+      $match: buildPublicActiveJobFilter(),
     },
     {
       $group: {
@@ -145,7 +214,7 @@ function normalizeFilterArray(value, { max = 10, maxLen = 100 } = {}) {
 const toMatch = (values) => (values.length === 1 ? values[0] : { $in: values });
 
 const PUBLIC_JOB_CARD_FIELDS =
-  "title slug salaryMin salaryMax position workingForm skills benefits city createdAt employerId";
+  "title slug salaryMin salaryMax position workingForm skills benefits city deadline viewsCount createdAt employerId";
 const JOBS_PER_PAGE = 9;
 const MAX_PAGE = 1000;
 
@@ -160,6 +229,10 @@ async function searchJobs(query = {}) {
     .filter(Boolean);
   const keyword = pickFirstString(query.keyword);
   const company = pickFirstString(query.company);
+  const rawSalaryRange = pickFirstString(query.salaryRange);
+  const salaryRange = VALID_SALARY_RANGES.has(rawSalaryRange) ? rawSalaryRange : "";
+  const rawSort = pickFirstString(query.sort);
+  const sort = VALID_SORT_OPTIONS.has(rawSort) ? rawSort : "newest";
   const pageNum = Math.min(Math.max(parseInt(page, 10) || 1, 1), MAX_PAGE);
 
   const useSearchCache =
@@ -173,6 +246,8 @@ async function searchJobs(query = {}) {
         s: [...new Set(skillSlugs)].sort(),
         k: keyword.slice(0, 100).toLowerCase(),
         co: company.toLowerCase(),
+        sr: salaryRange,
+        so: sort,
         pg: pageNum,
         ex: exact === "true" || exact === true,
       })
@@ -183,17 +258,18 @@ async function searchJobs(query = {}) {
     if (cachedResult !== undefined) return cachedResult;
   }
 
-  const baseFilter = {
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
-  };
+  const baseFilter = buildPublicActiveJobFilter();
 
   if (cities.length) baseFilter.city = toMatch(cities);
   if (positions.length) baseFilter.position = toMatch(positions);
   if (workingForms.length) baseFilter.workingForm = toMatch(workingForms);
   if (benefits.length) baseFilter.benefits = toMatch(benefits);
   if (skillSlugs.length) baseFilter["skills.slug"] = toMatch([...new Set(skillSlugs)]);
+
+  const salaryCond = buildSalaryRangeCondition(salaryRange);
+  if (salaryCond) {
+    baseFilter.$and.push(salaryCond);
+  }
 
   if (company) {
     const emp = await Employer.findOne({ slug: company, status: EMPLOYER_STATUS.ACTIVE, deletedAt: null });
@@ -210,7 +286,7 @@ async function searchJobs(query = {}) {
     }
   }
 
-  const filter = { ...baseFilter };
+  const filter = { ...baseFilter, $and: [...baseFilter.$and] };
   let originalKeyword = "";
   let isFuzzyApplied = false;
   let suggestedKeyword = "";
@@ -227,18 +303,19 @@ async function searchJobs(query = {}) {
       if (matchedEmployerIds.length) {
         keywordOr.push({ employerId: { $in: matchedEmployerIds } });
       }
-      filter.$or = keywordOr;
+      filter.$and.push({ $or: keywordOr });
     }
   }
 
   let effectivePage = pageNum;
+  const sortSpec = resolveJobSort(sort);
 
   const runQuery = (queryFilter, pageToLoad) => {
     const safePage = Math.min(Math.max(parseInt(pageToLoad, 10) || 1, 1), MAX_PAGE);
     return Promise.all([
       Job.countDocuments(queryFilter),
       Job.find(queryFilter)
-        .sort({ createdAt: -1 })
+        .sort(sortSpec)
         .skip((safePage - 1) * JOBS_PER_PAGE)
         .limit(JOBS_PER_PAGE)
         .populate("employerId", "companyName slug logo")
@@ -388,9 +465,7 @@ async function getCompanyList(page = 1, limit = 9) {
     {
       $match: {
         employerId: { $in: empIds },
-        employerActive: true,
-        moderation: JOB_MODERATION.VISIBLE,
-        deletedAt: null,
+        ...buildPublicActiveJobFilter(),
       },
     },
     {
@@ -432,9 +507,7 @@ async function getCompanyDetails(slug) {
 
   const jobs = await Job.find({
     employerId: company._id,
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
+    ...buildPublicActiveJobFilter(),
   })
     .sort({ createdAt: -1 })
     .limit(100)
@@ -446,7 +519,7 @@ async function getCompanyDetails(slug) {
 }
 
 /**
- * Chi tiết công việc
+ * Chi tiết công việc (vẫn trả về tin hết hạn để link chia sẻ không bị 404, nhưng ẩn tin nháp)
  */
 async function getJobDetails(slug) {
   if (typeof slug !== "string" || !slug.trim()) return null;
@@ -455,24 +528,97 @@ async function getJobDetails(slug) {
     employerActive: true,
     moderation: JOB_MODERATION.VISIBLE,
     deletedAt: null,
+    isDraft: { $ne: true },
   })
     .populate("employerId", PUBLIC_EMPLOYER_FIELDS)
     .lean();
 
   if (!job || !job.employerId) return null;
 
-  // Đếm tổng số việc làm của công ty đó
+  // Đếm tổng số việc làm đang mở của công ty đó
   const companyJobCount = await Job.countDocuments({
     employerId: job.employerId._id,
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
+    ...buildPublicActiveJobFilter(),
   });
 
   return { job, companyJobCount };
 }
 
+/**
+ * Gợi ý việc làm tương tự (cùng kỹ năng hoặc cùng thành phố/cấp bậc, đang hoạt động & chưa hết hạn)
+ */
+async function getSimilarJobs(job, limit = 4) {
+  if (!job || !job._id) return [];
+
+  const filter = buildPublicActiveJobFilter();
+  filter._id = { $ne: job._id };
+
+  const matchOr = [];
+  const skillSlugs = Array.isArray(job.skills)
+    ? [...new Set(job.skills.map((s) => (s && s.slug ? String(s.slug) : "")).filter(Boolean))]
+    : [];
+  if (skillSlugs.length) {
+    matchOr.push({ "skills.slug": { $in: skillSlugs } });
+  }
+  if (job.city) {
+    matchOr.push({ city: job.city });
+  }
+  if (job.position) {
+    matchOr.push({ position: job.position });
+  }
+  if (matchOr.length) {
+    filter.$and.push({ $or: matchOr });
+  }
+
+  return Job.find(filter)
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .populate("employerId", "companyName slug logo")
+    .select(PUBLIC_JOB_CARD_FIELDS)
+    .lean();
+}
+
+/**
+ * Gợi ý việc làm cá nhân hóa theo IT Profile của ứng viên (trả [] nếu ứng viên chưa có tín hiệu hồ sơ)
+ */
+async function getRecommendedJobsForCandidate(candidate, limit = 6) {
+  const profile = candidate && candidate.itProfile;
+  if (!profile) return [];
+
+  const skillSlugs = Array.isArray(profile.skills)
+    ? [...new Set(profile.skills.map((s) => slugify(String(s || ""))).filter(Boolean))]
+    : [];
+  const hasExplicitProfile = skillSlugs.length > 0 || Boolean(profile.title) || Boolean(profile.updatedAt);
+  if (!hasExplicitProfile) return [];
+
+  const preferredCity = typeof profile.preferredCity === "string" ? profile.preferredCity.trim() : "";
+  const level = typeof profile.level === "string" ? profile.level.trim() : "";
+
+  const matchOr = [];
+  if (skillSlugs.length) {
+    matchOr.push({ "skills.slug": { $in: skillSlugs } });
+  }
+  if (preferredCity) {
+    matchOr.push({ city: preferredCity });
+  }
+  if (level) {
+    matchOr.push({ position: level });
+  }
+  if (!matchOr.length) return [];
+
+  const filter = buildPublicActiveJobFilter();
+  filter.$and.push({ $or: matchOr });
+
+  return Job.find(filter)
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .populate("employerId", "companyName slug logo")
+    .select(PUBLIC_JOB_CARD_FIELDS)
+    .lean();
+}
+
 module.exports = {
+  buildPublicActiveJobFilter,
   getTotalPublicJobsCount,
   clearStatsCache,
   getTopEmployers,
@@ -483,4 +629,6 @@ module.exports = {
   getCompanyList,
   getCompanyDetails,
   getJobDetails,
+  getSimilarJobs,
+  getRecommendedJobsForCandidate,
 };

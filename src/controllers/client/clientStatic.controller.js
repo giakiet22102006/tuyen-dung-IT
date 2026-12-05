@@ -1,12 +1,16 @@
 // src/controllers/client/clientStatic.controller.js
-const { getTotalPublicJobsCount, getTopEmployers } = require("../../services/job.service");
+const {
+  getTotalPublicJobsCount,
+  getTopEmployers,
+  getRecommendedJobsForCandidate,
+} = require("../../services/job.service");
 const {
   getSafeBackRedirect,
   wantsJson: checkWantsJson,
   wantsMarkdown,
 } = require("../../utils/securityHelpers");
 const { CITIES } = require("../../config/constants");
-const { Feedback, Setting } = require("../../models");
+const { Feedback, Setting, Candidate } = require("../../models");
 const { chatWithSupportAssistant } = require("../../services/ai.service");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
@@ -187,6 +191,13 @@ const renderIndex = async (req, res) => {
   }
 
   const topSkills = (res.locals.menuData && res.locals.menuData.skills) || [];
+  let recommendedJobs = [];
+  if (req.role === "candidate" && req.user) {
+    const cand = await Candidate.findById(req.user._id).select("itProfile").lean();
+    if (cand) {
+      recommendedJobs = await getRecommendedJobsForCandidate(cand, 6);
+    }
+  }
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.render("pages/index", {
@@ -194,6 +205,7 @@ const renderIndex = async (req, res) => {
     totalPublicJobs,
     topEmployers,
     marqueeEmployers,
+    recommendedJobs,
     topSkills,
     cities: CITIES,
     selectedCity: "",

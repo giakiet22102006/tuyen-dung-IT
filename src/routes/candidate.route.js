@@ -18,7 +18,7 @@ const {
   candidateActionRateLimiter,
   pdfExportRateLimiter,
 } = require("../middlewares/rateLimit.middleware");
-const { uploadAvatarMiddleware } = require("../middlewares/upload.middleware");
+const { uploadAvatarMiddleware, uploadCvMiddleware } = require("../middlewares/upload.middleware");
 const asyncHandler = require("../utils/asyncHandler");
 const { createValidateObjectIdParam } = require("../utils/securityHelpers");
 
@@ -70,6 +70,9 @@ router.post("/change-password", requireCandidate, loginRateLimiter, doubleCsrfPr
 // Hồ sơ cá nhân
 router.get("/profile", requireCandidate, asyncHandler(candidateProfile.renderProfile));
 router.post("/profile", requireCandidate, uploadAvatarMiddleware, doubleCsrfProtection, asyncHandler(candidateProfile.postProfile));
+router.post("/profile/default-cv", requireCandidate, uploadCvMiddleware, doubleCsrfProtection, asyncHandler(candidateProfile.postUploadDefaultCv));
+router.post("/profile/default-cv/delete", requireCandidate, doubleCsrfProtection, asyncHandler(candidateProfile.postDeleteDefaultCv));
+router.get("/profile/default-cv/pdf", requireCandidate, asyncHandler(candidateProfile.streamDefaultCvPdf));
 
 // Hồ sơ IT Profile trực tuyến (Chuẩn ITviec Profile Builder)
 router.get("/it-profile", requireCandidate, asyncHandler(candidateProfile.renderItProfile));

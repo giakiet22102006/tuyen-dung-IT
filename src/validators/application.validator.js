@@ -24,7 +24,7 @@ const applyJobSchema = z.object({
     .min(1, "Số điện thoại không được để trống")
     .regex(PHONE_REGEX, "Số điện thoại không hợp lệ"),
   applyType: z
-    .enum(["file", "upload", "it_profile"], {
+    .enum(["file", "upload", "it_profile", "saved_cv"], {
       error: () => "Phương thức ứng tuyển không hợp lệ",
     })
     .optional()

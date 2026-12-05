@@ -3,11 +3,12 @@ const { Application, Job } = require("../../models");
 const { APPLICATION_STATUS, APPLICATION_STATUS_LABELS } = require("../../config/constants");
 const { getCVPath, deleteCV, ensureCVBuffer, setPdfInlineHeaders } = require("../../services/storage.service");
 const paginate = require("../../utils/pagination");
-const { isValidObjectId, wantsJson } = require("../../utils/securityHelpers");
-const { getActorIdentity, toVietnamParts, buildInterviewIcs } = require("./employerCvHelpers");
+const { escapeRegex, htmlToPlainText, isValidObjectId, wantsJson } = require("../../utils/securityHelpers");
+const { getActorIdentity, toVietnamParts, formatVietnamDateTime, buildInterviewIcs } = require("./employerCvHelpers");
 
-const renderManageCv = async (req, res) => {
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+const MAX_CSV_EXPORT_ROWS = 2000;
+
+function buildManageCvFilter(req) {
   const filter = {
     employerId: req.user._id,
     hiddenByEmployer: false,
@@ -27,6 +28,37 @@ const renderManageCv = async (req, res) => {
   if (filterStatus) {
     filter.status = filterStatus;
   }
+
+  // Lọc theo từ khóa ứng viên (đồng bộ với chế độ xem Kanban)
+  const filterKeyword =
+    typeof req.query.keyword === "string" ? req.query.keyword.trim().slice(0, 100) : "";
+  if (filterKeyword) {
+    const kw = escapeRegex(filterKeyword);
+    filter.$or = [
+      { fullName: { $regex: kw, $options: "i" } },
+      { email: { $regex: kw, $options: "i" } },
+      { phone: { $regex: kw, $options: "i" } },
+    ];
+  }
+
+  return { filter, filterJobId, filterStatus, filterKeyword };
+}
+
+/**
+ * Chuẩn hóa ô CSV an toàn, chặn CSV Formula Injection (Excel / Google Sheets DDE)
+ */
+function escapeCsvCell(val) {
+  let str = val === null || val === undefined ? "" : String(val);
+  str = str.replace(/\r\n|\r|\n/g, " ");
+  if (/^[\t\r=+\-@]/.test(str) || /^[=+\-@]/.test(str.trimStart())) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+const renderManageCv = async (req, res) => {
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+  const { filter, filterJobId, filterStatus, filterKeyword } = buildManageCvFilter(req);
 
   const total = await Application.countDocuments(filter);
   const pagination = paginate(total, page, 9);
@@ -52,12 +84,13 @@ const renderManageCv = async (req, res) => {
   ]);
 
   res.render("pages/manage-CV", {
-    title: "Quản lý CV (Nhà tuyển dụng)",
+    title: "Quản lý Ứng viên (ATS) - VN.ITJobs",
     applications,
     jobs,
     pagination,
     filterJobId,
     filterStatus,
+    filterKeyword,
     statusOptions: Object.values(APPLICATION_STATUS),
     statusLabels: APPLICATION_STATUS_LABELS,
   });
@@ -96,9 +129,16 @@ const renderCvDetails = async (req, res) => {
   const schedule = application.interviewSchedule || {};
   const schedulePrefill = toVietnamParts(schedule.scheduledAt);
 
+  const appObj = application.toObject();
+  appObj.coverLetter = typeof appObj.coverLetter === "string" ? appObj.coverLetter.trim() : "";
+  if (appObj.interviewSchedule) {
+    appObj.interviewSchedule.emailSubject = htmlToPlainText(appObj.interviewSchedule.emailSubject);
+    appObj.interviewSchedule.emailContent = htmlToPlainText(appObj.interviewSchedule.emailContent);
+  }
+
   res.render("pages/CV-details", {
     title: `Chi tiết CV - ${application.fullName}`,
-    application: application.toObject(),
+    application: appObj,
     cvExists,
     statusOptions: Object.values(APPLICATION_STATUS),
     statusLabels: APPLICATION_STATUS_LABELS,
@@ -185,10 +225,57 @@ const downloadEmployerInterviewIcs = async (req, res) => {
   return res.send(icsString);
 };
 
+const exportCvsCsv = async (req, res) => {
+  const { filter } = buildManageCvFilter(req);
+
+  const applications = await Application.find(filter)
+    .sort({ createdAt: -1 })
+    .limit(MAX_CSV_EXPORT_ROWS)
+    .populate({ path: "jobId", select: "title" })
+    .lean();
+
+  const headers = [
+    "Họ tên",
+    "Email",
+    "SĐT",
+    "Vị trí ứng tuyển",
+    "Trạng thái",
+    "Đánh giá (Sao)",
+    "Ngày nộp",
+    "Thư giới thiệu",
+  ];
+
+  const rows = [headers.map(escapeCsvCell).join(",")];
+  for (const app of applications) {
+    const statusLabel = APPLICATION_STATUS_LABELS[app.status] || app.status || "";
+    const ratingStr = app.rating ? `${app.rating}/5` : "";
+    const submittedAt = app.createdAt ? formatVietnamDateTime(app.createdAt) : "";
+    const row = [
+      app.fullName || "",
+      app.email || "",
+      app.phone || "",
+      app.jobId ? app.jobId.title : "",
+      statusLabel,
+      ratingStr,
+      submittedAt,
+      app.coverLetter || "",
+    ];
+    rows.push(row.map(escapeCsvCell).join(","));
+  }
+
+  const csvBody = `\uFEFF${rows.join("\r\n")}`;
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="ung-vien-ats.csv"');
+  res.setHeader("Cache-Control", "private, no-store");
+  return res.send(csvBody);
+};
+
 module.exports = {
   renderManageCv,
   renderCvDetails,
   postDeleteCv,
   streamEmployerCvPdf,
   downloadEmployerInterviewIcs,
+  exportCvsCsv,
+  escapeCsvCell,
 };

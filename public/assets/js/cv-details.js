@@ -21,17 +21,21 @@
       window.initAiCvScreening(applicationId);
     }
 
-    // 1. Quản lý Modal Lập Lịch Phỏng Vấn
+    // 1. Quản lý Modal Lập Lịch & Gửi Thư Mời Phỏng Vấn (Hợp nhất)
     const modalSchedule = $id("scheduleInterviewModal");
     const btnOpenSchedule = $id("btnOpenScheduleModal");
     const btnOpenScheduleAgain = $id("btnOpenScheduleAgain");
+    const btnOpenScheduleFromLegacy = $id("btnOpenScheduleFromLegacy");
     const btnCloseSchedule = $id("btnCloseScheduleModal");
     const btnCancelSchedule = $id("btnCancelScheduleModal");
     const schedLocationType = $id("schedLocationType");
     const schedOnlineGroup = $id("schedOnlineGroup");
     const schedOfflineGroup = $id("schedOfflineGroup");
     const schedDateInput = $id("schedDateInput");
+    const schedTimeInput = $id("schedTimeInput");
     const schedMeetingLink = $id("schedMeetingLink");
+    const schedLocationAddress = $id("schedLocationAddress");
+    const schedNotesInput = $id("schedNotesInput");
 
     function toLocalYmd(d) {
       const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -56,6 +60,7 @@
 
     if (btnOpenSchedule) btnOpenSchedule.addEventListener("click", () => toggleModal(modalSchedule, true));
     if (btnOpenScheduleAgain) btnOpenScheduleAgain.addEventListener("click", () => toggleModal(modalSchedule, true));
+    if (btnOpenScheduleFromLegacy) btnOpenScheduleFromLegacy.addEventListener("click", () => toggleModal(modalSchedule, true));
     if (btnCloseSchedule) btnCloseSchedule.addEventListener("click", () => toggleModal(modalSchedule, false));
     if (btnCancelSchedule) btnCancelSchedule.addEventListener("click", () => toggleModal(modalSchedule, false));
 
@@ -136,28 +141,24 @@
       });
     }
 
-    // 3. Quản lý Modal Thư Mời Phỏng Vấn
-    const modalInvite = $id("modalInterviewInvite");
-    const btnOpenInvite = $id("btnOpenInviteModal");
-    const btnOpenInviteAgain = $id("btnOpenInviteModalAgain");
-    const btnCloseInvite = $id("btnCloseInviteModal");
-    const btnCancelInvite = $id("btnCancelInviteModal");
+    // 3. AI Soạn Nội Dung Thư Mời ngay trong Modal Lập Lịch Phỏng Vấn
     const btnAiDraft = $id("btnAiDraftInvite");
     const aiSpin = $id("aiDraftSpin");
-    const textareaContent = $id("inviteContent");
-    const inputSubject = $id("inviteSubject");
-    const inputDate = $id("inviteDate");
-    const inputLocation = $id("inviteLocation");
-
-    if (btnOpenInvite) btnOpenInvite.addEventListener("click", () => toggleModal(modalInvite, true));
-    if (btnOpenInviteAgain) btnOpenInviteAgain.addEventListener("click", () => toggleModal(modalInvite, true));
-    if (btnCloseInvite) btnCloseInvite.addEventListener("click", () => toggleModal(modalInvite, false));
-    if (btnCancelInvite) btnCancelInvite.addEventListener("click", () => toggleModal(modalInvite, false));
+    const textareaContent = $id("schedEmailContent");
+    const inputSubject = $id("schedEmailSubject");
 
     if (btnAiDraft && applicationId) {
       btnAiDraft.addEventListener("click", async () => {
         btnAiDraft.disabled = true;
         if (aiSpin) aiSpin.classList.remove("hidden");
+
+        const isOnline = !schedLocationType || schedLocationType.value === "online";
+        const dateVal = schedDateInput ? schedDateInput.value : "";
+        const timeVal = schedTimeInput ? schedTimeInput.value : "";
+        const formattedDate = [timeVal, dateVal].filter(Boolean).join(" ngày ");
+        const locationVal = isOnline
+          ? (schedMeetingLink && schedMeetingLink.value.trim()) || "Phỏng vấn trực tuyến (Online Meeting)"
+          : (schedLocationAddress && schedLocationAddress.value.trim()) || "Trực tiếp tại văn phòng công ty";
 
         try {
           const data = await window.itjFetchJson(
@@ -165,8 +166,10 @@
             {
               method: "POST",
               body: JSON.stringify({
-                interviewDate: inputDate ? inputDate.value : "",
-                location: inputLocation ? inputLocation.value : "",
+                interviewType: isOnline ? "Phỏng vấn trực tuyến (Online)" : "Phỏng vấn trực tiếp tại văn phòng",
+                interviewDate: formattedDate,
+                location: locationVal,
+                notes: schedNotesInput ? schedNotesInput.value : "",
               }),
             }
           );

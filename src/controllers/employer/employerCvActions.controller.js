@@ -7,7 +7,7 @@ const { createNotification } = require("../../services/notification.service");
 const sanitizeHtml = require("../../utils/sanitizeHtml");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
-const { safeUrl, getSafeBackRedirect, wantsJson } = require("../../utils/securityHelpers");
+const { safeUrl, getSafeBackRedirect, wantsJson, isValidObjectId } = require("../../utils/securityHelpers");
 const {
   getActorIdentity,
   parseVietnamDateTime,
@@ -17,6 +17,7 @@ const {
 
 const INVITE_RESEND_COOLDOWN_MS = 60 * 1000;
 const SCHEDULE_RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_BULK_STATUS_IDS = 50;
 
 // Ma trận chuyển trạng thái ATS hợp lệ — giữ nguyên luồng Kanban của HR nhưng khóa chặt trạng thái kết thúc (hired)
 const ALLOWED_TRANSITIONS = Object.freeze({
@@ -92,7 +93,16 @@ function parseSchedulePayload(body, reqUser, actor) {
     return { error: "Không thể đặt lịch phỏng vấn ở thời điểm đã qua." };
   }
 
-  const { durationMinutes, locationType, meetingLink, locationAddress, interviewers, notes } = body;
+  const {
+    durationMinutes,
+    locationType,
+    meetingLink,
+    locationAddress,
+    interviewers,
+    notes,
+    emailSubject,
+    emailContent,
+  } = body;
   const parsedDuration = parseInt(durationMinutes, 10);
   const duration = Number.isInteger(parsedDuration) && parsedDuration >= 15 && parsedDuration <= 480 ? parsedDuration : 60;
   const isOnline = locationType === "online";
@@ -102,6 +112,11 @@ function parseSchedulePayload(body, reqUser, actor) {
   const finalLocation = isOnline
     ? (cleanMeetingLink ? `Google Meet / Zoom: ${cleanMeetingLink}` : "Online Meeting")
     : (cleanAddress || reqUser.address || "Văn phòng công ty");
+  const cleanEmailSubject = typeof emailSubject === "string" ? emailSubject.trim().slice(0, 300) : "";
+  const cleanEmailContent =
+    typeof emailContent === "string" && emailContent.trim()
+      ? sanitizeHtml(emailContent.trim().slice(0, 5000))
+      : "";
 
   return {
     scheduledAt,
@@ -116,6 +131,8 @@ function parseSchedulePayload(body, reqUser, actor) {
       locationAddress: isOnline ? "" : (cleanAddress || reqUser.address || ""),
       interviewers: typeof interviewers === "string" && interviewers.trim() ? interviewers.trim().slice(0, 300) : actor.name,
       notes: typeof notes === "string" ? notes.trim().slice(0, 2000) : "",
+      emailSubject: cleanEmailSubject,
+      emailContent: cleanEmailContent,
       status: "pending",
       candidateResponse: { status: "", note: "", respondedAt: null },
     },
@@ -128,6 +145,9 @@ async function dispatchInterviewScheduleNotifications(application, scheduleMeta,
   const icsString = buildInterviewIcs(application, actor);
   const timeLabel = formatVietnamDateTime(scheduledAt);
   const notesText = application.interviewSchedule.notes;
+  const customSubject = application.interviewSchedule.emailSubject;
+  const customContent = application.interviewSchedule.emailContent;
+  const defaultContent = `Kính mời bạn tham gia buổi phỏng vấn được xếp lịch cụ thể như sau:\n- Thời gian: ${timeLabel} (giờ Việt Nam)\n- Thời lượng dự kiến: ${duration} phút\n- Hình thức: ${isOnline ? "Phỏng vấn Online" : "Trực tiếp tại văn phòng"}\n- Địa điểm / Đường dẫn: ${finalLocation}\n- Người phỏng vấn: ${application.interviewSchedule.interviewers}\n- Ghi chú: ${notesText || "Không có"}\n\nFile lịch đính kèm có thể được thêm trực tiếp vào Google Calendar hoặc Outlook của bạn. Vui lòng xác nhận tham gia trên hệ thống!`;
 
   try {
     await sendInterviewInvitationEmail({
@@ -135,8 +155,8 @@ async function dispatchInterviewScheduleNotifications(application, scheduleMeta,
       candidateName: application.fullName,
       companyName: actor.companyName,
       jobTitle,
-      subject: `[Lịch Phỏng Vấn] ${jobTitle} - ${actor.companyName}`,
-      content: `Kính mời bạn tham gia buổi phỏng vấn được xếp lịch cụ thể như sau:\n- Thời gian: ${timeLabel} (giờ Việt Nam)\n- Thời lượng dự kiến: ${duration} phút\n- Hình thức: ${isOnline ? "Phỏng vấn Online" : "Trực tiếp tại văn phòng"}\n- Địa điểm / Đường dẫn: ${finalLocation}\n- Người phỏng vấn: ${application.interviewSchedule.interviewers}\n- Ghi chú: ${notesText || "Không có"}\n\nFile lịch đính kèm có thể được thêm trực tiếp vào Google Calendar hoặc Outlook của bạn. Vui lòng xác nhận tham gia trên hệ thống!`,
+      subject: customSubject || `[Lịch Phỏng Vấn] ${jobTitle} - ${actor.companyName}`,
+      content: customContent || defaultContent,
       interviewDate: `${timeLabel} (${duration} phút)`,
       location: finalLocation,
       replyTo: actor.email,
@@ -625,8 +645,111 @@ const postScheduleInterview = async (req, res) => {
   res.redirect(`/employer/cvs/${application._id}`);
 };
 
+function parseBulkApplicationIds(rawIds) {
+  let rawList = [];
+  if (Array.isArray(rawIds)) {
+    rawList = rawIds;
+  } else if (typeof rawIds === "string") {
+    rawList = rawIds.split(",");
+  }
+
+  const uniqueValidIds = [];
+  const seen = new Set();
+  for (const item of rawList) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed) || !isValidObjectId(trimmed)) continue;
+    seen.add(trimmed);
+    uniqueValidIds.push(trimmed);
+    if (uniqueValidIds.length >= MAX_BULK_STATUS_IDS) break;
+  }
+  return uniqueValidIds;
+}
+
+const postBulkCvStatus = async (req, res) => {
+  const { applicationIds, status } = req.body || {};
+  const isJson = wantsJson(req);
+
+  if (!Object.values(APPLICATION_STATUS).includes(status)) {
+    const msg = "Trạng thái tuyển dụng không hợp lệ.";
+    if (isJson) return res.status(400).json({ success: false, message: msg });
+    req.flash("error", msg);
+    return res.redirect(getSafeBackRedirect(req, "/employer/cvs"));
+  }
+
+  const validIds = parseBulkApplicationIds(applicationIds);
+  if (validIds.length === 0) {
+    const msg = "Vui lòng chọn ít nhất 1 hồ sơ ứng viên hợp lệ.";
+    if (isJson) return res.status(400).json({ success: false, message: msg });
+    req.flash("error", msg);
+    return res.redirect(getSafeBackRedirect(req, "/employer/cvs"));
+  }
+
+  const applications = await Application.find({
+    _id: { $in: validIds },
+    employerId: req.user._id,
+    hiddenByEmployer: false,
+  }).populate("jobId", "title slug");
+
+  const actor = getActorIdentity(req);
+  const now = new Date();
+  const statusLabel = APPLICATION_STATUS_LABELS[status] || status;
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  for (const app of applications) {
+    const allowedNext = ALLOWED_TRANSITIONS[app.status];
+    if (!allowedNext || !allowedNext.has(status)) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const previousStatus = app.status;
+    app.status = status;
+    app.reviewedAt = now;
+    app.viewed = true;
+    if (status === APPLICATION_STATUS.REJECTED) {
+      if (!app.rejectionReason) {
+        app.rejectionReason = "Chưa phù hợp với yêu cầu vị trí tại thời điểm này";
+      }
+      app.rejectedAt = now;
+    } else {
+      app.rejectionReason = "";
+      app.rejectionNote = "";
+      app.rejectedAt = null;
+    }
+
+    await app.save();
+    updatedCount += 1;
+
+    if (app.candidateId && previousStatus !== status) {
+      createNotification({
+        recipientId: app.candidateId,
+        recipientType: "candidate",
+        title: `Hồ sơ ứng tuyển được cập nhật: ${statusLabel}`,
+        message: `${actor.companyName} đã chuyển hồ sơ của bạn cho vị trí "${app.jobId ? app.jobId.title : "Vị trí tuyển dụng"}" sang vòng: ${statusLabel}.`,
+        link: "/candidate/applied-jobs",
+        type: "status_change",
+      }).catch(() => {});
+    }
+  }
+
+  const message =
+    skippedCount > 0
+      ? `Đã cập nhật ${updatedCount} hồ sơ sang "${statusLabel}" (bỏ qua ${skippedCount} hồ sơ không thể chuyển trạng thái).`
+      : `Đã cập nhật ${updatedCount} hồ sơ sang "${statusLabel}".`;
+
+  if (isJson) {
+    return res.json({ success: true, updatedCount, skippedCount, message });
+  }
+
+  req.flash("success", message);
+  return res.redirect(getSafeBackRedirect(req, "/employer/cvs"));
+};
+
 module.exports = {
   postCvStatus,
+  postBulkCvStatus,
   postSendInterviewInvite,
   postAiDraftInterviewInvite,
   postAiDraftRejection,

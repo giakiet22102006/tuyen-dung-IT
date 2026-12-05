@@ -28,6 +28,11 @@ mixin jobCard(job)
                     span: <i class="fa-solid fa-briefcase text-[12px] mr-[4px]"></i> #{labels.getWorkingFormLabel(job.workingForm)}
                     span: <i class="fa-solid fa-location-dot text-[12px] mr-[4px]"></i> #{labels.getCityLabel(job.city)}
 
+                if job.deadline
+                    div(class="mt-[6px] text-center text-[11.5px] text-slate-500 tabular-nums")
+                        <i class="fa-regular fa-clock text-[11px] mr-[4px]"></i>
+                        | Hạn: #{formatDate(job.deadline)}
+
                 if job.benefits && job.benefits.length > 0
                     div(class="mt-[8px] flex justify-center items-center flex-wrap gap-[4px]")
                         each b in job.benefits.slice(0, 2)

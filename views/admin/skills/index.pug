@@ -1,0 +1,145 @@
+extends ../../layouts/admin.pug
+
+block title
+    title Quản lý Kỹ năng IT - VN.ITJobs Admin
+
+block main
+    div(class="space-y-[24px]")
+        //- Header
+        div(class="flex flex-col sm:flex-row sm:items-center justify-between gap-[16px]")
+            div
+                h1(class="font-[700] text-[24px] text-[#111827]") Quản lý Danh mục Kỹ năng IT
+                p(class="text-[14px] text-[#6B7280] mt-[4px]") Chuẩn hóa taxonomy kỹ năng, đổi tên đồng bộ và gộp kỹ năng trùng lặp (#{totalSkills || 0} kỹ năng)
+
+        //- Form thêm mới + Form tìm kiếm
+        div(class="grid grid-cols-1 lg:grid-cols-2 gap-[16px]")
+            div(class="bg-white p-[20px] rounded-[10px] border border-[#E5E7EB] shadow-xs")
+                h2(class="text-[14px] font-[700] text-[#111827] mb-[10px]")
+                    <i class="fa-solid fa-plus-circle text-[#0088FF] mr-[6px]"></i> Thêm kỹ năng mới
+                form(action="/" + adminPath + "/skills" method="POST" class="flex items-center gap-[10px]")
+                    input(type="hidden" name="_csrf" value=csrfToken)
+                    input(type="text" name="name" required maxlength="80" placeholder="Ví dụ: TypeScript, Kubernetes, C++..." class="flex-1 border border-[#D1D5DB] rounded-[6px] px-[14px] py-[9px] text-[14px] focus:outline-none focus:border-[#0088FF]")
+                    button(type="submit" class="bg-[#0088FF] hover:bg-[#0070D2] text-white px-[18px] py-[9px] rounded-[6px] font-[600] text-[14px] transition-colors cursor-pointer whitespace-nowrap") Thêm mới
+
+            div(class="bg-white p-[20px] rounded-[10px] border border-[#E5E7EB] shadow-xs")
+                h2(class="text-[14px] font-[700] text-[#111827] mb-[10px]")
+                    <i class="fa-solid fa-magnifying-glass text-[#4B5563] mr-[6px]"></i> Tìm kiếm kỹ năng
+                form(action="/" + adminPath + "/skills" method="GET" class="flex items-center gap-[10px]")
+                    input(type="text" name="keyword" value=filter.keyword placeholder="Nhập tên hoặc slug kỹ năng..." class="flex-1 border border-[#D1D5DB] rounded-[6px] px-[14px] py-[9px] text-[14px] focus:outline-none focus:border-[#0088FF]")
+                    button(type="submit" class="bg-[#000065] hover:bg-[#000050] text-white px-[16px] py-[9px] rounded-[6px] font-[600] text-[14px] transition-colors cursor-pointer whitespace-nowrap") Tìm
+                    if filter.keyword
+                        a(href="/" + adminPath + "/skills" class="bg-gray-100 hover:bg-gray-200 text-[#4B5563] px-[14px] py-[9px] rounded-[6px] text-[14px] font-[500] whitespace-nowrap") Đặt lại
+
+        //- Bảng danh sách kỹ năng
+        div(class="bg-white rounded-[10px] border border-[#E5E7EB] shadow-xs overflow-hidden")
+            div(class="overflow-x-auto")
+                table(class="w-full text-left border-collapse text-[14px]")
+                    thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
+                        tr
+                            th(class="py-[12px] px-[16px]") Tên kỹ năng
+                            th(class="py-[12px] px-[16px]") Slug
+                            th(class="py-[12px] px-[16px] text-center") Tin tuyển dụng đang dùng
+                            th(class="py-[12px] px-[16px] text-right") Thao tác
+                    tbody(class="divide-y divide-[#E5E7EB]")
+                        if skills && skills.length > 0
+                            each sk in skills
+                                tr(class="hover:bg-gray-50 transition-colors")
+                                    td(class="py-[14px] px-[16px] font-[600] text-[#111827]") #{sk.name}
+                                    td(class="py-[14px] px-[16px]")
+                                        code(class="px-[8px] py-[2px] rounded bg-gray-100 text-[#374151] text-[12.5px]") #{sk.slug}
+                                    td(class="py-[14px] px-[16px] text-center")
+                                        a(href="/jobs?skill=" + encodeURIComponent(sk.slug) target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-[4px] px-[10px] py-[2px] rounded-full text-[12.5px] font-[600] bg-blue-50 text-[#0088FF] hover:bg-blue-100")
+                                            span #{sk.jobCount || 0} tin
+                                    td(class="py-[14px] px-[16px] text-right whitespace-nowrap")
+                                        div(class="inline-flex items-center justify-end gap-[8px]")
+                                            button(type="button" class="btn-edit-skill px-[10px] py-[5px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[12px] font-[600] cursor-pointer" data-skill-id=sk._id data-skill-name=sk.name)
+                                                <i class="fa-solid fa-pen mr-[4px]"></i> Đổi tên
+                                            button(type="button" class="btn-merge-skill px-[10px] py-[5px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[12px] font-[600] cursor-pointer" data-skill-id=sk._id data-skill-name=sk.name)
+                                                <i class="fa-solid fa-code-merge mr-[4px]"></i> Gộp vào...
+                                            form(action="/" + adminPath + "/skills/" + sk._id + "/delete" method="POST" data-confirm=`Bạn có chắc muốn xóa kỹ năng "${sk.name}" khỏi danh mục?` class="inline")
+                                                input(type="hidden" name="_csrf" value=csrfToken)
+                                                button(type="submit" class="px-[10px] py-[5px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[12px] font-[600] cursor-pointer")
+                                                    <i class="fa-solid fa-trash-can mr-[4px]"></i> Xóa
+                        else
+                            tr
+                                td(colspan="4" class="py-[36px] text-center text-[#6B7280]") Không có kỹ năng nào phù hợp.
+
+        //- Phân trang
+        include ../../partials/admin-pagination.pug
+        - const skillQuerySuffix = filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : ""
+        +adminPagination(pagination, `/${adminPath}/skills`, skillQuerySuffix, "kỹ năng")
+
+    //- Modal Đổi tên kỹ năng
+    div(id="editSkillModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-[16px]")
+        div(class="bg-white rounded-[10px] max-w-[440px] w-full p-[24px] shadow-xl")
+            h3(class="font-[700] text-[18px] text-[#111827] mb-[8px]") Đổi tên kỹ năng
+            p(class="text-[13px] text-[#6B7280] mb-[16px]") Tên và slug mới sẽ được cập nhật đồng bộ trên toàn bộ tin tuyển dụng đang gắn kỹ năng này.
+            form(id="editSkillForm" action="" method="POST" class="space-y-[16px]")
+                input(type="hidden" name="_csrf" value=csrfToken)
+                div
+                    label(for="editSkillNameInput" class="block text-[13px] font-[600] text-[#374151] mb-[6px]") Tên kỹ năng mới
+                    input(type="text" id="editSkillNameInput" name="name" required maxlength="80" class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[9px] text-[14px] focus:outline-none focus:border-[#0088FF]")
+                div(class="flex justify-end gap-[10px]")
+                    button(type="button" data-modal-close="editSkillModal" data-modal-flex="true" class="px-[14px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy
+                    button(type="submit" class="px-[16px] py-[8px] bg-[#0088FF] hover:bg-[#0070D2] text-white rounded text-[13px] font-[600] cursor-pointer") Lưu thay đổi
+
+    //- Modal Gộp kỹ năng (Merge)
+    div(id="mergeSkillModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-[16px]")
+        div(class="bg-white rounded-[10px] max-w-[480px] w-full p-[24px] shadow-xl")
+            h3(class="font-[700] text-[18px] text-[#111827] mb-[8px]") Gộp kỹ năng trùng lặp
+            p(class="text-[13px] text-[#6B7280] mb-[16px]")
+                | Gộp kỹ năng nguồn 
+                strong(id="mergeSourceSkillName" class="text-[#111827]")
+                |  vào kỹ năng đích bên dưới. Mọi tin tuyển dụng sẽ được tự động chuyển đổi (không bị trùng lặp kỹ năng) và kỹ năng nguồn sẽ bị xóa.
+            form(id="mergeSkillForm" action="" method="POST" class="space-y-[16px]" data-confirm="Xác nhận gộp kỹ năng này? Thao tác không thể hoàn tác.")
+                input(type="hidden" name="_csrf" value=csrfToken)
+                div
+                    label(for="mergeTargetSkillSelect" class="block text-[13px] font-[600] text-[#374151] mb-[6px]") Chọn kỹ năng đích (giữ lại)
+                    select(id="mergeTargetSkillSelect" name="targetSkillId" required class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[9px] text-[14px] focus:outline-none focus:border-[#0088FF] cursor-pointer")
+                        option(value="") -- Chọn kỹ năng đích --
+                        each item in allSkills
+                            option(value=item._id) #{item.name} (#{item.slug})
+                div(class="flex justify-end gap-[10px]")
+                    button(type="button" data-modal-close="mergeSkillModal" data-modal-flex="true" class="px-[14px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy
+                    button(type="submit" class="px-[16px] py-[8px] bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận gộp
+
+    script(nonce=cspNonce).
+        (function () {
+            const adminBase = "/" + !{JSON.stringify(adminPath)};
+            const editModal = document.getElementById("editSkillModal");
+            const editForm = document.getElementById("editSkillForm");
+            const editInput = document.getElementById("editSkillNameInput");
+            const mergeModal = document.getElementById("mergeSkillModal");
+            const mergeForm = document.getElementById("mergeSkillForm");
+            const mergeSourceLabel = document.getElementById("mergeSourceSkillName");
+            const mergeSelect = document.getElementById("mergeTargetSkillSelect");
+
+            document.querySelectorAll(".btn-edit-skill").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const id = btn.getAttribute("data-skill-id");
+                    const name = btn.getAttribute("data-skill-name") || "";
+                    if (!id || !editForm || !editInput || !editModal) return;
+                    editForm.action = adminBase + "/skills/" + encodeURIComponent(id) + "/edit";
+                    editInput.value = name;
+                    editModal.classList.remove("hidden");
+                    editModal.classList.add("flex");
+                    editInput.focus();
+                });
+            });
+
+            document.querySelectorAll(".btn-merge-skill").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const id = btn.getAttribute("data-skill-id");
+                    const name = btn.getAttribute("data-skill-name") || "";
+                    if (!id || !mergeForm || !mergeSelect || !mergeModal) return;
+                    mergeForm.action = adminBase + "/skills/" + encodeURIComponent(id) + "/merge";
+                    if (mergeSourceLabel) mergeSourceLabel.textContent = name;
+                    Array.from(mergeSelect.options).forEach((opt) => {
+                        opt.disabled = opt.value === id;
+                    });
+                    mergeSelect.value = "";
+                    mergeModal.classList.remove("hidden");
+                    mergeModal.classList.add("flex");
+                });
+            });
+        })();

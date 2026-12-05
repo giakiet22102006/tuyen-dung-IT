@@ -92,6 +92,14 @@ const jobSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    deadline: {
+      type: Date,
+      default: null,
+    },
+    isDraft: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
@@ -117,6 +125,11 @@ jobSchema.index({ employerId: 1, deletedAt: 1, createdAt: -1 });
 jobSchema.index({ "skills.slug": 1, employerActive: 1, moderation: 1, deletedAt: 1, createdAt: -1 });
 jobSchema.index({ employerActive: 1, moderation: 1, deletedAt: 1, employerId: 1 });
 jobSchema.index({ searchText: "text" });
+// ESR compound indexes cho sort/filter & admin listing
+jobSchema.index({ employerActive: 1, moderation: 1, deletedAt: 1, salaryMax: -1, createdAt: -1 });
+jobSchema.index({ employerActive: 1, moderation: 1, deletedAt: 1, viewsCount: -1, createdAt: -1 });
+jobSchema.index({ employerActive: 1, moderation: 1, deletedAt: 1, deadline: 1, createdAt: -1 });
+jobSchema.index({ deletedAt: 1, createdAt: -1 });
 
 const Job = mongoose.model("Job", jobSchema);
 

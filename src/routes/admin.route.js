@@ -6,6 +6,8 @@ const adminAuth = require("../controllers/admin/adminAuth.controller");
 const adminDashboard = require("../controllers/admin/adminDashboard.controller");
 const adminEmployer = require("../controllers/admin/adminEmployer.controller");
 const adminCandidate = require("../controllers/admin/adminCandidate.controller");
+const adminJob = require("../controllers/admin/adminJob.controller");
+const adminSkill = require("../controllers/admin/adminSkill.controller");
 const adminLog = require("../controllers/admin/adminLog.controller");
 const adminFeedback = require("../controllers/admin/adminFeedback.controller");
 const adminReview = require("../controllers/admin/adminReview.controller");
@@ -69,7 +71,18 @@ router.post("/employers/:id/reset-password", requireAdmin, doubleCsrfProtection,
 router.post("/employers/:id/delete", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postSoftDelete));
 router.post("/employers/:id/restore", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postRestore));
 router.post("/employers/:id/hard-delete", requireAdmin, requireSuperAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postHardDelete));
+
+// Quản lý Tin tuyển dụng tập trung (đăng ký /jobs/bulk TRƯỚC /jobs/:id/...)
+router.get("/jobs", requireAdmin, asyncHandler(adminJob.renderList));
+router.post("/jobs/bulk", requireAdmin, doubleCsrfProtection, asyncHandler(adminJob.postBulkAction));
 router.post("/jobs/:id/moderation", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postToggleJobModeration));
+
+// Quản lý Danh mục Kỹ năng IT
+router.get("/skills", requireAdmin, asyncHandler(adminSkill.renderList));
+router.post("/skills", requireAdmin, doubleCsrfProtection, asyncHandler(adminSkill.postCreate));
+router.post("/skills/:id/edit", requireAdmin, doubleCsrfProtection, asyncHandler(adminSkill.postEdit));
+router.post("/skills/:id/delete", requireAdmin, doubleCsrfProtection, asyncHandler(adminSkill.postDelete));
+router.post("/skills/:id/merge", requireAdmin, doubleCsrfProtection, asyncHandler(adminSkill.postMerge));
 
 // Quản lý Ứng viên
 router.get("/candidates", requireAdmin, asyncHandler(adminCandidate.renderList));

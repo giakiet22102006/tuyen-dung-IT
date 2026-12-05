@@ -277,7 +277,13 @@ const postCreateJob = async (req, res) => {
     skills,
     description,
     benefits: benefitList,
+    deadline,
+    isDraft: parsedIsDraft,
+    saveMode,
   } = parsed.data;
+
+  const isDraft = Boolean(parsedIsDraft || saveMode === "draft");
+  const isPublishedActive = !isDraft && req.user.status === EMPLOYER_STATUS.ACTIVE;
 
   // Xử lý skills (chuỗi phân tách bởi dấu phẩy)
   const skillList = await syncJobSkills(skills);
@@ -321,12 +327,14 @@ const postCreateJob = async (req, res) => {
     description: sanitizedDesc,
     city: req.user.city || "ha-noi",
     address: req.user.address || "",
-    employerActive: req.user.status === EMPLOYER_STATUS.ACTIVE,
+    deadline: deadline || null,
+    isDraft,
+    employerActive: isPublishedActive,
     moderation: JOB_MODERATION.VISIBLE,
   });
 
-  // Gửi thông báo Job Alert cho các ứng viên đã đăng ký tiêu chí phù hợp
-  if (req.user.status === EMPLOYER_STATUS.ACTIVE) {
+  // Gửi thông báo Job Alert cho các ứng viên đã đăng ký tiêu chí phù hợp (chỉ khi đăng công khai, không gửi với bản nháp)
+  if (isPublishedActive) {
     notifyMatchingSubscribers(newJob, req.user).catch((err) =>
       logger.error({ err, jobId: newJob._id }, "Lỗi gửi Job Alert")
     );
@@ -338,7 +346,7 @@ const postCreateJob = async (req, res) => {
 
   clearStatsCache();
   clearMenuCache();
-  req.flash("success", "Đăng tin tuyển dụng mới thành công!");
+  req.flash("success", isDraft ? "Đã lưu tin tuyển dụng vào bản nháp!" : "Đăng tin tuyển dụng mới thành công!");
   res.redirect("/employer/jobs");
 };
 
@@ -356,11 +364,13 @@ const renderEditJob = async (req, res) => {
   }
 
   const skillString = (job.skills || []).map((s) => s.name).join(", ");
+  const deadlineInputValue = job.deadline ? new Date(job.deadline).toISOString().slice(0, 10) : "";
 
   res.render("pages/edit-jobs", {
     title: "Chỉnh sửa công việc",
     job,
     skillString,
+    deadlineInputValue,
     positions: POSITIONS,
     workingForms: WORKING_FORMS,
     benefitsList: BENEFITS,
@@ -382,10 +392,17 @@ const postEditJob = async (req, res) => {
 
   const parsed = parseWithSchema(jobInputSchema, req.body);
   if (!parsed.success) {
+    const deadlineInputValue =
+      typeof req.body.deadline === "string"
+        ? req.body.deadline
+        : job.deadline
+          ? new Date(job.deadline).toISOString().slice(0, 10)
+          : "";
     return res.status(400).render("pages/edit-jobs", {
       title: "Chỉnh sửa công việc",
       job: { ...job.toObject(), ...req.body },
       skillString: typeof req.body.skills === "string" ? req.body.skills : "",
+      deadlineInputValue,
       positions: POSITIONS,
       workingForms: WORKING_FORMS,
       benefitsList: BENEFITS,
@@ -402,6 +419,9 @@ const postEditJob = async (req, res) => {
     skills,
     description,
     benefits: benefitList,
+    deadline,
+    isDraft: parsedIsDraft,
+    saveMode,
   } = parsed.data;
 
   // Xử lý skills
@@ -430,6 +450,9 @@ const postEditJob = async (req, res) => {
     }
   }
 
+  const wasDraft = Boolean(job.isDraft);
+  const nextIsDraft = Boolean(parsedIsDraft || saveMode === "draft");
+
   job.title = title.trim();
   job.salaryMin = minVal;
   job.salaryMax = maxVal;
@@ -438,12 +461,37 @@ const postEditJob = async (req, res) => {
   job.skills = skillList;
   job.benefits = benefitList;
   job.description = sanitizeHtml(description);
+  job.deadline = deadline || null;
+
+  let publishedFromDraft = false;
+  if (nextIsDraft) {
+    job.isDraft = true;
+    job.employerActive = false;
+  } else if (wasDraft) {
+    job.isDraft = false;
+    job.employerActive = req.user.status === EMPLOYER_STATUS.ACTIVE;
+    publishedFromDraft = job.employerActive;
+  }
 
   await job.save();
 
+  if (publishedFromDraft) {
+    notifyMatchingSubscribers(job, req.user).catch((err) =>
+      logger.error({ err, jobId: job._id }, "Lỗi gửi Job Alert")
+    );
+    notifyCompanyFollowers(req.user, job).catch((err) =>
+      logger.error({ err, jobId: job._id }, "Lỗi thông báo người theo dõi công ty")
+    );
+  }
+
   clearStatsCache();
   clearMenuCache();
-  req.flash("success", "Cập nhật công việc thành công!");
+  const flashMsg = nextIsDraft
+    ? "Đã lưu thay đổi vào bản nháp!"
+    : publishedFromDraft
+      ? "Đã xuất bản tin tuyển dụng thành công!"
+      : "Cập nhật công việc thành công!";
+  req.flash("success", flashMsg);
   res.redirect("/employer/jobs");
 };
 
@@ -486,20 +534,83 @@ const postToggleJobActive = async (req, res) => {
     return res.redirect("/employer/jobs");
   }
 
-  job.employerActive = !job.employerActive;
+  const wasDraft = Boolean(job.isDraft);
+  if (wasDraft) {
+    job.isDraft = false;
+    job.employerActive = true;
+  } else {
+    job.employerActive = !job.employerActive;
+  }
   await job.save();
+
+  if (wasDraft && req.user.status === EMPLOYER_STATUS.ACTIVE) {
+    notifyMatchingSubscribers(job, req.user).catch((err) =>
+      logger.error({ err, jobId: job._id }, "Lỗi gửi Job Alert")
+    );
+    notifyCompanyFollowers(req.user, job).catch((err) =>
+      logger.error({ err, jobId: job._id }, "Lỗi thông báo người theo dõi công ty")
+    );
+  }
 
   clearStatsCache();
   clearMenuCache();
 
-  const message = job.employerActive
-    ? `Đã mở lại tin tuyển dụng "${job.title}".`
-    : `Đã tạm dừng tin tuyển dụng "${job.title}". Ứng viên sẽ không còn thấy tin này.`;
+  const message = wasDraft
+    ? `Đã xuất bản tin tuyển dụng "${job.title}".`
+    : job.employerActive
+      ? `Đã mở lại tin tuyển dụng "${job.title}".`
+      : `Đã tạm dừng tin tuyển dụng "${job.title}". Ứng viên sẽ không còn thấy tin này.`;
   if (isJson) {
-    return res.json({ success: true, employerActive: job.employerActive, message });
+    return res.json({ success: true, employerActive: job.employerActive, isDraft: job.isDraft, message });
   }
   req.flash("success", message);
   res.redirect("/employer/jobs");
+};
+
+// 7. Nhân bản tin tuyển dụng sang bản nháp (Duplicate Job)
+const postDuplicateJob = async (req, res) => {
+  const job = await Job.findOne({
+    _id: req.params.id,
+    employerId: req.user._id,
+    deletedAt: null,
+  }).lean();
+
+  if (!job) {
+    req.flash("error", "Không tìm thấy công việc để nhân bản.");
+    return res.redirect("/employer/jobs");
+  }
+
+  const copyTitle = `${job.title} (Bản sao)`.slice(0, 200);
+  // Xóa key ảnh trên bản sao để khi xóa bản sao không làm mất file ảnh của tin gốc
+  const copiedImages = Array.isArray(job.images)
+    ? job.images.map((img) => ({ url: img.url, key: "" }))
+    : [];
+
+  const copy = await Job.create({
+    employerId: req.user._id,
+    title: copyTitle,
+    slug: slugify(copyTitle, true),
+    salaryMin: job.salaryMin,
+    salaryMax: job.salaryMax,
+    position: job.position,
+    workingForm: job.workingForm,
+    skills: Array.isArray(job.skills) ? job.skills : [],
+    benefits: Array.isArray(job.benefits) ? job.benefits : [],
+    images: copiedImages,
+    description: job.description || "",
+    city: job.city || req.user.city || "ha-noi",
+    address: job.address || req.user.address || "",
+    isDraft: true,
+    employerActive: false,
+    moderation: JOB_MODERATION.VISIBLE,
+    viewsCount: 0,
+    deadline: null,
+  });
+
+  clearStatsCache();
+  clearMenuCache();
+  req.flash("success", `Đã nhân bản tin "${job.title}" sang bản nháp. Bạn có thể chỉnh sửa và đăng tuyển.`);
+  return res.redirect(`/employer/jobs/${copy._id}/edit`);
 };
 
 module.exports = {
@@ -512,6 +623,7 @@ module.exports = {
   postEditJob,
   postDeleteJob,
   postToggleJobActive,
+  postDuplicateJob,
   // Helpers export cho unit test
   parseSalaryInput,
   htmlToPlainText,

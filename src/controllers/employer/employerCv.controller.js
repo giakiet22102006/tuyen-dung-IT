@@ -10,6 +10,8 @@ module.exports = {
   renderHiringPipeline: pipeline.renderHiringPipeline,
   renderCvDetails: cvList.renderCvDetails,
   postCvStatus: cvActions.postCvStatus,
+  postBulkCvStatus: cvActions.postBulkCvStatus,
+  exportCvsCsv: cvList.exportCvsCsv,
   postDeleteCv: cvList.postDeleteCv,
   postSendInterviewInvite: cvActions.postSendInterviewInvite,
   postAiDraftInterviewInvite: cvActions.postAiDraftInterviewInvite,
@@ -23,4 +25,5 @@ module.exports = {
   parseVietnamDateTime: cvHelpers.parseVietnamDateTime,
   toVietnamParts: cvHelpers.toVietnamParts,
   getActorIdentity: cvHelpers.getActorIdentity,
+  escapeCsvCell: cvList.escapeCsvCell,
 };

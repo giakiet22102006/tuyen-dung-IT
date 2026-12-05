@@ -4,39 +4,85 @@ block title
     title #{title || "Thông tin cá nhân (Ứng viên)"}
 
 block main
-    //- Thông tin cá nhân
-    div(class="py-[60px]")
+    //- Thông tin cá nhân (Tab Tài khoản trong màn hình Hồ sơ Ứng viên hợp nhất)
+    div(class="py-[35px] sm:py-[60px]")
         .contain 
-            div(class="border border-[#DEDEDE] rounded-[8px] p-[20px]")
-                h1(class="font-[700] text-[20px] mb-[20px]") Thông tin cá nhân
+            div(class="max-w-[900px] mx-auto")
+                - const activeProfileTab = 'account'
+                include ../partials/candidate-profile-tabs.pug
 
-                form(action="/candidate/profile" method="POST" enctype="multipart/form-data" class="" data-disable-on-submit="true") 
-                    input(type="hidden" name="_csrf" value=csrfToken)
+                div(class="border border-[#DEDEDE] rounded-[8px] p-[20px] bg-white")
+                    h1(class="font-[700] text-[20px] sm:text-[24px] mb-[6px]") Thông tin cá nhân
+                    p(class="text-[13px] text-gray-500 mb-[20px]") Cập nhật họ tên, số điện thoại liên hệ và ảnh đại diện tài khoản của bạn.
 
-                    div(class="")
-                        label(for="fullName" class="font-[500] text-[14px]") Họ tên *
-                        input(type="text" id="fullName" name="fullName" value=(candidate ? candidate.fullName : "") required class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full")
-                        if errors && errors.fullName
-                            div(class="text-[#FF0000] text-[13px] mt-[-10px] mb-[15px]") #{errors.fullName}
+                    form(action="/candidate/profile" method="POST" enctype="multipart/form-data" class="" data-disable-on-submit="true") 
+                        input(type="hidden" name="_csrf" value=csrfToken)
 
-                    div(class="")
-                        label(for="avatar" class="font-[500] text-[14px]") Avatar (JPG, PNG, WebP ≤ 2MB)
-                        if candidate && candidate.avatar && candidate.avatar.url
-                            div(class="my-[10px] flex items-center gap-[15px]")
-                                img(src=candidate.avatar.url alt="Avatar hiện tại" class="w-[80px] h-[80px] object-cover rounded-full border border-[#DEDEDE]")
-                                span(class="text-[13px] text-[#717171]") Ảnh đại diện hiện tại
-                        input(type="file" id="avatar" name="avatar" accept="image/*" class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full")
-                        if errors && errors.avatar
-                            div(class="text-[#FF0000] text-[13px] mt-[-10px] mb-[15px]") #{errors.avatar}
-
-                    div(class="grid md:grid-cols-2 grid-cols-1 md:gap-[20px] gap-[15px]")
                         div(class="")
-                            label(for="email" class="font-[500] text-[14px]") Email *
-                            input(type="email" id="email" value=(candidate ? candidate.email : "") disabled class="border border-[#DEDEDE] bg-[#F5F5F5] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full cursor-not-allowed")
-                        div(class="")
-                            label(for="phone" class="font-[500] text-[14px]") Số điện thoại
-                            input(type="text" id="phone" name="phone" value=(candidate ? candidate.phone : "") placeholder="Ví dụ: 0912345678" class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full")
+                            label(for="fullName" class="font-[500] text-[14px]") Họ tên *
+                            input(type="text" id="fullName" name="fullName" value=(candidate ? candidate.fullName : "") required class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full")
+                            if errors && errors.fullName
+                                div(class="text-[#FF0000] text-[13px] mt-[-10px] mb-[15px]") #{errors.fullName}
 
-                    div(class="mt-[10px]")
-                        button(type="submit" class="bg-[#0088FF] py-[14px] px-[20px] rounded-[4px] font-[700] text-[16px] text-white cursor-pointer") Cập nhật
+                        div(class="")
+                            label(for="avatar" class="font-[500] text-[14px]") Avatar (JPG, PNG, WebP ≤ 2MB)
+                            if candidate && candidate.avatar && candidate.avatar.url
+                                div(class="my-[10px] flex items-center gap-[15px]")
+                                    img(src=candidate.avatar.url alt="Avatar hiện tại" class="w-[80px] h-[80px] object-cover rounded-full border border-[#DEDEDE]")
+                                    span(class="text-[13px] text-[#717171]") Ảnh đại diện hiện tại
+                            input(type="file" id="avatar" name="avatar" accept="image/*" class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full")
+                            if errors && errors.avatar
+                                div(class="text-[#FF0000] text-[13px] mt-[-10px] mb-[15px]") #{errors.avatar}
+
+                        div(class="grid md:grid-cols-2 grid-cols-1 md:gap-[20px] gap-[15px]")
+                            div(class="")
+                                label(for="email" class="font-[500] text-[14px]") Email *
+                                input(type="email" id="email" value=(candidate ? candidate.email : "") disabled class="border border-[#DEDEDE] bg-[#F5F5F5] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full cursor-not-allowed")
+                            div(class="")
+                                label(for="phone" class="font-[500] text-[14px]") Số điện thoại
+                                input(type="text" id="phone" name="phone" value=(candidate ? candidate.phone : "") placeholder="Ví dụ: 0912345678" class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] mt-[5px] mb-[15px] block w-full")
+
+                        div(class="mt-[10px]")
+                            button(type="submit" class="bg-[#0088FF] hover:bg-[#0070D2] py-[12px] px-[22px] rounded-[6px] font-[700] text-[15px] text-white cursor-pointer transition") Cập nhật
+
+                //- CV PDF Mặc định (Ứng tuyển 1-Click)
+                div(class="border border-[#DEDEDE] rounded-[8px] p-[20px] bg-white mt-[20px]")
+                    div(class="flex flex-col sm:flex-row sm:items-center justify-between gap-[10px] mb-[16px]")
+                        div
+                            h2(class="font-[700] text-[18px] sm:text-[20px] text-[#121212] flex items-center gap-[8px]")
+                                <i class="fa-solid fa-file-pdf text-red-500"></i>
+                                span CV PDF Mặc định (Ứng tuyển 1-Click)
+                            p(class="text-[13px] text-gray-500 mt-[4px]") Tải sẵn bản CV PDF chuẩn của bạn để ứng tuyển nhanh chỉ với 1 lần nhấn, không cần chọn lại file mỗi lần nộp đơn.
+
+                    if candidate && candidate.defaultCv && candidate.defaultCv.key
+                        div(class="p-[14px] rounded-[8px] bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-[12px] mb-[16px]")
+                            div(class="flex items-center gap-[12px] min-w-0")
+                                div(class="w-[40px] h-[40px] rounded-[8px] bg-white border border-emerald-200 text-red-500 flex items-center justify-center shrink-0 text-[18px]")
+                                    <i class="fa-solid fa-file-pdf"></i>
+                                div(class="min-w-0")
+                                    div(class="font-[600] text-[14px] text-emerald-950 truncate") #{candidate.defaultCv.originalName || "CV_Mac_Dinh.pdf"}
+                                    div(class="text-[12px] text-emerald-700 mt-[2px] tabular-nums")
+                                        if candidate.defaultCv.size
+                                            | #{(candidate.defaultCv.size / 1024).toFixed(1)} KB
+                                        if candidate.defaultCv.uploadedAt
+                                            |  • Cập nhật: #{formatDate(candidate.defaultCv.uploadedAt)}
+                            div(class="flex items-center gap-[8px] shrink-0")
+                                a(href="/candidate/profile/default-cv/pdf" target="_blank" rel="noopener noreferrer" class="px-[12px] py-[8px] rounded-[6px] border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-[13px] font-[600] inline-flex items-center gap-[6px] transition-colors")
+                                    <i class="fa-regular fa-eye"></i>
+                                    span Xem PDF
+                                form(action="/candidate/profile/default-cv/delete" method="POST" class="inline")
+                                    input(type="hidden" name="_csrf" value=csrfToken)
+                                    button(type="submit" class="px-[12px] py-[8px] rounded-[6px] border border-red-200 bg-white hover:bg-red-50 text-red-600 text-[13px] font-[600] inline-flex items-center gap-[6px] cursor-pointer transition-colors")
+                                        <i class="fa-regular fa-trash-can"></i>
+                                        span Xóa CV
+
+                    form(action="/candidate/profile/default-cv" method="POST" enctype="multipart/form-data" class="space-y-[12px]" data-disable-on-submit="true")
+                        input(type="hidden" name="_csrf" value=csrfToken)
+                        div
+                            label(for="defaultCvFile" class="font-[500] text-[14px] text-[#121212] block mb-[6px]")
+                                | #{candidate && candidate.defaultCv && candidate.defaultCv.key ? "Thay thế CV PDF mặc định (Tối đa 5MB)" : "Tải lên CV PDF mặc định (Tối đa 5MB)"}
+                            input(type="file" id="defaultCvFile" name="cv" accept="application/pdf" required class="border border-[#DEDEDE] rounded-[4px] py-[10px] px-[16px] block w-full text-[14px]")
+                        button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 py-[10px] px-[20px] rounded-[6px] font-[600] text-[14px] text-white cursor-pointer transition inline-flex items-center gap-[6px]")
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            span Lưu CV mặc định
     //- Hết Thông tin cá nhân

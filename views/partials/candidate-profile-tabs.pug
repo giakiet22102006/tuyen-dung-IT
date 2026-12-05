@@ -1,0 +1,15 @@
+//- Thanh điều hướng 2 tab hợp nhất cho Hồ sơ Ứng viên (/candidate/it-profile & /candidate/profile)
+- const curProfileTab = typeof activeProfileTab !== "undefined" ? activeProfileTab : "it_profile"
+div(class="mb-[20px] flex items-center gap-[6px] bg-white p-[5px] rounded-[10px] border border-gray-200 shadow-2xs w-full sm:w-fit")
+    a(
+        href="/candidate/it-profile"
+        class=`flex-1 sm:flex-none inline-flex items-center justify-center gap-[7px] px-[16px] py-[9px] rounded-[7px] text-[13.5px] font-[600] transition whitespace-nowrap ${curProfileTab === 'it_profile' ? 'bg-[#0088FF] text-white shadow-xs' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`
+    )
+        i(class="fa-solid fa-file-code")
+        span Hồ sơ IT &amp; Xuất CV PDF
+    a(
+        href="/candidate/profile"
+        class=`flex-1 sm:flex-none inline-flex items-center justify-center gap-[7px] px-[16px] py-[9px] rounded-[7px] text-[13.5px] font-[600] transition whitespace-nowrap ${curProfileTab === 'account' ? 'bg-[#0088FF] text-white shadow-xs' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`
+    )
+        i(class="fa-solid fa-user")
+        span Thông tin tài khoản

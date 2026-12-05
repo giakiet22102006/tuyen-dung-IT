@@ -7,6 +7,9 @@ block main
     div(class="py-[35px] sm:py-[60px]")
         .contain 
             div(class="max-w-[900px] mx-auto")
+                - const activeProfileTab = 'it_profile'
+                include ../partials/candidate-profile-tabs.pug
+
                 div(class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-[24px] gap-[12px]")
                     div
                         h1(class="font-[700] text-[22px] sm:text-[28px] text-[#121212] flex items-center gap-[10px]")
@@ -18,7 +21,6 @@ block main
                         a(href="/candidate/it-profile/pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-[6px] px-[14px] py-[8px] bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-[700] rounded-[6px] shadow-xs transition")
                             <i class="fa-solid fa-file-pdf"></i>
                             span Xem trước / Tải PDF CV
-                        a(href="/candidate/profile" class="text-[13px] font-[600] text-[#0088FF] hover:underline") <i class="fa-solid fa-user mr-[4px]"></i> Thông tin tài khoản
 
                 form(action="/candidate/it-profile" method="POST" id="formItProfile" class="space-y-[24px]")
                     input(type="hidden" name="_csrf" value=csrfToken)

@@ -40,6 +40,12 @@ const applicationSchema = new mongoose.Schema(
       originalName: { type: String, default: "CV.pdf" },
       size: { type: Number, default: 0 },
     },
+    coverLetter: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 5000,
+    },
     viewed: {
       type: Boolean,
       default: false,
@@ -113,6 +119,8 @@ const applicationSchema = new mongoose.Schema(
       locationAddress: { type: String, default: "", trim: true },
       interviewers: { type: String, default: "", trim: true },
       notes: { type: String, default: "", trim: true },
+      emailSubject: { type: String, default: "", trim: true },
+      emailContent: { type: String, default: "", trim: true },
       status: {
         type: String,
         enum: ["pending", "confirmed", "rescheduled", "cancelled"],

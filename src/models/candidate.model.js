@@ -42,6 +42,12 @@ const candidateSchema = new mongoose.Schema(
       url: { type: String, default: "" },
       key: { type: String, default: "" },
     },
+    defaultCv: {
+      key: { type: String, default: "" },
+      originalName: { type: String, default: "" },
+      size: { type: Number, default: 0 },
+      uploadedAt: { type: Date, default: null },
+    },
     itProfile: {
       title: { type: String, default: "", trim: true },
       level: { type: String, default: "junior" },

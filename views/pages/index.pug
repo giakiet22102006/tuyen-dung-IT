@@ -5,6 +5,7 @@ block title
 
 block main
     include ../mixins/company-card.pug
+    include ../mixins/job-card.pug
     //- Section 1
     include ../partials/section1.pug
     //- End Section 1
@@ -12,6 +13,21 @@ block main
     //- Hero Feature Carousel & Infinite Tech Partner Marquee (Phương án A)
     include ../partials/hero-carousel.pug
     include ../partials/logo-marquee.pug
+
+    if recommendedJobs && recommendedJobs.length > 0
+        //- Section: Recommended Jobs for logged-in Candidate
+        section(class="py-[36px] sm:py-[52px] bg-[#F8FAFC] border-b border-gray-200")
+            .contain
+                div(class="flex flex-col sm:flex-row sm:items-end justify-between gap-[10px] mb-[20px] sm:mb-[28px]")
+                    div
+                        h2(class="font-[600] sm:text-[26px] text-[20px] text-[#121212]") Việc làm gợi ý dành riêng cho bạn
+                        p(class="text-[13.5px] text-slate-600 mt-[4px]") Phù hợp với kỹ năng, cấp bậc và khu vực trong IT Profile của bạn.
+                    a(href="/candidate/it-profile" class="text-[#0088FF] hover:underline font-[500] text-[14px] inline-flex items-center gap-[4px] shrink-0")
+                        span Cập nhật IT Profile
+                        <i class="fa-solid fa-arrow-right-long text-[12px]"></i>
+                div(class="grid lg:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-[20px]")
+                    each recJob in recommendedJobs
+                        +jobCard(recJob)
 
     //- Section 2: Top Employers
     section(class="py-[36px] sm:py-[56px] bg-white")

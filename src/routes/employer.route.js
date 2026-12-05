@@ -80,10 +80,13 @@ router.get("/jobs/:id/edit", requireEmployerAdmin, requireActiveEmployer, asyncH
 router.post("/jobs/:id/edit", requireEmployerAdmin, requireActiveEmployer, uploadJobImagesMiddleware, doubleCsrfProtection, asyncHandler(employerJob.postEditJob));
 router.post("/jobs/:id/delete", requireEmployerAdmin, doubleCsrfProtection, asyncHandler(employerJob.postDeleteJob));
 router.post("/jobs/:id/toggle-active", requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerJob.postToggleJobActive));
+router.post("/jobs/:id/duplicate", requireEmployerAdmin, requireActiveEmployer, doubleCsrfProtection, asyncHandler(employerJob.postDuplicateJob));
 
 // Quản lý CV ứng tuyển & Hiring Pipeline
 router.get("/cvs", requireEmployer, asyncHandler(employerCv.renderManageCv));
 router.get("/pipeline", requireEmployer, asyncHandler(employerCv.renderHiringPipeline));
+router.post("/cvs/bulk-status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postBulkCvStatus));
+router.get("/cvs/export.csv", requireEmployer, asyncHandler(employerCv.exportCvsCsv));
 router.get("/cvs/:id", requireEmployer, asyncHandler(employerCv.renderCvDetails));
 router.post("/cvs/:id/status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postCvStatus));
 router.post("/cvs/:id/invite", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postSendInterviewInvite));
@@ -101,6 +104,7 @@ router.get("/candidates", requireEmployer, asyncHandler(employerTalent.renderTal
 router.get("/candidates/:id", requireActiveEmployer, asyncHandler(employerTalent.renderCandidateProfile));
 router.get("/candidates/:id/pdf", requireActiveEmployer, pdfExportRateLimiter, asyncHandler(employerTalent.streamCandidateProfilePdf));
 router.post("/candidates/:id/invite", requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerTalent.postInviteCandidate));
+router.post("/candidates/:id/shortlist", requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerTalent.postToggleShortlist));
 
 // Báo cáo & Phân tích tuyển dụng (Analytics)
 router.get("/analytics", requireEmployer, asyncHandler(employerOps.renderAnalytics));

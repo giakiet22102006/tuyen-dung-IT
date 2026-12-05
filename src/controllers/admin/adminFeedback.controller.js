@@ -10,7 +10,7 @@ const renderFeedbacks = async (req, res) => {
   const { type, status } = req.query;
 
   const filter = {};
-  if (type && ["bug", "rating", "suggestion", "contact"].includes(type)) {
+  if (type && ["bug", "rating", "suggestion", "contact", "job_report"].includes(type)) {
     filter.type = type;
   }
   if (status && ["new", "in_progress", "resolved", "closed"].includes(status)) {
@@ -26,6 +26,7 @@ const renderFeedbacks = async (req, res) => {
     countBugs,
     countRatings,
     countContacts,
+    countJobReports,
   ] = await Promise.all([
     Feedback.countDocuments(filter),
     Feedback.countDocuments({}),
@@ -35,11 +36,13 @@ const renderFeedbacks = async (req, res) => {
     Feedback.countDocuments({ type: "bug" }),
     Feedback.countDocuments({ type: "rating" }),
     Feedback.countDocuments({ type: "contact" }),
+    Feedback.countDocuments({ type: "job_report" }),
   ]);
 
   const pagination = paginate(total, page, 15);
 
   const feedbacks = await Feedback.find(filter)
+    .populate("targetJobId", "title slug moderation employerId deletedAt")
     .sort({ createdAt: -1 })
     .skip(pagination.skip)
     .limit(pagination.limit)
@@ -63,6 +66,7 @@ const renderFeedbacks = async (req, res) => {
       countBugs,
       countRatings,
       countContacts,
+      countJobReports,
     },
   });
 };

@@ -1,5 +1,5 @@
 // src/controllers/employer/employerTalent.controller.js
-const { Candidate, Job, Notification } = require("../../models");
+const { Candidate, Employer, Job, Notification } = require("../../models");
 const { CITIES, POSITIONS, JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
 const { createUniqueNotification } = require("../../services/notification.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
@@ -11,6 +11,7 @@ const { escapeRegex, isValidObjectId, getSafeBackRedirect, safeUrl, wantsJson } 
 const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const ALLOWED_POSITION_VALUES = new Set(POSITIONS.map((p) => p.value));
 const MAX_SKILL_TERMS = 8;
+const MAX_SHORTLIST_CANDIDATES = 200;
 
 // Tiền tố/hậu tố pháp lý & ngành nghề chung chung — bỏ đi để "FPT" khớp "Công ty Cổ phần FPT Software"
 // Cụm nhiều từ được bỏ trước (theo biên từ) để không xóa nhầm từ đơn có nghĩa như "nam" trong "Nam A Bank"
@@ -189,6 +190,18 @@ const renderTalentPool = async (req, res) => {
     ];
   }
 
+  const employerDoc = await Employer.findById(req.user._id).select("savedCandidateIds").lean();
+  const savedIds = Array.isArray(employerDoc && employerDoc.savedCandidateIds)
+    ? employerDoc.savedCandidateIds
+    : [];
+  const shortlistedIds = savedIds.map(String);
+  const shortlistCount = savedIds.length;
+  const showShortlisted = req.query.shortlisted === "1";
+
+  if (showShortlisted) {
+    filter._id = { $in: savedIds };
+  }
+
   // Bảo vệ quyền riêng tư (QA-B09): quét toàn bộ nhóm ứng viên có cài đặt ẩn công ty bằng cursor theo batch
   // (không cắt limit fail-open), so khớp chuẩn hóa trên tên hiện tại + slug + tên cũ rồi loại trừ bằng $nin.
   const employerNames = getEmployerIdentityNames(req.user);
@@ -206,7 +219,11 @@ const renderTalentPool = async (req, res) => {
       hiddenIds.push(cand._id);
     }
   }
-  if (hiddenIds.length) {
+  if (showShortlisted) {
+    const hiddenSet = new Set(hiddenIds.map(String));
+    const visibleSavedIds = savedIds.filter((id) => !hiddenSet.has(String(id)));
+    filter._id = { $in: visibleSavedIds };
+  } else if (hiddenIds.length) {
     filter._id = { $nin: hiddenIds };
   }
 
@@ -233,6 +250,7 @@ const renderTalentPool = async (req, res) => {
 
   // Query string an toàn cho link phân trang (encodeURIComponent để C++/C# không phá URL)
   const qsParts = [];
+  if (showShortlisted) qsParts.push("shortlisted=1");
   if (keyword) qsParts.push(`keyword=${encodeURIComponent(keyword)}`);
   if (level) qsParts.push(`level=${encodeURIComponent(level)}`);
   if (city) qsParts.push(`city=${encodeURIComponent(city)}`);
@@ -249,6 +267,9 @@ const renderTalentPool = async (req, res) => {
     selectedLevel: level,
     selectedCity: city,
     keyword,
+    showShortlisted,
+    shortlistedIds,
+    shortlistCount,
     filterQuery: qsParts.join("&"),
   });
 };
@@ -408,11 +429,73 @@ const postInviteCandidate = async (req, res) => {
   res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
 };
 
+/**
+ * Lưu / Bỏ lưu ứng viên tiềm năng vào Shortlist của Nhà tuyển dụng (tối đa 200 ứng viên)
+ */
+const postToggleShortlist = async (req, res) => {
+  if (!ensureActiveEmployer(req, res)) return;
+
+  const isJson = wantsJson(req);
+  const candidate = await findVisibleCandidate(
+    req.params.id,
+    getEmployerIdentityNames(req.user),
+    "_id fullName itProfile.hideFromCurrentCompany"
+  );
+
+  if (!candidate) {
+    const msg = "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ.";
+    if (isJson) return res.status(404).json({ success: false, message: msg });
+    req.flash("error", msg);
+    return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+  }
+
+  const employer = await Employer.findById(req.user._id);
+  if (!employer) {
+    const msg = "Không tìm thấy tài khoản doanh nghiệp.";
+    if (isJson) return res.status(404).json({ success: false, message: msg });
+    req.flash("error", msg);
+    return res.redirect("/employer/login");
+  }
+
+  const currentSaved = Array.isArray(employer.savedCandidateIds) ? employer.savedCandidateIds : [];
+  const targetIdStr = String(candidate._id);
+  const alreadySaved = currentSaved.some((id) => String(id) === targetIdStr);
+
+  let shortlisted = false;
+  if (alreadySaved) {
+    employer.savedCandidateIds = currentSaved.filter((id) => String(id) !== targetIdStr);
+    shortlisted = false;
+  } else {
+    if (currentSaved.length >= MAX_SHORTLIST_CANDIDATES) {
+      const capMsg = "Danh sách lưu tối đa 200 ứng viên.";
+      if (isJson) return res.status(400).json({ success: false, message: capMsg });
+      req.flash("error", capMsg);
+      return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+    }
+    employer.savedCandidateIds = [...currentSaved, candidate._id];
+    shortlisted = true;
+  }
+
+  await employer.save();
+  const count = employer.savedCandidateIds.length;
+  const msg = shortlisted
+    ? `Đã lưu ứng viên ${candidate.fullName} vào danh sách theo dõi.`
+    : `Đã bỏ lưu ứng viên ${candidate.fullName}.`;
+
+  if (isJson) {
+    return res.json({ success: true, shortlisted, count, message: msg });
+  }
+
+  req.flash("success", msg);
+  return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+};
+
 module.exports = {
   renderTalentPool,
   renderCandidateProfile,
   streamCandidateProfilePdf,
   postInviteCandidate,
+  postToggleShortlist,
   isHiddenFromEmployer,
   normalizeCompanyTokens,
   parseSkillTerms,

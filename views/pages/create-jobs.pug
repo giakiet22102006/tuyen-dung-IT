@@ -60,9 +60,15 @@ block main
                             if errors && errors.workingForm
                                 div(class="text-[#FF0000] text-[13px] mt-[4px]") #{errors.workingForm}
 
-                    div(class="mb-[15px]")
-                        label(for="skills" class="font-[500] text-[14px] mb-[5px]") Các công nghệ (phân cách bởi dấu phẩy)
-                        input(type="text" id="skills" name="skills" value=(old && old.skills || "") placeholder="Ví dụ: ReactJS, NodeJS, MongoDB" class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] block w-full")
+                    div(class="grid sm:grid-cols-2 grid-cols-1 sm:gap-[20px] gap-[15px] mb-[15px]")
+                        div
+                            label(for="skills" class="font-[500] text-[14px] mb-[5px] block") Các công nghệ (phân cách bởi dấu phẩy)
+                            input(type="text" id="skills" name="skills" value=(old && old.skills || "") placeholder="Ví dụ: ReactJS, NodeJS, MongoDB" class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] block w-full")
+                        div
+                            label(for="deadline" class="font-[500] text-[14px] mb-[5px] block") Hạn nộp hồ sơ (Tùy chọn)
+                            input(type="date" id="deadline" name="deadline" value=(old && old.deadline || "") class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] block w-full")
+                            if errors && errors.deadline
+                                div(class="text-[#FF0000] text-[13px] mt-[4px]") #{errors.deadline}
 
                     div(class="mb-[18px]")
                         label(class="font-[600] text-[14px] text-gray-800 mb-[8px] block") <i class="fa-solid fa-gift text-emerald-600 mr-[4px]"></i> Đãi ngộ & Phúc lợi nổi bật (Chuẩn ITviec)
@@ -87,6 +93,7 @@ block main
                                 span ✨ AI Viết Mô Tả Việc Làm Tự Động
                         textarea(id="description" name="description" placeholder="Nhập tên việc làm & kỹ năng bên trên, sau đó bấm nút 'AI Viết Mô Tả Việc Làm Tự Động' để tạo bản thảo chuyên nghiệp..." class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] block w-full min-h-[350px]")= (old && old.description || "")
   
-                    div(class="")
-                        button(type="submit" class="bg-[#0088FF] rounded-[4px] py-[14px] px-[20px] font-[700] text-[16px] text-white cursor-pointer") Tạo mới
+                    div(class="flex flex-wrap items-center gap-[12px]")
+                        button(type="submit" name="saveMode" value="publish" class="bg-[#0088FF] hover:bg-[#0070d6] rounded-[4px] py-[14px] px-[22px] font-[700] text-[15px] text-white cursor-pointer shadow-xs") Đăng tuyển ngay
+                        button(type="submit" name="saveMode" value="draft" class="bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-[4px] py-[14px] px-[20px] font-[600] text-[15px] text-gray-800 cursor-pointer") Lưu bản nháp
     //- Hết Thêm mới công việc

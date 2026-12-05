@@ -109,6 +109,61 @@
         }
       });
     }
+
+    // Thao tác cập nhật trạng thái hàng loạt (Bulk Status Update)
+    const selectAllCheckbox = $id("cvSelectAll");
+    const cardCheckboxes = Array.from(document.querySelectorAll(".cv-select-checkbox"));
+    const selectedCountBadge = $id("cvSelectedCount");
+    const bulkIdsInput = $id("bulkApplicationIds");
+    const bulkSubmitBtn = $id("btnBulkStatusSubmit");
+    const bulkForm = $id("formBulkCvStatus");
+
+    function syncBulkSelection() {
+      const selectedIds = cardCheckboxes
+        .filter((cb) => cb.checked)
+        .map((cb) => cb.value)
+        .filter(Boolean);
+
+      if (selectedCountBadge) {
+        selectedCountBadge.textContent = selectedIds.length + " đã chọn";
+      }
+      if (bulkIdsInput) {
+        bulkIdsInput.value = selectedIds.join(",");
+      }
+      if (bulkSubmitBtn) {
+        bulkSubmitBtn.disabled = selectedIds.length === 0;
+      }
+      if (selectAllCheckbox) {
+        selectAllCheckbox.checked = cardCheckboxes.length > 0 && selectedIds.length === cardCheckboxes.length;
+        selectAllCheckbox.indeterminate = selectedIds.length > 0 && selectedIds.length < cardCheckboxes.length;
+      }
+    }
+
+    if (selectAllCheckbox) {
+      selectAllCheckbox.addEventListener("change", () => {
+        const checked = selectAllCheckbox.checked;
+        cardCheckboxes.forEach((cb) => {
+          cb.checked = checked;
+        });
+        syncBulkSelection();
+      });
+    }
+
+    cardCheckboxes.forEach((cb) => {
+      cb.addEventListener("change", syncBulkSelection);
+    });
+
+    if (bulkForm) {
+      bulkForm.addEventListener("submit", (e) => {
+        syncBulkSelection();
+        if (!bulkIdsInput || !bulkIdsInput.value) {
+          e.preventDefault();
+          toast("Vui lòng chọn ít nhất 1 hồ sơ ứng viên.", "error");
+        }
+      });
+    }
+
+    syncBulkSelection();
   }
 
   if (document.readyState === "loading") {

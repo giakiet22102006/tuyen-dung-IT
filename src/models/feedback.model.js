@@ -5,7 +5,7 @@ const feedbackSchema = new mongoose.Schema(
   {
     type: {
       type: String,
-      enum: ["bug", "rating", "suggestion", "contact"],
+      enum: ["bug", "rating", "suggestion", "contact", "job_report"],
       default: "bug",
       index: true,
     },
@@ -51,6 +51,12 @@ const feedbackSchema = new mongoose.Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       default: null,
+    },
+    targetJobId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Job",
+      default: null,
+      index: { sparse: true },
     },
     status: {
       type: String,

@@ -15,7 +15,7 @@ html(lang="vi")
         block title
             title #{title || "Quản trị viên - VN.ITJobs"}
         link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous" referrerpolicy="no-referrer")
-        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.11")
+        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.14")
         style.
             .admin-stat-card {
                 padding: 22px 24px !important;
@@ -50,6 +50,14 @@ html(lang="vi")
                     a(href="/" + adminPath + "/candidates" class="flex items-center gap-[12px] px-[16px] py-[12px] rounded-[6px] text-[15px] font-[500] hover:bg-white/10 transition-colors " + (safeCurPath.startsWith("/" + adminPath + "/candidates") ? "bg-[#0088FF] text-white font-[600]" : "text-white/80"))
                         <i class="fa-solid fa-users w-[20px]"></i>
                         span Ứng viên
+
+                    a(href="/" + adminPath + "/jobs" class="flex items-center gap-[12px] px-[16px] py-[12px] rounded-[6px] text-[15px] font-[500] hover:bg-white/10 transition-colors " + (safeCurPath.startsWith("/" + adminPath + "/jobs") ? "bg-[#0088FF] text-white font-[600]" : "text-white/80"))
+                        <i class="fa-solid fa-briefcase w-[20px]"></i>
+                        span Tin tuyển dụng
+
+                    a(href="/" + adminPath + "/skills" class="flex items-center gap-[12px] px-[16px] py-[12px] rounded-[6px] text-[15px] font-[500] hover:bg-white/10 transition-colors " + (safeCurPath.startsWith("/" + adminPath + "/skills") ? "bg-[#0088FF] text-white font-[600]" : "text-white/80"))
+                        <i class="fa-solid fa-tags w-[20px]"></i>
+                        span Kỹ năng IT
 
                     a(href="/" + adminPath + "/reviews" class="flex items-center gap-[12px] px-[16px] py-[12px] rounded-[6px] text-[15px] font-[500] hover:bg-white/10 transition-colors " + (safeCurPath.startsWith("/" + adminPath + "/reviews") ? "bg-[#0088FF] text-white font-[600]" : "text-white/80"))
                         <i class="fa-solid fa-star-half-stroke w-[20px]"></i>

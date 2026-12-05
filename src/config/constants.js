@@ -99,11 +99,36 @@ const BENEFITS = [
   { value: "annual_leave", label: "15+ ngày phép hàng năm", shortLabel: "15+ phép", icon: "fa-solid fa-umbrella-beach" },
 ];
 
+const SALARY_RANGES = [
+  { value: "under_1000", label: "Dưới 1.000$" },
+  { value: "1000_2000", label: "1.000$ - 2.000$" },
+  { value: "2000_3000", label: "2.000$ - 3.000$" },
+  { value: "over_3000", label: "Trên 3.000$" },
+  { value: "negotiable", label: "Thương lượng" },
+];
+
+const JOB_SORT_OPTIONS = [
+  { value: "newest", label: "Mới nhất" },
+  { value: "salary_desc", label: "Lương cao nhất" },
+  { value: "popular", label: "Xem nhiều nhất" },
+];
+
+const JOB_REPORT_REASONS = [
+  { value: "scam", label: "Tin lừa đảo / đa cấp / thu phí ứng viên" },
+  { value: "fake_salary", label: "Mức lương hoặc thông tin sai sự thật" },
+  { value: "expired", label: "Vị trí đã ngừng tuyển / hết hạn" },
+  { value: "inappropriate", label: "Nội dung không phù hợp / vi phạm quy định" },
+  { value: "other", label: "Lý do khác" },
+];
+
 module.exports = {
   CITIES,
   POSITIONS,
   WORKING_FORMS,
   BENEFITS,
+  SALARY_RANGES,
+  JOB_SORT_OPTIONS,
+  JOB_REPORT_REASONS,
   CANDIDATE_STATUS,
   CANDIDATE_STATUS_LABELS,
   EMPLOYER_STATUS,

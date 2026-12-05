@@ -132,6 +132,12 @@ router.post(
 );
 router.get("/jobs/:slug", asyncHandler(clientController.renderJobDetails));
 router.post(
+  "/jobs/:slug/report",
+  feedbackLimiter,
+  doubleCsrfProtection,
+  asyncHandler(clientController.postReportJob)
+);
+router.post(
   "/jobs/:slug/apply",
   requireCandidate,
   candidateActionRateLimiter,

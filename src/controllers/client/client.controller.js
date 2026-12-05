@@ -14,6 +14,7 @@ module.exports = {
   postSubmitFeedback: clientStatic.postSubmitFeedback,
   postChatAssistant: clientStatic.postChatAssistant,
   renderJobDetails: clientJobs.renderJobDetails,
+  postReportJob: clientJobs.postReportJob,
   postApplyJob: clientApplication.postApplyJob,
   getSearchSuggestions: clientJobs.getSearchSuggestions,
   renderAbout: clientStatic.renderAbout,

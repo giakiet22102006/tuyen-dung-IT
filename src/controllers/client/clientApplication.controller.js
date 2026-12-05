@@ -1,7 +1,7 @@
 // src/controllers/client/clientApplication.controller.js
 const { JOB_MODERATION } = require("../../config/constants");
 const { Job, Application, Candidate } = require("../../models");
-const { uploadCV, saveCvBuffer, deleteCV } = require("../../services/storage.service");
+const { uploadCV, saveCvBuffer, deleteCV, ensureCVBuffer } = require("../../services/storage.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { createNotification } = require("../../services/notification.service");
 const env = require("../../config/env");
@@ -44,6 +44,39 @@ async function prepareItProfileCv(req, job, contactInfo) {
   }
 }
 
+async function prepareSavedDefaultCv(req, jobUrl) {
+  const candidate = await Candidate.findById(req.user._id).select("defaultCv").lean();
+  const defaultCv = candidate && candidate.defaultCv;
+  if (!defaultCv || !defaultCv.key) {
+    return {
+      error: "Bạn chưa tải lên CV mặc định. Vui lòng tải CV mặc định trong Hồ sơ cá nhân hoặc tải file PDF trực tiếp.",
+      redirectTo: jobUrl,
+    };
+  }
+
+  try {
+    const buffer = await ensureCVBuffer(defaultCv.key);
+    if (!buffer) {
+      return {
+        error: "Không tìm thấy tệp CV mặc định. Vui lòng tải lên lại trong Hồ sơ cá nhân.",
+        redirectTo: jobUrl,
+      };
+    }
+    // Tạo bản sao độc lập để việc cập nhật/xóa CV mặc định sau này không làm hỏng hồ sơ đã nộp
+    const cvData = await saveCvBuffer(buffer, defaultCv.originalName || "Default_CV.pdf");
+    return { cvData };
+  } catch (err) {
+    logger.error({ err, candidateId: req.user?._id }, "Lỗi tạo bản sao từ CV mặc định");
+    return {
+      error:
+        env.NODE_ENV === "production"
+          ? "Không thể sử dụng CV mặc định lúc này. Vui lòng thử lại sau."
+          : "Không thể sử dụng CV mặc định: " + err.message,
+      redirectTo: jobUrl,
+    };
+  }
+}
+
 async function prepareUploadedCv(req) {
   if (!req.file) {
     return { error: "Vui lòng tải lên file CV định dạng PDF hoặc chọn ứng tuyển bằng IT Profile." };
@@ -72,9 +105,14 @@ const postApplyJob = async (req, res) => {
     deletedAt: null,
   });
 
-  if (!job) {
+  if (!job || job.isDraft) {
     req.flash("error", "Việc làm này không tồn tại hoặc đã ngừng tuyển dụng.");
     return res.redirect("/");
+  }
+
+  if (job.deadline && new Date(job.deadline) < new Date()) {
+    req.flash("error", "Tin tuyển dụng này đã hết hạn nộp hồ sơ.");
+    return res.redirect(jobUrl);
   }
 
   // Kiểm tra nộp trùng
@@ -99,12 +137,21 @@ const postApplyJob = async (req, res) => {
     email: cleanEmail,
     phone: cleanPhone,
     applyType,
+    coverLetter,
   } = parsed.data;
 
-  const cvResult =
-    applyType === "it_profile"
-      ? await prepareItProfileCv(req, job, { fullName: cleanFullName, email: cleanEmail, phone: cleanPhone })
-      : await prepareUploadedCv(req);
+  let cvResult;
+  if (applyType === "it_profile") {
+    cvResult = await prepareItProfileCv(req, job, {
+      fullName: cleanFullName,
+      email: cleanEmail,
+      phone: cleanPhone,
+    });
+  } else if (applyType === "saved_cv") {
+    cvResult = await prepareSavedDefaultCv(req, jobUrl);
+  } else {
+    cvResult = await prepareUploadedCv(req);
+  }
 
   if (cvResult.error) {
     req.flash("error", cvResult.error);
@@ -126,6 +173,7 @@ const postApplyJob = async (req, res) => {
         originalName: cvData.originalName || (req.file ? req.file.originalname : "CV.pdf"),
         size: cvData.size || (req.file ? req.file.size : 0),
       },
+      coverLetter: coverLetter || "",
       viewed: false,
       status: "pending",
     });

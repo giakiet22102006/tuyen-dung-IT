@@ -5,8 +5,8 @@ block title
     title #{title || "Kết quả tìm kiếm"}
 
 block main
-    //- Xây URL /search giữ nguyên toàn bộ bộ lọc (skill, company, benefit...), mã hóa bằng encodeURIComponent (QA-B06, QA-M05)
-    - const buildSearchUrl = (overrides = {}) => { const base = { keyword: keyword, city: selectedCity, position: selectedPosition, workingForm: selectedWorkingForm, benefit: selectedBenefit, company: selectedCompany, exact: exact ? "true" : "" }; const merged = Object.assign({}, base, overrides); const parts = []; Object.keys(merged).forEach((k) => { const v = merged[k]; if (v === undefined || v === null || v === "") return; parts.push(k + "=" + encodeURIComponent(v)); }); const skillList = Object.prototype.hasOwnProperty.call(overrides, "skill") ? (overrides.skill ? [overrides.skill] : []) : (selectedSkills || []); skillList.forEach((s) => parts.push("skill=" + encodeURIComponent(s))); return "/search" + (parts.length ? "?" + parts.join("&") : ""); }
+    //- Xây URL /search giữ nguyên toàn bộ bộ lọc (skill, company, benefit, salaryRange, sort...), mã hóa bằng encodeURIComponent (QA-B06, QA-M05)
+    - const buildSearchUrl = (overrides = {}) => { const base = { keyword: keyword, city: selectedCity, position: selectedPosition, workingForm: selectedWorkingForm, benefit: selectedBenefit, company: selectedCompany, salaryRange: selectedSalaryRange, sort: (selectedSort && selectedSort !== "newest") ? selectedSort : "", exact: exact ? "true" : "" }; const merged = Object.assign({}, base, overrides); const parts = []; Object.keys(merged).forEach((k) => { const v = merged[k]; if (v === undefined || v === null || v === "") return; parts.push(k + "=" + encodeURIComponent(v)); }); const skillList = Object.prototype.hasOwnProperty.call(overrides, "skill") ? (overrides.skill ? [overrides.skill] : []) : (selectedSkills || []); skillList.forEach((s) => parts.push("skill=" + encodeURIComponent(s))); return "/search" + (parts.length ? "?" + parts.join("&") : ""); }
     //- Section 1
     include ../partials/section1.pug
     //- End Section 1
@@ -38,7 +38,7 @@ block main
                     span(class="text-[#717171] text-[13px]") ?
 
             h2(class="font-[600] text-[20px] sm:text-[26px] text-[#121212] mb-[20px] sm:mb-[24px] tabular-nums") !{searchTitle || "Danh sách việc làm"}
-            div(class="rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] p-[12px] sm:py-[12px] sm:px-[16px] flex flex-col sm:flex-row gap-[10px] sm:gap-[12px]")
+            div(class="rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] p-[12px] sm:py-[12px] sm:px-[16px] flex flex-col sm:flex-row sm:flex-wrap gap-[10px] sm:gap-[12px] items-stretch sm:items-center")
                 div(class="relative w-full sm:w-auto")
                     select(id="filterPosition" aria-label="Lọc theo cấp bậc" class="filter-select w-full sm:w-auto border border-[#CBD5E1] rounded-[20px] py-[8px] px-[14px] font-[400] text-[14px] sm:text-[15px] text-[#334155] cursor-pointer bg-white focus:border-[#0088FF] focus:outline-none") 
                         option(value="") Cấp bậc
@@ -70,6 +70,19 @@ block main
                         if benefits && benefits.length > 0
                             each b in benefits
                                 option(value=b.value selected=(selectedBenefit === b.value)) #{b.label}
+
+                div(class="relative w-full sm:w-auto")
+                    select(id="filterSalary" aria-label="Lọc theo mức lương" class="filter-select w-full sm:w-auto border border-[#CBD5E1] rounded-[20px] py-[8px] px-[14px] font-[400] text-[14px] sm:text-[15px] text-[#334155] cursor-pointer bg-white focus:border-[#0088FF] focus:outline-none")
+                        option(value="") Mức lương
+                        if salaryRanges && salaryRanges.length > 0
+                            each sr in salaryRanges
+                                option(value=sr.value selected=(selectedSalaryRange === sr.value)) #{sr.label}
+
+                div(class="relative w-full sm:w-auto sm:ml-auto")
+                    select(id="filterSort" aria-label="Sắp xếp việc làm" class="filter-select w-full sm:w-auto border border-[#CBD5E1] rounded-[20px] py-[8px] px-[14px] font-[500] text-[14px] sm:text-[15px] text-[#1E293B] cursor-pointer bg-white focus:border-[#0088FF] focus:outline-none")
+                        if sortOptions && sortOptions.length > 0
+                            each so in sortOptions
+                                option(value=so.value selected=((selectedSort || 'newest') === so.value)) Sắp xếp: #{so.label}
 
             //- Quick IT Perks Filter Pills
             div(class="mt-[12px] flex items-center gap-[6px] flex-wrap")

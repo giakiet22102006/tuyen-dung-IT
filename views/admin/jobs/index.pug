@@ -1,0 +1,206 @@
+extends ../../layouts/admin.pug
+
+block title
+    title Quản lý Tin tuyển dụng - VN.ITJobs Admin
+
+block main
+    div(class="space-y-[24px]")
+        //- Header
+        div(class="flex flex-col sm:flex-row sm:items-center justify-between gap-[16px]")
+            div
+                h1(class="font-[700] text-[24px] text-[#111827]") Quản lý Tin tuyển dụng
+                p(class="text-[14px] text-[#6B7280] mt-[4px]") Kiểm duyệt, lọc và quản lý tập trung toàn bộ tin tuyển dụng trên hệ thống
+
+        //- Thẻ thống kê nhanh
+        div(class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[16px]")
+            div(class="admin-stat-card bg-white p-[20px] rounded-[12px] border border-[#E5E7EB] shadow-xs flex items-center justify-between")
+                div
+                    p(class="text-[13px] font-[500] text-[#6B7280]") Tổng tin đang hoạt động
+                    p(class="text-[26px] font-[700] text-[#111827] mt-[4px]") #{counts.totalAll || 0}
+                div(class="w-[44px] h-[44px] rounded-full bg-blue-50 text-[#0088FF] flex items-center justify-center text-[18px] shrink-0")
+                    <i class="fa-solid fa-briefcase"></i>
+
+            div(class="admin-stat-card bg-white p-[20px] rounded-[12px] border border-emerald-200 bg-emerald-50/20 shadow-xs flex items-center justify-between")
+                div
+                    p(class="text-[13px] font-[600] text-emerald-700") Đang công khai
+                    p(class="text-[26px] font-[700] text-emerald-600 mt-[4px]") #{counts.countVisible || 0}
+                div(class="w-[44px] h-[44px] rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[18px] shrink-0")
+                    <i class="fa-solid fa-eye"></i>
+
+            div(class="admin-stat-card bg-white p-[20px] rounded-[12px] border border-rose-200 bg-rose-50/20 shadow-xs flex items-center justify-between")
+                div
+                    p(class="text-[13px] font-[600] text-rose-700") Đang bị ẩn
+                    p(class="text-[26px] font-[700] text-rose-600 mt-[4px]") #{counts.countHidden || 0}
+                div(class="w-[44px] h-[44px] rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-[18px] shrink-0")
+                    <i class="fa-solid fa-eye-slash"></i>
+
+            div(class="admin-stat-card bg-white p-[20px] rounded-[12px] border border-amber-200 bg-amber-50/20 shadow-xs flex items-center justify-between")
+                div
+                    p(class="text-[13px] font-[600] text-amber-700") Đã hết hạn nộp
+                    p(class="text-[26px] font-[700] text-amber-600 mt-[4px]") #{counts.countExpired || 0}
+                div(class="w-[44px] h-[44px] rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-[18px] shrink-0")
+                    <i class="fa-solid fa-hourglass-end"></i>
+
+        //- Bộ lọc tìm kiếm
+        div(class="bg-white p-[20px] rounded-[10px] border border-[#E5E7EB] shadow-xs")
+            form(action="/" + adminPath + "/jobs" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[14px]")
+                div
+                    label(for="filterKeyword" class="block text-[13px] font-[500] text-[#374151] mb-[6px]") Từ khóa
+                    input(type="text" id="filterKeyword" name="keyword" value=filter.keyword placeholder="Tiêu đề, kỹ năng..." class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[8px] text-[14px] focus:outline-none focus:border-[#0088FF]")
+
+                div
+                    label(for="filterModeration" class="block text-[13px] font-[500] text-[#374151] mb-[6px]") Kiểm duyệt
+                    select(id="filterModeration" name="moderation" class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[8px] text-[14px] focus:outline-none focus:border-[#0088FF] cursor-pointer")
+                        option(value="") -- Tất cả --
+                        option(value="visible" selected=(filter.moderation === 'visible')) Đang hiển thị
+                        option(value="hidden" selected=(filter.moderation === 'hidden')) Đã ẩn
+
+                div
+                    label(for="filterCity" class="block text-[13px] font-[500] text-[#374151] mb-[6px]") Thành phố
+                    select(id="filterCity" name="city" class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[8px] text-[14px] focus:outline-none focus:border-[#0088FF] cursor-pointer")
+                        option(value="") -- Tất cả thành phố --
+                        each c in cities
+                            option(value=c.value selected=(filter.city === c.value)) #{c.label}
+
+                div
+                    label(for="filterEmployerActive" class="block text-[13px] font-[500] text-[#374151] mb-[6px]") Trạng thái NTD
+                    select(id="filterEmployerActive" name="employerActive" class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[8px] text-[14px] focus:outline-none focus:border-[#0088FF] cursor-pointer")
+                        option(value="") -- Tất cả --
+                        option(value="true" selected=(filter.employerActive === 'true')) NTD đang hoạt động
+                        option(value="false" selected=(filter.employerActive === 'false')) NTD bị khóa / chờ duyệt
+
+                div
+                    label(for="filterExpired" class="block text-[13px] font-[500] text-[#374151] mb-[6px]") Hạn nộp hồ sơ
+                    select(id="filterExpired" name="expired" class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[8px] text-[14px] focus:outline-none focus:border-[#0088FF] cursor-pointer")
+                        option(value="") -- Tất cả --
+                        option(value="1" selected=(filter.expired === '1')) Đã hết hạn
+
+                div
+                    label(for="filterIsDraft" class="block text-[13px] font-[500] text-[#374151] mb-[6px]") Chế độ đăng
+                    select(id="filterIsDraft" name="isDraft" class="w-full border border-[#D1D5DB] rounded-[6px] px-[12px] py-[8px] text-[14px] focus:outline-none focus:border-[#0088FF] cursor-pointer")
+                        option(value="") -- Tất cả --
+                        option(value="0" selected=(filter.isDraft === '0')) Đã xuất bản
+                        option(value="1" selected=(filter.isDraft === '1')) Bản nháp
+
+                div(class="sm:col-span-2 flex items-end gap-[10px]")
+                    button(type="submit" class="bg-[#000065] hover:bg-[#000050] text-white py-[8px] px-[20px] rounded-[6px] font-[600] text-[14px] transition-colors cursor-pointer flex items-center justify-center gap-[6px]")
+                        <i class="fa-solid fa-filter"></i>
+                        span Lọc danh sách
+                    a(href="/" + adminPath + "/jobs" class="bg-gray-100 hover:bg-gray-200 text-[#4B5563] py-[8px] px-[18px] rounded-[6px] font-[500] text-[14px] transition-colors") Đặt lại
+
+        //- Thanh thao tác hàng loạt (Bulk Form độc lập để tránh lồng thẻ form)
+        div(class="bg-white rounded-[10px] border border-[#E5E7EB] shadow-xs overflow-hidden")
+            form(action="/" + adminPath + "/jobs/bulk" method="POST" id="bulkJobsForm" class="bg-gray-50 border-b border-[#E5E7EB] px-[20px] py-[12px] flex flex-wrap items-center justify-between gap-[12px]")
+                input(type="hidden" name="_csrf" value=csrfToken)
+                input(type="hidden" name="jobIds" id="bulkJobIdsInput" value="")
+                div(class="flex items-center gap-[12px]")
+                    input(type="checkbox" id="selectAllJobs" class="w-[16px] h-[16px] rounded cursor-pointer")
+                    label(for="selectAllJobs" class="text-[13px] font-[500] text-[#4B5563] cursor-pointer") Chọn tất cả trang này
+                    span(id="selectedJobsCount" class="text-[12px] font-[600] text-[#0088FF] bg-blue-50 px-[8px] py-[2px] rounded-full hidden") 0 tin đã chọn
+                div(class="flex items-center gap-[8px] flex-wrap")
+                    button(type="submit" name="action" value="show" data-bulk-action="show" class="bg-[#059669] hover:bg-[#047857] text-white px-[12px] py-[6px] rounded text-[12.5px] font-[600] transition-colors cursor-pointer")
+                        <i class="fa-solid fa-eye mr-[4px]"></i> Hiện đã chọn
+                    button(type="submit" name="action" value="hide" data-bulk-action="hide" class="bg-amber-600 hover:bg-amber-700 text-white px-[12px] py-[6px] rounded text-[12.5px] font-[600] transition-colors cursor-pointer")
+                        <i class="fa-solid fa-eye-slash mr-[4px]"></i> Ẩn đã chọn
+                    button(type="submit" name="action" value="delete" data-bulk-action="delete" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[12px] py-[6px] rounded text-[12.5px] font-[600] transition-colors cursor-pointer")
+                        <i class="fa-solid fa-trash mr-[4px]"></i> Xóa mềm đã chọn
+
+            div(class="overflow-x-auto")
+                table(class="w-full text-left border-collapse text-[13.5px]")
+                    thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
+                        tr
+                            th(class="py-[12px] px-[14px] w-[40px]")
+                            th(class="py-[12px] px-[14px]") Tin tuyển dụng
+                            th(class="py-[12px] px-[14px]") Nhà tuyển dụng
+                            th(class="py-[12px] px-[14px] text-center") CV / Báo cáo
+                            th(class="py-[12px] px-[14px]") Trạng thái
+                            th(class="py-[12px] px-[14px]") Hạn nộp / Ngày tạo
+                            th(class="py-[12px] px-[14px] text-right") Thao tác
+                    tbody(class="divide-y divide-[#E5E7EB]")
+                        if jobs && jobs.length > 0
+                            each job in jobs
+                                tr(class="hover:bg-gray-50 transition-colors align-top")
+                                    td(class="py-[14px] px-[14px]")
+                                        input(type="checkbox" value=job._id class="job-item-checkbox w-[16px] h-[16px] rounded cursor-pointer")
+                                    td(class="py-[14px] px-[14px] max-w-[300px]")
+                                        a(href="/jobs/" + job.slug target="_blank" rel="noopener noreferrer" class="font-[600] text-[#111827] hover:text-[#0088FF] block leading-snug") #{job.title}
+                                        div(class="text-[12px] text-[#6B7280] mt-[3px] flex flex-wrap items-center gap-[8px]")
+                                            span #{labels.getCityLabel(job.city)}
+                                            span •
+                                            span(class="text-[#0088FF] font-[500]") #{formatSalary(job.salaryMin, job.salaryMax)}
+                                    td(class="py-[14px] px-[14px]")
+                                        if job.employerId
+                                            a(href="/" + adminPath + "/employers/" + job.employerId._id class="font-[500] text-[#111827] hover:text-[#0088FF] block") #{job.employerId.companyName}
+                                            if !job.employerActive
+                                                span(class="inline-block mt-[2px] px-[6px] py-[1px] rounded text-[11px] font-[600] bg-gray-100 text-gray-600") NTD không hoạt động
+                                        else
+                                            span(class="text-gray-400 italic") Không xác định
+                                    td(class="py-[14px] px-[14px] text-center whitespace-nowrap")
+                                        div(class="inline-flex items-center gap-[6px]")
+                                            span(class="px-[8px] py-[2px] rounded-full text-[12px] font-[600] bg-blue-50 text-blue-700" title="Số hồ sơ ứng tuyển")
+                                                <i class="fa-solid fa-file-lines mr-[3px]"></i> #{job.applicationCount || 0}
+                                            if job.reportCount > 0
+                                                a(href="/" + adminPath + "/feedbacks?type=job_report" class="px-[8px] py-[2px] rounded-full text-[12px] font-[600] bg-red-50 text-red-700 border border-red-200 hover:bg-red-100" title="Số lượt báo cáo vi phạm")
+                                                    <i class="fa-solid fa-flag mr-[3px]"></i> #{job.reportCount}
+                                            else
+                                                span(class="px-[8px] py-[2px] rounded-full text-[12px] font-[500] bg-gray-100 text-gray-500" title="Chưa có báo cáo") 0
+                                    td(class="py-[14px] px-[14px] whitespace-nowrap")
+                                        div(class="flex flex-col gap-[4px] items-start")
+                                            if job.moderation === 'visible'
+                                                span(class="px-[8px] py-[2px] rounded text-[11.5px] font-[600] bg-emerald-50 text-emerald-700 border border-emerald-200") Công khai
+                                            else
+                                                span(class="px-[8px] py-[2px] rounded text-[11.5px] font-[600] bg-rose-50 text-rose-700 border border-rose-200") Đã ẩn
+                                            if job.isDraft
+                                                span(class="px-[8px] py-[2px] rounded text-[11px] font-[600] bg-gray-100 text-gray-700 border border-gray-300") Bản nháp
+                                            if job.isExpired
+                                                span(class="px-[8px] py-[2px] rounded text-[11px] font-[600] bg-amber-50 text-amber-800 border border-amber-200") Hết hạn
+                                    td(class="py-[14px] px-[14px] whitespace-nowrap text-[12.5px] text-[#4B5563]")
+                                        if job.deadline
+                                            div(class=(job.isExpired ? "text-rose-600 font-[600]" : "text-[#374151]")) Hạn: #{formatDate(job.deadline)}
+                                        else
+                                            div(class="text-gray-400") Không giới hạn
+                                        div(class="text-[11.5px] text-[#6B7280] mt-[2px]") Tạo: #{formatDate(job.createdAt)}
+                                    td(class="py-[14px] px-[14px] text-right whitespace-nowrap")
+                                        div(class="inline-flex items-center justify-end gap-[6px]")
+                                            button(type="button" class="btn-ai-moderate-job px-[10px] py-[5px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[12px] font-[600] cursor-pointer whitespace-nowrap inline-flex items-center gap-[4px]" data-job-id=job._id data-job-title=job.title)
+                                                <i class="fa-solid fa-robot text-[11px]"></i>
+                                                span AI Duyệt
+                                            form(action="/" + adminPath + "/jobs/" + job._id + "/moderation" method="POST" class="inline")
+                                                input(type="hidden" name="_csrf" value=csrfToken)
+                                                if job.moderation === 'visible'
+                                                    button(type="submit" class="px-[10px] py-[5px] bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-[12px] font-[600] cursor-pointer whitespace-nowrap") Ẩn tin
+                                                else
+                                                    button(type="submit" class="px-[10px] py-[5px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded text-[12px] font-[600] cursor-pointer whitespace-nowrap") Hiện tin
+                        else
+                            tr
+                                td(colspan="7" class="py-[36px] text-center text-[#6B7280]") Không tìm thấy tin tuyển dụng nào phù hợp với bộ lọc.
+
+        //- Phân trang
+        include ../../partials/admin-pagination.pug
+        -
+            const jobQuerySuffix =
+                (filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : "") +
+                (filter.moderation ? "&moderation=" + encodeURIComponent(filter.moderation) : "") +
+                (filter.employerActive ? "&employerActive=" + encodeURIComponent(filter.employerActive) : "") +
+                (filter.expired ? "&expired=" + encodeURIComponent(filter.expired) : "") +
+                (filter.city ? "&city=" + encodeURIComponent(filter.city) : "") +
+                (filter.isDraft ? "&isDraft=" + encodeURIComponent(filter.isDraft) : "");
+        +adminPagination(pagination, `/${adminPath}/jobs`, jobQuerySuffix, "tin tuyển dụng")
+
+    //- Modal kết quả AI Kiểm duyệt tin tuyển dụng
+    div(id="aiJobModerationModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 p-[16px]")
+        div(class="bg-white rounded-[12px] shadow-2xl max-w-[560px] w-full overflow-hidden")
+            div(class="p-[18px] border-b border-[#E5E7EB] flex items-center justify-between bg-indigo-50/70")
+                div(class="flex items-center gap-[10px]")
+                    div(class="w-[34px] h-[34px] rounded-full bg-indigo-600 text-white flex items-center justify-center")
+                        <i class="fa-solid fa-robot"></i>
+                    div
+                        h3(class="font-[700] text-[16px] text-[#111827]") Kết quả AI Kiểm duyệt tin
+                        p(id="aiModModalJobTitle" class="text-[12px] text-[#4B5563] truncate max-w-[380px]")
+                button(type="button" id="btnCloseAiModModal" class="text-gray-400 hover:text-gray-700 text-[18px] p-[4px] cursor-pointer")
+                    <i class="fa-solid fa-xmark"></i>
+            div(id="aiModModalBody" class="p-[20px] text-[14px] text-[#374151] space-y-[12px]")
+            div(class="px-[20px] py-[12px] bg-gray-50 border-t border-[#E5E7EB] flex justify-end")
+                button(type="button" id="btnDismissAiModModal" class="px-[16px] py-[7px] bg-[#000065] hover:bg-[#000080] text-white rounded-[6px] text-[13px] font-[600] cursor-pointer") Đóng
+
+    script(src="/assets/js/admin-jobs.js?v=1.0" defer)

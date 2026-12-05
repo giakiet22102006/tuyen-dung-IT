@@ -189,6 +189,22 @@ const descriptionFieldSchema = z.any().optional().transform((raw, ctx) => {
   return raw;
 });
 
+const isDraftFieldSchema = z.any().optional().transform((raw) => {
+  if (raw === true || raw === 1) return true;
+  if (typeof raw === "string") {
+    const normalized = raw.trim().toLowerCase();
+    return normalized === "true" || normalized === "on" || normalized === "1";
+  }
+  return false;
+});
+
+const saveModeFieldSchema = z.any().optional().transform((raw) => {
+  if (typeof raw === "string" && raw.trim().toLowerCase() === "draft") {
+    return "draft";
+  }
+  return "publish";
+});
+
 const jobInputSchema = z
   .object({
     title: z
@@ -219,6 +235,8 @@ const jobInputSchema = z
     skills: skillsFieldSchema,
     benefits: benefitsFieldSchema,
     deadline: deadlineFieldSchema,
+    isDraft: isDraftFieldSchema,
+    saveMode: saveModeFieldSchema,
   })
   .superRefine((data, ctx) => {
     if (

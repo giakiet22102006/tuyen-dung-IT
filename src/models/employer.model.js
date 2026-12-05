@@ -140,6 +140,12 @@ const employerSchema = new mongoose.Schema(
         createdAt: { type: Date, default: Date.now },
       },
     ],
+    savedCandidateIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Candidate",
+      },
+    ],
   },
   { timestamps: true }
 );

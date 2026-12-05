@@ -45,6 +45,8 @@ const renderAppliedJobs = async (req, res) => {
       ? {
           ...app.interviewSchedule,
           notes: htmlToPlainText(app.interviewSchedule.notes),
+          emailSubject: htmlToPlainText(app.interviewSchedule.emailSubject),
+          emailContent: htmlToPlainText(app.interviewSchedule.emailContent),
         }
       : app.interviewSchedule,
   }));
