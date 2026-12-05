@@ -245,7 +245,7 @@ async function savePublicWebpAsset(file, { subfolder, prefix, width, height = nu
     ? { fit, ...(fit === "inside" ? { withoutEnlargement: true } : {}) }
     : { withoutEnlargement: true };
 
-  const webpBuffer = await sharp(file.buffer)
+  const webpBuffer = await sharp(file.buffer, { limitInputPixels: 25_000_000 })
     .resize(width, height, sharpOptions)
     .webp({ quality: 85 })
     .toBuffer();

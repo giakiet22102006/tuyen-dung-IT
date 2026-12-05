@@ -11,6 +11,7 @@ const slugify = require("../../utils/slugify");
 const paginate = require("../../utils/pagination");
 const { getCompanyMapData, sanitizeGoogleMapsInput } = require("../../utils/googleMaps");
 const { escapeHtml, htmlToPlainText, wantsJson } = require("../../utils/securityHelpers");
+const env = require("../../config/env");
 const logger = require("../../utils/logger");
 const { jobInputSchema, parseSalaryInput } = require("../../validators/job.validator");
 const { parseWithSchema } = require("../../validators/validate.middleware");
@@ -161,13 +162,18 @@ const postCompanyProfile = async (req, res) => {
         company.logo = uploaded;
       }
     } catch (uploadErr) {
+      logger.warn({ err: uploadErr, employerId: req.user?._id }, "Lỗi tải lên logo công ty");
+      const safeLogoErr =
+        env.NODE_ENV === "production"
+          ? "Không thể tải lên logo công ty. Vui lòng kiểm tra định dạng JPG, PNG hoặc WebP và thử lại."
+          : uploadErr.message;
       return res.status(400).render("pages/company-profile", {
         title: "Thông tin công ty",
         company: { ...company.toObject(), ...req.body },
         descriptionPlain: typeof description === "string" ? description : "",
         mapData: getCompanyMapData(company.toObject()),
         cities: CITIES,
-        errors: { logo: uploadErr.message },
+        errors: { logo: safeLogoErr },
       });
     }
   }

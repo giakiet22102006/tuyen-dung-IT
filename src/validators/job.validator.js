@@ -1,11 +1,12 @@
 // src/validators/job.validator.js
 const { z } = require("zod");
-const { CITIES, POSITIONS, WORKING_FORMS } = require("../config/constants");
+const { CITIES, POSITIONS, WORKING_FORMS, BENEFITS } = require("../config/constants");
 
 const MAX_SALARY = 1000000000;
 const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const ALLOWED_POSITION_VALUES = new Set(POSITIONS.map((p) => p.value));
 const ALLOWED_WORKING_FORM_VALUES = new Set(WORKING_FORMS.map((w) => w.value));
+const ALLOWED_BENEFIT_VALUES = new Set(BENEFITS.map((b) => b.value));
 
 /**
  * Parse mức lương: "" / undefined / null → null (thỏa thuận), "0" → 0,
@@ -97,11 +98,11 @@ const skillsFieldSchema = z.any().optional().transform((raw, ctx) => {
 
 const benefitsFieldSchema = z.any().optional().transform((raw, ctx) => {
   if (raw === undefined || raw === null || raw === "") return [];
+  let items;
   if (typeof raw === "string") {
     const trimmed = raw.trim();
-    return trimmed ? [trimmed] : [];
-  }
-  if (Array.isArray(raw)) {
+    items = trimmed ? [trimmed] : [];
+  } else if (Array.isArray(raw)) {
     if (!raw.every((item) => typeof item === "string")) {
       ctx.addIssue({
         code: "custom",
@@ -109,13 +110,32 @@ const benefitsFieldSchema = z.any().optional().transform((raw, ctx) => {
       });
       return z.NEVER;
     }
-    return raw.map((item) => item.trim()).filter(Boolean);
+    items = raw.map((item) => item.trim()).filter(Boolean);
+  } else {
+    ctx.addIssue({
+      code: "custom",
+      message: "Danh sách đãi ngộ không hợp lệ",
+    });
+    return z.NEVER;
   }
-  ctx.addIssue({
-    code: "custom",
-    message: "Danh sách đãi ngộ không hợp lệ",
-  });
-  return z.NEVER;
+
+  if (items.length > 20) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Tối đa 20 đãi ngộ",
+    });
+    return z.NEVER;
+  }
+
+  if (items.some((item) => !ALLOWED_BENEFIT_VALUES.has(item))) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Danh sách đãi ngộ không hợp lệ",
+    });
+    return z.NEVER;
+  }
+
+  return Array.from(new Set(items));
 });
 
 const deadlineFieldSchema = z.any().optional().transform((raw, ctx) => {

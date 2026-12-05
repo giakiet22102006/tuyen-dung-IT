@@ -147,6 +147,7 @@ const toMatch = (values) => (values.length === 1 ? values[0] : { $in: values });
 const PUBLIC_JOB_CARD_FIELDS =
   "title slug salaryMin salaryMax position workingForm skills benefits city createdAt employerId";
 const JOBS_PER_PAGE = 9;
+const MAX_PAGE = 1000;
 
 async function searchJobs(query = {}) {
   const { page, exact } = query;
@@ -159,7 +160,7 @@ async function searchJobs(query = {}) {
     .filter(Boolean);
   const keyword = pickFirstString(query.keyword);
   const company = pickFirstString(query.company);
-  const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+  const pageNum = Math.min(Math.max(parseInt(page, 10) || 1, 1), MAX_PAGE);
 
   const useSearchCache =
     process.env.NODE_ENV !== "test" || process.env.ENABLE_SEARCH_CACHE_IN_TEST === "1";
@@ -232,17 +233,19 @@ async function searchJobs(query = {}) {
 
   let effectivePage = pageNum;
 
-  const runQuery = (queryFilter, pageToLoad) =>
-    Promise.all([
+  const runQuery = (queryFilter, pageToLoad) => {
+    const safePage = Math.min(Math.max(parseInt(pageToLoad, 10) || 1, 1), MAX_PAGE);
+    return Promise.all([
       Job.countDocuments(queryFilter),
       Job.find(queryFilter)
         .sort({ createdAt: -1 })
-        .skip((pageToLoad - 1) * JOBS_PER_PAGE)
+        .skip((safePage - 1) * JOBS_PER_PAGE)
         .limit(JOBS_PER_PAGE)
         .populate("employerId", "companyName slug logo")
         .select(PUBLIC_JOB_CARD_FIELDS)
         .lean(),
     ]);
+  };
 
   // Thực thi song song truy vấn đếm và lấy dữ liệu trang (giảm 50% độ trễ network)
   let [total, jobs] = await runQuery(filter, effectivePage);
@@ -349,19 +352,21 @@ async function getCompanyList(page = 1, limit = 9) {
   };
 
   const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 9, 1), 50);
-  let pageNum = Math.max(parseInt(page, 10) || 1, 1);
+  let pageNum = Math.min(Math.max(parseInt(page, 10) || 1, 1), MAX_PAGE);
 
   // Truy vấn song song đếm tổng số công ty và dữ liệu phân trang
-  const loadPage = (p) =>
-    Promise.all([
+  const loadPage = (p) => {
+    const safeP = Math.min(Math.max(parseInt(p, 10) || 1, 1), MAX_PAGE);
+    return Promise.all([
       Employer.countDocuments(filter),
       Employer.find(filter)
         .sort({ createdAt: -1 })
-        .skip((p - 1) * safeLimit)
+        .skip((safeP - 1) * safeLimit)
         .limit(safeLimit)
         .select("companyName slug logo city")
         .lean(),
     ]);
+  };
   let [total, employers] = await loadPage(pageNum);
 
   // Trang vượt ngưỡng: kéo về trang cuối hợp lệ (QA-M05)

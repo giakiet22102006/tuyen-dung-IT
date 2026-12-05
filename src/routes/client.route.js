@@ -18,7 +18,7 @@ const env = require("../config/env");
 const { requireCandidate } = require("../middlewares/auth.middleware");
 const { uploadCvMiddleware } = require("../middlewares/upload.middleware");
 const { doubleCsrfProtection } = require("../middlewares/csrf.middleware");
-const { jobAlertLimiter, aiRateLimiter } = require("../middlewares/rateLimit.middleware");
+const { jobAlertLimiter, aiRateLimiter, feedbackLimiter } = require("../middlewares/rateLimit.middleware");
 const { isSecureCookie } = require("../utils/cookieOptions");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
 
@@ -108,11 +108,13 @@ router.post("/api/notifications/read-all", doubleCsrfProtection, asyncHandler(no
 
 router.post(
   "/api/feedback",
+  feedbackLimiter,
   doubleCsrfProtection,
   asyncHandler(clientController.postSubmitFeedback)
 );
 router.post(
   "/api/v1/feedback",
+  feedbackLimiter,
   doubleCsrfProtection,
   asyncHandler(clientController.postSubmitFeedback)
 );

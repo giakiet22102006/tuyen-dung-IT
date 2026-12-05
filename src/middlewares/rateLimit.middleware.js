@@ -164,6 +164,26 @@ function jobAlertLimitHandler(req, res) {
   return res.redirect(getSafeBackRedirect(req, "/"));
 }
 
+function feedbackLimitHandler(req, res) {
+  const message = "Bạn đã gửi phản hồi quá nhiều lần. Vui lòng thử lại sau 15 phút.";
+  res.setHeader("Retry-After", 900);
+  if (
+    req.xhr ||
+    req.headers?.accept?.includes("application/json") ||
+    Boolean(req.is && req.is("application/json"))
+  ) {
+    return res.status(429).json({
+      success: false,
+      code: "RATE_LIMITED",
+      message,
+    });
+  }
+  if (req.flash) {
+    req.flash("error", message);
+  }
+  return res.redirect(getSafeBackRedirect(req, "/contact"));
+}
+
 /**
  * Khởi tạo bộ Rate Limiters (cho phép truyền maxOverrides trong unit test bảo mật mà không ảnh hưởng suite chung)
  */
@@ -347,6 +367,17 @@ function createRateLimiters(options = {}) {
     ...buildStoreOption("job_alert"),
   });
 
+  // 7. Feedback / Contact Submit: 5 lần/15p theo IP chuẩn hóa (chống spam)
+  const feedbackLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 1000 : (maxCfg.feedbackPerIp ?? 5),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => `feedback_ip_${normalizeClientIp(req)}`,
+    handler: feedbackLimitHandler,
+    ...buildStoreOption("feedback"),
+  });
+
   return {
     loginRateLimiter: composeLimiters(loginIpLimiter, loginAccountLimiter),
     adminLoginRateLimiter: composeLimiters(adminIpLimiter, adminAccountLimiter),
@@ -357,6 +388,7 @@ function createRateLimiters(options = {}) {
     apiRateLimiter,
     aiRateLimiter: composeLimiters(aiIpLimiter, aiPrincipalLimiter),
     jobAlertLimiter,
+    feedbackLimiter,
   };
 }
 

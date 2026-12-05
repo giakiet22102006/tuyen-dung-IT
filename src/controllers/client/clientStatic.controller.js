@@ -10,6 +10,8 @@ const { Feedback, Setting } = require("../../models");
 const { chatWithSupportAssistant } = require("../../services/ai.service");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
+const { parseWithSchema } = require("../../validators/validate.middleware");
+const { aiChatSchema } = require("../../validators/ai.validator");
 
 const FEEDBACK_TYPES = ["bug", "rating", "suggestion", "contact"];
 const ALLOWED_CHAT_QUERY_KEYS = ["keyword", "city", "position", "workingForm", "benefit", "skill"];
@@ -288,7 +290,26 @@ const postSubmitFeedback = async (req, res) => {
     if (typeof title === "string" && title.trim().length > 150) {
       return respond(400, false, "Tiêu đề tối đa 150 ký tự.");
     }
+    if (typeof contactEmail === "string" && contactEmail.trim().length > 254) {
+      return respond(400, false, "Email liên hệ tối đa 254 ký tự.");
+    }
+    if (typeof contactName === "string" && contactName.trim().length > 120) {
+      return respond(400, false, "Tên liên hệ tối đa 120 ký tự.");
+    }
     const numRating = Number(rating);
+
+    const safeContactEmail =
+      typeof contactEmail === "string" && contactEmail.trim()
+        ? contactEmail.trim().slice(0, 254)
+        : req.user
+          ? String(req.user.email || "").slice(0, 254)
+          : "";
+    const safeContactName =
+      typeof contactName === "string" && contactName.trim()
+        ? contactName.trim().slice(0, 120)
+        : req.user
+          ? String(req.user.fullName || req.user.companyName || "").slice(0, 120)
+          : "";
 
     const feedback = new Feedback({
       type: FEEDBACK_TYPES.includes(type) ? type : "bug",
@@ -296,8 +317,8 @@ const postSubmitFeedback = async (req, res) => {
       title: typeof title === "string" ? title.trim() : "",
       content: content.trim(),
       url: typeof url === "string" ? url.slice(0, 500) : "",
-      contactEmail: typeof contactEmail === "string" && contactEmail.trim() ? contactEmail.trim() : (req.user ? req.user.email : ""),
-      contactName: typeof contactName === "string" && contactName.trim() ? contactName.trim() : (req.user ? (req.user.fullName || req.user.companyName) : ""),
+      contactEmail: safeContactEmail,
+      contactName: safeContactName,
       userRole: req.role || "guest",
       userId: req.user ? req.user._id : null,
       status: "new",
@@ -318,17 +339,21 @@ const postSubmitFeedback = async (req, res) => {
 
 const postChatAssistant = async (req, res) => {
   try {
-    const { message, history, pageContext } = req.body;
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ success: false, message: "Vui lòng nhập nội dung câu hỏi." });
+    const parsed = parseWithSchema(aiChatSchema, req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, message: parsed.firstError });
     }
 
+    const { message, history, pageContext } = parsed.data;
     const cleanMessage = message.trim().slice(0, 500);
     const safeHistory = Array.isArray(history)
-      ? history.slice(-6).map((h) => ({
-          role: h.role === "user" ? "user" : "assistant",
-          text: String(h.text || "").slice(0, 500),
-        }))
+      ? history
+          .filter((h) => h && typeof h === "object")
+          .slice(-6)
+          .map((h) => ({
+            role: h.role === "user" ? "user" : "assistant",
+            text: String(h.text || "").slice(0, 500),
+          }))
       : [];
 
     const reply = await chatWithSupportAssistant({
