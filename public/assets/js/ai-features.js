@@ -75,32 +75,29 @@
   }
 
   function renderMatchResult(match) {
-    const scoreEl = $id("aiMatchScore");
-    const summaryEl = $id("aiMatchSummary");
-    const matchedSkillsEl = $id("aiMatchedSkills");
-    const missingSkillsEl = $id("aiMissingSkills");
-    const adviceEl = $id("aiMatchAdvice");
-
     const score = match.matchScore || 0;
+    const scoreEl = $id("aiMatchScore");
     if (scoreEl) {
       scoreEl.innerText = score + "%";
       scoreEl.className = "text-4xl font-black " + getScoreColorClass(score);
     }
 
+    const summaryEl = $id("aiMatchSummary");
     if (summaryEl) summaryEl.innerText = match.summary || "";
 
+    const matchedSkillsEl = $id("aiMatchedSkills");
     if (matchedSkillsEl) {
       const matched = (match.matchedSkills || []).map((s) => buildSkillPillHtml(s, "matched")).join(" ");
-      matchedSkillsEl.innerHTML =
-        matched || '<span class="text-xs text-gray-500">Chưa ghi nhận kỹ năng khớp trực tiếp</span>';
+      matchedSkillsEl.innerHTML = matched || '<span class="text-xs text-gray-500">Chưa ghi nhận kỹ năng khớp trực tiếp</span>';
     }
 
+    const missingSkillsEl = $id("aiMissingSkills");
     if (missingSkillsEl) {
       const missing = (match.missingSkills || []).map((s) => buildSkillPillHtml(s, "missing")).join(" ");
-      missingSkillsEl.innerHTML =
-        missing || '<span class="text-xs text-gray-500">CV đáp ứng đầy đủ yêu cầu chính</span>';
+      missingSkillsEl.innerHTML = missing || '<span class="text-xs text-gray-500">CV đáp ứng đầy đủ yêu cầu chính</span>';
     }
 
+    const adviceEl = $id("aiMatchAdvice");
     if (adviceEl) {
       const list = Array.isArray(match.advice) ? match.advice : [];
       adviceEl.innerHTML = list.map(buildAdviceItemHtml).join("");
@@ -187,32 +184,27 @@
   }
 
   function renderScreenResult(screen) {
-    const scoreEl = $id("aiScreenScore");
-    const summaryEl = $id("aiScreenSummary");
-    const strengthsEl = $id("aiScreenStrengths");
-    const concernsEl = $id("aiScreenConcerns");
-    const recBadge = $id("aiScreenRecommendation");
-
     const score = screen.matchScore || 0;
+    const scoreEl = $id("aiScreenScore");
     if (scoreEl) {
       scoreEl.innerText = score + "%";
       scoreEl.className = "text-3xl font-black " + getScoreColorClass(score);
     }
 
-    if (summaryEl) {
-      summaryEl.innerText = screen.executiveSummary || screen.candidateSummary || "";
-    }
+    const summaryEl = $id("aiScreenSummary");
+    if (summaryEl) summaryEl.innerText = screen.executiveSummary || screen.candidateSummary || "";
 
+    const strengthsEl = $id("aiScreenStrengths");
     if (strengthsEl) {
-      const strengthsList = screen.strengths || screen.pros || [];
-      strengthsEl.innerHTML = strengthsList.map((s) => buildScreenBulletHtml(s, "strength")).join("");
+      strengthsEl.innerHTML = (screen.strengths || screen.pros || []).map((s) => buildScreenBulletHtml(s, "strength")).join("");
     }
 
+    const concernsEl = $id("aiScreenConcerns");
     if (concernsEl) {
-      const concernsList = screen.concerns || screen.cons || [];
-      concernsEl.innerHTML = concernsList.map((c) => buildScreenBulletHtml(c, "concern")).join("");
+      concernsEl.innerHTML = (screen.concerns || screen.cons || []).map((c) => buildScreenBulletHtml(c, "concern")).join("");
     }
 
+    const recBadge = $id("aiScreenRecommendation");
     if (recBadge) {
       const badge = RECOMMENDATION_BADGES[screen.recommendation] || RECOMMENDATION_BADGES.default;
       recBadge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${badge.badgeClass}`;
@@ -230,23 +222,40 @@
   function renderMarketInsights(marketData) {
     const { insights } = marketData;
     const hotSkillsDiv = $id("aiMarketHotSkills");
-    const salaryEl = $id("aiMarketSalary");
-    const demandEl = $id("aiMarketDemand");
-    const adviceEl = $id("aiMarketAdvice");
-
     if (hotSkillsDiv) {
       const skills = Array.isArray(insights.hotSkills) ? insights.hotSkills : [];
       hotSkillsDiv.innerHTML = skills.map(buildHotSkillPillHtml).join(" ");
     }
 
-    if (salaryEl) salaryEl.innerText = insights.salaryTrends || "";
-    if (demandEl) demandEl.innerText = insights.hiringDemand || "";
-    if (adviceEl) adviceEl.innerText = insights.strategicAdvice || "";
+    const fields = [
+      ["aiMarketSalary", insights.salaryTrends],
+      ["aiMarketDemand", insights.hiringDemand],
+      ["aiMarketAdvice", insights.strategicAdvice],
+    ];
+    fields.forEach(([id, val]) => {
+      const el = $id(id);
+      if (el) el.innerText = val || "";
+    });
   }
 
   // =========================================================================
   // 1. Candidate: AI CV Match & Gap Analysis
   // =========================================================================
+  function validatePdfUpload(file, fileInputEl) {
+    if (!file) return false;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      toast("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.", "warning");
+      if (fileInputEl) fileInputEl.value = "";
+      return false;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast("Kích thước file PDF không được vượt quá 5MB.", "error");
+      if (fileInputEl) fileInputEl.value = "";
+      return false;
+    }
+    return true;
+  }
+
   function bindAiCvDropzone() {
     const dropzone = $id("dropzoneAiCvMatch");
     const fileInputEl = $id("aiCvFileInput");
@@ -256,17 +265,7 @@
     const fileSizeSpan = $id("aiCvFileSize");
 
     function handleAiCvFile(file) {
-      if (!file) return;
-      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-        toast("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.", "warning");
-        if (fileInputEl) fileInputEl.value = "";
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        toast("Kích thước file PDF không được vượt quá 5MB.", "error");
-        if (fileInputEl) fileInputEl.value = "";
-        return;
-      }
+      if (!validatePdfUpload(file, fileInputEl)) return;
       if (dropzonePrompt) dropzonePrompt.classList.add("hidden");
       if (filePreview) filePreview.classList.remove("hidden");
       if (fileNameSpan) fileNameSpan.textContent = file.name;
@@ -275,9 +274,7 @@
 
     if (fileInputEl) {
       fileInputEl.addEventListener("change", (e) => {
-        if (e.target.files && e.target.files[0]) {
-          handleAiCvFile(e.target.files[0]);
-        }
+        if (e.target.files && e.target.files[0]) handleAiCvFile(e.target.files[0]);
       });
     }
 
@@ -300,8 +297,7 @@
     });
   }
 
-  async function handleAiCvMatchSubmit(e, jobId, form, loading, resultDiv) {
-    e.preventDefault();
+  function buildCvMatchFormData(jobId) {
     const fileInput = $id("aiCvFileInput");
     const cvTextInput = $id("aiCvTextInput");
     const formData = new FormData();
@@ -309,9 +305,19 @@
 
     if (fileInput && fileInput.files && fileInput.files[0]) {
       formData.append("cv", fileInput.files[0]);
-    } else if (cvTextInput && cvTextInput.value.trim()) {
+      return formData;
+    }
+    if (cvTextInput && cvTextInput.value.trim()) {
       formData.append("cvText", cvTextInput.value.trim());
-    } else {
+      return formData;
+    }
+    return null;
+  }
+
+  async function handleAiCvMatchSubmit(e, jobId, form, loading, resultDiv) {
+    e.preventDefault();
+    const formData = buildCvMatchFormData(jobId);
+    if (!formData) {
       toast("Vui lòng chọn 1 file PDF CV hoặc dán văn bản tóm tắt CV của bạn.", "warning");
       return;
     }
@@ -321,10 +327,7 @@
     if (resultDiv) resultDiv.classList.add("hidden");
 
     try {
-      const data = await fetchJson("/api/ai/match-cv", {
-        method: "POST",
-        body: formData,
-      });
+      const data = await fetchJson("/api/ai/match-cv", { method: "POST", body: formData });
       if (loading) loading.classList.add("hidden");
 
       if (!data.success) {
@@ -336,7 +339,6 @@
       renderMatchResult(data.data);
       if (resultDiv) resultDiv.classList.remove("hidden");
     } catch (err) {
-      console.error(err);
       if (loading) loading.classList.add("hidden");
       toast((err && err.message) || "Lỗi kết nối máy chủ khi phân tích AI. Vui lòng thử lại.", "error");
       form.classList.remove("hidden");
@@ -357,11 +359,7 @@
     openBtn.dataset.boundAi = "true";
 
     openBtn.addEventListener("click", () => openFlexModal(modal, false));
-
-    if (closeBtn) {
-      closeBtn.addEventListener("click", () => closeFlexModal(modal, false));
-    }
-
+    if (closeBtn) closeBtn.addEventListener("click", () => closeFlexModal(modal, false));
     modal.addEventListener("click", (e) => {
       if (e.target === modal) closeFlexModal(modal, false);
     });
@@ -369,9 +367,7 @@
     bindAiCvDropzone();
 
     if (form) {
-      form.addEventListener("submit", (e) => {
-        handleAiCvMatchSubmit(e, jobId, form, loading, resultDiv);
-      });
+      form.addEventListener("submit", (e) => handleAiCvMatchSubmit(e, jobId, form, loading, resultDiv));
     }
 
     const resetBtn = $id("btnResetAiCvMatch");
@@ -454,7 +450,6 @@
       const questions = Array.isArray(data.data) ? data.data : (data.data && data.data.questions) || [];
       renderInterviewQuestions(container, questions);
     } catch (err) {
-      console.error(err);
       if (loading) loading.classList.add("hidden");
       if (container) {
         container.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-sm rounded">${esc((err && err.message) || "Lỗi kết nối khi tạo câu hỏi phỏng vấn.")}</div>`;
@@ -465,6 +460,12 @@
   // =========================================================================
   // 3. Employer: AI Smart Job Description Generator
   // =========================================================================
+  function extractGeneratedJdHtml(generated) {
+    if (!generated) return "";
+    if (typeof generated === "string") return generated;
+    return generated.descriptionHtml || generated.text || "";
+  }
+
   async function handleGenerateJdClick(triggerBtn, fields) {
     const { titleInput, positionSelect, skillsInput, workingFormSelect, descTextarea } = fields;
     const title = titleInput ? titleInput.value.trim() : "";
@@ -474,10 +475,6 @@
       return;
     }
 
-    const position = positionSelect ? positionSelect.value : "middle";
-    const skills = skillsInput ? skillsInput.value : "";
-    const workingForm = workingFormSelect ? workingFormSelect.value : "office";
-
     const originalBtnHtml = triggerBtn.innerHTML;
     triggerBtn.disabled = true;
     triggerBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> AI đang soạn thảo JD...';
@@ -485,7 +482,12 @@
     try {
       const data = await fetchJson("/api/ai/generate-jd", {
         method: "POST",
-        body: JSON.stringify({ title, position, skills, workingForm }),
+        body: JSON.stringify({
+          title,
+          position: positionSelect ? positionSelect.value : "middle",
+          skills: skillsInput ? skillsInput.value : "",
+          workingForm: workingFormSelect ? workingFormSelect.value : "office",
+        }),
       });
 
       if (!data.success) {
@@ -493,18 +495,13 @@
         return;
       }
 
-      const generated = data.data;
-      const htmlContent =
-        generated.descriptionHtml || generated.text || (typeof generated === "string" ? generated : "");
-
-      descTextarea.value = htmlContent;
+      descTextarea.value = extractGeneratedJdHtml(data.data);
       toast(
         "✨ Đã sinh bản mô tả công việc (JD) chuyên nghiệp thành công! Bạn có thể chỉnh sửa lại trước khi lưu.",
         "success"
       );
       descTextarea.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (err) {
-      console.error(err);
       toast((err && err.message) || "Lỗi kết nối khi gọi AI tạo mô tả.", "error");
     } finally {
       triggerBtn.disabled = false;
@@ -540,9 +537,7 @@
     resultCard.classList.add("hidden");
 
     try {
-      const data = await fetchJson(`/api/ai/screen-cv/${encodeURIComponent(applicationId)}`, {
-        method: "POST",
-      });
+      const data = await fetchJson(`/api/ai/screen-cv/${encodeURIComponent(applicationId)}`, { method: "POST" });
 
       if (!data.success) {
         toast(data.message || "Không thể sàng lọc hồ sơ bằng AI.", "error");
@@ -553,7 +548,6 @@
       resultCard.classList.remove("hidden");
       resultCard.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (err) {
-      console.error(err);
       toast((err && err.message) || "Lỗi kết nối khi chạy AI sàng lọc CV.", "error");
     } finally {
       btn.disabled = false;
@@ -571,9 +565,7 @@
     if (btn.dataset.boundAi === "true") return;
     btn.dataset.boundAi = "true";
 
-    btn.addEventListener("click", () => {
-      handleScreenCvClick(btn, applicationId, resultCard, loading);
-    });
+    btn.addEventListener("click", () => handleScreenCvClick(btn, applicationId, resultCard, loading));
   };
 
   // =========================================================================
@@ -582,7 +574,6 @@
   window.openAiMarketInsights = async function () {
     const modal = $id("modalAiMarketInsights");
     if (!modal) {
-      console.error("Không tìm thấy #modalAiMarketInsights");
       toast("Không tìm thấy giao diện báo cáo thị trường AI.", "error");
       return;
     }
@@ -613,7 +604,6 @@
       renderMarketInsights(data.data);
       if (content) content.classList.remove("hidden");
     } catch (err) {
-      console.error(err);
       if (loading) loading.classList.add("hidden");
       toast("Lỗi kết nối khi tải báo cáo thị trường AI: " + ((err && err.message) || ""), "error");
       closeFlexModal(modal, true);
@@ -643,9 +633,7 @@
     const openModals = document.querySelectorAll(
       "#modalAiCvMatch.flex, #modalAiInterview.flex, #modalAiMarketInsights.flex, .fixed.inset-0.z-50.flex"
     );
-    openModals.forEach((m) => {
-      closeFlexModal(m, m.id === "modalAiMarketInsights");
-    });
+    openModals.forEach((m) => closeFlexModal(m, m.id === "modalAiMarketInsights"));
     document.body.style.overflow = "";
   }
 

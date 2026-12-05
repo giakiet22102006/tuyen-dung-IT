@@ -2,14 +2,29 @@
 (function () {
   "use strict";
 
-  function initManageCv() {
-    const $id = (id) => (window.$id ? window.$id(id) : document.getElementById(id));
-    const toast = (msg, type = "error") => {
-      if (typeof window.showToast === "function") {
-        window.showToast(msg, type);
-      }
-    };
+  const $id = (id) => (window.$id ? window.$id(id) : document.getElementById(id));
+  const toast = (msg, type = "error") => {
+    if (typeof window.showToast === "function") {
+      window.showToast(msg, type);
+    }
+  };
 
+  function bindReasonChips(chipButtons, reasonInput) {
+    chipButtons.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const val = chip.getAttribute("data-reason");
+        if (reasonInput) reasonInput.value = val;
+        chipButtons.forEach((c) => {
+          c.classList.remove("bg-[#FF5100]", "text-white", "border-[#FF5100]");
+          c.classList.add("bg-gray-100", "text-gray-700", "border-gray-200");
+        });
+        chip.classList.remove("bg-gray-100", "text-gray-700", "border-gray-200");
+        chip.classList.add("bg-[#FF5100]", "text-white", "border-[#FF5100]");
+      });
+    });
+  }
+
+  function initRejectModal() {
     const modal = $id("modalRejectCv");
     const form = $id("formRejectCv");
     const info = $id("rejectModalCandidateInfo");
@@ -50,67 +65,52 @@
     }
 
     function closeModal() {
-      if (modal) {
-        modal.classList.add("hidden");
-        modal.classList.remove("flex");
-      }
+      if (!modal) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
     }
 
     document.querySelectorAll(".btn-open-reject").forEach((btn) => {
       btn.addEventListener("click", () => openModal(btn));
     });
-
     if (btnClose) btnClose.addEventListener("click", closeModal);
     if (btnCancel) btnCancel.addEventListener("click", closeModal);
+    bindReasonChips(chipButtons, reasonInput);
 
-    chipButtons.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        const val = chip.getAttribute("data-reason");
-        if (reasonInput) reasonInput.value = val;
-        chipButtons.forEach((c) => {
-          c.classList.remove("bg-[#FF5100]", "text-white", "border-[#FF5100]");
-          c.classList.add("bg-gray-100", "text-gray-700", "border-gray-200");
-        });
-        chip.classList.remove("bg-gray-100", "text-gray-700", "border-gray-200");
-        chip.classList.add("bg-[#FF5100]", "text-white", "border-[#FF5100]");
-      });
-    });
+    if (!btnAiDraft) return;
+    btnAiDraft.addEventListener("click", async () => {
+      if (!currentAppId) return;
+      btnAiDraft.disabled = true;
+      if (aiSpin) aiSpin.classList.remove("hidden");
 
-    if (btnAiDraft) {
-      btnAiDraft.addEventListener("click", async () => {
-        if (!currentAppId) return;
-        btnAiDraft.disabled = true;
-        if (aiSpin) aiSpin.classList.remove("hidden");
-
-        try {
-          const data = await window.itjFetchJson(
-            "/employer/cvs/" + encodeURIComponent(currentAppId) + "/ai-draft-rejection",
-            {
-              method: "POST",
-              body: JSON.stringify({
-                reasonType: reasonInput ? reasonInput.value : "",
-                customNote: noteTextarea ? noteTextarea.value : "",
-              }),
-            }
-          );
-          if (data.success) {
-            if (data.reason && reasonInput) reasonInput.value = data.reason;
-            if (data.content && noteTextarea) noteTextarea.value = data.content;
-            toast("Đã soạn lời nhắn từ chối lịch sự bằng AI.", "success");
-          } else {
-            toast(data.message || "Không thể tạo lời nhắn bằng AI.", "error");
+      try {
+        const data = await window.itjFetchJson(
+          "/employer/cvs/" + encodeURIComponent(currentAppId) + "/ai-draft-rejection",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              reasonType: reasonInput ? reasonInput.value : "",
+              customNote: noteTextarea ? noteTextarea.value : "",
+            }),
           }
-        } catch (err) {
-          console.error(err);
-          toast((err && err.message) || "Có lỗi xảy ra khi tạo lời nhắn bằng AI.", "error");
-        } finally {
-          btnAiDraft.disabled = false;
-          if (aiSpin) aiSpin.classList.add("hidden");
+        );
+        if (data.success) {
+          if (data.reason && reasonInput) reasonInput.value = data.reason;
+          if (data.content && noteTextarea) noteTextarea.value = data.content;
+          toast("Đã soạn lời nhắn từ chối lịch sự bằng AI.", "success");
+        } else {
+          toast(data.message || "Không thể tạo lời nhắn bằng AI.", "error");
         }
-      });
-    }
+      } catch (err) {
+        toast((err && err.message) || "Có lỗi xảy ra khi tạo lời nhắn bằng AI.", "error");
+      } finally {
+        btnAiDraft.disabled = false;
+        if (aiSpin) aiSpin.classList.add("hidden");
+      }
+    });
+  }
 
-    // Thao tác cập nhật trạng thái hàng loạt (Bulk Status Update)
+  function initBulkCvSelection() {
     const selectAllCheckbox = $id("cvSelectAll");
     const cardCheckboxes = Array.from(document.querySelectorAll(".cv-select-checkbox"));
     const selectedCountBadge = $id("cvSelectedCount");
@@ -124,15 +124,9 @@
         .map((cb) => cb.value)
         .filter(Boolean);
 
-      if (selectedCountBadge) {
-        selectedCountBadge.textContent = selectedIds.length + " đã chọn";
-      }
-      if (bulkIdsInput) {
-        bulkIdsInput.value = selectedIds.join(",");
-      }
-      if (bulkSubmitBtn) {
-        bulkSubmitBtn.disabled = selectedIds.length === 0;
-      }
+      if (selectedCountBadge) selectedCountBadge.textContent = selectedIds.length + " đã chọn";
+      if (bulkIdsInput) bulkIdsInput.value = selectedIds.join(",");
+      if (bulkSubmitBtn) bulkSubmitBtn.disabled = selectedIds.length === 0;
       if (selectAllCheckbox) {
         selectAllCheckbox.checked = cardCheckboxes.length > 0 && selectedIds.length === cardCheckboxes.length;
         selectAllCheckbox.indeterminate = selectedIds.length > 0 && selectedIds.length < cardCheckboxes.length;
@@ -149,9 +143,7 @@
       });
     }
 
-    cardCheckboxes.forEach((cb) => {
-      cb.addEventListener("change", syncBulkSelection);
-    });
+    cardCheckboxes.forEach((cb) => cb.addEventListener("change", syncBulkSelection));
 
     if (bulkForm) {
       bulkForm.addEventListener("submit", (e) => {
@@ -164,6 +156,11 @@
     }
 
     syncBulkSelection();
+  }
+
+  function initManageCv() {
+    initRejectModal();
+    initBulkCvSelection();
   }
 
   if (document.readyState === "loading") {

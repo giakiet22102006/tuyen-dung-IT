@@ -114,7 +114,6 @@
         redirectToCandidateLogin("Bạn cần đăng nhập tài khoản Ứng viên để lưu việc làm.");
         return;
       }
-      console.error("Lỗi khi lưu việc làm:", err);
       showToast((err && err.message) || "Mất kết nối mạng, vui lòng thử lại.", "error");
     } finally {
       btn.disabled = false;
@@ -242,8 +241,8 @@
       try {
         const data = await fetchJson(`/api/search/suggestions?q=${encodeURIComponent(query)}`);
         renderSearchSuggestions(suggestionsBox, searchInput, searchForm, data);
-      } catch (err) {
-        console.warn("[SearchSuggestions] Network error:", err && err.message ? err.message : err);
+      } catch {
+        // Ignore transient network errors for optional typeahead suggestions
       }
     }
 
@@ -289,26 +288,16 @@
     });
   }
 
-  function initHeroCarousel() {
-    const heroCarousel = $id("heroCarousel");
-    if (!heroCarousel) return;
-
-    const slides = heroCarousel.querySelectorAll(".hero-carousel-slide");
-    const dots = heroCarousel.querySelectorAll(".carousel-dot");
-    const prevBtn = $id("carouselPrevBtn");
-    const nextBtn = $id("carouselNextBtn");
+  function createCarouselController(slides, dots) {
     const totalSlides = slides.length;
     let currentIndex = 0;
     let autoPlayTimer = null;
 
     const showSlide = (index) => {
-      if (index < 0) {
-        currentIndex = totalSlides - 1;
-      } else if (index >= totalSlides) {
-        currentIndex = 0;
-      } else {
-        currentIndex = index;
-      }
+      if (index < 0) currentIndex = totalSlides - 1;
+      else if (index >= totalSlides) currentIndex = 0;
+      else currentIndex = index;
+
       slides.forEach((slide, idx) => {
         const isActive = idx === currentIndex;
         slide.classList.toggle("active", isActive);
@@ -332,33 +321,10 @@
       autoPlayTimer = setInterval(nextSlide, 7000);
     };
 
-    if (nextBtn) {
-      nextBtn.addEventListener("click", () => {
-        nextSlide();
-        startAutoPlay();
-      });
-    }
-    if (prevBtn) {
-      prevBtn.addEventListener("click", () => {
-        prevSlide();
-        startAutoPlay();
-      });
-    }
+    return { showSlide, nextSlide, prevSlide, stopAutoPlay, startAutoPlay };
+  }
 
-    dots.forEach((dot) => {
-      dot.addEventListener("click", (e) => {
-        const targetIndex = parseInt(e.currentTarget.getAttribute("data-index"), 10);
-        if (isNaN(targetIndex)) return;
-        showSlide(targetIndex);
-        startAutoPlay();
-      });
-    });
-
-    heroCarousel.addEventListener("mouseenter", stopAutoPlay);
-    heroCarousel.addEventListener("mouseleave", startAutoPlay);
-    heroCarousel.addEventListener("focusin", stopAutoPlay);
-    heroCarousel.addEventListener("focusout", startAutoPlay);
-
+  function bindCarouselTouch(heroCarousel, ctrl) {
     let touchStartX = 0;
     let touchStartY = 0;
 
@@ -368,7 +334,7 @@
         if (!e.changedTouches || !e.changedTouches[0]) return;
         touchStartX = e.changedTouches[0].clientX;
         touchStartY = e.changedTouches[0].clientY;
-        stopAutoPlay();
+        ctrl.stopAutoPlay();
       },
       { passive: true }
     );
@@ -381,15 +347,53 @@
         const diffY = e.changedTouches[0].clientY - touchStartY;
 
         if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 35) {
-          if (diffX > 0) prevSlide();
-          else nextSlide();
+          if (diffX > 0) ctrl.prevSlide();
+          else ctrl.nextSlide();
         }
-        startAutoPlay();
+        ctrl.startAutoPlay();
       },
       { passive: true }
     );
+  }
 
-    startAutoPlay();
+  function initHeroCarousel() {
+    const heroCarousel = $id("heroCarousel");
+    if (!heroCarousel) return;
+
+    const slides = heroCarousel.querySelectorAll(".hero-carousel-slide");
+    const dots = heroCarousel.querySelectorAll(".carousel-dot");
+    const prevBtn = $id("carouselPrevBtn");
+    const nextBtn = $id("carouselNextBtn");
+    const ctrl = createCarouselController(slides, dots);
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        ctrl.nextSlide();
+        ctrl.startAutoPlay();
+      });
+    }
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        ctrl.prevSlide();
+        ctrl.startAutoPlay();
+      });
+    }
+
+    dots.forEach((dot) => {
+      dot.addEventListener("click", (e) => {
+        const targetIndex = parseInt(e.currentTarget.getAttribute("data-index"), 10);
+        if (isNaN(targetIndex)) return;
+        ctrl.showSlide(targetIndex);
+        ctrl.startAutoPlay();
+      });
+    });
+
+    heroCarousel.addEventListener("mouseenter", ctrl.stopAutoPlay);
+    heroCarousel.addEventListener("mouseleave", ctrl.startAutoPlay);
+    heroCarousel.addEventListener("focusin", ctrl.stopAutoPlay);
+    heroCarousel.addEventListener("focusout", ctrl.startAutoPlay);
+    bindCarouselTouch(heroCarousel, ctrl);
+    ctrl.startAutoPlay();
   }
 
   // =========================================================================
@@ -459,9 +463,47 @@
         "X-Requested-With": "XMLHttpRequest",
         "x-csrf-token": csrfToken,
       },
-    }).catch((err) => {
-      console.warn("[Notifications] Failed to mark read:", err && err.message ? err.message : err);
+    }).catch(() => {});
+  }
+
+  function updateNotifBadge(notifBadge, unreadCount) {
+    if (!notifBadge) return;
+    if (unreadCount > 0) {
+      notifBadge.textContent = unreadCount > 99 ? "99+" : unreadCount;
+      notifBadge.classList.remove("hidden");
+    } else {
+      notifBadge.classList.add("hidden");
+    }
+  }
+
+  function renderNotificationList(notifListContainer, notifications, csrfToken) {
+    if (!notifications || notifications.length === 0) {
+      notifListContainer.innerHTML = [
+        '<div class="py-8 text-center text-gray-400 text-sm">',
+        '  <i class="fa-regular fa-bell-slash text-2xl mb-2 text-gray-300 block"></i>',
+        "  Bạn chưa có thông báo nào",
+        "</div>",
+      ].join("\n");
+      return;
+    }
+
+    notifListContainer.innerHTML = notifications.map(buildNotificationItemHtml).join("");
+    notifListContainer.querySelectorAll(".notif-item").forEach((item) => {
+      item.addEventListener("click", () => {
+        markNotificationRead(item.getAttribute("data-id"), csrfToken);
+      });
     });
+  }
+
+  function startNotifPolling(notifBadge) {
+    setInterval(() => {
+      if (document.hidden) return;
+      fetchJson("/api/notifications")
+        .then((d) => {
+          if (d && d.success) updateNotifBadge(notifBadge, d.unreadCount);
+        })
+        .catch(() => {});
+    }, 60000);
   }
 
   function initNotifications() {
@@ -474,41 +516,14 @@
 
     const csrfToken = window.getCsrfToken ? window.getCsrfToken() : "";
 
-    const updateNotifBadge = (unreadCount) => {
-      if (!notifBadge) return;
-      if (unreadCount > 0) {
-        notifBadge.textContent = unreadCount > 99 ? "99+" : unreadCount;
-        notifBadge.classList.remove("hidden");
-      } else {
-        notifBadge.classList.add("hidden");
-      }
-    };
-
     const loadNotifications = async () => {
       try {
         const data = await fetchJson("/api/notifications");
         if (!data.success) return;
-
-        updateNotifBadge(data.unreadCount);
-
-        if (!data.notifications || data.notifications.length === 0) {
-          notifListContainer.innerHTML = [
-            '<div class="py-8 text-center text-gray-400 text-sm">',
-            '  <i class="fa-regular fa-bell-slash text-2xl mb-2 text-gray-300 block"></i>',
-            "  Bạn chưa có thông báo nào",
-            "</div>",
-          ].join("\n");
-          return;
-        }
-
-        notifListContainer.innerHTML = data.notifications.map(buildNotificationItemHtml).join("");
-        notifListContainer.querySelectorAll(".notif-item").forEach((item) => {
-          item.addEventListener("click", () => {
-            markNotificationRead(item.getAttribute("data-id"), csrfToken);
-          });
-        });
-      } catch (err) {
-        console.warn("[Notifications] Failed to load:", err && err.message ? err.message : err);
+        updateNotifBadge(notifBadge, data.unreadCount);
+        renderNotificationList(notifListContainer, data.notifications, csrfToken);
+      } catch {
+        // Ignore transient network errors when loading dropdown notifications
       }
     };
 
@@ -529,28 +544,16 @@
       notifMarkAllReadBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
         try {
-          await fetchJson("/api/notifications/read-all", {
-            method: "POST",
-            keepalive: true,
-          });
+          await fetchJson("/api/notifications/read-all", { method: "POST", keepalive: true });
           if (notifBadge) notifBadge.classList.add("hidden");
           loadNotifications();
-        } catch (err) {
-          console.warn("[Notifications] Failed to mark all read:", err && err.message ? err.message : err);
+        } catch {
+          // Ignore transient failure
         }
       });
     }
 
-    setInterval(() => {
-      if (document.hidden) return;
-      fetchJson("/api/notifications")
-        .then((d) => {
-          if (d && d.success) updateNotifBadge(d.unreadCount);
-        })
-        .catch((err) => {
-          console.warn("[Notifications] Polling error:", err && err.message ? err.message : err);
-        });
-    }, 60000);
+    startNotifPolling(notifBadge);
   }
 
   // =========================================================================
@@ -613,206 +616,6 @@
   }
 
   // =========================================================================
-  // 8. Quick-Apply Modal
-  // =========================================================================
-  function formatFileSize(bytes) {
-    if (bytes < 1024) return bytes + " B";
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-  }
-
-  function bindQuickApplyDropzone(cvInput) {
-    const dropzone = $id("dropzoneCvQuickApply");
-    const filePreview = $id("quickApplyFilePreview");
-    const fileNameSpan = $id("quickApplyFileName");
-    const fileSizeSpan = $id("quickApplyFileSize");
-    const dropzonePrompt = $id("dropzonePrompt");
-
-    function handleFile(file) {
-      if (!file) return;
-      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-        showToast("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.", "warning");
-        if (cvInput) cvInput.value = "";
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        showToast("Kích thước file PDF không được vượt quá 5MB.", "error");
-        if (cvInput) cvInput.value = "";
-        return;
-      }
-
-      if (dropzonePrompt) dropzonePrompt.classList.add("hidden");
-      if (filePreview) filePreview.classList.remove("hidden");
-      if (fileNameSpan) fileNameSpan.textContent = file.name;
-      if (fileSizeSpan) fileSizeSpan.textContent = formatFileSize(file.size);
-    }
-
-    if (cvInput) {
-      cvInput.addEventListener("change", (e) => {
-        if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
-      });
-    }
-
-    if (!dropzone) return;
-
-    ["dragenter", "dragover"].forEach((evt) => {
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzone.classList.add("border-[#0088FF]", "bg-blue-50/50");
-      });
-    });
-
-    ["dragleave", "drop"].forEach((evt) => {
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzone.classList.remove("border-[#0088FF]", "bg-blue-50/50");
-      });
-    });
-
-    dropzone.addEventListener("drop", (e) => {
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (!file) return;
-      if (cvInput) cvInput.files = e.dataTransfer.files;
-      handleFile(file);
-    });
-  }
-
-  function bindQuickApplyMethodToggle(cvInput) {
-    const radioFile = $id("quickApplyTypeFile");
-    const radioSavedCv = $id("quickApplyTypeSavedCv");
-    const radioProfile = $id("quickApplyTypeProfile");
-    const boxUploadCv = $id("boxQuickUploadCv");
-    const boxSavedCv = $id("boxQuickSavedCv");
-    const boxItProfile = $id("boxQuickItProfile");
-
-    function updateMethod() {
-      const useProfile = Boolean(radioProfile && radioProfile.checked);
-      const useSavedCv = Boolean(radioSavedCv && radioSavedCv.checked);
-      const hideUpload = useProfile || useSavedCv;
-
-      if (boxUploadCv) boxUploadCv.classList.toggle("hidden", hideUpload);
-      if (boxSavedCv) boxSavedCv.classList.toggle("hidden", !useSavedCv);
-      if (boxItProfile) boxItProfile.classList.toggle("hidden", !useProfile);
-      if (!cvInput) return;
-      if (hideUpload) {
-        cvInput.removeAttribute("required");
-      } else {
-        cvInput.setAttribute("required", "required");
-      }
-    }
-
-    if (radioFile) radioFile.addEventListener("change", updateMethod);
-    if (radioSavedCv) radioSavedCv.addEventListener("change", updateMethod);
-    if (radioProfile) radioProfile.addEventListener("change", updateMethod);
-    updateMethod();
-  }
-
-  function initReportJobModal() {
-    const modal = $id("modalReportJob");
-    const openBtn = $id("btnOpenReportJob");
-    const closeBtn = $id("btnCloseReportJob");
-    const cancelBtn = $id("btnCancelReportJob");
-    if (!modal || !openBtn) return;
-
-    if (modal.parentElement !== document.body) {
-      document.body.appendChild(modal);
-    }
-
-    function openModal() {
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-      document.body.style.overflow = "hidden";
-    }
-
-    function closeModal() {
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-      document.body.style.overflow = "";
-    }
-
-    openBtn.addEventListener("click", openModal);
-    if (closeBtn) closeBtn.addEventListener("click", closeModal);
-    if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) closeModal();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
-        closeModal();
-      }
-    });
-  }
-
-  window.initQuickApplyModal = function () {
-    const modal = $id("modalQuickApply");
-    const container = $id("modalQuickApplyContainer");
-    const openBtns = document.querySelectorAll(".btn-open-quick-apply");
-    const closeBtn = $id("btnCloseQuickApply");
-    const form = $id("formQuickApply");
-    const submitBtn = $id("btnSubmitQuickApply");
-    const cvInput = $id("quickApplyCvInput");
-
-    if (!modal) return;
-    if (modal.parentElement !== document.body) {
-      document.body.appendChild(modal);
-    }
-    if (modal.dataset.bound === "true") return;
-    modal.dataset.bound = "true";
-
-    function openModal() {
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-      document.body.style.overflow = "hidden";
-      requestAnimationFrame(() => {
-        if (!container) return;
-        container.classList.remove("scale-95", "opacity-0");
-        container.classList.add("scale-100", "opacity-100");
-      });
-    }
-
-    function closeModal() {
-      if (container) {
-        container.classList.remove("scale-100", "opacity-100");
-        container.classList.add("scale-95", "opacity-0");
-      }
-      setTimeout(() => {
-        modal.classList.add("hidden");
-        modal.classList.remove("flex");
-        document.body.style.overflow = "";
-      }, 200);
-    }
-
-    openBtns.forEach((btn) => btn.addEventListener("click", openModal));
-    if (closeBtn) closeBtn.addEventListener("click", closeModal);
-
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) closeModal();
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
-        closeModal();
-      }
-    });
-
-    bindQuickApplyDropzone(cvInput);
-    bindQuickApplyMethodToggle(cvInput);
-
-    if (form && submitBtn) {
-      form.addEventListener("submit", () => {
-        submitBtn.disabled = true;
-        submitBtn.classList.add("opacity-75", "cursor-not-allowed");
-        submitBtn.innerHTML = [
-          '<i class="fa-solid fa-circle-notch fa-spin mr-2"></i>',
-          "<span>Đang gửi hồ sơ ứng tuyển...</span>",
-        ].join("\n");
-      });
-    }
-  };
-
-  // =========================================================================
   // Bootstrap on DOMContentLoaded
   // =========================================================================
   document.addEventListener("DOMContentLoaded", () => {
@@ -826,7 +629,5 @@
     initNotifications();
     document.addEventListener("click", handlePasswordToggleClick);
     initSignupPasswordValidation();
-    window.initQuickApplyModal();
-    initReportJobModal();
   });
 })();
