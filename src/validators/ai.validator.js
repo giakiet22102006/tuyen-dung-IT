@@ -19,7 +19,8 @@ const aiChatHistoryItemSchema = z.object({
     .string({
       error: () => "Nội dung lịch sử chat không hợp lệ.",
     })
-    .max(1000, "Tin nhắn lịch sử tối đa 1.000 ký tự."),
+    .max(10000, "Tin nhắn lịch sử quá dài.")
+    .transform((s) => s.slice(0, 1000)),
 });
 
 const ALLOWED_PAGE_CONTEXT_QUERY_KEYS = new Set([
@@ -30,6 +31,7 @@ const ALLOWED_PAGE_CONTEXT_QUERY_KEYS = new Set([
   "workingForm",
   "skill",
   "salary",
+  "salaryRange",
   "page",
   "sort",
   "company",

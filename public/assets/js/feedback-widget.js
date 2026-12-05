@@ -443,11 +443,15 @@
       showTypingIndicator();
 
       try {
+        const compactHistory = chatHistory.slice(-6).map((h) => ({
+          role: h.role,
+          text: String(h.text || "").slice(0, 900),
+        }));
         const data = await window.itjFetchJson("/api/chat-assistant", {
           method: "POST",
           body: JSON.stringify({
             message: text,
-            history: chatHistory.slice(-6),
+            history: compactHistory,
             pageContext: getCurrentPageContext(),
           }),
         });
@@ -466,10 +470,11 @@
       } catch (err) {
         removeTypingIndicator();
         console.error("Lỗi chat:", err);
-        renderMessage(
-          "assistant",
-          "⚠️ Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại!"
-        );
+        const userMsg =
+          err && err.status && err.message
+            ? "⚠️ " + err.message
+            : "⚠️ Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại!";
+        renderMessage("assistant", userMsg);
       } finally {
         setChatSendingState(false);
       }

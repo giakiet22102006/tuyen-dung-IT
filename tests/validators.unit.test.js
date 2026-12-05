@@ -282,10 +282,15 @@ describe("ai.validator schemas", () => {
   test("aiChatSchema validates message, history bounds, and rejects type confusion", () => {
     const ok = parseWithSchema(aiChatSchema, {
       message: "Tìm job NodeJS ở Hà Nội",
-      history: [{ role: "user", text: "Xin chào" }],
-      pageContext: { pathname: "/jobs", query: { city: "ha-noi" } },
+      history: [
+        { role: "user", text: "Xin chào" },
+        { role: "assistant", text: "x".repeat(2500) },
+      ],
+      pageContext: { pathname: "/jobs", query: { city: "ha-noi", salaryRange: "1000_2000" } },
     });
     expect(ok.success).toBe(true);
+    expect(ok.data.history[1].text.length).toBe(1000);
+    expect(ok.data.pageContext.query.salaryRange).toBe("1000_2000");
 
     const oversized = parseWithSchema(aiChatSchema, {
       message: "a".repeat(1001),
