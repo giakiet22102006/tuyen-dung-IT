@@ -11,8 +11,8 @@ const asyncHandler = require("../utils/asyncHandler");
 // Chống spam & đốt quota AI cho toàn bộ endpoints /api/ai/*
 router.use(aiRateLimiter);
 
-// 1. Phân tích độ phù hợp CV (Công khai / Ứng viên)
-router.post("/match-cv", uploadCvMiddleware, doubleCsrfProtection, asyncHandler(aiController.postMatchCv));
+// 1. Phân tích độ phù hợp CV (Công khai / Ứng viên — kiểm tra CSRF trước khi Multer buffer file PDF vào RAM)
+router.post("/match-cv", doubleCsrfProtection, uploadCvMiddleware, asyncHandler(aiController.postMatchCv));
 
 // 2. Luyện phỏng vấn với AI (Công khai / Ứng viên)
 router.post("/interview-prep", doubleCsrfProtection, asyncHandler(aiController.postInterviewPrep));

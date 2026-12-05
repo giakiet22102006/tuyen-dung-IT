@@ -199,8 +199,18 @@ function getGeminiFunctionDeclarations() {
   }));
 }
 
+function boundString(value, maxLen = 120) {
+  return typeof value === "string" ? value.trim().slice(0, maxLen) : "";
+}
+
+function clampLimit(value, defaultVal = 9, min = 1, max = 20) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return defaultVal;
+  return Math.min(Math.max(Math.trunc(num), min), max);
+}
+
 async function resolveEmployerByNameOrSlug(queryStr) {
-  const q = String(queryStr || "").trim();
+  const q = boundString(queryStr, 120);
   if (!q) return null;
 
   let emp = await Employer.findOne({
@@ -224,13 +234,22 @@ async function resolveEmployerByNameOrSlug(queryStr) {
 }
 
 async function executeTool(name, args = {}) {
+  const safeArgs = args && typeof args === "object" ? args : {};
+
   switch (name) {
     case "search_jobs": {
-      const limit = Math.min(Math.max(Number(args.limit) || 9, 1), 20);
+      const limit = clampLimit(safeArgs.limit, 9, 1, 20);
+      const keyword = boundString(safeArgs.keyword, 200);
+      const company = boundString(safeArgs.company, 120);
+      const city = boundString(safeArgs.city, 120);
+      const skill = boundString(safeArgs.skill, 120);
+      const position = boundString(safeArgs.position, 120);
+      const workingForm = boundString(safeArgs.workingForm, 120);
+      const benefit = boundString(safeArgs.benefit, 120);
       let resolvedCompanySlug = "";
 
-      if (args.company && String(args.company).trim()) {
-        const emp = await resolveEmployerByNameOrSlug(args.company);
+      if (company) {
+        const emp = await resolveEmployerByNameOrSlug(company);
         if (!emp) {
           return { totalItems: 0, jobs: [] };
         }
@@ -238,12 +257,12 @@ async function executeTool(name, args = {}) {
       }
 
       const searchResult = await searchJobs({
-        keyword: args.keyword || "",
-        city: args.city || "",
-        skill: args.skill || "",
-        position: args.position || "",
-        workingForm: args.workingForm || "",
-        benefit: args.benefit || "",
+        keyword,
+        city,
+        skill,
+        position,
+        workingForm,
+        benefit,
         company: resolvedCompanySlug,
       });
 
@@ -251,15 +270,15 @@ async function executeTool(name, args = {}) {
       let totalItems = searchResult.pagination?.totalItems || jobsList.length;
 
       // Nếu keyword là tên công ty (vd "CGV") mà searchText của Job không chứa companyName
-      if (jobsList.length === 0 && args.keyword && !resolvedCompanySlug) {
-        const matchedEmp = await resolveEmployerByNameOrSlug(args.keyword);
+      if (jobsList.length === 0 && keyword && !resolvedCompanySlug) {
+        const matchedEmp = await resolveEmployerByNameOrSlug(keyword);
         if (matchedEmp) {
           const empSearch = await searchJobs({
-            city: args.city || "",
-            skill: args.skill || "",
-            position: args.position || "",
-            workingForm: args.workingForm || "",
-            benefit: args.benefit || "",
+            city,
+            skill,
+            position,
+            workingForm,
+            benefit,
             company: matchedEmp.slug,
           });
           jobsList = (empSearch.jobs || []).slice(0, limit).map(formatJobSummary);
@@ -274,10 +293,10 @@ async function executeTool(name, args = {}) {
     }
 
     case "get_job_details": {
-      if (typeof args.slug !== "string" || !args.slug.trim()) {
+      if (typeof safeArgs.slug !== "string" || !safeArgs.slug.trim()) {
         throw new Error("Tham số 'slug' là bắt buộc và phải là chuỗi hợp lệ.");
       }
-      const cleanSlug = args.slug.trim().slice(0, 200);
+      const cleanSlug = boundString(safeArgs.slug, 200);
       const result = await getJobDetails(cleanSlug);
       const job = result && result.job ? result.job : null;
       if (!job) {
@@ -311,9 +330,10 @@ async function executeTool(name, args = {}) {
     }
 
     case "get_company_details": {
-      let companySlug = args.slug ? String(args.slug).trim() : "";
-      if (!companySlug && args.companyName) {
-        const emp = await resolveEmployerByNameOrSlug(args.companyName);
+      let companySlug = boundString(safeArgs.slug, 200);
+      const companyName = boundString(safeArgs.companyName, 120);
+      if (!companySlug && companyName) {
+        const emp = await resolveEmployerByNameOrSlug(companyName);
         if (emp) companySlug = emp.slug;
       }
       if (!companySlug) {
@@ -343,22 +363,22 @@ async function executeTool(name, args = {}) {
     }
 
     case "calculate_salary": {
-      const safePos = typeof args.position === "string" ? args.position.trim().slice(0, 40) : "junior";
-      const safeSkill = typeof args.skill === "string" ? args.skill.trim().slice(0, 80) : "";
-      const safeCity = typeof args.city === "string" ? args.city.trim().slice(0, 50) : "";
+      const safePos = boundString(safeArgs.position, 40) || "junior";
+      const safeSkill = boundString(safeArgs.skill, 80);
+      const safeCity = boundString(safeArgs.city, 50);
       const stats = await getSalaryStats({
-        position: safePos || "junior",
+        position: safePos,
         skill: safeSkill,
         city: safeCity,
       });
       return {
-        query: { position: safePos || "junior", skill: safeSkill, city: safeCity },
+        query: { position: safePos, skill: safeSkill, city: safeCity },
         salaryBenchmark: stats,
       };
     }
 
     case "list_companies": {
-      const limit = Math.min(Math.max(Number(args.limit) || 9, 1), 20);
+      const limit = clampLimit(safeArgs.limit, 9, 1, 20);
       const employers = await getTopEmployers(limit);
       return {
         total: employers.length,
