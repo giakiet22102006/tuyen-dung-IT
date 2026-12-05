@@ -37,8 +37,8 @@ jobs:
       - name: Build CSS assets
         run: npm run build:css
 
-      - name: Run ESLint
-        run: npm run lint
+      - name: Run ESLint (Warning Ratchet Gate)
+        run: npm run lint:ci
 
       - name: Cache MongoDB Memory Server binary
         uses: actions/cache@v4
