@@ -264,7 +264,7 @@ describe("QA-B03 / QA-m02 / QA-B12: Job apply UX", () => {
     expect(res.text).not.toContain("btn-open-quick-apply");
   });
 
-  test("Candidate chưa nộp có nút mở modal; đã nộp => '✓ Đã ứng tuyển'", async () => {
+  test("Candidate chưa nộp có nút mở modal; đã nộp => 'Đã ứng tuyển' (không lặp ký tự ✓)", async () => {
     const { candidate, cookies } = await loginCandidate();
     const before = await request(app).get("/jobs/backend-engineer-2").set("Cookie", cookies);
     expect(before.text).toContain("btn-open-quick-apply");
@@ -280,7 +280,9 @@ describe("QA-B03 / QA-m02 / QA-B12: Job apply UX", () => {
       cv: { key: "x.pdf", originalName: "x.pdf", size: 10 },
     });
     const after = await request(app).get("/jobs/backend-engineer-2").set("Cookie", cookies);
-    expect(after.text).toContain("✓ Đã ứng tuyển");
+    expect(after.text).toContain("fa-circle-check");
+    expect(after.text).toContain("Đã ứng tuyển");
+    expect(after.text).not.toContain("✓ Đã ứng tuyển");
     expect(after.text).toContain('href="/candidate/applied-jobs"');
     expect(after.text).not.toContain("btn-open-quick-apply");
   });

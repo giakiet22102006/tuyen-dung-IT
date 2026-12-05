@@ -159,6 +159,40 @@ describe("Hệ thống Trí Tuệ Nhân Tạo (VN.ITJobs AI Suite)", () => {
     expect(textInvalid).toBe("");
   });
 
+  test("Regression: extractTextFromPdf trích xuất được text từ PDF nhỏ sinh bởi PDFKit (pooled Buffer byteOffset > 0)", async () => {
+    const PDFDocument = require("pdfkit");
+    const pdfBuffer = await new Promise((resolve, reject) => {
+      const doc = new PDFDocument();
+      const chunks = [];
+      doc.on("data", (chunk) => chunks.push(chunk));
+      doc.on("end", () => resolve(Buffer.concat(chunks)));
+      doc.on("error", reject);
+      doc.text("Tran Minh Quan - Senior NodeJS Docker MongoDB Developer with 5 years experience.");
+      doc.end();
+    });
+
+    const extracted = await aiService.extractTextFromPdf(pdfBuffer);
+    expect(extracted).toContain("Senior NodeJS Docker MongoDB Developer");
+  });
+
+  test("Regression: matchCvWithJob & screenAndSummarizeCv không lặp lại kỹ năng đã khớp vào missingSkills khi khớp 100%", async () => {
+    const fullMatchCv = `
+      Tran Minh Quan - Senior Backend Engineer
+      Ky nang: NodeJS, Docker, MongoDB, ExpressJS, AWS, CI/CD.
+      Kinh nghiem 5 nam xay dung Microservices quy mo lon.
+    `;
+
+    const match = await aiService.matchCvWithJob(fullMatchCv, testJob);
+    expect(match.matchedSkills).toEqual(expect.arrayContaining(["NodeJS", "Docker"]));
+    expect(match.missingSkills).toEqual([]);
+
+    const screen = await aiService.screenAndSummarizeCv(fullMatchCv, testJob);
+    expect(screen.matchScore).toBeGreaterThanOrEqual(75);
+    expect(screen.recommendation).toBe("hire_interview");
+    expect(screen.concerns.join(" ")).not.toContain("NodeJS");
+    expect(screen.concerns.join(" ")).not.toContain("Docker");
+  });
+
   test("CSRF Protection: POST /api/ai/interview-prep bị chặn nếu thiếu CSRF token", async () => {
     const res = await request(app)
       .post("/api/ai/interview-prep")

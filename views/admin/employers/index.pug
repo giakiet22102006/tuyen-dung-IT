@@ -65,35 +65,36 @@ block main
                     button(type="submit" name="action" value="ban" data-confirm="Bạn có chắc chắn muốn khóa các tài khoản đã chọn?" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[12px] py-[6px] rounded text-[13px] font-[600] transition-colors cursor-pointer") Khóa đã chọn
 
             div(class="bg-white border-x border-b border-[#E5E7EB] rounded-b-[10px] shadow-xs overflow-x-auto")
-                table(class="w-full text-left border-collapse text-[14px]")
+                table(class="w-full text-left border-collapse text-[13px]")
                     thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
                         tr
-                            th(class="py-[12px] px-[16px] w-[40px]")
-                            th(class="py-[12px] px-[16px]") Tên công ty
-                            th(class="py-[12px] px-[16px]") Email
-                            th(class="py-[12px] px-[16px]") Thành phố
-                            th(class="py-[12px] px-[16px] text-center") Số việc làm
-                            th(class="py-[12px] px-[16px]") Trạng thái
-                            th(class="py-[12px] px-[16px]") Ngày tạo
-                            th(class="py-[12px] px-[16px] text-right") Thao tác
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] w-[36px]")
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px]") Tên công ty
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px]") Email
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px]") Thành phố
+                            th(class="py-[10px] px-[8px] 2xl:px-[14px] text-center whitespace-nowrap") Số tin
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") Trạng thái
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") Ngày tạo
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] text-right whitespace-nowrap") Thao tác
                     tbody(class="divide-y divide-[#E5E7EB]")
                         if employers && employers.length > 0
                             each emp in employers
                                 tr(class="hover:bg-gray-50 transition-colors")
-                                    td(class="py-[14px] px-[16px]")
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px]")
                                         input(type="checkbox" name="ids" value=emp._id class="item-checkbox w-[16px] h-[16px] rounded cursor-pointer")
-                                    td(class="py-[14px] px-[16px]")
-                                        div(class="flex items-center gap-[12px]")
-                                            img(src=(emp.logo && emp.logo.url ? emp.logo.url : "/assets/images/demo/demo4.png") alt=emp.companyName class="w-[36px] h-[36px] object-contain rounded border border-[#E5E7EB] p-[2px]")
-                                            div
-                                                a(href="/" + adminPath + "/employers/" + emp._id class="font-[600] text-[#111827] hover:text-[#0088FF]") #{emp.companyName}
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px]")
+                                        div(class="flex items-center gap-[10px] min-w-0 max-w-[195px] 2xl:max-w-[250px]")
+                                            img(src=(emp.logo && emp.logo.url ? emp.logo.url : "/assets/images/demo/demo4.png") alt=emp.companyName class="w-[32px] h-[32px] object-contain rounded border border-[#E5E7EB] p-[2px] shrink-0")
+                                            div(class="min-w-0")
+                                                a(href="/" + adminPath + "/employers/" + emp._id class="font-[600] text-[#111827] hover:text-[#0088FF] block truncate" title=emp.companyName) #{emp.companyName}
                                                 if emp.phone
                                                     div(class="text-[12px] text-[#6B7280]") #{emp.phone}
-                                    td(class="py-[14px] px-[16px] text-[#4B5563]") #{emp.email}
-                                    td(class="py-[14px] px-[16px] text-[#4B5563]") #{labels.getCityLabel(emp.city)}
-                                    td(class="py-[14px] px-[16px] text-center")
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-[#4B5563] max-w-[175px] 2xl:max-w-[220px]")
+                                        div(class="truncate" title=emp.email) #{emp.email}
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-[#4B5563] max-w-[115px] truncate") #{labels.getCityLabel(emp.city)}
+                                    td(class="py-[12px] px-[8px] 2xl:px-[14px] text-center")
                                         span(class="font-[600] text-[#111827]") #{emp.jobCount || 0}
-                                    td(class="py-[14px] px-[16px] whitespace-nowrap")
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] whitespace-nowrap")
                                         if emp.deletedAt
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-gray-100 text-gray-700 border border-gray-300") Đã xóa mềm
                                         else if emp.status === 'pending'
@@ -102,11 +103,11 @@ block main
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-emerald-50 text-emerald-700 border border-emerald-300") Hoạt động
                                         else if emp.status === 'banned'
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-red-50 text-red-700 border border-red-300") Đã khóa
-                                    td(class="py-[14px] px-[16px] text-[#4B5563] text-[13px] whitespace-nowrap") #{formatDate(emp.createdAt)}
-                                    td(class="py-[14px] px-[16px] text-right whitespace-nowrap")
-                                        div(class="flex items-center justify-end gap-[8px]")
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-[#4B5563] text-[12px] whitespace-nowrap") #{formatDate(emp.createdAt)}
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-right whitespace-nowrap")
+                                        div(class="flex items-center justify-end gap-[4px]")
                                             if !emp.deletedAt && emp.status === 'pending'
-                                                button(type="submit" formaction="/" + adminPath + "/employers/" + emp._id + "/approve" formmethod="POST" class="px-[10px] py-[5px] bg-[#059669] hover:bg-[#047857] text-white rounded text-[12px] font-[600] cursor-pointer whitespace-nowrap transition-colors" title="Phê duyệt nhanh tài khoản này")
+                                                button(type="submit" formaction="/" + adminPath + "/employers/" + emp._id + "/approve" formmethod="POST" class="px-[8px] py-[4px] bg-[#059669] hover:bg-[#047857] text-white rounded text-[11.5px] font-[600] cursor-pointer whitespace-nowrap transition-colors" title="Phê duyệt nhanh tài khoản này")
                                                     <i class="fa-solid fa-check mr-[4px]"></i> Duyệt nhanh
                                             a(href="/" + adminPath + "/employers/" + emp._id class="p-[6px] text-[#4B5563] hover:text-[#0088FF] hover:bg-gray-100 rounded" title="Xem chi tiết")
                                                 <i class="fa-solid fa-eye"></i>

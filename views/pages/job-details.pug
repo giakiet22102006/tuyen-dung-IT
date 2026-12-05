@@ -10,7 +10,7 @@ block main
         if hasApplied
             a(href="/candidate/applied-jobs" class=`${sizeClass} bg-emerald-600 hover:bg-emerald-700 text-white font-[600] flex items-center justify-center gap-[8px] transition-colors` title="Xem hồ sơ đã nộp")
                 <i class="fa-solid fa-circle-check"></i>
-                <span>✓ Đã ứng tuyển</span>
+                <span>Đã ứng tuyển</span>
         else if isExpired
             button(type="button" disabled aria-disabled="true" class=`${sizeClass} bg-red-100 text-red-700 border border-red-200 font-[600] flex items-center justify-center gap-[8px] cursor-not-allowed` title="Tin tuyển dụng này đã hết hạn nộp hồ sơ")
                 <i class="fa-regular fa-calendar-xmark"></i>

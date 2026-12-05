@@ -62,21 +62,21 @@ block main
                 table(class="w-full text-left border-collapse")
                     thead(class="bg-gray-50 border-b border-gray-200 text-[11.5px] uppercase tracking-wider text-gray-600 font-[700]")
                         tr
-                            th(class="px-[12px] py-[12px]") Bài viết / Tiêu đề
-                            th(class="px-[12px] py-[12px] whitespace-nowrap") Chuyên mục
-                            th(class="px-[12px] py-[12px] whitespace-nowrap") Đối tượng
-                            th(class="px-[12px] py-[12px] whitespace-nowrap") Nguồn
-                            th(class="px-[10px] py-[12px] whitespace-nowrap text-center") Lượt xem
-                            th(class="px-[12px] py-[12px] whitespace-nowrap text-center") Xuất bản
-                            th(class="px-[12px] py-[12px] whitespace-nowrap text-right") Thao tác
+                            th(class="px-[8px] 2xl:px-[12px] py-[10px]") Bài viết / Tiêu đề
+                            th(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap") Chuyên mục
+                            th(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap") Đối tượng
+                            th(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap") Nguồn
+                            th(class="px-[6px] 2xl:px-[10px] py-[10px] whitespace-nowrap text-center") Xem
+                            th(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap text-center") Trạng thái
+                            th(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap text-right") Thao tác
                     tbody(class="divide-y divide-gray-100 text-[13px] text-gray-700")
                         if articles && articles.length > 0
                             each art in articles
                                 tr(class="hover:bg-blue-50/30 transition")
                                     //- Cột Tiêu đề & Thumbnail
-                                    td(class="px-[12px] py-[12px] max-w-[260px] xl:max-w-[300px]")
-                                        div(class="flex items-start gap-[10px]")
-                                            img(src=art.thumbnail alt=art.title class="w-[44px] h-[44px] rounded-[6px] object-cover shrink-0 border border-gray-200")
+                                    td(class="px-[8px] 2xl:px-[12px] py-[10px] max-w-[205px] 2xl:max-w-[290px]")
+                                        div(class="flex items-start gap-[8px]")
+                                            img(src=art.thumbnail alt=art.title class="w-[38px] h-[38px] rounded-[6px] object-cover shrink-0 border border-gray-200")
                                             div(class="min-w-0 flex-1")
                                                 a(href=`/blog/${art.slug}` target="_blank" rel="noopener noreferrer" class="font-[600] text-gray-900 hover:text-[#0088FF] line-clamp-2 leading-snug transition") #{art.title}
                                                 p(class="text-[11px] text-gray-400 mt-[2px] truncate" title=art.slug) /#{art.slug}
@@ -86,12 +86,12 @@ block main
                                                             span(class="text-[10px] bg-gray-100 text-gray-500 px-[6px] py-[1px] rounded truncate max-w-[100px]") ##{tag}
 
                                     //- Cột Chuyên mục
-                                    td(class="px-[12px] py-[12px] whitespace-nowrap")
-                                        span(class="inline-block whitespace-nowrap px-[9px] py-[3px] rounded-full text-[11px] font-[600] bg-blue-50 text-blue-700 border border-blue-100")
+                                    td(class="px-[8px] 2xl:px-[12px] py-[10px]")
+                                        span(class="inline-block max-w-[120px] truncate px-[8px] py-[2px] rounded-full text-[11px] font-[600] bg-blue-50 text-blue-700 border border-blue-100" title=(categoryLabels[art.category] || art.category))
                                             | #{categoryLabels[art.category] || art.category}
 
                                     //- Cột Đối tượng
-                                    td(class="px-[12px] py-[12px] whitespace-nowrap")
+                                    td(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap")
                                         if art.targetAudience === 'candidate'
                                             div(class="flex flex-col items-start gap-[3px]")
                                                 span(class="inline-flex items-center gap-[4px] whitespace-nowrap px-[8px] py-[2px] rounded text-[11px] font-[600] bg-emerald-50 text-emerald-700 border border-emerald-200")
@@ -111,13 +111,13 @@ block main
                                                 <i class="fa-solid fa-users text-[10px]"></i> Tất cả
 
                                     //- Cột Nguồn gốc
-                                    td(class="px-[12px] py-[12px] whitespace-nowrap max-w-[140px]")
+                                    td(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap max-w-[115px]")
                                         if art.isOriginal
-                                            span(class="text-gray-500 text-[12px] inline-flex items-center gap-[4px] whitespace-nowrap")
+                                            span(class="text-gray-500 text-[11.5px] inline-flex items-center gap-[4px] whitespace-nowrap")
                                                 <i class="fa-solid fa-pen-nib text-blue-500"></i> Bài gốc
                                         else
                                             div(class="min-w-0")
-                                                span(class="inline-flex items-center gap-[4px] font-[600] text-indigo-700 bg-indigo-50 px-[7px] py-[2px] rounded text-[11px] max-w-[130px] truncate" title=art.sourceName)
+                                                span(class="inline-flex items-center gap-[4px] font-[600] text-indigo-700 bg-indigo-50 px-[6px] py-[2px] rounded text-[11px] max-w-[105px] truncate" title=art.sourceName)
                                                     <i class="fa-solid fa-link text-[10px] shrink-0"></i>
                                                     span(class="truncate") #{art.sourceName || "Trích nguồn"}
                                                 - const safeSourceUrl = safeUrl(art.sourceUrl)
@@ -128,11 +128,11 @@ block main
                                                             <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
 
                                     //- Cột Lượt xem
-                                    td(class="px-[10px] py-[12px] whitespace-nowrap text-center text-gray-600 font-[500]")
-                                        <i class="fa-regular fa-eye mr-[3px] text-gray-400"></i> #{art.views || 0}
+                                    td(class="px-[6px] 2xl:px-[10px] py-[10px] whitespace-nowrap text-center text-gray-600 font-[500] text-[12px]")
+                                        <i class="fa-regular fa-eye mr-[2px] text-gray-400"></i> #{art.views || 0}
 
                                     //- Cột Trạng thái xuất bản
-                                    td(class="px-[12px] py-[12px] whitespace-nowrap text-center")
+                                    td(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap text-center")
                                         form(action=`/${adminPath}/articles/${art._id}/toggle-publish` method="POST" class="inline-block")
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="cursor-pointer transition hover:opacity-80" title="Nhấn để đổi trạng thái")
@@ -144,8 +144,8 @@ block main
                                                         <i class="fa-solid fa-eye-slash text-[11px]"></i> Đang ẩn
 
                                     //- Cột Thao tác
-                                    td(class="px-[12px] py-[12px] whitespace-nowrap text-right")
-                                        div(class="inline-flex items-center justify-end gap-[4px]")
+                                    td(class="px-[8px] 2xl:px-[12px] py-[10px] whitespace-nowrap text-right")
+                                        div(class="inline-flex items-center justify-end gap-[2px]")
                                             a(href=`/blog/${art.slug}` target="_blank" rel="noopener noreferrer" class="p-[6px] text-gray-500 hover:text-[#0088FF] rounded transition" title="Xem bài viết trên web")
                                                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                             a(href=`/${adminPath}/articles/${art._id}/edit` class="p-[6px] text-blue-600 hover:text-blue-800 rounded transition" title="Chỉnh sửa")

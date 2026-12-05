@@ -377,6 +377,12 @@
     const resetBtn = $id("btnResetAiCvMatch");
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
+        const fileInput = $id("aiCvFileInput");
+        const dropzonePrompt = $id("aiDropzonePrompt");
+        const filePreview = $id("aiCvFilePreview");
+        if (fileInput) fileInput.value = "";
+        if (filePreview) filePreview.classList.add("hidden");
+        if (dropzonePrompt) dropzonePrompt.classList.remove("hidden");
         if (resultDiv) resultDiv.classList.add("hidden");
         if (form) form.classList.remove("hidden");
       });

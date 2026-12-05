@@ -162,7 +162,13 @@ async function extractTextFromPdf(pdfBuffer) {
 
   try {
     const pdfParse = require("pdf-parse");
-    const data = await pdfParse(pdfBuffer);
+    // Tách ArrayBuffer độc lập (byteOffset === 0): Node.js dùng shared slab pool cho Buffer nhỏ
+    // (<4KB hoặc Buffer.concat), trong khi pdf.js v1.10.100 bên trong pdf-parse đọc thẳng data.buffer
+    // mà bỏ qua byteOffset -> sai lệch toàn bộ bảng XRef ("bad XRef entry").
+    const isolatedPdfBytes = new Uint8Array(
+      pdfBuffer.buffer.slice(pdfBuffer.byteOffset, pdfBuffer.byteOffset + pdfBuffer.byteLength)
+    );
+    const data = await pdfParse(isolatedPdfBytes);
     if (data && typeof data.text === "string" && data.text.trim().length >= 20) {
       return data.text.trim();
     }

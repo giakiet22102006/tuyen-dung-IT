@@ -55,40 +55,41 @@ block main
                     button(type="submit" name="action" value="ban" data-confirm="Bạn có chắc chắn muốn khóa các ứng viên đã chọn?" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[12px] py-[6px] rounded text-[13px] font-[600] transition-colors cursor-pointer") Khóa đã chọn
 
             div(class="bg-white border-x border-b border-[#E5E7EB] rounded-b-[10px] shadow-xs overflow-x-auto")
-                table(class="w-full text-left border-collapse text-[14px]")
+                table(class="w-full text-left border-collapse text-[13px]")
                     thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
                         tr
-                            th(class="py-[12px] px-[16px] w-[40px]")
-                            th(class="py-[12px] px-[16px]") Họ tên Ứng viên
-                            th(class="py-[12px] px-[16px]") Email
-                            th(class="py-[12px] px-[16px]") Số điện thoại
-                            th(class="py-[12px] px-[16px] text-center") Số CV đã nộp
-                            th(class="py-[12px] px-[16px]") Trạng thái
-                            th(class="py-[12px] px-[16px]") Ngày tham gia
-                            th(class="py-[12px] px-[16px] text-right") Thao tác
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] w-[36px]")
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px]") Họ tên Ứng viên
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px]") Email
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") SĐT
+                            th(class="py-[10px] px-[8px] 2xl:px-[14px] text-center whitespace-nowrap") Số CV
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") Trạng thái
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") Ngày tạo
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] text-right whitespace-nowrap") Thao tác
                     tbody(class="divide-y divide-[#E5E7EB]")
                         if candidates && candidates.length > 0
                             each cand in candidates
                                 tr(class="hover:bg-gray-50 transition-colors")
-                                    td(class="py-[14px] px-[16px]")
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px]")
                                         input(type="checkbox" name="ids" value=cand._id class="cand-checkbox w-[16px] h-[16px] rounded cursor-pointer")
-                                    td(class="py-[14px] px-[16px]")
-                                        div(class="flex items-center gap-[12px]")
-                                            img(src=(cand.avatar && cand.avatar.url ? cand.avatar.url : "/assets/images/avatar.svg") alt=cand.fullName class="w-[36px] h-[36px] object-cover rounded-full border border-[#E5E7EB]")
-                                            a(href="/" + adminPath + "/candidates/" + cand._id class="font-[600] text-[#111827] hover:text-[#0088FF]") #{cand.fullName}
-                                    td(class="py-[14px] px-[16px] text-[#4B5563]") #{cand.email}
-                                    td(class="py-[14px] px-[16px] text-[#4B5563]") #{cand.phone || "Chưa có"}
-                                    td(class="py-[14px] px-[16px] text-center font-[600] text-[#0088FF]") #{cand.applicationCount || 0}
-                                    td(class="py-[14px] px-[16px] whitespace-nowrap")
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px]")
+                                        div(class="flex items-center gap-[10px] min-w-0 max-w-[185px] 2xl:max-w-[240px]")
+                                            img(src=(cand.avatar && cand.avatar.url ? cand.avatar.url : "/assets/images/avatar.svg") alt=cand.fullName class="w-[32px] h-[32px] object-cover rounded-full border border-[#E5E7EB] shrink-0")
+                                            a(href="/" + adminPath + "/candidates/" + cand._id class="font-[600] text-[#111827] hover:text-[#0088FF] truncate" title=cand.fullName) #{cand.fullName}
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-[#4B5563] max-w-[190px] 2xl:max-w-[240px]")
+                                        div(class="truncate" title=cand.email) #{cand.email}
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-[#4B5563] whitespace-nowrap") #{cand.phone || "Chưa có"}
+                                    td(class="py-[12px] px-[8px] 2xl:px-[14px] text-center font-[600] text-[#0088FF]") #{cand.applicationCount || 0}
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] whitespace-nowrap")
                                         if cand.deletedAt
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-gray-100 text-gray-700 border border-gray-300") Đã xóa mềm
                                         else if cand.status === 'active'
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-emerald-50 text-emerald-700 border border-emerald-300") Hoạt động
                                         else if cand.status === 'banned'
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[12px] font-[600] bg-red-50 text-red-700 border border-red-300") Đã khóa
-                                    td(class="py-[14px] px-[16px] text-[#4B5563] text-[13px] whitespace-nowrap") #{formatDate(cand.createdAt)}
-                                    td(class="py-[14px] px-[16px] text-right whitespace-nowrap")
-                                        div(class="flex items-center justify-end gap-[8px]")
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-[#4B5563] text-[12px] whitespace-nowrap") #{formatDate(cand.createdAt)}
+                                    td(class="py-[12px] px-[10px] 2xl:px-[14px] text-right whitespace-nowrap")
+                                        div(class="flex items-center justify-end gap-[4px]")
                                             a(href="/" + adminPath + "/candidates/" + cand._id class="p-[6px] text-[#4B5563] hover:text-[#0088FF] hover:bg-gray-100 rounded" title="Xem chi tiết")
                                                 <i class="fa-solid fa-eye"></i>
                                             a(href="/" + adminPath + "/candidates/" + cand._id + "/edit" class="p-[6px] text-[#4B5563] hover:text-amber-600 hover:bg-gray-100 rounded" title="Chỉnh sửa")

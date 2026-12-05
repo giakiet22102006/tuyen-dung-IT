@@ -12,9 +12,9 @@ block main
                     i(class="fa-solid fa-book-open mr-[6px]")
                     | IT Career Hub & Tech Insights
                 h1(class="font-[800] text-[24px] sm:text-[32px] md:text-[36px] lg:text-[38px] leading-snug mb-[12px] [text-wrap:balance]")
-                    span(class="whitespace-nowrap") Cẩm Nang IT
-                    span(class="mx-[8px]") &
-                    span(class="whitespace-nowrap") Kinh Nghiệm Nghề Nghiệp
+                    span(class="inline-block") Cẩm Nang IT
+                    span(class="mx-[8px]") &amp;
+                    span(class="inline-block") Kinh Nghiệm Nghề Nghiệp
                 p(class="text-white/80 text-[14px] sm:text-[16px] max-w-[640px] mx-auto mb-[20px] leading-relaxed [text-wrap:balance]")
                     | Tổng hợp lộ trình sự nghiệp, bí quyết phỏng vấn Big Tech, đàm phán lương và cập nhật xu hướng công nghệ mới nhất.
 
@@ -45,7 +45,7 @@ block main
                         | Đang hiển thị <strong class="text-gray-800">#{articles.length}</strong> / #{total} cẩm nang
 
             //- Tabs phân loại danh mục
-            div(class="flex items-center gap-[8px] overflow-x-auto pb-[10px] mb-[25px] border-b border-gray-200")
+            div(class="flex items-center gap-[8px] overflow-x-auto md:overflow-visible md:flex-wrap pb-[10px] mb-[25px] border-b border-gray-200")
                 a(href=`/blog?${selectedAudience ? 'audience=' + encodeURIComponent(selectedAudience) : ''}${searchKeyword ? '&search=' + encodeURIComponent(searchKeyword) : ''}` class=`inline-flex items-center gap-[6px] px-[16px] py-[8px] rounded-full text-[13px] font-[600] whitespace-nowrap transition ${!selectedCategory ? 'bg-[#000071] text-white shadow-xs' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'}`)
                     i(class="fa-solid fa-layer-group text-[12px]")
                     | Tất cả chuyên mục

@@ -98,12 +98,18 @@ function analyzeCvSuitability(cvText, job) {
     else recommendation = "reject";
   }
 
+  const resolvedMissingSkills = missingJobSkills.length > 0
+    ? missingJobSkills
+    : (jobSkills.length === 0 && (isCompletelyUnrelated || hasZeroSkills)
+        ? ["Kỹ năng lập trình chuyên môn"]
+        : []);
+
   return {
     calculatedScore,
     recommendation,
     detectedNonItDomain,
     matchedJobSkills,
-    missingJobSkills: missingJobSkills.length > 0 ? missingJobSkills : (jobSkills.length > 0 ? jobSkills.map((s) => s.name) : ["Kỹ năng lập trình chuyên môn"]),
+    missingJobSkills: resolvedMissingSkills,
     generalItSkillsInCv,
     isCompletelyUnrelated,
   };

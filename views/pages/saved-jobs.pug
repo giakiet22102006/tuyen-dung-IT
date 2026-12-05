@@ -31,8 +31,17 @@ block main
                                             <i class="fa-solid fa-bookmark text-[14px]"></i>
 
                                     div
-                                        div(class="inner-img w-[80px] sm:w-[96px] mx-auto mb-[12px]")
-                                            img(src=(job.employerId && job.employerId.logo && job.employerId.logo.url) ? job.employerId.logo.url : "/assets/images/demo/image1.png" alt=(job.employerId ? job.employerId.companyName : "Company Logo") class="w-full h-auto object-contain rounded-[6px]")
+                                        - const empName = job.employerId ? job.employerId.companyName : ""
+                                        - const empLogoUrl = (job.employerId && job.employerId.logo && job.employerId.logo.url) ? job.employerId.logo.url : ""
+                                        - const isDemo4 = empLogoUrl.includes('/assets/images/demo/demo4.png')
+                                        - const isLgMismatch = empLogoUrl.includes('/assets/images/demo/image1.png') && (!empName || !empName.toLowerCase().includes('lg'))
+                                        - const hasValidLogo = empLogoUrl && !isDemo4 && !isLgMismatch
+                                        div(class="inner-img w-[80px] h-[80px] sm:w-[96px] sm:h-[96px] mx-auto mb-[12px] border border-[#E2E8F0] rounded-[8px] flex items-center justify-center overflow-hidden bg-white")
+                                            if hasValidLogo
+                                                img(src=empLogoUrl alt=(empName || "Company Logo") class="w-full h-full object-contain p-[6px]")
+                                            else
+                                                div(class="w-full h-full flex items-center justify-center bg-[#EFF6FF] text-[#000065] font-[600] text-[24px] sm:text-[28px]")
+                                                    | #{empName ? empName.charAt(0).toUpperCase() : "IT"}
                                         
                                         a(href="/jobs/" + job.slug class="font-[700] text-[17px] text-[#121212] text-center line-clamp-[2] hover:text-[#0088FF] block transition-colors") #{job.title}
                                         div(class="mt-[6px] font-[500] text-[13px] text-gray-600 text-center truncate") #{job.employerId ? job.employerId.companyName : "Công ty ẩn danh"}

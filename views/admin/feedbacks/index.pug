@@ -78,19 +78,19 @@ block main
                 table(class="w-full text-left border-collapse text-[13px]")
                     thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
                         tr
-                            th(class="py-[12px] px-[16px]") Thời gian
-                            th(class="py-[12px] px-[16px]") Phân loại
-                            th(class="py-[12px] px-[16px]") Người gửi
-                            th(class="py-[12px] px-[16px]") Nội dung chi tiết
-                            th(class="py-[12px] px-[16px]") Trạng thái
-                            th(class="py-[12px] px-[16px] text-right") Thao tác
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") Thời gian
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") Phân loại
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px]") Người gửi
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px]") Nội dung chi tiết
+                            th(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap") Trạng thái
+                            th(class="py-[10px] px-[8px] 2xl:px-[14px] text-right whitespace-nowrap") Xóa
                     tbody(class="divide-y divide-[#E5E7EB]")
                         if feedbacks && feedbacks.length > 0
                             each fb in feedbacks
                                 tr(class="hover:bg-gray-50 transition-colors")
-                                    td(class="py-[12px] px-[16px] text-[#6B7280] whitespace-nowrap")
+                                    td(class="py-[10px] px-[10px] 2xl:px-[14px] text-[#6B7280] text-[12px] whitespace-nowrap")
                                         | #{labels.formatDate ? labels.formatDate(fb.createdAt) : new Date(fb.createdAt).toLocaleDateString('vi-VN')}
-                                    td(class="py-[12px] px-[16px] whitespace-nowrap")
+                                    td(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap")
                                         if fb.type === 'bug'
                                             span(class="whitespace-nowrap px-[8px] py-[3px] rounded text-[11px] font-[600] bg-rose-50 text-rose-700 border border-rose-200 inline-flex items-center gap-[4px]")
                                                 <i class="fa-solid fa-bug"></i> Báo lỗi web
@@ -109,12 +109,12 @@ block main
                                         else
                                             span(class="whitespace-nowrap px-[8px] py-[3px] rounded text-[11px] font-[600] bg-blue-50 text-blue-700 border border-blue-200 inline-flex items-center gap-[4px]")
                                                 <i class="fa-solid fa-lightbulb"></i> Đề xuất
-                                    td(class="py-[12px] px-[16px]")
-                                        div(class="font-[600] text-gray-900") #{fb.contactName || "Người dùng ẩn danh"}
+                                    td(class="py-[10px] px-[10px] 2xl:px-[14px] max-w-[145px] 2xl:max-w-[190px]")
+                                        div(class="font-[600] text-gray-900 truncate" title=(fb.contactName || "Người dùng ẩn danh")) #{fb.contactName || "Người dùng ẩn danh"}
                                         if fb.contactEmail
-                                            a(href="mailto:" + fb.contactEmail class="text-[12px] text-[#0088FF] hover:underline block") #{fb.contactEmail}
+                                            a(href="mailto:" + fb.contactEmail class="text-[11.5px] text-[#0088FF] hover:underline block truncate" title=fb.contactEmail) #{fb.contactEmail}
                                         div(class="text-[11px] text-gray-400 capitalize") Vai trò: #{fb.userRole || "Khách"}
-                                    td(class="py-[12px] px-[16px] max-w-[340px]")
+                                    td(class="py-[10px] px-[10px] 2xl:px-[14px] max-w-[245px] 2xl:max-w-[340px]")
                                         if fb.title
                                             div(class="font-[700] text-gray-900 mb-[2px]") #{fb.title}
                                         if fb.targetJobId
@@ -141,18 +141,18 @@ block main
                                         if fb.adminNote
                                             div(class="mt-[6px] p-[6px] bg-yellow-50 text-yellow-800 text-[11px] rounded border border-yellow-200")
                                                 span <strong>Ghi chú Admin:</strong> #{fb.adminNote}
-                                    td(class="py-[12px] px-[16px] min-w-[220px]")
+                                    td(class="py-[10px] px-[10px] 2xl:px-[14px] w-[195px] min-w-[185px]")
                                         form(action="/" + adminPath + "/feedbacks/" + fb._id + "/status" method="POST" class="space-y-[6px]")
                                             input(type="hidden" name="_csrf" value=csrfToken)
-                                            div(class="flex items-center gap-[6px]")
-                                                select(name="status" class="flex-1 text-[12px] font-[600] rounded-[6px] px-[8px] py-[5px] border cursor-pointer " + (fb.status === 'new' ? 'bg-amber-50 text-amber-800 border-amber-300' : (fb.status === 'in_progress' ? 'bg-blue-50 text-blue-800 border-blue-300' : 'bg-emerald-50 text-emerald-800 border-emerald-300')))
+                                            div(class="flex items-center gap-[5px]")
+                                                select(name="status" class="flex-1 min-w-0 text-[11.5px] font-[600] rounded-[6px] px-[6px] py-[5px] border cursor-pointer " + (fb.status === 'new' ? 'bg-amber-50 text-amber-800 border-amber-300' : (fb.status === 'in_progress' ? 'bg-blue-50 text-blue-800 border-blue-300' : 'bg-emerald-50 text-emerald-800 border-emerald-300')))
                                                     option(value="new" selected=(fb.status === "new")) Mới nhận
                                                     option(value="in_progress" selected=(fb.status === "in_progress")) Đang xử lý
                                                     option(value="resolved" selected=(fb.status === "resolved")) Đã giải quyết
                                                     option(value="closed" selected=(fb.status === "closed")) Đóng
-                                                button(type="submit" class="px-[10px] py-[5px] rounded-[6px] bg-[#000065] hover:bg-[#000080] text-white text-[11px] font-[600] cursor-pointer whitespace-nowrap") Lưu
+                                                button(type="submit" class="px-[8px] py-[5px] rounded-[6px] bg-[#000065] hover:bg-[#000080] text-white text-[11px] font-[600] cursor-pointer whitespace-nowrap shrink-0") Lưu
                                             input(type="text" name="adminNote" value=(fb.adminNote || "") maxlength="500" placeholder="Ghi chú nội bộ Admin..." class="w-full text-[11.5px] border border-gray-200 rounded-[5px] px-[8px] py-[4px] focus:outline-none focus:border-[#0088FF]")
-                                    td(class="py-[12px] px-[16px] text-right whitespace-nowrap")
+                                    td(class="py-[10px] px-[8px] 2xl:px-[14px] text-right whitespace-nowrap")
                                         form(action="/" + adminPath + "/feedbacks/" + fb._id + "/delete" method="POST" data-confirm="Bạn có chắc muốn xóa phản hồi này?" class="inline")
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="text-rose-600 hover:text-rose-800 p-[6px] cursor-pointer" title="Xóa phản hồi")
