@@ -40,10 +40,16 @@ test.describe("Candidate Login -> View Job -> Apply with PDF CV", () => {
       buffer: pdfBuffer,
     });
 
-    await Promise.all([
-      page.waitForLoadState("networkidle"),
+    const [applyRes] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/jobs/senior-nodejs-backend-engineer/apply") &&
+          res.request().method() === "POST"
+      ),
       page.click("#btnSubmitQuickApply"),
     ]);
+    expect(applyRes.status()).toBeLessThan(400);
+    await expect(page.locator("body")).toContainText("Nộp hồ sơ ứng tuyển thành công");
 
     // 5. Verify application appears in /candidate/applied-jobs
     await page.goto("/candidate/applied-jobs");

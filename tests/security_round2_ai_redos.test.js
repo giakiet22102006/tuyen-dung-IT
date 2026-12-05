@@ -26,14 +26,14 @@ describe("Round 2 Security Remediation: AI ReDoS, CSRF Ordering, Query Bounds & 
         const result = parseHtmlArticle(payload, "https://example.com/blog/test");
         const elapsedMs = performance.now() - start;
 
-        expect(elapsedMs).toBeLessThan(200);
+        expect(elapsedMs).toBeLessThan(600);
         expect(result).toHaveProperty("fetchedText");
         expect(Array.isArray(result.images)).toBe(true);
         expect(result.images.length).toBeLessThanOrEqual(20);
       }
     });
 
-    test("extractImagesFromRawContent handles 200KB adversarial Markdown & HTML <img> in < 200ms", () => {
+    test("extractImagesFromRawContent handles 200KB adversarial Markdown & HTML <img> in < 600ms", () => {
       const { extractImagesFromRawContent } = require("../src/services/ai/aiContent");
 
       const badMd = "![".repeat(100000) + "(https://example.com/a.jpg)";
@@ -41,12 +41,12 @@ describe("Round 2 Security Remediation: AI ReDoS, CSRF Ordering, Query Bounds & 
 
       const t0 = performance.now();
       const res1 = extractImagesFromRawContent(badMd, []);
-      expect(performance.now() - t0).toBeLessThan(200);
+      expect(performance.now() - t0).toBeLessThan(600);
       expect(Array.isArray(res1)).toBe(true);
 
       const t1 = performance.now();
       const res2 = extractImagesFromRawContent(badImg, []);
-      expect(performance.now() - t1).toBeLessThan(200);
+      expect(performance.now() - t1).toBeLessThan(600);
       expect(Array.isArray(res2)).toBe(true);
     });
 

@@ -24,11 +24,11 @@ const applyJobSchema = z.object({
     .min(1, "Số điện thoại không được để trống")
     .regex(PHONE_REGEX, "Số điện thoại không hợp lệ"),
   applyType: z
-    .enum(["upload", "it_profile"], {
+    .enum(["file", "upload", "it_profile"], {
       error: () => "Phương thức ứng tuyển không hợp lệ",
     })
     .optional()
-    .default("upload"),
+    .default("file"),
   coverLetter: z
     .string({
       error: () => "Thư giới thiệu không hợp lệ",
