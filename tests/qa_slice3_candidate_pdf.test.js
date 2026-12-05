@@ -727,13 +727,20 @@ describe("Slice 3 QA Remediation: Candidate Flows, Unicode PDF, Withdraw, Auth &
 
       const savedPage = await getCsrfAndCookies("/candidate/saved-jobs", cookies);
       expect(savedPage.res.status).toBe(200);
-      expect(savedPage.res.text).toContain("'Accept': 'application/json'");
-      expect(savedPage.res.text).toContain("'X-Requested-With': 'XMLHttpRequest'");
+      expect(savedPage.res.text).toContain("/assets/js/saved-jobs.js");
+      const savedJobsJs = fs.readFileSync(path.join(__dirname, "../public/assets/js/saved-jobs.js"), "utf8");
+      expect(savedJobsJs).toMatch(/['"]?Accept['"]?:\s*['"]application\/json['"]/);
+      expect(savedJobsJs).toMatch(/['"]X-Requested-With['"]:\s*['"]XMLHttpRequest['"]/);
 
       const followPage = await request(app).get("/candidate/followed-companies").set("Cookie", cookies);
       expect(followPage.status).toBe(200);
-      expect(followPage.text).toContain("'Accept': 'application/json'");
-      expect(followPage.text).toContain("'X-Requested-With': 'XMLHttpRequest'");
+      expect(followPage.text).toContain("/assets/js/candidate-followed-companies.js");
+      const followedJs = fs.readFileSync(
+        path.join(__dirname, "../public/assets/js/candidate-followed-companies.js"),
+        "utf8"
+      );
+      expect(followedJs).toMatch(/['"]?Accept['"]?:\s*['"]application\/json['"]/);
+      expect(followedJs).toMatch(/['"]X-Requested-With['"]:\s*['"]XMLHttpRequest['"]/);
 
       const delRes = await request(app)
         .post(`/candidate/saved-jobs/${savedDoc._id}/remove`)
