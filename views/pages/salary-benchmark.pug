@@ -73,7 +73,7 @@ block main
                 div(class="mt-[14px] pt-[12px] border-t border-gray-100 flex items-center gap-[8px] flex-wrap")
                     span(class="text-[12px] text-gray-500 font-[500]") Gợi ý tìm nhanh:
                     each sk in ['Golang', 'Rust', 'Python', 'ReactJS', 'NodeJS', 'DevOps', 'Flutter', 'Java']
-                        a(href=`/salary?position=${query.position || 'junior'}&skill=${sk.toLowerCase()}&city=${query.city || ''}` class="text-[12px] bg-gray-100 hover:bg-blue-50 hover:text-[#0088FF] text-gray-700 px-[10px] py-[3px] rounded-full transition") #{sk}
+                        a(href=`/salary?position=${encodeURIComponent(query.position || 'junior')}&skill=${encodeURIComponent(sk.toLowerCase())}&city=${encodeURIComponent(query.city || '')}` class="text-[12px] bg-gray-100 hover:bg-blue-50 hover:text-[#0088FF] text-gray-700 px-[10px] py-[3px] rounded-full transition") #{sk}
 
             //- Kết quả Tra cứu Lương
             div(class="grid grid-cols-1 lg:grid-cols-3 gap-[24px] mb-[30px]")

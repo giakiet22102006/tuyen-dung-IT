@@ -26,28 +26,45 @@
   // =========================================================================
   // Markdown & Message HTML Builders
   // =========================================================================
-  function formatInlineMarkdown(escapedLine) {
-    return escapedLine
-      .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/(?!\/|\\))[^\s)]+)\)/g, (_m, label, url) => {
-        const safeUrl = url.replace(/"/g, "&quot;");
-        const isExternal = /^https?:\/\//i.test(url);
-        const targetAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : "";
-        return (
-          '<a href="' +
-          safeUrl +
-          '"' +
-          targetAttr +
-          ' class="text-[#0066CC] hover:underline font-[600]">' +
-          label +
-          "</a>"
-        );
-      })
+  function applyInlineFormatting(text) {
+    return text
       .replace(
         /`([^`\n]+?)`/g,
         '<code class="px-[4px] py-[1px] rounded bg-slate-100 text-[#0055B3] font-mono text-[11.5px]">$1</code>'
       )
       .replace(/\*\*([^*\n]+?)\*\*/g, '<strong class="font-[700] text-slate-900">$1</strong>')
       .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+  }
+
+  function formatInlineMarkdown(escapedLine) {
+    const linkHtml = [];
+    const cleanLine = String(escapedLine ?? "").split("\u0000").join("");
+    const withPlaceholders = cleanLine.replace(
+      /\[([^\]]+)\]\(((?:https?:\/\/|\/(?!\/|\\))[^\s)`*"'<>]+)\)/g,
+      (_m, label, url) => {
+        const safeUrl = url.replace(/"/g, "&quot;");
+        const isExternal = /^https?:\/\//i.test(url);
+        const targetAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : "";
+        const formattedLabel = applyInlineFormatting(label);
+        const idx = linkHtml.length;
+        linkHtml.push(
+          '<a href="' +
+            safeUrl +
+            '"' +
+            targetAttr +
+            ' class="text-[#0066CC] hover:underline font-[600]">' +
+            formattedLabel +
+            "</a>"
+        );
+        return `\u0000LINK_${idx}\u0000`;
+      }
+    );
+
+    let formatted = applyInlineFormatting(withPlaceholders);
+    for (let i = 0; i < linkHtml.length; i++) {
+      formatted = formatted.replace(`\u0000LINK_${i}\u0000`, () => linkHtml[i]);
+    }
+    return formatted;
   }
 
   function peekNextNonEmpty(lines, startIdx) {
@@ -544,9 +561,15 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initFeedbackWidget);
-  } else {
-    initFeedbackWidget();
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initFeedbackWidget);
+    } else {
+      initFeedbackWidget();
+    }
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { formatInlineMarkdown };
   }
 })();

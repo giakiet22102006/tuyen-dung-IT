@@ -120,9 +120,10 @@ block main
                                                 span(class="inline-flex items-center gap-[4px] font-[600] text-indigo-700 bg-indigo-50 px-[7px] py-[2px] rounded text-[11px] max-w-[130px] truncate" title=art.sourceName)
                                                     <i class="fa-solid fa-link text-[10px] shrink-0"></i>
                                                     span(class="truncate") #{art.sourceName || "Trích nguồn"}
-                                                if art.sourceUrl
+                                                - const safeSourceUrl = safeUrl(art.sourceUrl)
+                                                if safeSourceUrl
                                                     div(class="mt-[2px]")
-                                                        a(href=art.sourceUrl target="_blank" rel="noopener noreferrer" class="text-[11px] text-[#0088FF] hover:underline inline-flex items-center gap-[2px]")
+                                                        a(href=safeSourceUrl target="_blank" rel="noopener noreferrer" class="text-[11px] text-[#0088FF] hover:underline inline-flex items-center gap-[2px]")
                                                             span Link gốc
                                                             <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
 

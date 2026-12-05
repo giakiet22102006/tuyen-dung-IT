@@ -298,12 +298,16 @@ const postSubmitFeedback = async (req, res) => {
     }
     const numRating = Number(rating);
 
-    const safeContactEmail =
-      typeof contactEmail === "string" && contactEmail.trim()
-        ? contactEmail.trim().slice(0, 254)
-        : req.user
-          ? String(req.user.email || "").slice(0, 254)
-          : "";
+    const trimmedContactEmail = typeof contactEmail === "string" ? contactEmail.trim() : "";
+    if (trimmedContactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedContactEmail)) {
+      return respond(400, false, "Email liên hệ không hợp lệ.");
+    }
+
+    const safeContactEmail = trimmedContactEmail
+      ? trimmedContactEmail.slice(0, 254)
+      : req.user
+        ? String(req.user.email || "").slice(0, 254)
+        : "";
     const safeContactName =
       typeof contactName === "string" && contactName.trim()
         ? contactName.trim().slice(0, 120)
