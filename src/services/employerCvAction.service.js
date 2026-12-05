@@ -1,0 +1,539 @@
+// src/services/employerCvAction.service.js
+const { Application } = require("../models");
+const { APPLICATION_STATUS, APPLICATION_STATUS_LABELS } = require("../config/constants");
+const { sendInterviewInvitationEmail, sendRejectionEmail } = require("./mail.service");
+const { createNotification } = require("./notification.service");
+const sanitizeHtml = require("../utils/sanitizeHtml");
+const logger = require("../utils/logger");
+const { safeUrl, isValidObjectId } = require("../utils/securityHelpers");
+const {
+  parseVietnamDateTime,
+  formatVietnamDateTime,
+  buildInterviewIcs,
+} = require("../controllers/employer/employerCvHelpers");
+
+const INVITE_RESEND_COOLDOWN_MS = 60 * 1000;
+const SCHEDULE_RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_BULK_STATUS_IDS = 50;
+const DEFAULT_REJECTION_REASON = "Chưa phù hợp với yêu cầu vị trí tại thời điểm này";
+
+// Ma trận chuyển trạng thái ATS hợp lệ — giữ nguyên luồng Kanban của HR nhưng khóa chặt trạng thái kết thúc (hired)
+const ALLOWED_TRANSITIONS = Object.freeze({
+  [APPLICATION_STATUS.PENDING]: new Set([
+    APPLICATION_STATUS.PENDING,
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.APPROVED]: new Set([
+    APPLICATION_STATUS.PENDING,
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.HIRED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.INTERVIEWING]: new Set([
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.HIRED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.OFFERED]: new Set([
+    APPLICATION_STATUS.INTERVIEWING,
+    APPLICATION_STATUS.OFFERED,
+    APPLICATION_STATUS.HIRED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.REJECTED]: new Set([
+    APPLICATION_STATUS.PENDING,
+    APPLICATION_STATUS.APPROVED,
+    APPLICATION_STATUS.REJECTED,
+  ]),
+  [APPLICATION_STATUS.HIRED]: new Set([APPLICATION_STATUS.HIRED]),
+});
+
+function isValidApplicationStatus(status) {
+  return Object.values(APPLICATION_STATUS).includes(status);
+}
+
+function isTerminalLockedStatus(status) {
+  return status === APPLICATION_STATUS.HIRED || status === APPLICATION_STATUS.REJECTED;
+}
+
+function getAllowedFromStatuses(targetStatus) {
+  return Object.entries(ALLOWED_TRANSITIONS)
+    .filter(([, allowedSet]) => allowedSet.has(targetStatus))
+    .map(([fromStatus]) => fromStatus);
+}
+
+function buildStatusUpdateFields(status, { rejectionReason, rejectionNote, now }) {
+  const updateFields = { status, reviewedAt: now };
+  if (status !== APPLICATION_STATUS.REJECTED) {
+    updateFields.rejectionReason = "";
+    updateFields.rejectionNote = "";
+    updateFields.rejectedAt = null;
+    return updateFields;
+  }
+
+  updateFields.rejectionReason =
+    typeof rejectionReason === "string" && rejectionReason.trim()
+      ? rejectionReason.trim().slice(0, 500)
+      : DEFAULT_REJECTION_REASON;
+  updateFields.rejectionNote =
+    typeof rejectionNote === "string" && rejectionNote.trim()
+      ? sanitizeHtml(rejectionNote.trim().slice(0, 5000))
+      : "";
+  updateFields.rejectedAt = now;
+  return updateFields;
+}
+
+async function findVisibleEmployerAppStatus(appId, employerId) {
+  return Application.findOne({
+    _id: appId,
+    employerId,
+    hiddenByEmployer: false,
+  })
+    .select("_id status")
+    .lean();
+}
+
+async function dispatchRejectionEmail(previousApp, { reason, note, sendEmail }, actor) {
+  const shouldSendEmail = sendEmail === "true" || sendEmail === "on" || sendEmail === true;
+  if (!shouldSendEmail || !previousApp.email) return;
+
+  try {
+    await sendRejectionEmail({
+      toEmail: previousApp.email,
+      candidateName: previousApp.fullName,
+      companyName: actor.companyName,
+      jobTitle: previousApp.jobId ? previousApp.jobId.title : "Vị trí tuyển dụng",
+      reason,
+      note,
+      replyTo: actor.email,
+    });
+  } catch (err) {
+    logger.error({ err }, "Lỗi khi gửi email từ chối");
+  }
+}
+
+function notifyStatusChange(app, statusLabel, actor) {
+  createNotification({
+    recipientId: app.candidateId,
+    recipientType: "candidate",
+    title: `Hồ sơ ứng tuyển được cập nhật: ${statusLabel}`,
+    message: `${actor.companyName} đã chuyển hồ sơ của bạn cho vị trí "${app.jobId ? app.jobId.title : "Vị trí tuyển dụng"}" sang vòng: ${statusLabel}.`,
+    link: "/candidate/applied-jobs",
+    type: "status_change",
+  }).catch((err) => {
+    logger.warn({ err, applicationId: app._id }, "Lỗi tạo thông báo chuyển vòng hồ sơ");
+  });
+}
+
+async function transitionApplicationStatus({
+  appId,
+  employerId,
+  status,
+  rejectionReason,
+  rejectionNote,
+  sendEmail,
+  actor,
+}) {
+  const now = new Date();
+  const updateFields = buildStatusUpdateFields(status, { rejectionReason, rejectionNote, now });
+  const allowedFromStatuses = getAllowedFromStatuses(status);
+
+  // Cập nhật nguyên tử với { new: false } để bắt chính xác trạng thái trước khi cập nhật,
+  // chống race condition gửi trùng email từ chối khi 2 request cùng chuyển sang REJECTED song song.
+  const previousApp = await Application.findOneAndUpdate(
+    {
+      _id: appId,
+      employerId,
+      hiddenByEmployer: false,
+      status: { $in: allowedFromStatuses },
+    },
+    { $set: updateFields },
+    { new: false }
+  ).populate("jobId", "title slug");
+
+  if (!previousApp) {
+    const existing = await findVisibleEmployerAppStatus(appId, employerId);
+    if (!existing) {
+      return { ok: false, code: "not_found", message: "Không tìm thấy hồ sơ CV yêu cầu." };
+    }
+    const msg =
+      existing.status === APPLICATION_STATUS.HIRED
+        ? "Hồ sơ đã ở trạng thái Đã tuyển (hired) nên không thể chuyển sang trạng thái khác."
+        : "Không thể chuyển đổi trạng thái hồ sơ theo bước này.";
+    return { ok: false, code: "invalid_transition", existingId: existing._id, message: msg };
+  }
+
+  const previousStatus = previousApp.status;
+  if (status === APPLICATION_STATUS.REJECTED && previousStatus !== APPLICATION_STATUS.REJECTED) {
+    await dispatchRejectionEmail(
+      previousApp,
+      { reason: updateFields.rejectionReason, note: updateFields.rejectionNote, sendEmail },
+      actor
+    );
+  }
+
+  const statusLabel = APPLICATION_STATUS_LABELS[status] || status;
+  if (previousApp.candidateId && previousStatus !== status) {
+    notifyStatusChange(previousApp, statusLabel, actor);
+  }
+
+  return {
+    ok: true,
+    applicationId: previousApp._id,
+    status,
+    statusLabel,
+  };
+}
+
+function buildFinalLocation(isOnline, cleanMeetingLink, cleanAddress, fallbackAddress) {
+  if (isOnline) {
+    return cleanMeetingLink ? `Google Meet / Zoom: ${cleanMeetingLink}` : "Online Meeting";
+  }
+  return cleanAddress || fallbackAddress || "Văn phòng công ty";
+}
+
+function parseSchedulePayload(body, reqUser, actor) {
+  const dateStr = body.scheduledDate || body.interviewDate;
+  const timeStr = body.scheduledTime || body.interviewTime;
+  if (!dateStr || !timeStr) {
+    return { error: "Vui lòng chọn ngày và giờ phỏng vấn." };
+  }
+
+  const scheduledAt = parseVietnamDateTime(dateStr, timeStr);
+  if (!scheduledAt) {
+    return { error: "Ngày (YYYY-MM-DD) hoặc giờ phỏng vấn (HH:mm) không hợp lệ." };
+  }
+
+  // Không cho đặt lịch ở quá khứ (cho phép trễ 5 phút do độ trễ thao tác)
+  if (scheduledAt.getTime() < Date.now() - 5 * 60 * 1000) {
+    return { error: "Không thể đặt lịch phỏng vấn ở thời điểm đã qua." };
+  }
+
+  const parsedDuration = parseInt(body.durationMinutes, 10);
+  const duration =
+    Number.isInteger(parsedDuration) && parsedDuration >= 15 && parsedDuration <= 480
+      ? parsedDuration
+      : 60;
+  const isOnline = body.locationType === "online";
+  // Phỏng vấn Offline: xóa sạch meetingLink cũ để không gửi nhầm link phòng họp
+  const rawLink = typeof body.meetingLink === "string" ? body.meetingLink.trim() : "";
+  const cleanMeetingLink = isOnline ? safeUrl(rawLink) : "";
+  const cleanAddress =
+    !isOnline && typeof body.locationAddress === "string"
+      ? body.locationAddress.trim().slice(0, 300)
+      : "";
+  const finalLocation = buildFinalLocation(isOnline, cleanMeetingLink, cleanAddress, reqUser.address);
+  const cleanEmailSubject =
+    typeof body.emailSubject === "string" ? body.emailSubject.trim().slice(0, 300) : "";
+  const cleanEmailContent =
+    typeof body.emailContent === "string" && body.emailContent.trim()
+      ? sanitizeHtml(body.emailContent.trim().slice(0, 5000))
+      : "";
+  const cleanInterviewers =
+    typeof body.interviewers === "string" && body.interviewers.trim()
+      ? body.interviewers.trim().slice(0, 300)
+      : actor.name;
+
+  return {
+    scheduledAt,
+    duration,
+    isOnline,
+    finalLocation,
+    scheduleRecord: {
+      scheduledAt,
+      durationMinutes: duration,
+      locationType: isOnline ? "online" : "offline",
+      meetingLink: cleanMeetingLink,
+      locationAddress: isOnline ? "" : cleanAddress || reqUser.address || "",
+      interviewers: cleanInterviewers,
+      notes: typeof body.notes === "string" ? body.notes.trim().slice(0, 2000) : "",
+      emailSubject: cleanEmailSubject,
+      emailContent: cleanEmailContent,
+      status: "pending",
+      candidateResponse: { status: "", note: "", respondedAt: null },
+    },
+  };
+}
+
+async function dispatchInterviewScheduleNotifications(application, scheduleMeta, actor, contactPhone) {
+  const { scheduledAt, duration, isOnline, finalLocation } = scheduleMeta;
+  const jobTitle = application.jobId ? application.jobId.title : "Vị trí tuyển dụng";
+  const icsString = buildInterviewIcs(application, actor);
+  const timeLabel = formatVietnamDateTime(scheduledAt);
+  const schedule = application.interviewSchedule;
+  const defaultContent = `Kính mời bạn tham gia buổi phỏng vấn được xếp lịch cụ thể như sau:\n- Thời gian: ${timeLabel} (giờ Việt Nam)\n- Thời lượng dự kiến: ${duration} phút\n- Hình thức: ${isOnline ? "Phỏng vấn Online" : "Trực tiếp tại văn phòng"}\n- Địa điểm / Đường dẫn: ${finalLocation}\n- Người phỏng vấn: ${schedule.interviewers}\n- Ghi chú: ${schedule.notes || "Không có"}\n\nFile lịch đính kèm có thể được thêm trực tiếp vào Google Calendar hoặc Outlook của bạn. Vui lòng xác nhận tham gia trên hệ thống!`;
+
+  try {
+    await sendInterviewInvitationEmail({
+      toEmail: application.email,
+      candidateName: application.fullName,
+      companyName: actor.companyName,
+      jobTitle,
+      subject: schedule.emailSubject || `[Lịch Phỏng Vấn] ${jobTitle} - ${actor.companyName}`,
+      content: schedule.emailContent || defaultContent,
+      interviewDate: `${timeLabel} (${duration} phút)`,
+      location: finalLocation,
+      replyTo: actor.email,
+      contactPhone,
+      icsContent: icsString,
+    });
+  } catch (err) {
+    logger.error({ err }, "Lỗi gửi email lịch phỏng vấn");
+  }
+
+  createNotification({
+    recipientId: application.candidateId,
+    recipientType: "candidate",
+    title: "Lịch phỏng vấn mới được thiết lập!",
+    message: `${actor.companyName} đã lên lịch phỏng vấn lúc ${timeLabel}. Hãy bấm vào để xác nhận tham gia!`,
+    link: "/candidate/applied-jobs",
+    type: "interview_schedule",
+  }).catch((err) => {
+    logger.warn({ err, applicationId: application._id }, "Lỗi tạo thông báo lịch phỏng vấn");
+  });
+}
+
+async function sendInterviewInvitation({ appId, employerId, employerPhone, payload, actor }) {
+  const { subject, content, interviewDate, location } = payload || {};
+
+  if (typeof content !== "string" || !content.trim()) {
+    const existing = await findVisibleEmployerAppStatus(appId, employerId);
+    if (!existing) {
+      return { ok: false, redirectTo: "/employer/cvs", message: "Không tìm thấy hồ sơ CV yêu cầu." };
+    }
+    if (isTerminalLockedStatus(existing.status)) {
+      return {
+        ok: false,
+        redirectTo: `/employer/cvs/${existing._id}`,
+        message: "Không thể gửi thư mời phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối.",
+      };
+    }
+    return {
+      ok: false,
+      redirectTo: `/employer/cvs/${existing._id}`,
+      message: "Nội dung thư mời phỏng vấn không được để trống.",
+    };
+  }
+
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - INVITE_RESEND_COOLDOWN_MS);
+  const cleanSubject = typeof subject === "string" && subject.trim() ? subject.trim().slice(0, 300) : "";
+  const invitationPayload = {
+    sentAt: now,
+    subject: cleanSubject,
+    content: sanitizeHtml(content.trim()),
+    employerEmail: actor.email,
+    employerPhone: employerPhone || "",
+    interviewDate: typeof interviewDate === "string" ? interviewDate.trim().slice(0, 200) : "",
+    location: typeof location === "string" ? location.trim().slice(0, 300) : "",
+  };
+
+  // Chiếm quyền gửi nguyên tử kèm điều kiện cooldown 60s & khóa trạng thái hired/rejected trước khi gọi SMTP
+  const application = await Application.findOneAndUpdate(
+    {
+      _id: appId,
+      employerId,
+      hiddenByEmployer: false,
+      status: { $nin: [APPLICATION_STATUS.HIRED, APPLICATION_STATUS.REJECTED] },
+      $or: [
+        { "interviewInvitation.sentAt": { $exists: false } },
+        { "interviewInvitation.sentAt": null },
+        { "interviewInvitation.sentAt": { $lte: cutoff } },
+      ],
+    },
+    { $set: { interviewInvitation: invitationPayload } },
+    { new: true }
+  ).populate("jobId", "title slug");
+
+  if (!application) {
+    const existing = await findVisibleEmployerAppStatus(appId, employerId);
+    if (!existing) {
+      return { ok: false, redirectTo: "/employer/cvs", message: "Không tìm thấy hồ sơ CV yêu cầu." };
+    }
+    const msg = isTerminalLockedStatus(existing.status)
+      ? "Không thể gửi thư mời phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối."
+      : "Bạn vừa gửi thư mời phỏng vấn cho hồ sơ này. Vui lòng đợi ít nhất 60 giây trước khi gửi lại.";
+    return { ok: false, redirectTo: `/employer/cvs/${existing._id}`, message: msg };
+  }
+
+  const finalSubject =
+    cleanSubject || `[Thư Mời Phỏng Vấn] ${application.jobId ? application.jobId.title : ""}`;
+  const postUpdate = {};
+  if (!cleanSubject) postUpdate["interviewInvitation.subject"] = finalSubject;
+  if (application.status === APPLICATION_STATUS.PENDING) {
+    postUpdate.status = APPLICATION_STATUS.APPROVED;
+    postUpdate.reviewedAt = now;
+  }
+  if (Object.keys(postUpdate).length > 0) {
+    await Application.updateOne({ _id: application._id }, { $set: postUpdate });
+  }
+
+  try {
+    await sendInterviewInvitationEmail({
+      toEmail: application.email,
+      candidateName: application.fullName,
+      companyName: actor.companyName,
+      jobTitle: application.jobId ? application.jobId.title : "Vị trí tuyển dụng",
+      subject: finalSubject,
+      content: invitationPayload.content,
+      interviewDate: invitationPayload.interviewDate,
+      location: invitationPayload.location,
+      replyTo: actor.email,
+      contactPhone: employerPhone,
+    });
+  } catch (err) {
+    logger.error({ err }, "Lỗi khi gửi email thư mời");
+  }
+
+  return { ok: true, application };
+}
+
+async function scheduleInterview({ appId, employerId, reqUser, body, actor }) {
+  const parsed = parseSchedulePayload(body || {}, reqUser, actor);
+
+  if (parsed.error) {
+    const existing = await findVisibleEmployerAppStatus(appId, employerId);
+    if (!existing) {
+      return { ok: false, redirectTo: "/employer/cvs", message: "Không tìm thấy hồ sơ ứng viên." };
+    }
+    const msg = isTerminalLockedStatus(existing.status)
+      ? "Không thể lên lịch phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối."
+      : parsed.error;
+    return { ok: false, redirectTo: `/employer/cvs/${existing._id}`, message: msg };
+  }
+
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - SCHEDULE_RESEND_COOLDOWN_MS);
+  const scheduleRecord = { ...parsed.scheduleRecord, sentAt: now };
+
+  // Chiếm quyền đặt lịch nguyên tử kèm cooldown 60s & khóa trạng thái hired/rejected trước khi gửi email/thông báo
+  const application = await Application.findOneAndUpdate(
+    {
+      _id: appId,
+      employerId,
+      hiddenByEmployer: false,
+      status: { $nin: [APPLICATION_STATUS.HIRED, APPLICATION_STATUS.REJECTED] },
+      $or: [
+        { "interviewSchedule.sentAt": { $exists: false } },
+        { "interviewSchedule.sentAt": null },
+        { "interviewSchedule.sentAt": { $lte: cutoff } },
+      ],
+    },
+    {
+      $set: {
+        interviewSchedule: scheduleRecord,
+        status: APPLICATION_STATUS.INTERVIEWING,
+        reviewedAt: now,
+        rejectionReason: "",
+        rejectionNote: "",
+        rejectedAt: null,
+      },
+    },
+    { new: true }
+  ).populate("jobId", "title slug");
+
+  if (!application) {
+    const existing = await findVisibleEmployerAppStatus(appId, employerId);
+    if (!existing) {
+      return { ok: false, redirectTo: "/employer/cvs", message: "Không tìm thấy hồ sơ ứng viên." };
+    }
+    const msg = isTerminalLockedStatus(existing.status)
+      ? "Không thể lên lịch phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối."
+      : "Bạn vừa lên lịch phỏng vấn cho hồ sơ này. Vui lòng đợi ít nhất 60 giây trước khi gửi lại.";
+    return { ok: false, redirectTo: `/employer/cvs/${existing._id}`, message: msg };
+  }
+
+  await dispatchInterviewScheduleNotifications(application, parsed, actor, reqUser.phone);
+  return { ok: true, application };
+}
+
+function parseBulkApplicationIds(rawIds) {
+  let rawList = [];
+  if (Array.isArray(rawIds)) {
+    rawList = rawIds;
+  } else if (typeof rawIds === "string") {
+    rawList = rawIds.split(",");
+  }
+
+  const uniqueValidIds = [];
+  const seen = new Set();
+  for (const item of rawList) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed) || !isValidObjectId(trimmed)) continue;
+    seen.add(trimmed);
+    uniqueValidIds.push(trimmed);
+    if (uniqueValidIds.length >= MAX_BULK_STATUS_IDS) break;
+  }
+  return uniqueValidIds;
+}
+
+async function bulkUpdateApplicationStatus({ validIds, status, employerId, actor }) {
+  const applications = await Application.find({
+    _id: { $in: validIds },
+    employerId,
+    hiddenByEmployer: false,
+  }).populate("jobId", "title slug");
+
+  const now = new Date();
+  const statusLabel = APPLICATION_STATUS_LABELS[status] || status;
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  for (const app of applications) {
+    const allowedNext = ALLOWED_TRANSITIONS[app.status];
+    if (!allowedNext || !allowedNext.has(status)) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const previousStatus = app.status;
+    app.status = status;
+    app.reviewedAt = now;
+    app.viewed = true;
+    if (status === APPLICATION_STATUS.REJECTED) {
+      if (!app.rejectionReason) {
+        app.rejectionReason = DEFAULT_REJECTION_REASON;
+      }
+      app.rejectedAt = now;
+    } else {
+      app.rejectionReason = "";
+      app.rejectionNote = "";
+      app.rejectedAt = null;
+    }
+
+    await app.save();
+    updatedCount += 1;
+
+    if (app.candidateId && previousStatus !== status) {
+      notifyStatusChange(app, statusLabel, actor);
+    }
+  }
+
+  const message =
+    skippedCount > 0
+      ? `Đã cập nhật ${updatedCount} hồ sơ sang "${statusLabel}" (bỏ qua ${skippedCount} hồ sơ không thể chuyển trạng thái).`
+      : `Đã cập nhật ${updatedCount} hồ sơ sang "${statusLabel}".`;
+
+  return { updatedCount, skippedCount, statusLabel, message };
+}
+
+module.exports = {
+  ALLOWED_TRANSITIONS,
+  INVITE_RESEND_COOLDOWN_MS,
+  SCHEDULE_RESEND_COOLDOWN_MS,
+  MAX_BULK_STATUS_IDS,
+  isValidApplicationStatus,
+  parseBulkApplicationIds,
+  transitionApplicationStatus,
+  sendInterviewInvitation,
+  scheduleInterview,
+  bulkUpdateApplicationStatus,
+};

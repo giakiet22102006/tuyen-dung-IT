@@ -22,47 +22,32 @@ const GENERIC_COMPANY_TOKENS = new Set([
   "tnhh", "cp", "vietnam", "group", "corp", "corporation", "software", "telecom", "technology",
   "technologies", "solutions", "jsc", "ltd", "co", "inc", "llc", "mtv",
 ]);
+const BASE_TALENT_FILTER = Object.freeze({
+  deletedAt: null,
+  status: "active",
+  "itProfile.openToWork": { $ne: false },
+  "itProfile.title": { $exists: true, $ne: "" },
+});
 
-/**
- * Chuẩn hóa tên công ty thành mảng token có nghĩa:
- * bỏ dấu tiếng Việt → bỏ ký tự đặc biệt → bỏ tiền tố/hậu tố chung ("cong ty", "tnhh", "jsc"...)
- */
 function normalizeCompanyTokens(name) {
   if (!name || typeof name !== "string") return [];
   let text = ` ${normalizeVi(name).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim()} `;
   for (const phrase of GENERIC_COMPANY_PHRASES) {
     text = text.split(` ${phrase} `).join(" ");
   }
-  return text
-    .split(" ")
-    .filter((tok) => tok && !GENERIC_COMPANY_TOKENS.has(tok));
+  return text.split(" ").filter((tok) => tok && !GENERIC_COMPANY_TOKENS.has(tok));
 }
 
-/**
- * Kiểm tra mảng `needle` có xuất hiện như một dãy token liên tiếp trong `haystack` (khớp theo biên từ,
- * tránh "fpt" khớp nhầm "fptshop" hoặc "ai" khớp nhầm "thai")
- */
 function containsTokenSequence(haystack, needle) {
   if (!needle.length || needle.length > haystack.length) return false;
   for (let i = 0; i <= haystack.length - needle.length; i++) {
-    let matched = true;
-    for (let j = 0; j < needle.length; j++) {
-      if (haystack[i + j] !== needle[j]) {
-        matched = false;
-        break;
-      }
-    }
-    if (matched) return true;
+    if (needle.every((tok, j) => haystack[i + j] === tok)) return true;
   }
   return false;
 }
 
 /**
  * QA-B09: Ứng viên có muốn ẩn hồ sơ khỏi công ty của Nhà tuyển dụng hiện tại hay không.
- * - Hỗ trợ employerNames dạng chuỗi đơn hoặc mảng tên (tên hiện tại, slug, các tên cũ)
- * - Tách danh sách chặn theo `, ; | / xuống dòng`
- * - Chuẩn hóa tiếng Việt + bỏ tiền tố/hậu tố pháp lý
- * - Ẩn nếu từ khóa chặn (≥ 2 ký tự) khớp dãy token trong bất kỳ tên công ty HR nào hoặc ngược lại
  */
 function isHiddenFromEmployer(hideFromCurrentCompany, employerNames) {
   if (!hideFromCurrentCompany || typeof hideFromCurrentCompany !== "string") return false;
@@ -76,14 +61,12 @@ function isHiddenFromEmployer(hideFromCurrentCompany, employerNames) {
   for (const entry of blockedEntries) {
     const blockedTokens = normalizeCompanyTokens(entry);
     if (!blockedTokens.length || blockedTokens.join(" ").length < 2) continue;
-    for (const employerTokens of employerTokenList) {
-      if (
-        containsTokenSequence(employerTokens, blockedTokens) ||
-        containsTokenSequence(blockedTokens, employerTokens)
-      ) {
-        return true;
-      }
-    }
+    const isMatched = employerTokenList.some(
+      (empTokens) =>
+        containsTokenSequence(empTokens, blockedTokens) ||
+        containsTokenSequence(blockedTokens, empTokens)
+    );
+    if (isMatched) return true;
   }
   return false;
 }
@@ -96,9 +79,6 @@ function getEmployerIdentityNames(employer) {
   );
 }
 
-/**
- * Tách chuỗi kỹ năng "ReactJS, NodeJS; C++" thành mảng regex khớp chính xác (không phân biệt hoa thường)
- */
 function parseSkillTerms(rawSkill) {
   if (!rawSkill || typeof rawSkill !== "string") return [];
   const seen = new Set();
@@ -115,29 +95,25 @@ function parseSkillTerms(rawSkill) {
 }
 
 function ensureActiveEmployer(req, res) {
-  if (!req.user || req.user.status !== EMPLOYER_STATUS.ACTIVE) {
-    const msg = "Tài khoản công ty của bạn đang chờ phê duyệt. Vui lòng đợi Admin kích hoạt trước khi truy cập Kho Ứng viên IT.";
-    if (req.xhr || req.headers.accept?.includes("application/json")) {
-      res.status(403).json({ success: false, message: msg });
-    } else {
-      req.flash("error", msg);
-      res.redirect("/employer/company-profile");
-    }
-    return false;
+  if (req.user && req.user.status === EMPLOYER_STATUS.ACTIVE) return true;
+  const msg = "Tài khoản công ty của bạn đang chờ phê duyệt. Vui lòng đợi Admin kích hoạt trước khi truy cập Kho Ứng viên IT.";
+  if (wantsJson(req)) {
+    res.status(403).json({ success: false, message: msg });
+  } else {
+    req.flash("error", msg);
+    res.redirect("/employer/company-profile");
   }
-  return true;
+  return false;
 }
 
-const BASE_TALENT_FILTER = Object.freeze({
-  deletedAt: null,
-  status: "active",
-  "itProfile.openToWork": { $ne: false },
-  "itProfile.title": { $exists: true, $ne: "" },
-});
+function sendTalentResponse(req, res, { statusCode = 200, success, message, redirectTo, jsonExtra = {} }) {
+  if (wantsJson(req)) {
+    return res.status(statusCode).json({ success, message, ...jsonExtra });
+  }
+  req.flash(success ? "success" : "error", message);
+  return res.redirect(redirectTo);
+}
 
-/**
- * Tìm ứng viên Open to Work được phép hiển thị cho công ty hiện tại (dùng chung cho chi tiết / PDF / mời)
- */
 async function findVisibleCandidate(candidateId, companyName, select) {
   if (!isValidObjectId(candidateId)) return null;
   const query = Candidate.findOne({ ...BASE_TALENT_FILTER, _id: candidateId });
@@ -149,32 +125,24 @@ async function findVisibleCandidate(candidateId, companyName, select) {
   return candidate;
 }
 
-/**
- * Hiển thị Kho Ứng viên IT & Săn đầu người (Talent Pool)
- */
-const renderTalentPool = async (req, res) => {
-  // Chỉ doanh nghiệp đã được phê duyệt (ACTIVE) mới được xem hồ sơ & email ứng viên
-  if (!ensureActiveEmployer(req, res)) return;
+function parseTalentPoolQuery(query) {
+  return {
+    page: Math.max(parseInt(query.page, 10) || 1, 1),
+    skill: typeof query.skill === "string" ? query.skill.trim().slice(0, 200) : "",
+    level: typeof query.level === "string" && ALLOWED_POSITION_VALUES.has(query.level) ? query.level : "",
+    city: typeof query.city === "string" && ALLOWED_CITY_VALUES.has(query.city) ? query.city : "",
+    keyword: typeof query.keyword === "string" ? query.keyword.trim().slice(0, 100) : "",
+    showShortlisted: query.shortlisted === "1",
+  };
+}
 
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const skill = typeof req.query.skill === "string" ? req.query.skill.trim().slice(0, 200) : "";
-  const level = typeof req.query.level === "string" && ALLOWED_POSITION_VALUES.has(req.query.level) ? req.query.level : "";
-  const city = typeof req.query.city === "string" && ALLOWED_CITY_VALUES.has(req.query.city) ? req.query.city : "";
-  const keyword = typeof req.query.keyword === "string" ? req.query.keyword.trim().slice(0, 100) : "";
-
+function buildTalentPoolFilter({ level, city, skill, keyword, showShortlisted, savedIds }) {
   const filter = { ...BASE_TALENT_FILTER };
-
-  if (level) {
-    filter["itProfile.level"] = level;
-  }
-
-  if (city) {
-    filter["itProfile.preferredCity"] = city;
-  }
+  if (level) filter["itProfile.level"] = level;
+  if (city) filter["itProfile.preferredCity"] = city;
 
   const skillTerms = parseSkillTerms(skill);
   if (skillTerms.length) {
-    // Ứng viên chỉ cần khớp MỘT trong các kỹ năng nhập vào (OR) — escape regex chống ReDoS/C++ lỗi cú pháp
     filter["itProfile.skills"] = {
       $in: skillTerms.map((s) => new RegExp(`^${escapeRegex(s)}$`, "i")),
     };
@@ -190,21 +158,12 @@ const renderTalentPool = async (req, res) => {
     ];
   }
 
-  const employerDoc = await Employer.findById(req.user._id).select("savedCandidateIds").lean();
-  const savedIds = Array.isArray(employerDoc && employerDoc.savedCandidateIds)
-    ? employerDoc.savedCandidateIds
-    : [];
-  const shortlistedIds = savedIds.map(String);
-  const shortlistCount = savedIds.length;
-  const showShortlisted = req.query.shortlisted === "1";
+  if (showShortlisted) filter._id = { $in: savedIds };
+  return filter;
+}
 
-  if (showShortlisted) {
-    filter._id = { $in: savedIds };
-  }
-
-  // Bảo vệ quyền riêng tư (QA-B09): quét toàn bộ nhóm ứng viên có cài đặt ẩn công ty bằng cursor theo batch
-  // (không cắt limit fail-open), so khớp chuẩn hóa trên tên hiện tại + slug + tên cũ rồi loại trừ bằng $nin.
-  const employerNames = getEmployerIdentityNames(req.user);
+// Bảo vệ quyền riêng tư (QA-B09): quét cursor theo batch, không cắt limit fail-open
+async function findHiddenCandidateIds(filter, employerNames) {
   const hiddenIds = [];
   const restrictedCursor = Candidate.find({
     ...filter,
@@ -219,84 +178,22 @@ const renderTalentPool = async (req, res) => {
       hiddenIds.push(cand._id);
     }
   }
-  if (showShortlisted) {
-    const hiddenSet = new Set(hiddenIds.map(String));
-    const visibleSavedIds = savedIds.filter((id) => !hiddenSet.has(String(id)));
-    filter._id = { $in: visibleSavedIds };
-  } else if (hiddenIds.length) {
-    filter._id = { $nin: hiddenIds };
-  }
+  return hiddenIds;
+}
 
-  const total = await Candidate.countDocuments(filter);
-  const pagination = paginate(total, page, 12);
-
-  const [candidates, activeJobs] = await Promise.all([
-    Candidate.find(filter)
-      .select("fullName email avatar itProfile.title itProfile.level itProfile.yearsOfExperience itProfile.bio itProfile.skills itProfile.preferredCity itProfile.expectedSalary itProfile.updatedAt createdAt")
-      .sort({ "itProfile.updatedAt": -1, createdAt: -1 })
-      .skip(pagination.skip)
-      .limit(pagination.limit)
-      .lean(),
-    Job.find({
-      employerId: req.user._id,
-      employerActive: true,
-      moderation: JOB_MODERATION.VISIBLE,
-      deletedAt: null,
-    })
-      .select("title slug")
-      .limit(200)
-      .lean(),
-  ]);
-
-  // Query string an toàn cho link phân trang (encodeURIComponent để C++/C# không phá URL)
+function buildTalentFilterQueryString({ showShortlisted, keyword, level, city, skill }) {
   const qsParts = [];
   if (showShortlisted) qsParts.push("shortlisted=1");
   if (keyword) qsParts.push(`keyword=${encodeURIComponent(keyword)}`);
   if (level) qsParts.push(`level=${encodeURIComponent(level)}`);
   if (city) qsParts.push(`city=${encodeURIComponent(city)}`);
   if (skill) qsParts.push(`skill=${encodeURIComponent(skill)}`);
+  return qsParts.join("&");
+}
 
-  res.render("pages/employer-talent-pool", {
-    title: "Săn Ứng Viên IT & Kho Hồ Sơ (Talent Pool) - VN.ITJobs",
-    candidates,
-    activeJobs,
-    pagination,
-    cities: CITIES,
-    positions: POSITIONS,
-    selectedSkill: skill,
-    selectedLevel: level,
-    selectedCity: city,
-    keyword,
-    showShortlisted,
-    shortlistedIds,
-    shortlistCount,
-    filterQuery: qsParts.join("&"),
-  });
-};
-
-/**
- * Xem toàn bộ IT Profile của ứng viên (JSON cho modal hoặc trang HTML fallback)
- */
-const renderCandidateProfile = async (req, res) => {
-  if (!ensureActiveEmployer(req, res)) return;
-
-  const candidate = await findVisibleCandidate(
-    req.params.id,
-    getEmployerIdentityNames(req.user),
-    "fullName email phone avatar itProfile createdAt"
-  );
-
-  const isJson = wantsJson(req);
-  if (!candidate) {
-    if (isJson) {
-      return res.status(404).json({ success: false, message: "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ." });
-    }
-    req.flash("error", "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ.");
-    return res.redirect("/employer/candidates");
-  }
-
+function formatCandidateProfile(candidate) {
   const it = candidate.itProfile || {};
-  const profile = {
+  return {
     _id: candidate._id,
     fullName: candidate.fullName,
     email: candidate.email,
@@ -319,12 +216,94 @@ const renderCandidateProfile = async (req, res) => {
     updatedAt: it.updatedAt || null,
     pdfUrl: `/employer/candidates/${candidate._id}/pdf`,
   };
+}
 
-  if (isJson) {
-    return res.json({ success: true, candidate: profile });
+/**
+ * Hiển thị Kho Ứng viên IT & Săn đầu người (Talent Pool)
+ */
+const renderTalentPool = async (req, res) => {
+  if (!ensureActiveEmployer(req, res)) return;
+
+  const params = parseTalentPoolQuery(req.query);
+  const employerDoc = await Employer.findById(req.user._id).select("savedCandidateIds").lean();
+  const savedIds = Array.isArray(employerDoc && employerDoc.savedCandidateIds)
+    ? employerDoc.savedCandidateIds
+    : [];
+
+  const filter = buildTalentPoolFilter({ ...params, savedIds });
+  const hiddenIds = await findHiddenCandidateIds(filter, getEmployerIdentityNames(req.user));
+
+  if (params.showShortlisted) {
+    const hiddenSet = new Set(hiddenIds.map(String));
+    filter._id = { $in: savedIds.filter((id) => !hiddenSet.has(String(id))) };
+  } else if (hiddenIds.length) {
+    filter._id = { $nin: hiddenIds };
   }
 
-  // Fallback không có JS: tải trực tiếp PDF IT Profile
+  const total = await Candidate.countDocuments(filter);
+  const pagination = paginate(total, params.page, 12);
+
+  const [candidates, activeJobs] = await Promise.all([
+    Candidate.find(filter)
+      .select("fullName email avatar itProfile.title itProfile.level itProfile.yearsOfExperience itProfile.bio itProfile.skills itProfile.preferredCity itProfile.expectedSalary itProfile.updatedAt createdAt")
+      .sort({ "itProfile.updatedAt": -1, createdAt: -1 })
+      .skip(pagination.skip)
+      .limit(pagination.limit)
+      .lean(),
+    Job.find({
+      employerId: req.user._id,
+      employerActive: true,
+      moderation: JOB_MODERATION.VISIBLE,
+      deletedAt: null,
+    })
+      .select("title slug")
+      .limit(200)
+      .lean(),
+  ]);
+
+  res.render("pages/employer-talent-pool", {
+    title: "Săn Ứng Viên IT & Kho Hồ Sơ (Talent Pool) - VN.ITJobs",
+    candidates,
+    activeJobs,
+    pagination,
+    cities: CITIES,
+    positions: POSITIONS,
+    selectedSkill: params.skill,
+    selectedLevel: params.level,
+    selectedCity: params.city,
+    keyword: params.keyword,
+    showShortlisted: params.showShortlisted,
+    shortlistedIds: savedIds.map(String),
+    shortlistCount: savedIds.length,
+    filterQuery: buildTalentFilterQueryString(params),
+  });
+};
+
+/**
+ * Xem toàn bộ IT Profile của ứng viên (JSON cho modal hoặc trang HTML fallback)
+ */
+const renderCandidateProfile = async (req, res) => {
+  if (!ensureActiveEmployer(req, res)) return;
+
+  const candidate = await findVisibleCandidate(
+    req.params.id,
+    getEmployerIdentityNames(req.user),
+    "fullName email phone avatar itProfile createdAt"
+  );
+
+  if (!candidate) {
+    return sendTalentResponse(req, res, {
+      statusCode: 404,
+      success: false,
+      message: "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ.",
+      redirectTo: "/employer/candidates",
+    });
+  }
+
+  const profile = formatCandidateProfile(candidate);
+  if (wantsJson(req)) {
+    return res.json({ success: true, candidate: profile });
+  }
   return res.redirect(profile.pdfUrl);
 };
 
@@ -362,18 +341,13 @@ const postInviteCandidate = async (req, res) => {
 
   const { jobId, message } = req.body;
   const candidateId = req.params.id;
-
   if (!isValidObjectId(candidateId) || !isValidObjectId(jobId)) {
     req.flash("error", "Mã ứng viên hoặc công việc không hợp lệ.");
     return res.redirect("/employer/candidates");
   }
 
   const [candidate, job] = await Promise.all([
-    findVisibleCandidate(
-      candidateId,
-      getEmployerIdentityNames(req.user),
-      "fullName itProfile.hideFromCurrentCompany"
-    ),
+    findVisibleCandidate(candidateId, getEmployerIdentityNames(req.user), "fullName itProfile.hideFromCurrentCompany"),
     Job.findOne({
       _id: jobId,
       employerId: req.user._id,
@@ -400,9 +374,10 @@ const postInviteCandidate = async (req, res) => {
     return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
   }
 
-  const inviteMsg = typeof message === "string" && message.trim()
-    ? message.trim().slice(0, 1000)
-    : `Công ty ${req.user.companyName} rất ấn tượng với hồ sơ của bạn và trân trọng mời bạn tham khảo, ứng tuyển vào vị trí "${job.title}".`;
+  const inviteMsg =
+    typeof message === "string" && message.trim()
+      ? message.trim().slice(0, 1000)
+      : `Công ty ${req.user.companyName} rất ấn tượng với hồ sơ của bạn và trân trọng mời bạn tham khảo, ứng tuyển vào vị trí "${job.title}".`;
 
   // Bắn thông báo In-App cho Ứng viên với khóa dedupeKey nguyên tử theo khung 24h chống race condition
   const dayBucket = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
@@ -422,11 +397,8 @@ const postInviteCandidate = async (req, res) => {
     return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
   }
 
-  req.flash(
-    "success",
-    `Đã gửi lời mời ứng tuyển thành công đến ứng viên ${candidate.fullName}!`
-  );
-  res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+  req.flash("success", `Đã gửi lời mời ứng tuyển thành công đến ứng viên ${candidate.fullName}!`);
+  return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
 };
 
 /**
@@ -435,59 +407,62 @@ const postInviteCandidate = async (req, res) => {
 const postToggleShortlist = async (req, res) => {
   if (!ensureActiveEmployer(req, res)) return;
 
-  const isJson = wantsJson(req);
+  const backUrl = getSafeBackRedirect(req, "/employer/candidates");
   const candidate = await findVisibleCandidate(
     req.params.id,
     getEmployerIdentityNames(req.user),
     "_id fullName itProfile.hideFromCurrentCompany"
   );
-
   if (!candidate) {
-    const msg = "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ.";
-    if (isJson) return res.status(404).json({ success: false, message: msg });
-    req.flash("error", msg);
-    return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+    return sendTalentResponse(req, res, {
+      statusCode: 404,
+      success: false,
+      message: "Không tìm thấy ứng viên hoặc ứng viên không công khai hồ sơ.",
+      redirectTo: backUrl,
+    });
   }
 
   const employer = await Employer.findById(req.user._id);
   if (!employer) {
-    const msg = "Không tìm thấy tài khoản doanh nghiệp.";
-    if (isJson) return res.status(404).json({ success: false, message: msg });
-    req.flash("error", msg);
-    return res.redirect("/employer/login");
+    return sendTalentResponse(req, res, {
+      statusCode: 404,
+      success: false,
+      message: "Không tìm thấy tài khoản doanh nghiệp.",
+      redirectTo: "/employer/login",
+    });
   }
 
   const currentSaved = Array.isArray(employer.savedCandidateIds) ? employer.savedCandidateIds : [];
   const targetIdStr = String(candidate._id);
   const alreadySaved = currentSaved.some((id) => String(id) === targetIdStr);
 
-  let shortlisted = false;
-  if (alreadySaved) {
-    employer.savedCandidateIds = currentSaved.filter((id) => String(id) !== targetIdStr);
-    shortlisted = false;
-  } else {
-    if (currentSaved.length >= MAX_SHORTLIST_CANDIDATES) {
-      const capMsg = "Danh sách lưu tối đa 200 ứng viên.";
-      if (isJson) return res.status(400).json({ success: false, message: capMsg });
-      req.flash("error", capMsg);
-      return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
-    }
-    employer.savedCandidateIds = [...currentSaved, candidate._id];
-    shortlisted = true;
+  if (!alreadySaved && currentSaved.length >= MAX_SHORTLIST_CANDIDATES) {
+    return sendTalentResponse(req, res, {
+      statusCode: 400,
+      success: false,
+      message: "Danh sách lưu tối đa 200 ứng viên.",
+      redirectTo: backUrl,
+    });
   }
+
+  const shortlisted = !alreadySaved;
+  employer.savedCandidateIds = shortlisted
+    ? [...currentSaved, candidate._id]
+    : currentSaved.filter((id) => String(id) !== targetIdStr);
 
   await employer.save();
   const count = employer.savedCandidateIds.length;
-  const msg = shortlisted
+  const message = shortlisted
     ? `Đã lưu ứng viên ${candidate.fullName} vào danh sách theo dõi.`
     : `Đã bỏ lưu ứng viên ${candidate.fullName}.`;
 
-  if (isJson) {
-    return res.json({ success: true, shortlisted, count, message: msg });
-  }
-
-  req.flash("success", msg);
-  return res.redirect(getSafeBackRedirect(req, "/employer/candidates"));
+  return sendTalentResponse(req, res, {
+    statusCode: 200,
+    success: true,
+    message,
+    redirectTo: backUrl,
+    jsonExtra: { shortlisted, count },
+  });
 };
 
 module.exports = {

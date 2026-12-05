@@ -278,6 +278,59 @@ const renderDocs = (req, res) => {
   });
 };
 
+function validateFeedbackBody(body) {
+  const { content, title, contactEmail, contactName } = body;
+  if (typeof content !== "string" || !content.trim()) {
+    return "Vui lòng nhập nội dung phản hồi.";
+  }
+  if (content.trim().length > 3000) {
+    return "Nội dung phản hồi tối đa 3000 ký tự.";
+  }
+  if (typeof title === "string" && title.trim().length > 150) {
+    return "Tiêu đề tối đa 150 ký tự.";
+  }
+  if (typeof contactEmail === "string" && contactEmail.trim().length > 254) {
+    return "Email liên hệ tối đa 254 ký tự.";
+  }
+  if (typeof contactName === "string" && contactName.trim().length > 120) {
+    return "Tên liên hệ tối đa 120 ký tự.";
+  }
+  const trimmedEmail = typeof contactEmail === "string" ? contactEmail.trim() : "";
+  if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+    return "Email liên hệ không hợp lệ.";
+  }
+  return null;
+}
+
+function resolveFeedbackContact(body, user) {
+  const trimmedEmail = typeof body.contactEmail === "string" ? body.contactEmail.trim() : "";
+  const trimmedName = typeof body.contactName === "string" ? body.contactName.trim() : "";
+  const fallbackEmail = user ? String(user.email || "") : "";
+  const fallbackName = user ? String(user.fullName || user.companyName || "") : "";
+  return {
+    contactEmail: (trimmedEmail || fallbackEmail).slice(0, 254),
+    contactName: (trimmedName || fallbackName).slice(0, 120),
+  };
+}
+
+function buildFeedbackPayload(body, req) {
+  const { type, rating, title, content, url } = body;
+  const numRating = Number(rating);
+  const { contactEmail, contactName } = resolveFeedbackContact(body, req.user);
+  return {
+    type: FEEDBACK_TYPES.includes(type) ? type : "bug",
+    rating: Number.isInteger(numRating) && numRating >= 1 && numRating <= 5 ? numRating : null,
+    title: typeof title === "string" ? title.trim() : "",
+    content: content.trim(),
+    url: typeof url === "string" ? url.slice(0, 500) : "",
+    contactEmail,
+    contactName,
+    userRole: req.role || "guest",
+    userId: req.user ? req.user._id : null,
+    status: "new",
+  };
+}
+
 const postSubmitFeedback = async (req, res) => {
   // Form HTML truyền thống (vd: /contact) => flash + redirect thay vì in JSON thô (QA-B01)
   // (Body JSON = API client / widget fetch => luôn trả JSON)
@@ -292,54 +345,12 @@ const postSubmitFeedback = async (req, res) => {
 
   try {
     const body = req.body || {};
-    const { type, rating, title, content, url, contactEmail, contactName } = body;
-    if (typeof content !== "string" || !content.trim()) {
-      return respond(400, false, "Vui lòng nhập nội dung phản hồi.");
-    }
-    if (content.trim().length > 3000) {
-      return respond(400, false, "Nội dung phản hồi tối đa 3000 ký tự.");
-    }
-    if (typeof title === "string" && title.trim().length > 150) {
-      return respond(400, false, "Tiêu đề tối đa 150 ký tự.");
-    }
-    if (typeof contactEmail === "string" && contactEmail.trim().length > 254) {
-      return respond(400, false, "Email liên hệ tối đa 254 ký tự.");
-    }
-    if (typeof contactName === "string" && contactName.trim().length > 120) {
-      return respond(400, false, "Tên liên hệ tối đa 120 ký tự.");
-    }
-    const numRating = Number(rating);
-
-    const trimmedContactEmail = typeof contactEmail === "string" ? contactEmail.trim() : "";
-    if (trimmedContactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedContactEmail)) {
-      return respond(400, false, "Email liên hệ không hợp lệ.");
+    const validationError = validateFeedbackBody(body);
+    if (validationError) {
+      return respond(400, false, validationError);
     }
 
-    const safeContactEmail = trimmedContactEmail
-      ? trimmedContactEmail.slice(0, 254)
-      : req.user
-        ? String(req.user.email || "").slice(0, 254)
-        : "";
-    const safeContactName =
-      typeof contactName === "string" && contactName.trim()
-        ? contactName.trim().slice(0, 120)
-        : req.user
-          ? String(req.user.fullName || req.user.companyName || "").slice(0, 120)
-          : "";
-
-    const feedback = new Feedback({
-      type: FEEDBACK_TYPES.includes(type) ? type : "bug",
-      rating: Number.isInteger(numRating) && numRating >= 1 && numRating <= 5 ? numRating : null,
-      title: typeof title === "string" ? title.trim() : "",
-      content: content.trim(),
-      url: typeof url === "string" ? url.slice(0, 500) : "",
-      contactEmail: safeContactEmail,
-      contactName: safeContactName,
-      userRole: req.role || "guest",
-      userId: req.user ? req.user._id : null,
-      status: "new",
-    });
-
+    const feedback = new Feedback(buildFeedbackPayload(body, req));
     await feedback.save();
     return respond(
       200,
@@ -348,7 +359,10 @@ const postSubmitFeedback = async (req, res) => {
     );
   } catch (err) {
     logger.error({ err }, "Lỗi gửi feedback");
-    const errMsg = env.NODE_ENV === "production" ? "Không thể gửi phản hồi lúc này. Vui lòng thử lại sau." : "Không thể gửi phản hồi: " + err.message;
+    const errMsg =
+      env.NODE_ENV === "production"
+        ? "Không thể gửi phản hồi lúc này. Vui lòng thử lại sau."
+        : "Không thể gửi phản hồi: " + err.message;
     return respond(500, false, errMsg);
   }
 };

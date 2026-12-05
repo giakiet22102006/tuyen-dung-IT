@@ -186,7 +186,9 @@ const postApplyJob = async (req, res) => {
       message: `${cleanFullName} vừa ứng tuyển vào vị trí "${job.title}".`,
       link: "/employer/cvs",
       type: "application_new",
-    }).catch(() => {});
+    }).catch((err) => {
+      logger.warn({ err, jobId: job._id, employerId: job.employerId }, "Lỗi tạo thông báo ứng tuyển mới");
+    });
   } catch (err) {
     if (cvData && cvData.key) {
       deleteCV(cvData.key);

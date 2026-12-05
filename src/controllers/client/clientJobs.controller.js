@@ -54,21 +54,54 @@ function buildSearchTitle({ totalItems, isFuzzyApplied, suggestedKeyword, benefi
   return `${totalItems} việc làm IT`;
 }
 
+// Express parse ?a=1&a=2 thành mảng => chuẩn hóa về chuỗi đầu tiên để render an toàn (QA-B11)
+function parseSearchQuery(query) {
+  const rawSalaryRange = pickFirstString(query.salaryRange);
+  const rawSort = pickFirstString(query.sort);
+  return {
+    city: pickFirstString(query.city) || "",
+    keyword: pickFirstString(query.keyword) || "",
+    skill: pickFirstString(query.skill) || "",
+    position: pickFirstString(query.position) || "",
+    workingForm: pickFirstString(query.workingForm) || "",
+    benefit: pickFirstString(query.benefit) || "",
+    company: pickFirstString(query.company) || "",
+    salaryRange: VALID_SALARY_RANGES.has(rawSalaryRange) ? rawSalaryRange : "",
+    sort: VALID_SORT_OPTIONS.has(rawSort) ? rawSort : "newest",
+    exact: pickFirstString(query.exact) === "true",
+    skillList: normalizeFilterArray(query.skill),
+  };
+}
+
+function validateReportBody(body) {
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (!REPORT_REASON_MAP.has(reason)) {
+    return { error: "Vui lòng chọn lý do báo cáo hợp lệ." };
+  }
+  const details = typeof body.details === "string" ? body.details.trim() : "";
+  if (details.length > 2000) {
+    return { error: "Mô tả chi tiết tối đa 2.000 ký tự." };
+  }
+  const reasonLabel = REPORT_REASON_MAP.get(reason);
+  const content = details ? `[${reasonLabel}]\n${details}` : `[${reasonLabel}]`;
+  return { content: content.slice(0, 3000) };
+}
+
+function resolveReportContact(body, user) {
+  if (user) {
+    return {
+      contactEmail: String(user.email || "").slice(0, 254),
+      contactName: String(user.fullName || user.companyName || "").slice(0, 120),
+    };
+  }
+  return {
+    contactEmail: typeof body.contactEmail === "string" ? body.contactEmail.trim().slice(0, 254) : "",
+    contactName: typeof body.contactName === "string" ? body.contactName.trim().slice(0, 120) : "",
+  };
+}
+
 const renderSearch = async (req, res) => {
-  // Express parse ?a=1&a=2 thành mảng => chuẩn hóa về chuỗi đầu tiên để render an toàn (QA-B11)
-  const city = pickFirstString(req.query.city);
-  const keyword = pickFirstString(req.query.keyword);
-  const skill = pickFirstString(req.query.skill);
-  const position = pickFirstString(req.query.position);
-  const workingForm = pickFirstString(req.query.workingForm);
-  const benefit = pickFirstString(req.query.benefit);
-  const company = pickFirstString(req.query.company);
-  const rawSalaryRange = pickFirstString(req.query.salaryRange);
-  const salaryRange = VALID_SALARY_RANGES.has(rawSalaryRange) ? rawSalaryRange : "";
-  const rawSort = pickFirstString(req.query.sort);
-  const sort = VALID_SORT_OPTIONS.has(rawSort) ? rawSort : "newest";
-  const exact = pickFirstString(req.query.exact);
-  const skillList = normalizeFilterArray(req.query.skill);
+  const params = parseSearchQuery(req.query);
 
   const [searchResult, totalPublicJobs] = await Promise.all([
     searchJobs(req.query),
@@ -89,10 +122,10 @@ const renderSearch = async (req, res) => {
     totalItems: pagination.totalItems,
     isFuzzyApplied,
     suggestedKeyword,
-    benefit,
-    skill,
-    keyword,
-    city,
+    benefit: params.benefit,
+    skill: params.skill,
+    keyword: params.keyword,
+    city: params.city,
   });
 
   res.render("pages/search", {
@@ -108,21 +141,21 @@ const renderSearch = async (req, res) => {
     benefits: BENEFITS,
     salaryRanges: SALARY_RANGES,
     sortOptions: JOB_SORT_OPTIONS,
-    selectedCity: city || "",
-    selectedPosition: position || "",
-    selectedWorkingForm: workingForm || "",
-    selectedBenefit: benefit || "",
-    selectedCompany: company || "",
-    selectedSalaryRange: salaryRange,
-    selectedSort: sort,
-    keyword: keyword || "",
-    selectedSkill: skill || "",
-    selectedSkills: skillList,
-    isFuzzyApplied: !!isFuzzyApplied,
+    selectedCity: params.city,
+    selectedPosition: params.position,
+    selectedWorkingForm: params.workingForm,
+    selectedBenefit: params.benefit,
+    selectedCompany: params.company,
+    selectedSalaryRange: params.salaryRange,
+    selectedSort: params.sort,
+    keyword: params.keyword,
+    selectedSkill: params.skill,
+    selectedSkills: params.skillList,
+    isFuzzyApplied: Boolean(isFuzzyApplied),
     originalKeyword: originalKeyword || "",
     suggestedKeyword: suggestedKeyword || "",
     didYouMean: didYouMean || "",
-    exact: exact === "true",
+    exact: params.exact,
   });
 };
 
@@ -136,7 +169,9 @@ const renderJobDetails = async (req, res) => {
   }
 
   // Tăng lượt xem thực tế cho tin tuyển dụng (Recruitment Analytics)
-  Job.updateOne({ _id: data.job._id }, { $inc: { viewsCount: 1 } }).catch(() => {});
+  Job.updateOne({ _id: data.job._id }, { $inc: { viewsCount: 1 } }).catch((err) => {
+    logger.debug({ err, jobId: data.job._id }, "Lỗi tăng lượt xem tin tuyển dụng");
+  });
 
   const mapData = getCompanyMapData(data.job.employerId, data.job);
   const isExpired = Boolean(data.job.deadline && new Date(data.job.deadline) < new Date());
@@ -170,8 +205,7 @@ const renderJobDetails = async (req, res) => {
 const postReportJob = async (req, res) => {
   const { slug } = req.params;
   const fallbackUrl = `/jobs/${encodeURIComponent(slug || "")}`;
-  const wantsJson =
-    checkWantsJson(req) || Boolean(req.is && req.is("application/json"));
+  const wantsJson = checkWantsJson(req) || Boolean(req.is && req.is("application/json"));
 
   const respond = (status, success, message) => {
     if (wantsJson) return res.status(status).json({ success, message });
@@ -195,40 +229,20 @@ const postReportJob = async (req, res) => {
     }
 
     const body = req.body || {};
-    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
-    if (!REPORT_REASON_MAP.has(reason)) {
-      return respond(400, false, "Vui lòng chọn lý do báo cáo hợp lệ.");
+    const validated = validateReportBody(body);
+    if (validated.error) {
+      return respond(400, false, validated.error);
     }
 
-    const details = typeof body.details === "string" ? body.details.trim() : "";
-    if (details.length > 2000) {
-      return respond(400, false, "Mô tả chi tiết tối đa 2.000 ký tự.");
-    }
-
-    const reasonLabel = REPORT_REASON_MAP.get(reason);
-    const content = details
-      ? `[${reasonLabel}]\n${details}`
-      : `[${reasonLabel}]`;
-
-    const safeContactEmail = req.user
-      ? String(req.user.email || "").slice(0, 254)
-      : typeof body.contactEmail === "string"
-        ? body.contactEmail.trim().slice(0, 254)
-        : "";
-    const safeContactName = req.user
-      ? String(req.user.fullName || req.user.companyName || "").slice(0, 120)
-      : typeof body.contactName === "string"
-        ? body.contactName.trim().slice(0, 120)
-        : "";
-
+    const { contactEmail, contactName } = resolveReportContact(body, req.user);
     await Feedback.create({
       type: "job_report",
       targetJobId: job._id,
       title: `Báo cáo tin: ${job.title}`.slice(0, 150),
-      content: content.slice(0, 3000),
+      content: validated.content,
       url: `/jobs/${job.slug}`,
-      contactEmail: safeContactEmail,
-      contactName: safeContactName,
+      contactEmail,
+      contactName,
       userRole: req.role || "guest",
       userId: req.user ? req.user._id : null,
       status: "new",
