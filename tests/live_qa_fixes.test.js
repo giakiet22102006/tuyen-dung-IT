@@ -197,8 +197,8 @@ describe("Live QA Fixes — P0 PDF Serverless, P1 Backend/UI, P2 Polish", () => 
     const adminEmpDetail = readProjectFile("views/admin/employers/detail.pug");
     expect(adminEmpIndex).not.toMatch(/img\(src=\([^)]*demo4\.png/);
     expect(adminEmpDetail).not.toMatch(/img\(src=\([^)]*demo4\.png/);
-    expect(adminEmpIndex).toContain("hasValidLogo");
-    expect(adminEmpDetail).toContain("hasValidLogo");
+    expect(adminEmpIndex).toContain("resolveCompanyLogoUrl");
+    expect(adminEmpDetail).toContain("resolveCompanyLogoUrl");
   });
 
   test("[P2-6..10] Salary alignment, Admin login A11y/toggle, Guest bookmark guard, AI strengths, and Admin/Kanban polish", () => {
