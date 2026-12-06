@@ -9,7 +9,7 @@ Tài liệu này giúp người review nắm nhanh **cách khởi chạy cục b
   cp .env.example .env && docker compose up --build -d
   ```
   *(Mặc định `.env.example` đặt `NODE_ENV=development` để boot out-of-the-box cho review tại `http://localhost:3000`; ở production bắt buộc `NODE_ENV=production` và thay secret bằng `openssl rand -hex 32`.)*
-- **Kiểm chứng tự động (Node 22.x):** **632+ Jest tests trên 54+ suites** (`npm test`) + **4 Playwright E2E specs** (`npm run test:e2e`) + ESLint gate (`npm run lint`) + Docker `/healthz`/`/health`/SIGTERM smoke test trong CI.
+- **Kiểm chứng tự động (Node 22.x):** **643 Jest tests trên 55 suites** (`npm test`) + **4 Playwright E2E specs (5 runs Desktop & Mobile Chrome)** (`npm run test:e2e`) + ESLint ratchet gate (`npm run lint:ci`, `--max-warnings 45`) + Docker `/healthz`/`/health`/SIGTERM smoke test trong CI.
 - **Các cửa truy cập chính:**
 
 | Phân luồng | Đường dẫn bắt đầu | Yêu cầu đăng nhập |

@@ -6,7 +6,7 @@
 [![TailwindCSS v4](https://img.shields.io/badge/TailwindCSS-v4.1-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![MongoDB & Mongoose](https://img.shields.io/badge/Mongoose-8.13-47a248?logo=mongodb&logoColor=white)](https://mongoosejs.com/)
 [![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ed?logo=docker&logoColor=white)](./Dockerfile)
-[![Tests](https://img.shields.io/badge/Tests-632%2B%20Jest%20(54%2B%20Suites)%20%2B%204%20E2E-16a34a)](#6-kiểm-thử-tự-động--hiệu-năng)
+[![Tests](https://img.shields.io/badge/Tests-643%20Jest%20(55%20Suites)%20%2B%205%20E2E-16a34a)](#6-kiểm-thử-tự-động--hiệu-năng)
 [![Code Style](https://img.shields.io/badge/Code%20Style-ESLint%20%7C%20Prettier-6366f1)](#5-các-lệnh-thực-thi-hệ-thống)
 [![License: MIT](https://img.shields.io/badge/License-MIT-eab308)](LICENSE)
 
@@ -127,7 +127,7 @@ Truy cập ứng dụng tại `http://localhost:3000` (cổng quản trị: `htt
 | `npm run seed -- --big` | Nạp bộ dữ liệu thử tải lớn (10.000 việc làm) |
 | `npm run benchmark` | Đo hiệu năng truy vấn với `explain("executionStats")` trên 10.000 bản ghi |
 | `npm run create-admin` | Tạo tài khoản Superadmin qua CLI tương tác |
-| `npm test` | Chạy toàn bộ **54+ test suites / 632+ test cases** (Jest + Supertest) |
+| `npm test` | Chạy toàn bộ **55 test suites / 643 test cases** (Jest + Supertest) |
 | `npm run test:coverage` | Chạy Jest kèm coverage gate |
 | `npm run test:e2e` | Chạy **4 Playwright E2E specs** (Public, Candidate, Employer ATS, Admin) |
 | `npm run lint` | Kiểm tra chất lượng mã nguồn với ESLint (0 errors) |
@@ -137,7 +137,7 @@ Truy cập ứng dụng tại `http://localhost:3000` (cổng quản trị: `htt
 
 ## 6. Kiểm Thử Tự Động & Hiệu Năng
 
-- **Automated Testing:** **632+ Jest test cases trên 54+ test suites** + **4 Playwright E2E specs** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — bao phủ unit, integration, phân quyền RBAC, phiên đăng nhập đồng thời, bảo mật red-team (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`), và hồi quy QA 4 phân hệ. *(Số lượng kiểm thử chính xác được chốt sau bước verify trên CI).*
+- **Automated Testing:** **643 Jest test cases trên 55 test suites** + **4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — bao phủ unit, integration, phân quyền RBAC, phiên đăng nhập đồng thời, bảo mật red-team (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`), và hồi quy QA 4 phân hệ.
 - **Database Benchmark (10.000 việc làm):** Các truy vấn lọc đa chiều, lọc kỹ năng, quản lý tin NTD và quản lý CV ứng viên đều dùng **`IXSCAN` (không `COLLSCAN`)** với độ trễ **1–5 ms** cho các truy vấn lọc cốt lõi; riêng tìm kiếm từ khóa tiếng Việt không dấu dùng `$regex` trên `searchText` đã pre-filter theo Compound Index (chi tiết trong [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).
 - **CI/CD Pipeline:** Tự động chạy `npm audit`, build CSS, ESLint warning ratchet gate, Jest coverage gate trên **Node 22.x**, 4 Playwright E2E specs, build Docker image, kiểm tra `/healthz` + `/health`, xác minh container thoát sạch mã `0` khi nhận tín hiệu `SIGTERM`, và post-deploy health check ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
@@ -166,7 +166,7 @@ vn-itjobs/
 │   ├── services/              # 22 top-level services (40 modules gồm ai/, job/, mail/, storage/)
 │   ├── validators/            # Zod schemas & validate.middleware.js
 │   └── scripts/               # Seed, Benchmark, Create-admin, Export SQL
-├── tests/                     # 54+ Jest test suites (632+ test cases)
+├── tests/                     # 55 Jest test suites (643 test cases)
 ├── views/                     # Pug SSR layouts, pages, admin, partials & mixins
 ├── Dockerfile                 # Multi-stage production container (non-root)
 └── docker-compose.yml         # Orchestration App + MongoDB 7.0 (root auth + healthcheck)

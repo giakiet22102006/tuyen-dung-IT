@@ -26,7 +26,7 @@
     "test:coverage": "jest --runInBand --coverage",
     "test:e2e": "playwright test",
     "lint": "eslint .",
-    "lint:ci": "eslint . --max-warnings 69",
+    "lint:ci": "eslint . --max-warnings 45",
     "format": "prettier --write ."
   },
   "engines": {
