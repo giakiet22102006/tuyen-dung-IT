@@ -16,13 +16,37 @@ const {
 const { EMPLOYER_STATUS, CITIES, JOB_MODERATION } = require("../config/constants");
 const { logAdminAction } = require("./audit.service");
 const storageService = require("./storage.service");
+const mailService = require("./mail.service");
+const { createNotification } = require("./notification.service");
 const { clearStatsCache } = require("./job.service");
 const { clearMenuCache } = require("./menu.service");
 const { trackPreviousCompanyName } = require("./employerJob.service");
 const slugify = require("../utils/slugify");
 const paginate = require("../utils/pagination");
 const env = require("../config/env");
-const { escapeRegex } = require("../utils/securityHelpers");
+const sanitizeHtml = require("../utils/sanitizeHtml");
+const { runBackgroundTask } = require("../utils/serverlessTask");
+const { escapeRegex, htmlToPlainText } = require("../utils/securityHelpers");
+
+function cleanPlainReason(raw, maxLen = 1000) {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim().slice(0, maxLen);
+  return trimmed ? htmlToPlainText(sanitizeHtml(trimmed)) : "";
+}
+
+async function dispatchEmployerStatusEmail({ toEmail, companyName, status, reason = "" }) {
+  if (!toEmail || typeof mailService.sendEmployerStatusEmail !== "function") return;
+  await runBackgroundTask(
+    () =>
+      mailService.sendEmployerStatusEmail({
+        toEmail,
+        companyName,
+        status,
+        reason,
+      }),
+    `employer.${status}.email`
+  );
+}
 
 const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const SORT_MAP = {
@@ -259,21 +283,68 @@ async function approveEmployer(employerId, actor) {
     ip: actor.ip,
   });
 
+  await dispatchEmployerStatusEmail({
+    toEmail: employer.email,
+    companyName: employer.companyName,
+    status: "approved",
+  });
+
   invalidatePublicCaches();
   return employer;
+}
+
+async function rejectEmployer(employerId, reason, actor) {
+  const employer = await Employer.findOne({
+    _id: employerId,
+    deletedAt: null,
+  });
+  if (!employer) return { ok: false, code: "not_found" };
+  if (employer.status !== EMPLOYER_STATUS.PENDING) {
+    return { ok: false, code: "not_pending", employer };
+  }
+
+  const cleanReason = cleanPlainReason(reason, 1000);
+  await Employer.updateOne(
+    { _id: employer._id },
+    {
+      $set: { status: EMPLOYER_STATUS.BANNED, banReason: cleanReason },
+      $inc: { tokenVersion: 1, "teamMembers.$[].tokenVersion": 1 },
+    }
+  );
+  await Job.updateMany({ employerId: employer._id }, { $set: { employerActive: false } });
+
+  await logAdminAction({
+    adminId: actor.adminId,
+    action: "employer.reject",
+    targetType: "Employer",
+    targetId: employer._id,
+    meta: { companyName: employer.companyName, reason: cleanReason, previousStatus: EMPLOYER_STATUS.PENDING },
+    ip: actor.ip,
+  });
+
+  await dispatchEmployerStatusEmail({
+    toEmail: employer.email,
+    companyName: employer.companyName,
+    status: "rejected",
+    reason: cleanReason,
+  });
+
+  invalidatePublicCaches();
+  return { ok: true, employer, reason: cleanReason };
 }
 
 async function banEmployer(employerId, reason, actor) {
   const employer = await Employer.findById(employerId);
   if (!employer) return null;
 
+  const cleanReason = cleanPlainReason(reason, 1000) || String(reason || "").trim();
   if (employer.status === EMPLOYER_STATUS.ACTIVE && !employer.deletedAt) {
     await backfillEmployerPausedJobs(employer._id);
   }
   await Employer.updateOne(
     { _id: employer._id },
     {
-      $set: { status: EMPLOYER_STATUS.BANNED, banReason: reason },
+      $set: { status: EMPLOYER_STATUS.BANNED, banReason: cleanReason },
       $inc: { tokenVersion: 1, "teamMembers.$[].tokenVersion": 1 },
     }
   );
@@ -284,8 +355,15 @@ async function banEmployer(employerId, reason, actor) {
     action: "employer.ban",
     targetType: "Employer",
     targetId: employer._id,
-    meta: { companyName: employer.companyName, reason },
+    meta: { companyName: employer.companyName, reason: cleanReason },
     ip: actor.ip,
+  });
+
+  await dispatchEmployerStatusEmail({
+    toEmail: employer.email,
+    companyName: employer.companyName,
+    status: "banned",
+    reason: cleanReason,
   });
 
   invalidatePublicCaches();
@@ -491,7 +569,7 @@ async function bulkApproveEmployers(targetIds, actor) {
     status: EMPLOYER_STATUS.PENDING,
     deletedAt: null,
   })
-    .select("_id")
+    .select("_id email companyName")
     .lean();
   const pendingIds = pendingEmployers.map((e) => e._id);
 
@@ -510,6 +588,15 @@ async function bulkApproveEmployers(targetIds, actor) {
       buildReactivatableEmployerJobsFilter({ $in: pendingIds }),
       { $set: { employerActive: true } }
     );
+    await Promise.allSettled(
+      pendingEmployers.map((emp) =>
+        dispatchEmployerStatusEmail({
+          toEmail: emp.email,
+          companyName: emp.companyName,
+          status: "approved",
+        })
+      )
+    );
   }
 
   await logAdminAction({
@@ -526,6 +613,7 @@ async function bulkApproveEmployers(targetIds, actor) {
 }
 
 async function bulkBanEmployers(targetIds, reason, actor) {
+  const cleanReason = cleanPlainReason(reason, 1000) || String(reason || "").trim();
   const activeEmployers = await Employer.find({
     _id: { $in: targetIds },
     status: EMPLOYER_STATUS.ACTIVE,
@@ -538,21 +626,36 @@ async function bulkBanEmployers(targetIds, reason, actor) {
     await backfillEmployerPausedJobs({ $in: activeIds });
   }
 
+  const targetEmployers = await Employer.find({ _id: { $in: targetIds } })
+    .select("_id email companyName")
+    .lean();
+
   await Employer.updateMany(
     { _id: { $in: targetIds } },
     {
-      $set: { status: EMPLOYER_STATUS.BANNED, banReason: reason },
+      $set: { status: EMPLOYER_STATUS.BANNED, banReason: cleanReason },
       $inc: { tokenVersion: 1, "teamMembers.$[].tokenVersion": 1 },
     }
   );
   await Job.updateMany({ employerId: { $in: targetIds } }, { $set: { employerActive: false } });
+
+  await Promise.allSettled(
+    targetEmployers.map((emp) =>
+      dispatchEmployerStatusEmail({
+        toEmail: emp.email,
+        companyName: emp.companyName,
+        status: "banned",
+        reason: cleanReason,
+      })
+    )
+  );
 
   await logAdminAction({
     adminId: actor.adminId,
     action: "employer.bulkBan",
     targetType: "Employer",
     targetId: "bulk",
-    meta: { count: targetIds.length, ids: targetIds, reason },
+    meta: { count: targetIds.length, ids: targetIds, reason: cleanReason },
     ip: actor.ip,
   });
 
@@ -560,10 +663,11 @@ async function bulkBanEmployers(targetIds, reason, actor) {
   return targetIds.length;
 }
 
-async function toggleEmployerJobModeration(jobId, actor) {
+async function toggleEmployerJobModeration(jobId, actor, reason = "") {
   const job = await Job.findById(jobId);
   if (!job) return null;
 
+  const cleanReason = cleanPlainReason(reason, 1000);
   job.moderation =
     job.moderation === JOB_MODERATION.VISIBLE ? JOB_MODERATION.HIDDEN : JOB_MODERATION.VISIBLE;
   await job.save();
@@ -573,9 +677,31 @@ async function toggleEmployerJobModeration(jobId, actor) {
     action: "job.toggleModeration",
     targetType: "Job",
     targetId: job._id,
-    meta: { title: job.title, moderation: job.moderation },
+    meta: {
+      title: job.title,
+      moderation: job.moderation,
+      ...(job.moderation === JOB_MODERATION.HIDDEN && cleanReason ? { reason: cleanReason } : {}),
+    },
     ip: actor.ip,
   });
+
+  if (job.moderation === JOB_MODERATION.HIDDEN && job.employerId) {
+    const message = cleanReason
+      ? `Tin tuyển dụng "${job.title}" đã bị Quản trị viên ẩn kiểm duyệt. Lý do: ${cleanReason}`
+      : `Tin tuyển dụng "${job.title}" đã bị Quản trị viên tạm ẩn để kiểm duyệt nội dung.`;
+    await runBackgroundTask(
+      () =>
+        createNotification({
+          recipientId: job.employerId,
+          recipientType: "employer",
+          title: "Tin tuyển dụng bị ẩn bởi Quản trị viên",
+          message,
+          link: "/employer/jobs",
+          type: "system",
+        }),
+      "admin.job.hide_notification"
+    );
+  }
 
   invalidatePublicCaches();
   return job;
@@ -588,6 +714,7 @@ module.exports = {
   createEmployer,
   updateEmployer,
   approveEmployer,
+  rejectEmployer,
   banEmployer,
   unbanEmployer,
   resetEmployerPassword,

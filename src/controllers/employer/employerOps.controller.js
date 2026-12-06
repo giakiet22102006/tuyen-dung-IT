@@ -2,6 +2,8 @@
 const bcrypt = require("bcryptjs");
 const { Job, Application, Employer } = require("../../models");
 const { APPLICATION_STATUS, APPLICATION_STATUS_LABELS } = require("../../config/constants");
+const mailService = require("../../services/mail.service");
+const { runBackgroundTask } = require("../../utils/serverlessTask");
 const { isValidObjectId } = require("../../utils/securityHelpers");
 
 const PIPELINE_STAGES = Object.values(APPLICATION_STATUS); // 6 vòng: pending → approved → interviewing → offered → hired / rejected
@@ -125,45 +127,72 @@ function canManageMember(req, member) {
   return member.role !== "admin";
 }
 
+function validateAddTeamMemberInput(req) {
+  const { fullName, email, password, role } = req.body || {};
+  const validBasic =
+    typeof fullName === "string" &&
+    fullName.trim() &&
+    typeof email === "string" &&
+    email.trim() &&
+    email.includes("@") &&
+    typeof password === "string" &&
+    password;
+
+  if (!validBasic) {
+    return { error: "Vui lòng nhập đầy đủ họ tên, email hợp lệ và mật khẩu khởi tạo cho chuyên viên." };
+  }
+  if (password.length < 8 || password.length > 72 || !PASSWORD_POLICY_REGEX.test(password)) {
+    return { error: "Mật khẩu khởi tạo phải từ 8 đến 72 ký tự, gồm cả chữ và số." };
+  }
+  const targetRole = role === "admin" ? "admin" : "recruiter";
+  if (targetRole === "admin" && req.user.currentMember) {
+    return { error: "Chỉ Chủ tài khoản công ty mới có quyền thêm Quản trị viên nhóm." };
+  }
+  return {
+    cleanFullName: fullName.trim().slice(0, 120),
+    cleanEmail: email.trim().toLowerCase(),
+    password,
+    targetRole,
+  };
+}
+
+async function dispatchTeamInviteEmail(req, employer, newMember) {
+  if (typeof mailService.sendEmployerTeamInviteEmail !== "function") return;
+  const invitedByName = req.user.currentMember ? req.user.currentMember.fullName : employer.companyName;
+  await runBackgroundTask(
+    () =>
+      mailService.sendEmployerTeamInviteEmail({
+        toEmail: newMember.email,
+        fullName: newMember.fullName,
+        companyName: employer.companyName,
+        role: newMember.role,
+        invitedByName,
+      }),
+    "employer.team.invite_email"
+  );
+}
+
 /**
  * Thêm chuyên viên tuyển dụng mới vào nhóm công ty
  */
 const postAddTeamMember = async (req, res) => {
-  const { fullName, email, password, role } = req.body;
-  if (
-    typeof fullName !== "string" || !fullName.trim() ||
-    typeof email !== "string" || !email.trim() || !email.includes("@") ||
-    typeof password !== "string" || !password
-  ) {
-    req.flash("error", "Vui lòng nhập đầy đủ họ tên, email hợp lệ và mật khẩu khởi tạo cho chuyên viên.");
+  const parsed = validateAddTeamMemberInput(req);
+  if (parsed.error) {
+    req.flash("error", parsed.error);
     return res.redirect("/employer/team");
   }
 
-  if (password.length < 8 || password.length > 72 || !PASSWORD_POLICY_REGEX.test(password)) {
-    req.flash("error", "Mật khẩu khởi tạo phải từ 8 đến 72 ký tự, gồm cả chữ và số.");
-    return res.redirect("/employer/team");
-  }
-
-  // Chỉ Chủ công ty mới được cấp quyền Quản trị nhóm (admin) cho thành viên mới
-  const targetRole = role === "admin" ? "admin" : "recruiter";
-  if (targetRole === "admin" && req.user.currentMember) {
-    req.flash("error", "Chỉ Chủ tài khoản công ty mới có quyền thêm Quản trị viên nhóm.");
-    return res.redirect("/employer/team");
-  }
-
-  const cleanEmail = email.trim().toLowerCase();
+  const { cleanFullName, cleanEmail, password, targetRole } = parsed;
   const employer = await Employer.findById(req.user._id);
   if (!employer) {
     req.flash("error", "Không tìm thấy thông tin công ty.");
     return res.redirect("/employer/login");
   }
-
   if ((employer.teamMembers || []).length >= 50) {
     req.flash("error", "Đã đạt giới hạn tối đa 50 thành viên trong nhóm tuyển dụng.");
     return res.redirect("/employer/team");
   }
 
-  // Kiểm tra trùng email trên toàn hệ thống Nhà tuyển dụng (chặn xung đột chéo giữa các công ty khi đăng nhập)
   const globalEmailConflict = await Employer.exists({
     $or: [{ email: cleanEmail }, { "teamMembers.email": cleanEmail }],
   });
@@ -174,7 +203,7 @@ const postAddTeamMember = async (req, res) => {
 
   const hashedPassword = await bcrypt.hash(password, 12);
   const newMember = {
-    fullName: fullName.trim().slice(0, 120),
+    fullName: cleanFullName,
     email: cleanEmail,
     password: hashedPassword,
     role: targetRole,
@@ -182,8 +211,6 @@ const postAddTeamMember = async (req, res) => {
     createdAt: new Date(),
   };
 
-  // Dùng $push nguyên tử kèm guard điều kiện (chống TOCTOU vượt trần 50 hoặc chèn trùng email song song)
-  // đồng thời tránh lỗi Mongoose validate lại trường password bị ẩn (select: false) của các thành viên cũ
   let updateResult;
   try {
     updateResult = await Employer.updateOne(
@@ -206,7 +233,9 @@ const postAddTeamMember = async (req, res) => {
     req.flash("error", "Không thể thêm thành viên: email đã tồn tại hoặc nhóm đã đạt giới hạn tối đa 50 thành viên.");
     return res.redirect("/employer/team");
   }
-  req.flash("success", `Đã thêm chuyên viên tuyển dụng "${fullName.trim()}" (${cleanEmail}) thành công!`);
+
+  await dispatchTeamInviteEmail(req, employer, newMember);
+  req.flash("success", `Đã thêm chuyên viên tuyển dụng "${cleanFullName}" (${cleanEmail}) thành công!`);
   res.redirect("/employer/team");
 };
 

@@ -5,6 +5,7 @@ const employerAuth = require("../controllers/employer/employerAuth.controller");
 const passwordReset = require("../controllers/auth/passwordReset.controller");
 const employerJob = require("../controllers/employer/employerJob.controller");
 const employerCv = require("../controllers/employer/employerCv.controller");
+const employerCvActions = require("../controllers/employer/employerCvActions.controller");
 const employerTalent = require("../controllers/employer/employerTalent.controller");
 const employerOps = require("../controllers/employer/employerOps.controller");
 const {
@@ -95,6 +96,7 @@ router.post("/cvs/:id/ai-draft-rejection", requireEmployer, requireActiveEmploye
 router.post("/cvs/:id/notes", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postAddInternalNote));
 router.post("/cvs/:id/rating", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postUpdateRating));
 router.post("/cvs/:id/schedule", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postScheduleInterview));
+router.post("/cvs/:id/cancel-interview", requireEmployer, requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCvActions.postCancelInterview));
 router.get("/cvs/:id/ics", requireEmployer, asyncHandler(employerCv.downloadEmployerInterviewIcs));
 router.post("/cvs/:id/delete", requireEmployerAdmin, doubleCsrfProtection, asyncHandler(employerCv.postDeleteCv));
 router.get("/cvs/:id/pdf", requireEmployer, asyncHandler(employerCv.streamEmployerCvPdf));

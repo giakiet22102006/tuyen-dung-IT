@@ -4,6 +4,8 @@ const { Admin, Otp } = require("../../models");
 const { ADMIN_ROLES, ADMIN_STATUS } = require("../../config/constants");
 const { hashPassword } = require("../../services/auth.service");
 const { logAdminAction } = require("../../services/audit.service");
+const mailService = require("../../services/mail.service");
+const { runBackgroundTask } = require("../../utils/serverlessTask");
 const { escapeRegex } = require("../../utils/securityHelpers");
 const { parseWithSchema } = require("../../validators/validate.middleware");
 const { createAdminSchema } = require("../../validators/admin.validator");
@@ -118,6 +120,20 @@ const postCreate = async (req, res) => {
     meta: { email: created.email, fullName: created.fullName, role: created.role },
     ip: req.ip,
   });
+
+  if (typeof mailService.sendAdminWelcomeEmail === "function") {
+    await runBackgroundTask(
+      () =>
+        mailService.sendAdminWelcomeEmail({
+          toEmail: created.email,
+          fullName: created.fullName,
+          role: created.role,
+          adminPath: env.ADMIN_PATH || "admin",
+          createdByName: req.admin.fullName || req.admin.email,
+        }),
+      "admin.account.welcome_email"
+    );
+  }
 
   req.flash("success", `Đã tạo tài khoản Admin cho ${created.fullName} (${created.email}).`);
   return res.redirect(`${basePath}/admins`);

@@ -42,8 +42,23 @@ block main
                 - const stageStyles = { pending: 'text-[#B7791F]', approved: 'text-[#0088FF]', interviewing: 'text-purple-700', offered: 'text-indigo-700', hired: 'text-[#2E7D32]', rejected: 'text-[#C62828]' }
                 - const stageIcons = { pending: 'fa-clock', approved: 'fa-circle-check', interviewing: 'fa-comments', offered: 'fa-file-signature', hired: 'fa-user-check', rejected: 'fa-circle-xmark' }
 
+                - const currentView = filterView === 'upcoming_interviews' ? 'upcoming_interviews' : 'all'
+                - const upcomingQueryParts = [...sharedQueryParts, 'view=upcoming_interviews']
+                - const upcomingQuery = '?' + upcomingQueryParts.join('&')
+                div(class="flex flex-wrap items-center gap-[8px] mb-[16px]")
+                    a(href="/employer/cvs" + sharedQuery class=(currentView === 'all' ? "inline-flex items-center gap-[6px] px-[14px] py-[8px] rounded-[8px] text-[13px] font-[600] bg-[#000065] text-white shadow-2xs" : "inline-flex items-center gap-[6px] px-[14px] py-[8px] rounded-[8px] text-[13px] font-[600] bg-white text-gray-700 border border-gray-200 hover:bg-gray-50"))
+                        i(class="fa-solid fa-folder-open")
+                        span Tất cả hồ sơ
+                    a(href="/employer/cvs" + upcomingQuery class=(currentView === 'upcoming_interviews' ? "inline-flex items-center gap-[6px] px-[14px] py-[8px] rounded-[8px] text-[13px] font-[600] bg-purple-700 text-white shadow-2xs" : "inline-flex items-center gap-[6px] px-[14px] py-[8px] rounded-[8px] text-[13px] font-[600] bg-white text-purple-800 border border-purple-200 hover:bg-purple-50"))
+                        i(class="fa-solid fa-calendar-days")
+                        span Lịch phỏng vấn sắp tới
+                        if upcomingInterviewsCount > 0
+                            span(class="inline-flex items-center justify-center px-[7px] py-[1px] rounded-full text-[11px] font-[700] bg-purple-100 text-purple-800") #{upcomingInterviewsCount}
+
                 //- Thanh lọc đồng bộ theo Công việc, Trạng thái & Từ khóa ứng viên
                 form(action="/employer/cvs" method="GET" class="bg-white rounded-[10px] p-[14px] mb-[20px] border border-gray-200 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[12px] items-end")
+                    if currentView === 'upcoming_interviews'
+                        input(type="hidden" name="view" value="upcoming_interviews")
                     div
                         label(for="filterJobId" class="block text-[12px] font-[600] text-gray-600 mb-[4px]") Vị trí tuyển dụng
                         select(id="filterJobId" name="jobId" class="w-full border border-gray-300 rounded-[8px] py-[9px] px-[12px] text-[13px] bg-white cursor-pointer")
@@ -64,7 +79,7 @@ block main
                         button(type="submit" class="flex-1 bg-[#0088FF] hover:bg-[#0070D2] text-white font-[600] text-[13px] px-[16px] py-[9px] rounded-[8px] cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-[6px]")
                             i(class="fa-solid fa-filter")
                             | Lọc hồ sơ
-                        if filterJobId || filterStatus || filterKeyword
+                        if filterJobId || filterStatus || filterKeyword || currentView === 'upcoming_interviews'
                             a(href="/employer/cvs" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-[500] text-[13px] px-[12px] py-[9px] rounded-[8px] whitespace-nowrap") Xóa lọc
 
                 //- Thanh thao tác hàng loạt (Bulk Action Bar)
@@ -113,6 +128,11 @@ block main
                                     | #{stageLabels[appStage] || appStage}
                                 if appStage === 'rejected' && app.rejectionReason
                                     div(class="text-[12px] text-gray-600 text-center truncate px-[6px] mt-[2px]" title=app.rejectionReason) Lý do: #{app.rejectionReason}
+                                if app.interviewSchedule && app.interviewSchedule.scheduledAt && app.interviewSchedule.status !== 'cancelled'
+                                    div(class="mt-[8px] flex justify-center")
+                                        span(class="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-[11.5px] font-[600]")
+                                            i(class="fa-solid fa-calendar-check")
+                                            span PV: #{formatDateTime(app.interviewSchedule.scheduledAt)}
                                 
                                 div(class="grid grid-cols-2 sm:flex sm:flex-wrap justify-center gap-[6px] sm:gap-[8px] mt-[14px]")
                                     a(href="/employer/cvs/" + app._id class="bg-[#0088FF] hover:bg-[#0070d6] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-white flex items-center justify-center text-center shadow-xs") Xem
@@ -134,7 +154,9 @@ block main
                                             button(type="submit" class="bg-[#FF0000] hover:bg-[#d60000] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-white w-full shadow-xs") Xóa
                     else
                         div(class="col-span-full py-[40px] text-center text-[#717171] text-[16px]")
-                            if filterJobId || filterStatus || filterKeyword
+                            if currentView === 'upcoming_interviews'
+                                | Hiện chưa có lịch phỏng vấn sắp tới nào.
+                            else if filterJobId || filterStatus || filterKeyword
                                 | Không có hồ sơ nào khớp bộ lọc hiện tại.
                             else
                                 | Hiện tại chưa có ứng viên nào nộp hồ sơ ứng tuyển.

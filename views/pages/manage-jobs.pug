@@ -29,6 +29,25 @@ block main
                         i(class="fa-solid fa-circle-info mt-[3px]")
                         span Bạn đang đăng nhập với vai trò Chuyên viên tuyển dụng: chỉ xem danh sách tin, việc đăng/sửa/xóa tin do Chủ công ty hoặc Quản trị nhóm thực hiện.
 
+                - const jobFilter = filter || { keyword: "", status: "all" }
+                - const activeJobStatus = jobFilter.status || "all"
+                - const statusTabs = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang hiển thị" }, { value: "paused", label: "Tạm dừng" }, { value: "draft", label: "Bản nháp" }, { value: "expired", label: "Hết hạn" }]
+                form(action="/employer/jobs" method="GET" class="bg-white rounded-[10px] p-[14px] mb-[20px] border border-gray-200 shadow-2xs space-y-[12px]")
+                    div(class="flex flex-wrap items-center gap-[8px]")
+                        each tab in statusTabs
+                            - const tabHref = "/employer/jobs?status=" + tab.value + (jobFilter.keyword ? "&keyword=" + encodeURIComponent(jobFilter.keyword) : "")
+                            a(href=tabHref class=(activeJobStatus === tab.value ? "px-[12px] py-[6px] rounded-full text-[13px] font-[600] bg-[#0088FF] text-white shadow-2xs" : "px-[12px] py-[6px] rounded-full text-[13px] font-[500] bg-gray-100 text-gray-700 hover:bg-gray-200 transition")) #{tab.label}
+                    div(class="flex flex-col sm:flex-row gap-[10px] items-stretch sm:items-center")
+                        input(type="hidden" name="status" value=activeJobStatus)
+                        div(class="flex-1")
+                            input(type="text" name="keyword" value=(jobFilter.keyword || "") placeholder="Tìm theo tiêu đề việc làm hoặc kỹ năng..." class="w-full border border-gray-300 rounded-[8px] py-[9px] px-[12px] text-[13.5px] focus:border-[#0088FF] focus:outline-none")
+                        div(class="flex items-center gap-[8px]")
+                            button(type="submit" class="bg-[#0088FF] hover:bg-[#0070D2] text-white font-[600] text-[13px] px-[16px] py-[9px] rounded-[8px] cursor-pointer whitespace-nowrap inline-flex items-center gap-[6px]")
+                                i(class="fa-solid fa-magnifying-glass")
+                                span Tìm kiếm
+                            if jobFilter.keyword || activeJobStatus !== 'all'
+                                a(href="/employer/jobs" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-[500] text-[13px] px-[12px] py-[9px] rounded-[8px] whitespace-nowrap") Đặt lại
+
                 div(class="grid lg:grid-cols-3 md:grid-cols-2 grid-cols-1 gap-[20px]")
                     if jobs && jobs.length > 0
                         each job in jobs
@@ -40,6 +59,14 @@ block main
                                     <i class="fa-solid fa-user-tie text-[14px] mr-[6px]"></i> #{labels.getPositionLabel(job.position)}
                                 div(class="font-[400] text-[13px] sm:text-[14px] text-[#121212] text-center mt-[6px]") 
                                     <i class="fa-solid fa-briefcase text-[14px] mr-[6px]"></i> #{labels.getWorkingFormLabel(job.workingForm)}
+
+                                div(class="flex justify-center flex-wrap items-center gap-[8px] mt-[10px]")
+                                    span(class="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[12px] font-[600] whitespace-nowrap" title="Lượt xem tin tuyển dụng")
+                                        i(class="fa-solid fa-eye text-slate-500")
+                                        span #{job.viewsCount || 0} lượt xem
+                                    a(href="/employer/cvs?jobId=" + job._id class="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-full bg-blue-50 text-[#0066CC] border border-blue-200 hover:bg-blue-100 text-[12px] font-[600] whitespace-nowrap transition" title="Xem hồ sơ ứng tuyển vào tin này")
+                                        i(class="fa-solid fa-file-lines")
+                                        span #{job.applicationsCount || 0} hồ sơ
             
                                 if job.skills && job.skills.length > 0
                                     div(class="mt-[12px] mb-[16px] flex justify-center items-center flex-wrap gap-[6px]") 
@@ -82,7 +109,11 @@ block main
                                             input(type="hidden" name="_csrf" value=csrfToken)
                                             button(type="submit" class="bg-[#FF0000] hover:bg-[#d60000] rounded-[6px] py-[7px] px-[14px] font-[600] text-[13px] text-white cursor-pointer shadow-xs") Xóa
                     else
-                        div(class="col-span-full py-[40px] text-center text-[#717171] text-[16px]") Bạn chưa đăng tin tuyển dụng nào. Hãy nhấn nút "Thêm mới" để bắt đầu!
+                        div(class="col-span-full py-[40px] text-center text-[#717171] text-[16px]")
+                            if jobFilter.keyword || activeJobStatus !== 'all'
+                                | Không tìm thấy tin tuyển dụng nào khớp bộ lọc hiện tại.
+                            else
+                                | Bạn chưa đăng tin tuyển dụng nào. Hãy nhấn nút "Thêm mới" để bắt đầu!
     
                 if pagination && pagination.totalPages > 1
                     div(class="mt-[30px]")

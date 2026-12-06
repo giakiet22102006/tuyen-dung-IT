@@ -1,0 +1,155 @@
+extends ../../layouts/admin.pug
+
+block title
+    title #{title || "Chi tiết tin tuyển dụng - VN.ITJobs Admin"}
+
+block main
+    div(class="space-y-[24px]")
+        //- Breadcrumb & Actions
+        div(class="flex flex-col sm:flex-row sm:items-center justify-between gap-[16px]")
+            div(class="flex items-center gap-[10px] flex-wrap")
+                a(href="/" + adminPath + "/jobs" class="text-[#0088FF] hover:underline text-[14px]")
+                    <i class="fa-solid fa-arrow-left mr-[4px]"></i> Danh sách tin tuyển dụng
+                span(class="text-gray-400") /
+                span(class="font-[600] text-[#111827] text-[14px]") #{job.title}
+
+            div(class="flex items-center gap-[8px] flex-wrap")
+                a(href="/jobs/" + job.slug target="_blank" rel="noopener noreferrer" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] inline-flex items-center gap-[6px]")
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    span Trang công khai
+
+                if job.deletedAt
+                    form(action="/" + adminPath + "/jobs/" + job._id + "/restore" method="POST" class="inline")
+                        input(type="hidden" name="_csrf" value=csrfToken)
+                        button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] inline-flex items-center gap-[6px] cursor-pointer")
+                            <i class="fa-solid fa-rotate-left"></i>
+                            span Khôi phục tin
+                else if job.moderation === 'visible'
+                    button(type="button" data-modal-open="hideJobReasonModal" data-modal-flex="true" class="bg-amber-600 hover:bg-amber-700 text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] inline-flex items-center gap-[6px] cursor-pointer")
+                        <i class="fa-solid fa-eye-slash"></i>
+                        span Ẩn tin kiểm duyệt
+                else
+                    form(action="/" + adminPath + "/jobs/" + job._id + "/moderation" method="POST" class="inline")
+                        input(type="hidden" name="_csrf" value=csrfToken)
+                        button(type="submit" class="bg-[#059669] hover:bg-[#047857] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] inline-flex items-center gap-[6px] cursor-pointer")
+                            <i class="fa-solid fa-eye"></i>
+                            span Hiện lại tin
+
+        //- Tổng quan tin tuyển dụng
+        div(class="bg-white p-[24px] rounded-[10px] border border-[#E5E7EB] shadow-xs space-y-[18px]")
+            div(class="flex flex-col sm:flex-row sm:items-start justify-between gap-[12px] pb-[16px] border-b border-[#E5E7EB]")
+                div
+                    div(class="flex items-center gap-[8px] flex-wrap")
+                        h1(class="font-[700] text-[22px] text-[#111827]") #{job.title}
+                        if job.deletedAt
+                            span(class="px-[10px] py-[2px] rounded-full text-[12px] font-[600] bg-gray-200 text-gray-800") Đã xóa mềm
+                        if job.moderation === 'visible'
+                            span(class="px-[10px] py-[2px] rounded-full text-[12px] font-[600] bg-emerald-50 text-emerald-700 border border-emerald-200") Công khai
+                        else
+                            span(class="px-[10px] py-[2px] rounded-full text-[12px] font-[600] bg-rose-50 text-rose-700 border border-rose-200") Đã ẩn
+                        if job.isDraft
+                            span(class="px-[10px] py-[2px] rounded-full text-[12px] font-[600] bg-amber-50 text-amber-800 border border-amber-200") Bản nháp
+                        if job.isExpired
+                            span(class="px-[10px] py-[2px] rounded-full text-[12px] font-[600] bg-red-50 text-red-700 border border-red-200") Hết hạn
+                    if job.employerId
+                        p(class="text-[14px] text-[#6B7280] mt-[6px]")
+                            | Nhà tuyển dụng: 
+                            a(href="/" + adminPath + "/employers/" + job.employerId._id class="text-[#0088FF] font-[600] hover:underline") #{job.employerId.companyName}
+                            span  (#{job.employerId.email})
+
+            div(class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[16px] text-[14px]")
+                div
+                    p(class="text-[12.5px] text-[#6B7280]") Mức lương
+                    p(class="font-[600] text-[#0088FF] mt-[2px]") #{formatSalary(job.salaryMin, job.salaryMax)}
+                div
+                    p(class="text-[12.5px] text-[#6B7280]") Cấp bậc / Hình thức
+                    p(class="font-[600] text-[#111827] mt-[2px]") #{labels.getPositionLabel(job.position)} • #{labels.getWorkingFormLabel(job.workingForm)}
+                div
+                    p(class="text-[12.5px] text-[#6B7280]") Lượt xem / Hồ sơ CV
+                    p(class="font-[600] text-[#111827] mt-[2px]") #{job.viewsCount || 0} lượt xem • #{applicationCount || 0} hồ sơ
+                div
+                    p(class="text-[12.5px] text-[#6B7280]") Hạn nộp / Địa điểm
+                    p(class="font-[600] text-[#111827] mt-[2px]") #{job.deadline ? formatDate(job.deadline) : "Không giới hạn"} • #{labels.getCityLabel(job.city)}
+
+            if job.skills && job.skills.length > 0
+                div(class="flex flex-wrap gap-[6px]")
+                    each sk in job.skills
+                        span(class="px-[10px] py-[3px] rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[12px] font-[600]") #{sk.name}
+
+            //- Full JD Preview
+            div(class="pt-[16px] border-t border-[#E5E7EB]")
+                h2(class="font-[700] text-[16px] text-[#111827] mb-[10px]") Nội dung mô tả công việc (JD Preview)
+                if job.description
+                    div(class="job-description-content prose max-w-none text-[14px] text-[#374151] leading-relaxed bg-[#F9FAFB] p-[16px] rounded-[8px] border border-[#E5E7EB]") !{formatJobDescription(job.description)}
+                else
+                    p(class="text-[14px] text-gray-500 italic") Tin tuyển dụng này chưa có mô tả chi tiết.
+
+        //- Báo cáo vi phạm liên quan (Linked job_report feedbacks)
+        div(id="job-reports" class="bg-white rounded-[10px] border border-[#E5E7EB] shadow-xs overflow-hidden")
+            div(class="p-[20px] border-b border-[#E5E7EB] flex items-center justify-between")
+                h2(class="font-[700] text-[17px] text-[#111827] flex items-center gap-[8px]")
+                    <i class="fa-solid fa-flag text-red-600"></i>
+                    span Báo cáo vi phạm liên quan (#{reports ? reports.length : 0})
+            div(class="overflow-x-auto")
+                table(class="w-full text-left border-collapse text-[13.5px]")
+                    thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
+                        tr
+                            th(class="py-[10px] px-[20px]") Thời gian
+                            th(class="py-[10px] px-[20px]") Người báo cáo
+                            th(class="py-[10px] px-[20px]") Tiêu đề / Nội dung
+                            th(class="py-[10px] px-[20px]") Trạng thái
+                    tbody(class="divide-y divide-[#E5E7EB]")
+                        if reports && reports.length > 0
+                            each rp in reports
+                                tr(class="hover:bg-gray-50 align-top")
+                                    td(class="py-[12px] px-[20px] text-[#6B7280] whitespace-nowrap") #{formatDateTime(rp.createdAt)}
+                                    td(class="py-[12px] px-[20px]")
+                                        div(class="font-[600] text-[#111827]") #{rp.contactName || "Ẩn danh"}
+                                        if rp.contactEmail
+                                            div(class="text-[12px] text-[#6B7280]") #{rp.contactEmail}
+                                    td(class="py-[12px] px-[20px]")
+                                        if rp.title
+                                            div(class="font-[600] text-[#111827] mb-[2px]") #{rp.title}
+                                        div(class="text-[#374151] whitespace-pre-line") #{rp.content}
+                                    td(class="py-[12px] px-[20px] whitespace-nowrap")
+                                        span(class="inline-block px-[8px] py-[2px] rounded-full text-[11.5px] font-[600] bg-amber-50 text-amber-800 border border-amber-200") #{rp.status}
+                        else
+                            tr
+                                td(colspan="4" class="py-[24px] text-center text-[#6B7280]") Chưa có báo cáo vi phạm nào cho tin tuyển dụng này.
+
+        //- Nhật ký kiểm duyệt tin (Audit Logs)
+        div(class="bg-white rounded-[10px] border border-[#E5E7EB] shadow-xs overflow-hidden")
+            div(class="p-[20px] border-b border-[#E5E7EB]")
+                h2(class="font-[700] text-[17px] text-[#111827]") Lịch sử thao tác của Quản trị viên (Audit Logs)
+            div(class="overflow-x-auto")
+                table(class="w-full text-left border-collapse text-[13px]")
+                    thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
+                        tr
+                            th(class="py-[10px] px-[20px]") Thời gian
+                            th(class="py-[10px] px-[20px]") Admin
+                            th(class="py-[10px] px-[20px]") Hành động
+                            th(class="py-[10px] px-[20px]") Chi tiết
+                    tbody(class="divide-y divide-[#E5E7EB]")
+                        if auditLogs && auditLogs.length > 0
+                            each log in auditLogs
+                                tr
+                                    td(class="py-[12px] px-[20px] text-[#6B7280] whitespace-nowrap") #{formatDateTime(log.createdAt)}
+                                    td(class="py-[12px] px-[20px] font-[500] text-[#111827]") #{log.adminId ? log.adminId.fullName : "Hệ thống"}
+                                    td(class="py-[12px] px-[20px] font-[600] text-[#0088FF]") #{log.action}
+                                    td(class="py-[12px] px-[20px] text-[#4B5563]") #{JSON.stringify(log.meta || {})}
+                        else
+                            tr
+                                td(colspan="4" class="py-[20px] text-center text-[#6B7280]") Chưa có nhật ký thao tác nào cho tin tuyển dụng này.
+
+    //- Modal Ẩn tin kèm lý do gửi thông báo cho Nhà tuyển dụng
+    div(id="hideJobReasonModal" data-modal-flex="true" class="hidden fixed inset-0 bg-black/50 z-50 items-center justify-center p-[20px]")
+        div(class="bg-white rounded-[10px] max-w-[480px] w-full p-[24px] shadow-lg")
+            h3(class="font-[700] text-[18px] text-[#111827] mb-[10px]") Ẩn tin tuyển dụng kiểm duyệt
+            p(class="text-[14px] text-[#6B7280] mb-[14px]") Hệ thống sẽ gửi thông báo trực tiếp tới Nhà tuyển dụng về việc tin <strong>#{job.title}</strong> bị ẩn.
+            form(action="/" + adminPath + "/jobs/" + job._id + "/moderation" method="POST")
+                input(type="hidden" name="_csrf" value=csrfToken)
+                label(for="hideJobReasonInput" class="block text-[13px] font-[600] text-[#374151] mb-[6px]") Lý do ẩn tin (Tùy chọn)
+                textarea(id="hideJobReasonInput" name="reason" rows="3" placeholder="Ví dụ: Nội dung mô tả thiếu minh bạch mức lương hoặc có dấu hiệu vi phạm quy định..." class="w-full border border-[#D1D5DB] rounded-[6px] p-[12px] text-[14px] focus:outline-none focus:border-amber-500 mb-[16px]")
+                div(class="flex justify-end gap-[10px]")
+                    button(type="button" data-modal-close="hideJobReasonModal" data-modal-flex="true" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy
+                    button(type="submit" class="px-[16px] py-[8px] bg-amber-600 hover:bg-amber-700 text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận ẩn tin

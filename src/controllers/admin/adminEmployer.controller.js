@@ -141,6 +141,27 @@ const postApprove = async (req, res) => {
   res.redirect(getSafeBackRedirect(req, `/${getAdminPath()}/employers/${employer._id}`));
 };
 
+const postReject = async (req, res) => {
+  const adminPath = getAdminPath();
+  const cleanReason = typeof req.body.reason === "string" ? req.body.reason.trim() : "";
+  if (!cleanReason) {
+    req.flash("error", "Vui lòng nhập lý do từ chối đăng ký Nhà tuyển dụng.");
+    return res.redirect(getSafeBackRedirect(req, `/${adminPath}/employers/${req.params.id}`));
+  }
+
+  const result = await adminEmployerService.rejectEmployer(req.params.id, cleanReason, getActor(req));
+  if (!result.ok) {
+    if (result.code === "not_found") {
+      return redirectNotFound(req, res, "Không tìm thấy Nhà tuyển dụng hoặc tài khoản đã bị xóa mềm.");
+    }
+    req.flash("error", "Chỉ có thể từ chối tài khoản Nhà tuyển dụng đang ở trạng thái Chờ duyệt.");
+    return res.redirect(getSafeBackRedirect(req, `/${adminPath}/employers/${result.employer._id}`));
+  }
+
+  req.flash("success", `Đã từ chối đăng ký tài khoản công ty ${result.employer.companyName} và gửi email thông báo.`);
+  return res.redirect(getSafeBackRedirect(req, `/${adminPath}/employers/${result.employer._id}`));
+};
+
 const postBan = async (req, res) => {
   const adminPath = getAdminPath();
   const cleanReason = typeof req.body.reason === "string" ? req.body.reason.trim() : "";
@@ -244,7 +265,8 @@ const postBulkAction = async (req, res) => {
 
 const postToggleJobModeration = async (req, res) => {
   const adminPath = getAdminPath();
-  const job = await adminEmployerService.toggleEmployerJobModeration(req.params.id, getActor(req));
+  const reason = req.body && typeof req.body.reason === "string" ? req.body.reason : "";
+  const job = await adminEmployerService.toggleEmployerJobModeration(req.params.id, getActor(req), reason);
   if (!job) {
     req.flash("error", "Không tìm thấy việc làm.");
     return res.redirect(getSafeBackRedirect(req, `/${adminPath}/employers`));
@@ -263,6 +285,7 @@ module.exports = {
   renderEdit,
   postEdit,
   postApprove,
+  postReject,
   postBan,
   postUnban,
   postResetPassword,
