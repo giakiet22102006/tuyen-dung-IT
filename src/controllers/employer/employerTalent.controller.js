@@ -1,6 +1,7 @@
 // src/controllers/employer/employerTalent.controller.js
 const { Candidate, Employer, Job, Notification } = require("../../models");
-const { CITIES, POSITIONS, JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
+const { CITIES, POSITIONS, EMPLOYER_STATUS } = require("../../config/constants");
+const { buildPublicActiveJobFilter } = require("../../services/job/jobSearch.helper");
 const { createUniqueNotification } = require("../../services/notification.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { setPdfInlineHeaders } = require("../../services/storage.service");
@@ -284,9 +285,7 @@ const renderTalentPool = async (req, res) => {
       .lean(),
     Job.find({
       employerId: req.user._id,
-      employerActive: true,
-      moderation: JOB_MODERATION.VISIBLE,
-      deletedAt: null,
+      ...buildPublicActiveJobFilter(),
     })
       .select("title slug")
       .limit(200)
@@ -383,9 +382,7 @@ const postInviteCandidate = async (req, res) => {
     Job.findOne({
       _id: jobId,
       employerId: req.user._id,
-      employerActive: true,
-      moderation: JOB_MODERATION.VISIBLE,
-      deletedAt: null,
+      ...buildPublicActiveJobFilter(),
     }),
   ]);
 

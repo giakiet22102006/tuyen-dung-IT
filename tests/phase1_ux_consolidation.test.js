@@ -183,10 +183,11 @@ describe("Phase 1: Dọn dẹp & Hợp nhất UX (Consolidation)", () => {
     expect(mailArgs.content).toContain("Chào Minh, mời bạn tham gia");
     expect(mailArgs.icsContent).toContain("BEGIN:VCALENDAR");
 
-    // 3. Ứng viên xem applied-jobs chỉ thấy 1 card lịch phỏng vấn hợp nhất kèm nút Xem thư mời
+    // 3. Ứng viên xem applied-jobs chỉ thấy 1 card lịch phỏng vấn hợp nhất kèm nút Xem thư mời (không còn modal legacy modalInvite_)
     const appliedRes = await request(app).get("/candidate/applied-jobs").set("Cookie", candCookies);
     expect(appliedRes.status).toBe(200);
     expect(appliedRes.text).toContain(`modalSchedInvite_${appDoc._id}`);
+    expect(appliedRes.text).not.toContain(`modalInvite_${appDoc._id}`);
     expect(appliedRes.text).toContain("Mời phỏng vấn vòng kỹ thuật - Acme Tech");
     expect(appliedRes.text).not.toContain("Đã nhận thư mời phỏng vấn!");
   });

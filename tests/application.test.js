@@ -506,7 +506,7 @@ describe("Phase 5: Candidate Profile, Application & Employer CV Management Tests
       expect(aiDraftRes.body.content).toBeDefined();
     });
 
-    test("POST /employer/cvs/:id/invite gửi thư mời phỏng vấn và cập nhật trạng thái approved", async () => {
+    test("POST /employer/cvs/:id/schedule lên lịch phỏng vấn kèm thư mời và cập nhật trạng thái interviewing", async () => {
       const { employer, cookies } = await createAndLoginEmployer();
       const job = await Job.create({
         employerId: employer._id,
@@ -532,28 +532,33 @@ describe("Phase 5: Candidate Profile, Application & Employer CV Management Tests
         status: APPLICATION_STATUS.PENDING,
       });
 
-      const page = await getCsrfAndCookies("/employer/cvs", cookies);
+      const page = await getCsrfAndCookies(`/employer/cvs/${appDoc._id}`, cookies);
+      const futureDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-      const inviteRes = await request(app)
-        .post(`/employer/cvs/${appDoc._id}/invite`)
+      const schedRes = await request(app)
+        .post(`/employer/cvs/${appDoc._id}/schedule`)
         .set("Cookie", page.cookies)
         .type("form")
         .send({
           _csrf: page.csrfToken,
-          subject: "Thư mời phỏng vấn Frontend Lead",
-          content: "Trân trọng mời bạn tham dự phỏng vấn lúc 9h sáng thứ Hai.",
-          interviewDate: "09:00 Thứ Hai",
-          location: "Google Meet",
+          scheduledDate: futureDate,
+          scheduledTime: "09:00",
+          durationMinutes: "60",
+          locationType: "online",
+          meetingLink: "https://meet.google.com/frontend-lead",
+          emailSubject: "Thư mời phỏng vấn Frontend Lead",
+          emailContent: "Trân trọng mời bạn tham dự phỏng vấn lúc 9h sáng.",
         });
 
-      expect(inviteRes.status).toBe(302);
+      expect(schedRes.status).toBe(302);
 
       const check = await Application.findById(appDoc._id);
-      expect(check.status).toBe(APPLICATION_STATUS.APPROVED);
-      expect(check.interviewInvitation).toBeDefined();
-      expect(check.interviewInvitation.sentAt).not.toBeNull();
-      expect(check.interviewInvitation.subject).toBe("Thư mời phỏng vấn Frontend Lead");
-      expect(check.interviewInvitation.interviewDate).toBe("09:00 Thứ Hai");
+      expect(check.status).toBe(APPLICATION_STATUS.INTERVIEWING);
+      expect(check.interviewSchedule).toBeDefined();
+      expect(check.interviewSchedule.sentAt).not.toBeNull();
+      expect(check.interviewSchedule.scheduledAt).not.toBeNull();
+      expect(check.interviewSchedule.emailSubject).toBe("Thư mời phỏng vấn Frontend Lead");
+      expect(check.interviewSchedule.meetingLink).toBe("https://meet.google.com/frontend-lead");
     });
 
     test("Cách ly bảo mật: Employer B không thể xem hoặc cập nhật CV nộp vào Employer A", async () => {

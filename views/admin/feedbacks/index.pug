@@ -89,7 +89,7 @@ block main
                             each fb in feedbacks
                                 tr(class="hover:bg-gray-50 transition-colors")
                                     td(class="py-[10px] px-[10px] 2xl:px-[14px] text-[#6B7280] text-[12px] whitespace-nowrap")
-                                        | #{labels.formatDate ? labels.formatDate(fb.createdAt) : new Date(fb.createdAt).toLocaleDateString('vi-VN')}
+                                        | #{formatDateTime(fb.createdAt)}
                                     td(class="py-[10px] px-[10px] 2xl:px-[14px] whitespace-nowrap")
                                         if fb.type === 'bug'
                                             span(class="whitespace-nowrap px-[8px] py-[3px] rounded text-[11px] font-[600] bg-rose-50 text-rose-700 border border-rose-200 inline-flex items-center gap-[4px]")

@@ -146,17 +146,43 @@
     if (titleEl) titleEl.scrollIntoView({ behavior: "smooth" });
   }
 
-  async function runAiArticleAction(opts) {
+  function setAiStatusBanner(state, text) {
     const aiStatusAlert = $id("aiStatusAlert");
     const aiStatusText = $id("aiStatusText");
+    const aiStatusIcon = aiStatusAlert ? aiStatusAlert.querySelector("i") : null;
+    if (!aiStatusAlert) return;
 
+    if (state === "hidden") {
+      aiStatusAlert.classList.add("hidden");
+      aiStatusAlert.classList.remove("flex");
+      return;
+    }
+
+    const isSuccess = state === "success";
+    aiStatusAlert.classList.remove(
+      "hidden",
+      isSuccess ? "bg-blue-100/90" : "bg-emerald-50",
+      isSuccess ? "text-blue-900" : "text-emerald-900",
+      isSuccess ? "border-blue-300" : "border-emerald-300"
+    );
+    aiStatusAlert.classList.add(
+      "flex",
+      isSuccess ? "bg-emerald-50" : "bg-blue-100/90",
+      isSuccess ? "text-emerald-900" : "text-blue-900",
+      isSuccess ? "border-emerald-300" : "border-blue-300"
+    );
+    if (aiStatusIcon) {
+      aiStatusIcon.className = isSuccess
+        ? "fa-solid fa-circle-check text-[16px] text-emerald-600"
+        : "fa-solid fa-circle-notch fa-spin text-[16px] text-[#0088FF]";
+    }
+    if (aiStatusText && text) aiStatusText.textContent = text;
+  }
+
+  async function runAiArticleAction(opts) {
     opts.btn.disabled = true;
     opts.btn.innerHTML = opts.loadingHtml;
-    if (aiStatusAlert) {
-      aiStatusAlert.classList.remove("hidden");
-      aiStatusAlert.classList.add("flex");
-    }
-    if (aiStatusText) aiStatusText.textContent = opts.statusPending;
+    setAiStatusBanner("pending", opts.statusPending);
 
     try {
       const resData = await window.itjFetchJson(opts.endpoint, {
@@ -165,14 +191,14 @@
       });
       if (resData.success && resData.data) {
         opts.onSuccess(resData.data);
-        if (aiStatusText) aiStatusText.textContent = opts.statusSuccess;
+        setAiStatusBanner("success", opts.statusSuccess);
       } else {
         toast(resData.message || opts.errorFallback, "error");
-        if (aiStatusAlert) aiStatusAlert.classList.add("hidden");
+        setAiStatusBanner("hidden");
       }
     } catch (err) {
       toast("Lỗi kết nối AI: " + ((err && err.message) || "Vui lòng thử lại."), "error");
-      if (aiStatusAlert) aiStatusAlert.classList.add("hidden");
+      setAiStatusBanner("hidden");
     } finally {
       opts.btn.disabled = false;
       opts.btn.innerHTML = opts.defaultHtml;

@@ -117,12 +117,16 @@ block main
                                                 button(type="button" data-modal-open=`modalDecline_${app._id}` data-modal-flex="true" class="px-[8px] py-[5px] bg-white border border-red-300 hover:bg-red-50 text-red-600 font-[600] text-[11px] rounded-[6px] cursor-pointer") Từ chối
 
                                 if app.interviewInvitation && app.interviewInvitation.sentAt && !(app.interviewSchedule && app.interviewSchedule.scheduledAt)
-                                    div(class="mt-[10px] p-[8px] bg-emerald-50 border border-emerald-200 rounded-[6px] text-center")
-                                        div(class="text-[12px] font-[700] text-emerald-800 flex items-center justify-center gap-[4px]")
-                                            <i class="fa-solid fa-envelope-circle-check"></i> Đã nhận thư mời phỏng vấn!
-                                        button(type="button" data-modal-open=`modalInvite_${app._id}` data-modal-flex="true" class="mt-[4px] text-[12px] text-[#0088FF] hover:underline font-[600] cursor-pointer inline-flex items-center gap-[4px]")
-                                            span Xem thư mời & Trả lời
-                                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                    div(class="mt-[10px] p-[10px] bg-emerald-50 border border-emerald-200 rounded-[8px] text-left text-[12px] space-y-[4px]")
+                                        div(class="font-[700] text-emerald-800 flex items-center gap-[5px]")
+                                            <i class="fa-solid fa-envelope-circle-check"></i>
+                                            span #{app.interviewInvitation.subject || "Thư mời phỏng vấn"}
+                                        if app.interviewInvitation.interviewDate
+                                            div(class="text-gray-700") ⏱️ <strong>Thời gian:</strong> #{app.interviewInvitation.interviewDate}
+                                        if app.interviewInvitation.location
+                                            div(class="text-gray-700") 📍 <strong>Địa điểm:</strong> #{app.interviewInvitation.location}
+                                        if app.interviewInvitation.content
+                                            div(class="text-gray-700 bg-white/80 p-[8px] rounded-[4px] border border-emerald-100 whitespace-pre-line leading-relaxed")= app.interviewInvitation.content
 
                                 if app.interviewSchedule && app.interviewSchedule.scheduledAt
                                     //- MODAL XEM THƯ MỜI ĐI KÈM LỊCH PHỎNG VẤN
@@ -222,56 +226,6 @@ block main
                                                 button(type="button" data-modal-close=`modalRejection_${app._id}` data-modal-flex="true" class="px-[16px] py-[8px] border border-gray-300 rounded-[6px] text-[13px] font-[600] text-gray-700 hover:bg-gray-100 cursor-pointer") Đóng
                                                 a(href="/search" class="px-[18px] py-[8px] bg-[#0088FF] hover:bg-[#0070D2] rounded-[6px] text-[13px] font-[700] text-white inline-flex items-center gap-[6px] shadow-xs")
                                                     <i class="fa-solid fa-magnifying-glass"></i> Tìm Việc Làm Khác
-
-                                if app.interviewInvitation && app.interviewInvitation.sentAt
-                                    //- MODAL XEM THƯ MỜI PHỎNG VẤN DÀNH CHO ỨNG VIÊN
-                                    - const inviteContactEmail = app.interviewInvitation.employerEmail || (app.employerId && app.employerId.email) || ""
-                                    - const inviteContactPhone = app.interviewInvitation.employerPhone || (app.employerId && app.employerId.phone) || ""
-                                    div(id=`modalInvite_${app._id}` class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-[16px] text-left")
-                                        div(class="bg-white rounded-[12px] shadow-2xl max-w-[600px] w-full max-h-[90vh] flex flex-col overflow-hidden animate-fadeIn")
-                                            div(class="p-[18px] border-b border-gray-200 flex items-center justify-between bg-gradient-to-r from-emerald-50 to-teal-50")
-                                                div(class="flex items-center gap-[10px]")
-                                                    div(class="w-[36px] h-[36px] rounded-full bg-emerald-600 text-white flex items-center justify-center text-[16px]")
-                                                        <i class="fa-solid fa-envelope-open-text"></i>
-                                                    div
-                                                        h3(class="font-[700] text-[16px] text-gray-900") Thư Mời Phỏng Vấn
-                                                        p(class="text-[12px] text-gray-500") Từ: #{app.employerId ? app.employerId.companyName : "Nhà tuyển dụng"}
-                                                button(type="button" data-modal-close=`modalInvite_${app._id}` data-modal-flex="true" class="text-gray-400 hover:text-gray-600 text-[20px] p-[4px] cursor-pointer")
-                                                    <i class="fa-solid fa-xmark"></i>
-
-                                            div(class="p-[20px] overflow-y-auto flex-1 space-y-[14px]")
-                                                div(class="bg-emerald-50/70 border border-emerald-200 rounded-[8px] p-[14px]")
-                                                    div(class="text-[14px] font-[700] text-emerald-900 mb-[4px]") #{app.interviewInvitation.subject || "Thư mời tham gia phỏng vấn"}
-                                                    div(class="text-[12px] text-emerald-700") Vị trí: <span class="font-[600]">#{app.jobId ? app.jobId.title : ""}</span>
-
-                                                div(class="grid sm:grid-cols-2 grid-cols-1 gap-[10px] text-[13px]")
-                                                    div(class="p-[10px] bg-gray-50 rounded-[6px] border border-gray-200")
-                                                        span(class="font-[600] text-gray-600 block") ⏱️ Thời gian dự kiến:
-                                                        span(class="font-[700] text-gray-900") #{app.interviewInvitation.interviewDate || "Trao đổi linh hoạt"}
-                                                    div(class="p-[10px] bg-gray-50 rounded-[6px] border border-gray-200")
-                                                        span(class="font-[600] text-gray-600 block") 📍 Hình thức / Địa điểm:
-                                                        span(class="font-[700] text-gray-900") #{app.interviewInvitation.location || "Trao đổi trực tiếp"}
-
-                                                div(class="border border-gray-200 rounded-[8px] p-[14px] bg-white")
-                                                    h4(class="text-[12px] font-[700] text-gray-500 uppercase tracking-wide mb-[8px]") Lời nhắn từ Nhà tuyển dụng:
-                                                    div(class="text-[14px] text-gray-800 whitespace-pre-line leading-relaxed")= app.interviewInvitation.content
-
-                                                div(class="p-[12px] bg-blue-50/60 border border-blue-200 rounded-[8px] text-[13px] space-y-[4px]")
-                                                    div(class="font-[700] text-blue-900") 📞 Kênh liên hệ trực tiếp:
-                                                    if inviteContactEmail
-                                                        div(class="text-blue-800")
-                                                            | Email: 
-                                                            a(href=`mailto:${inviteContactEmail}` class="font-[600] underline") #{inviteContactEmail}
-                                                    if inviteContactPhone
-                                                        div(class="text-blue-800")
-                                                            | Điện thoại / Zalo: 
-                                                            a(href=`tel:${inviteContactPhone}` class="font-[600] underline") #{inviteContactPhone}
-
-                                            div(class="p-[14px] border-t border-gray-200 flex flex-wrap justify-end gap-[10px] bg-gray-50")
-                                                button(type="button" data-modal-close=`modalInvite_${app._id}` data-modal-flex="true" class="px-[16px] py-[8px] border border-gray-300 rounded-[6px] text-[13px] font-[600] text-gray-700 hover:bg-gray-100 cursor-pointer") Đóng
-                                                if inviteContactEmail
-                                                    a(href=`mailto:${inviteContactEmail}?subject=${encodeURIComponent("Re: " + (app.interviewInvitation.subject || "Phản hồi thư mời phỏng vấn"))}` class="px-[18px] py-[8px] bg-[#0088FF] hover:bg-[#0070D2] rounded-[6px] text-[13px] font-[700] text-white inline-flex items-center gap-[6px] shadow-xs")
-                                                        <i class="fa-solid fa-reply"></i> Trả Lời Qua Email
                     else
                         div(class="col-span-full py-[40px] text-center text-[#717171] text-[16px]") Bạn chưa gửi hồ sơ ứng tuyển nào. Hãy tìm kiếm việc làm phù hợp và ứng tuyển ngay nhé!
 

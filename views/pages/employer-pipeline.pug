@@ -2,7 +2,8 @@ extends ../layouts/default.pug
 
 //- Mixin thẻ ứng viên Kanban (định nghĩa trước khi dùng trong template)
 mixin kanbanCard(app, currentStatus)
-    div(class="kanban-card bg-white rounded-[8px] p-[12px] shadow-xs border border-gray-200 hover:shadow-md transition cursor-grab active:cursor-grabbing" draggable="true" data-id=app._id id=`card-${app._id}`)
+    - const isLockedCard = currentStatus === 'hired'
+    div(class=`kanban-card bg-white rounded-[8px] p-[12px] shadow-xs border border-gray-200 hover:shadow-md transition ${isLockedCard ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'}` draggable=(isLockedCard ? "false" : "true") data-locked=(isLockedCard ? "true" : "false") data-id=app._id id=`card-${app._id}`)
         div(class="flex items-start justify-between gap-[8px] mb-[8px]")
             div(class="min-w-0 flex-1")
                 h4(class="font-[700] text-[14px] text-gray-900 leading-tight truncate")
@@ -26,13 +27,18 @@ mixin kanbanCard(app, currentStatus)
                 i(class="fa-solid fa-file-pdf text-red-500")
                 | Xem CV
 
-            select(class="status-quick-select border border-gray-200 rounded py-[2px] px-[4px] text-[11px] bg-gray-50 text-gray-700 cursor-pointer focus:outline-none" data-id=app._id)
-                option(value="pending" selected=(currentStatus === 'pending')) Chờ duyệt
-                option(value="approved" selected=(currentStatus === 'approved')) Phù hợp
-                option(value="interviewing" selected=(currentStatus === 'interviewing')) Phỏng vấn
-                option(value="offered" selected=(currentStatus === 'offered')) Offer
-                option(value="hired" selected=(currentStatus === 'hired')) Đã tuyển
-                option(value="rejected" selected=(currentStatus === 'rejected')) Từ chối
+            if isLockedCard
+                span(class="inline-flex items-center gap-[3px] px-[6px] py-[2px] rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-[600] text-[10.5px]" title="Hồ sơ đã tuyển, đã khóa chuyển trạng thái")
+                    i(class="fa-solid fa-lock text-[9px]")
+                    | Đã tuyển
+            else
+                select(class="status-quick-select border border-gray-200 rounded py-[2px] px-[4px] text-[11px] bg-gray-50 text-gray-700 cursor-pointer focus:outline-none" data-id=app._id)
+                    option(value="pending" selected=(currentStatus === 'pending')) Chờ duyệt
+                    option(value="approved" selected=(currentStatus === 'approved')) Phù hợp
+                    option(value="interviewing" selected=(currentStatus === 'interviewing')) Phỏng vấn
+                    option(value="offered" selected=(currentStatus === 'offered')) Offer
+                    option(value="hired" selected=(currentStatus === 'hired')) Đã tuyển
+                    option(value="rejected" selected=(currentStatus === 'rejected')) Từ chối
 
 block title
     title #{title || "Hiring Pipeline - Quản lý Ứng viên Theo Vòng Tuyển Dụng | VN.ITJobs"}

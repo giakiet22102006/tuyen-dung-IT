@@ -31,16 +31,21 @@ block main
                             i(class=`fa-solid ${stageIcons[currentStage] || 'fa-clock'}`)
                             span #{stageLabels[currentStage] || currentStage}
 
-                    //- Đổi vòng tuyển dụng nhanh (đủ 6 trạng thái ATS)
-                    form(action="/employer/cvs/" + application._id + "/status" method="POST" id="formStageSelect" class="mt-[12px] flex items-center gap-[8px] flex-wrap")
-                        input(type="hidden" name="_csrf" value=csrfToken)
-                        label(for="stageSelect" class="text-[14px] text-gray-700") Chuyển vòng:
-                        select(id="stageSelect" name="status" class="border border-gray-300 rounded-[6px] py-[6px] px-[10px] text-[13px] bg-white cursor-pointer")
-                            each st in stageList
-                                if st !== 'rejected'
-                                    option(value=st selected=(currentStage === st)) #{stageLabels[st] || st}
-                        button(type="submit" class="bg-[#0088FF] hover:bg-[#0070d6] text-white rounded-[6px] py-[6px] px-[14px] font-[600] text-[13px] cursor-pointer whitespace-nowrap") Cập nhật vòng
-                        span(class="text-[12px] text-gray-500") (Từ chối: dùng nút "Từ chối hồ sơ" để ghi lý do)
+                    //- Đổi vòng tuyển dụng nhanh (đủ 6 trạng thái ATS; khóa khi đã tuyển)
+                    if currentStage === 'hired'
+                        div(class="mt-[12px] inline-flex items-center gap-[8px] px-[12px] py-[7px] rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] font-[600]")
+                            <i class="fa-solid fa-lock"></i>
+                            span Hồ sơ đã ở trạng thái Đã tuyển — đã khóa chuyển vòng tuyển dụng.
+                    else
+                        form(action="/employer/cvs/" + application._id + "/status" method="POST" id="formStageSelect" class="mt-[12px] flex items-center gap-[8px] flex-wrap")
+                            input(type="hidden" name="_csrf" value=csrfToken)
+                            label(for="stageSelect" class="text-[14px] text-gray-700") Chuyển vòng:
+                            select(id="stageSelect" name="status" class="border border-gray-300 rounded-[6px] py-[6px] px-[10px] text-[13px] bg-white cursor-pointer")
+                                each st in stageList
+                                    if st !== 'rejected'
+                                        option(value=st selected=(currentStage === st)) #{stageLabels[st] || st}
+                            button(type="submit" class="bg-[#0088FF] hover:bg-[#0070d6] text-white rounded-[6px] py-[6px] px-[14px] font-[600] text-[13px] cursor-pointer whitespace-nowrap") Cập nhật vòng
+                            span(class="text-[12px] text-gray-500") (Từ chối: dùng nút "Từ chối hồ sơ" để ghi lý do)
 
                     //- Scorecard / Đánh giá ứng viên (1-5 sao)
                     div(class="flex items-center gap-[10px] mt-[12px] flex-wrap")
@@ -52,19 +57,20 @@ block main
                         span(id="ratingText" class="text-[13px] font-[600] text-gray-500") #{application.rating ? (application.rating + '/5 sao') : 'Chưa chấm điểm'}
                         span(id="ratingStatus" class="text-[12px] font-[600] hidden" role="status" aria-live="polite")
 
-                    div(class="flex flex-wrap items-center gap-[10px] mt-[16px]")
-                        form(action="/employer/cvs/" + application._id + "/status" method="POST" class="inline")
-                            input(type="hidden" name="_csrf" value=csrfToken)
-                            input(type="hidden" name="status" value="approved")
-                            button(type="submit" class="bg-[#9FDB7C] hover:bg-[#8ccb6a] rounded-[6px] py-[8px] px-[20px] cursor-pointer font-[600] text-[13px] text-black shadow-xs") Duyệt phù hợp
+                    if currentStage !== 'hired'
+                        div(class="flex flex-wrap items-center gap-[10px] mt-[16px]")
+                            form(action="/employer/cvs/" + application._id + "/status" method="POST" class="inline")
+                                input(type="hidden" name="_csrf" value=csrfToken)
+                                input(type="hidden" name="status" value="approved")
+                                button(type="submit" class="bg-[#9FDB7C] hover:bg-[#8ccb6a] rounded-[6px] py-[8px] px-[20px] cursor-pointer font-[600] text-[13px] text-black shadow-xs") Duyệt phù hợp
 
-                        button(type="button" id="btnOpenScheduleModal" class="inline-flex items-center gap-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-[6px] py-[8px] px-[18px] cursor-pointer font-[600] text-[13px] shadow-xs transition-colors")
-                            <i class="fa-solid fa-calendar-plus text-[13px]"></i>
-                            span Lập Lịch &amp; Gửi Thư Mời Phỏng Vấn
+                            button(type="button" id="btnOpenScheduleModal" class="inline-flex items-center gap-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-[6px] py-[8px] px-[18px] cursor-pointer font-[600] text-[13px] shadow-xs transition-colors")
+                                <i class="fa-solid fa-calendar-plus text-[13px]"></i>
+                                span Lập Lịch &amp; Gửi Thư Mời Phỏng Vấn
 
-                        button(type="button" id="btnOpenRejectModal" class="bg-[#FF5100] hover:bg-[#e64900] rounded-[6px] py-[8px] px-[20px] cursor-pointer font-[600] text-[13px] text-white shadow-xs inline-flex items-center gap-[6px]")
-                            <i class="fa-solid fa-ban text-[12px]"></i>
-                            span Từ chối hồ sơ
+                            button(type="button" id="btnOpenRejectModal" class="bg-[#FF5100] hover:bg-[#e64900] rounded-[6px] py-[8px] px-[20px] cursor-pointer font-[600] text-[13px] text-white shadow-xs inline-flex items-center gap-[6px]")
+                                <i class="fa-solid fa-ban text-[12px]"></i>
+                                span Từ chối hồ sơ
 
                     if application.status === 'rejected'
                         div(class="mt-[14px] p-[16px] bg-red-50/90 border border-red-200 rounded-[8px] flex items-start gap-[12px]")
@@ -138,7 +144,7 @@ block main
                                 div(class="mt-[8px] flex items-center flex-wrap gap-[14px]")
                                     button(type="button" id="btnOpenScheduleAgain" class="text-[#0088FF] hover:underline font-[600] inline-block cursor-pointer") Chỉnh sửa / Đổi lịch phỏng vấn khác →
                                     a(href=`/employer/cvs/${application._id}/ics` class="inline-flex items-center gap-[6px] bg-white border border-purple-300 hover:bg-purple-100 text-purple-800 font-[600] text-[12.5px] px-[12px] py-[5px] rounded-[6px] whitespace-nowrap" download)
-                                        i(class="fa-solid fa-calendar-arrow-down")
+                                        i(class="fa-solid fa-calendar-plus")
                                         span Tải lịch (.ics)
 
                     //- Trợ lý AI Tuyển Dụng (CV Screening & Executive Summary)

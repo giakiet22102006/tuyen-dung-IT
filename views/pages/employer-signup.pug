@@ -63,6 +63,11 @@ block main
                                 <i class="fa-solid fa-circle-exclamation"></i>
                                 span #{flash.error}
 
+                        if errors && errors.general
+                            div(class="mt-[15px] p-[12px] bg-[#FFEBEE] border border-[#FFCDD2] text-[#C62828] rounded-[6px] text-[13.5px] flex items-center gap-[8px]")
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                span #{errors.general}
+
                         //- Đăng ký công ty nhanh với Google
                         div(class="mt-[20px]")
                             a(href="/employer/auth/google" + (next ? "?next=" + encodeURIComponent(next) : "") class="flex items-center justify-center gap-[10px] w-full py-[11px] px-[20px] border border-gray-300 hover:border-gray-400 hover:bg-gray-50 rounded-[8px] font-[600] text-[14px] text-slate-700 transition-all shadow-2xs")

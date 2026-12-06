@@ -117,14 +117,15 @@ block main
                                 div(class="grid grid-cols-2 sm:flex sm:flex-wrap justify-center gap-[6px] sm:gap-[8px] mt-[14px]")
                                     a(href="/employer/cvs/" + app._id class="bg-[#0088FF] hover:bg-[#0070d6] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-white flex items-center justify-center text-center shadow-xs") Xem
                                     
-                                    form(action="/employer/cvs/" + app._id + "/status" method="POST" class="inline")
-                                        input(type="hidden" name="_csrf" value=csrfToken)
-                                        input(type="hidden" name="status" value="approved")
-                                        button(type="submit" class="bg-[#9FDB7C] hover:bg-[#8ccb6a] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-black w-full shadow-xs") Duyệt
+                                    if appStage !== 'hired'
+                                        form(action="/employer/cvs/" + app._id + "/status" method="POST" class="inline")
+                                            input(type="hidden" name="_csrf" value=csrfToken)
+                                            input(type="hidden" name="status" value="approved")
+                                            button(type="submit" class="bg-[#9FDB7C] hover:bg-[#8ccb6a] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-black w-full shadow-xs") Duyệt
 
-                                    button(type="button" class="btn-open-reject bg-[#FF5100] hover:bg-[#e64900] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-white w-full shadow-xs inline-flex items-center justify-center gap-[4px]" data-id=app._id data-name=app.fullName data-email=app.email data-job=(app.jobId ? app.jobId.title : "") data-reason=(app.rejectionReason || "") data-note=(app.rejectionNote || ""))
-                                        <i class="fa-solid fa-ban text-[11px]"></i>
-                                        span Từ chối
+                                        button(type="button" class="btn-open-reject bg-[#FF5100] hover:bg-[#e64900] rounded-[4px] py-[8px] px-[12px] cursor-pointer font-[500] text-[13px] text-white w-full shadow-xs inline-flex items-center justify-center gap-[4px]" data-id=app._id data-name=app.fullName data-email=app.email data-job=(app.jobId ? app.jobId.title : "") data-reason=(app.rejectionReason || "") data-note=(app.rejectionNote || ""))
+                                            <i class="fa-solid fa-ban text-[11px]"></i>
+                                            span Từ chối
 
                                     //- Chỉ Chủ công ty / Quản trị nhóm mới được xóa hồ sơ (route có requireEmployerAdmin)
                                     if !isRecruiterRole

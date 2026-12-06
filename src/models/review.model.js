@@ -58,10 +58,6 @@ const reviewSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
-    toxicityScore: {
-      type: Number,
-      default: 0,
-    },
   },
   { timestamps: true }
 );

@@ -24,7 +24,7 @@ const renderAnalytics = async (req, res) => {
   const employerId = req.user._id;
 
   const jobs = await Job.find({ employerId, deletedAt: null })
-    .select("title slug position city viewsCount employerActive moderation createdAt")
+    .select("title slug position city viewsCount employerActive moderation isDraft deadline createdAt")
     .sort({ createdAt: -1 })
     .limit(500)
     .lean();
@@ -38,8 +38,15 @@ const renderAnalytics = async (req, res) => {
       .lean()
     : [];
 
+  const now = new Date();
   const totalJobs = jobs.length;
-  const activeJobsCount = jobs.filter((j) => j.employerActive && j.moderation === "visible").length;
+  const activeJobsCount = jobs.filter(
+    (j) =>
+      !j.isDraft &&
+      j.employerActive &&
+      j.moderation === "visible" &&
+      (!j.deadline || new Date(j.deadline) >= now)
+  ).length;
   const totalViews = jobs.reduce((sum, j) => sum + (j.viewsCount || 0), 0);
   const totalApplications = applications.length;
   const conversionRate = computeConversionRate(totalApplications, totalViews);

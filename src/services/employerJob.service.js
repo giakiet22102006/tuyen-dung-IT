@@ -121,12 +121,13 @@ async function uploadJobImages(files, logContext, logMessage) {
   return uploadedList;
 }
 
-function deleteOldJobImages(oldImages) {
+async function deleteOldJobImages(oldImages) {
   if (!Array.isArray(oldImages)) return;
-  for (const oldImg of oldImages) {
-    if (oldImg && oldImg.key) {
-      deleteFile(oldImg.key, "jobs");
-    }
+  const tasks = oldImages
+    .filter((oldImg) => oldImg && oldImg.key)
+    .map((oldImg) => deleteFile(oldImg.key, "jobs"));
+  if (tasks.length > 0) {
+    await Promise.allSettled(tasks);
   }
 }
 
@@ -141,7 +142,7 @@ async function replaceJobImages(job, files) {
   );
   if (newImages.length === 0) return;
 
-  deleteOldJobImages(job.images);
+  await deleteOldJobImages(job.images);
   job.images = newImages;
 }
 
@@ -167,7 +168,7 @@ async function uploadCompanyLogoIfProvided(company, file, employerId) {
     const uploaded = await uploadLogo(file);
     if (!uploaded) return { ok: true };
     if (company.logo && company.logo.key) {
-      deleteFile(company.logo.key, "logos");
+      await Promise.allSettled([deleteFile(company.logo.key, "logos")]);
     }
     company.logo = uploaded;
     return { ok: true };
@@ -275,6 +276,7 @@ async function createEmployerJob(employer, data, files) {
     deadline: deadline || null,
     isDraft,
     employerActive: isPublishedActive,
+    pausedByEmployer: false,
     moderation: JOB_MODERATION.VISIBLE,
   });
 
@@ -328,9 +330,11 @@ async function updateEmployerJob(employer, job, data, files) {
   if (nextIsDraft) {
     job.isDraft = true;
     job.employerActive = false;
+    job.pausedByEmployer = false;
   } else if (wasDraft) {
     job.isDraft = false;
     job.employerActive = employer.status === EMPLOYER_STATUS.ACTIVE;
+    job.pausedByEmployer = false;
     publishedFromDraft = job.employerActive;
   }
 
@@ -366,8 +370,10 @@ async function toggleEmployerJobActive(employer, job) {
   if (wasDraft) {
     job.isDraft = false;
     job.employerActive = true;
+    job.pausedByEmployer = false;
   } else {
     job.employerActive = !job.employerActive;
+    job.pausedByEmployer = !job.employerActive;
   }
   await job.save();
 
@@ -407,6 +413,7 @@ async function duplicateEmployerJob(employer, job) {
     address: job.address || employer.address || "",
     isDraft: true,
     employerActive: false,
+    pausedByEmployer: false,
     moderation: JOB_MODERATION.VISIBLE,
     viewsCount: 0,
     deadline: null,
@@ -422,7 +429,9 @@ module.exports = {
   plainTextToHtml,
   syncJobSkills,
   notifyCompanyFollowers,
+  deleteOldJobImages,
   replaceJobImages,
+  trackPreviousCompanyName,
   updateCompanyProfile,
   createEmployerJob,
   updateEmployerJob,

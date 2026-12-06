@@ -121,17 +121,33 @@ const postEdit = async (req, res) => {
   skill.slug = newSlug;
   await skill.save();
 
-  // Cập nhật đồng bộ tất cả Job đang gắn kỹ năng cũ qua arrayFilters
-  const updateResult = await Job.updateMany(
-    { "skills.slug": oldSlug },
-    {
-      $set: {
-        "skills.$[elem].name": cleanName,
-        "skills.$[elem].slug": newSlug,
-      },
-    },
-    { arrayFilters: [{ "elem.slug": oldSlug }] }
-  );
+  // Cập nhật đồng bộ skills và rebuild searchText trên tất cả Job đang gắn kỹ năng cũ
+  const oldSlugLower = String(oldSlug || "").toLowerCase();
+  const affectedJobs = await Job.find({ "skills.slug": oldSlug })
+    .select("_id title skills")
+    .lean();
+
+  let updatedJobsCount = 0;
+  if (affectedJobs.length > 0) {
+    const bulkOps = affectedJobs.map((job) => {
+      const updatedSkills = (job.skills || []).map((sk) =>
+        String(sk.slug || "").toLowerCase() === oldSlugLower
+          ? { name: cleanName, slug: newSlug }
+          : { name: sk.name, slug: sk.slug }
+      );
+      const skillNames = updatedSkills.map((s) => s.name).join(" ");
+      const searchText = normalizeVi(`${job.title || ""} ${skillNames}`);
+      return {
+        updateOne: {
+          filter: { _id: job._id },
+          update: { $set: { skills: updatedSkills, searchText } },
+        },
+      };
+    });
+
+    const bulkRes = await Job.bulkWrite(bulkOps);
+    updatedJobsCount = bulkRes.modifiedCount || 0;
+  }
 
   clearStatsCache();
   clearMenuCache();
@@ -146,14 +162,14 @@ const postEdit = async (req, res) => {
       oldSlug,
       newName: cleanName,
       newSlug,
-      updatedJobsCount: updateResult.modifiedCount || 0,
+      updatedJobsCount,
     },
     ip: req.ip,
   });
 
   req.flash(
     "success",
-    `Đã đổi tên kỹ năng "${oldName}" thành "${cleanName}" (cập nhật ${updateResult.modifiedCount || 0} tin tuyển dụng).`
+    `Đã đổi tên kỹ năng "${oldName}" thành "${cleanName}" (cập nhật ${updatedJobsCount} tin tuyển dụng).`
   );
   res.redirect(backUrl);
 };

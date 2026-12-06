@@ -154,10 +154,12 @@ const renderEditJob = async (req, res) => {
 
   const skillString = (job.skills || []).map((s) => s.name).join(", ");
   const deadlineInputValue = formatDeadlineInput(undefined, job.deadline);
+  const descriptionPlain = htmlToPlainText(job.description);
 
   return res.render("pages/edit-jobs", {
     title: "Chỉnh sửa công việc",
     job,
+    descriptionPlain,
     skillString,
     deadlineInputValue,
     positions: POSITIONS,
@@ -184,6 +186,10 @@ const postEditJob = async (req, res) => {
     return res.status(400).render("pages/edit-jobs", {
       title: "Chỉnh sửa công việc",
       job: { ...job.toObject(), ...req.body },
+      descriptionPlain:
+        typeof req.body.description === "string"
+          ? req.body.description
+          : htmlToPlainText(job.description),
       skillString: typeof req.body.skills === "string" ? req.body.skills : "",
       deadlineInputValue: formatDeadlineInput(req.body.deadline, job.deadline),
       positions: POSITIONS,
