@@ -29,17 +29,11 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
   // 1. UpstashRateLimitStore
   // ---------------------------------------------------------------------------
   describe("UpstashRateLimitStore", () => {
-    test("increment on first hit pipelines INCR+PTTL and sets PEXPIRE to windowMs", async () => {
-      const fetchMock = jest
-        .fn()
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => [{ result: 1 }, { result: -1 }],
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => [{ result: 1 }],
-        });
+    test("increment on first hit pipelines INCR + PEXPIRE NX + PTTL in a single atomic HTTP call", async () => {
+      const fetchMock = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => [{ result: 1 }, { result: 1 }, { result: 60000 }],
+      });
       global.fetch = fetchMock;
 
       const store = new UpstashRateLimitStore({
@@ -56,7 +50,7 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       expect(result.resetTime).toBeInstanceOf(Date);
       expect(result.resetTime.getTime()).toBeGreaterThanOrEqual(before + 59000);
 
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fetchMock).toHaveBeenNthCalledWith(
         1,
         "https://test-upstash.upstash.io/pipeline",
@@ -68,23 +62,17 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
           }),
           body: JSON.stringify([
             ["INCR", "rl:api:127.0.0.1"],
+            ["PEXPIRE", "rl:api:127.0.0.1", 60000, "NX"],
             ["PTTL", "rl:api:127.0.0.1"],
           ]),
         })
       );
-      expect(fetchMock).toHaveBeenNthCalledWith(
-        2,
-        "https://test-upstash.upstash.io/pipeline",
-        expect.objectContaining({
-          body: JSON.stringify([["PEXPIRE", "rl:api:127.0.0.1", 60000]]),
-        })
-      );
     });
 
-    test("increment on subsequent hit with valid PTTL does not call PEXPIRE", async () => {
+    test("increment on subsequent hit with valid PTTL completes in a single pipeline", async () => {
       const fetchMock = jest.fn().mockResolvedValueOnce({
         ok: true,
-        json: async () => [{ result: 5 }, { result: 42000 }],
+        json: async () => [{ result: 5 }, { result: 0 }, { result: 42000 }],
       });
       global.fetch = fetchMock;
 
@@ -104,12 +92,12 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       expect(result.resetTime.getTime()).toBeLessThanOrEqual(before + 45000);
     });
 
-    test("increment repairs missing TTL when pttl < 0 on existing key", async () => {
+    test("increment repairs missing TTL when pttl < 0 on a pre-existing orphaned key", async () => {
       const fetchMock = jest
         .fn()
         .mockResolvedValueOnce({
           ok: true,
-          json: async () => [{ result: 7 }, { result: -1 }],
+          json: async () => [{ result: 7 }, { result: 0 }, { result: -1 }],
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -202,8 +190,7 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
 
       const fetchMock = jest
         .fn()
-        .mockResolvedValueOnce({ ok: true, json: async () => [{ result: 1 }, { result: -1 }] })
-        .mockResolvedValueOnce({ ok: true, json: async () => [{ result: 1 }] });
+        .mockResolvedValueOnce({ ok: true, json: async () => [{ result: 1 }, { result: 1 }, { result: 60000 }] });
       global.fetch = fetchMock;
 
       const { apiRateLimiter } = createRateLimiters({

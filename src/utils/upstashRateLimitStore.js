@@ -93,6 +93,7 @@ class UpstashRateLimitStore {
     try {
       const results = await this._pipeline([
         ["INCR", fullKey],
+        ["PEXPIRE", fullKey, this.windowMs, "NX"],
         ["PTTL", fullKey],
       ]);
 
@@ -105,8 +106,8 @@ class UpstashRateLimitStore {
         throw new Error("Invalid INCR result from Upstash");
       }
 
-      let pttl = Number(results[1]?.result);
-      if (!Number.isFinite(pttl) || pttl < 0 || totalHits === 1) {
+      let pttl = Number(results[2]?.result);
+      if (!Number.isFinite(pttl) || pttl < 0) {
         await this._pipeline([["PEXPIRE", fullKey, this.windowMs]]);
         pttl = this.windowMs;
       }

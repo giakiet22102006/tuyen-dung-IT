@@ -171,25 +171,25 @@ const uploadAvatarMulter = multer({
   limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 50, fieldSize: 512 * 1024 },
 });
 
-// Upload Job Images: tối đa 5 ảnh, mỗi ảnh tối đa 3MB
+// Upload Job Images: tối đa 4 ảnh, mỗi ảnh tối đa 1MB (tổng < 4.5MB giới hạn payload Vercel)
 const uploadJobImagesMulter = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 3 * 1024 * 1024, files: 5, fields: 50, fieldSize: 512 * 1024 },
+  limits: { fileSize: 1 * 1024 * 1024, files: 4, fields: 50, fieldSize: 512 * 1024 },
 });
 
-// Upload CV PDF: tối đa 1 file PDF, 5MB
+// Upload CV PDF: tối đa 1 file PDF, 4MB (< 4.5MB giới hạn payload Vercel)
 const uploadCvMulter = multer({
   storage,
   fileFilter: cvPdfFilter,
-  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 30, fieldSize: 256 * 1024 },
+  limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 30, fieldSize: 256 * 1024 },
 });
 
-// Upload Article Thumbnail: tối đa 1 ảnh, 5MB
+// Upload Article Thumbnail: tối đa 1 ảnh, 4MB (< 4.5MB giới hạn payload Vercel)
 const uploadArticleThumbnailMulter = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 50, fieldSize: 512 * 1024 },
+  limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 50, fieldSize: 512 * 1024 },
 });
 
 const INVALID_IMAGE_MAGIC_MSG = "Nội dung file ảnh không khớp định dạng thực tế (chỉ chấp nhận JPG, PNG hoặc WebP).";
@@ -208,17 +208,17 @@ module.exports = {
   }),
   uploadArticleThumbnailMiddleware: wrapSafeUpload(uploadArticleThumbnailMulter.single("thumbnailFile"), {
     kind: "image",
-    maxMb: 5,
+    maxMb: 4,
     invalidMagicMessage: INVALID_IMAGE_MAGIC_MSG,
   }),
-  uploadJobImagesMiddleware: wrapSafeUpload(uploadJobImagesMulter.array("images", 5), {
+  uploadJobImagesMiddleware: wrapSafeUpload(uploadJobImagesMulter.array("images", 4), {
     kind: "image",
-    maxMb: 3,
+    maxMb: 1,
     invalidMagicMessage: INVALID_IMAGE_MAGIC_MSG,
   }),
   uploadCvMiddleware: wrapSafeUpload(uploadCvMulter.single("cv"), {
     kind: "pdf",
-    maxMb: 5,
+    maxMb: 4,
     invalidMagicMessage: INVALID_PDF_MAGIC_MSG,
   }),
 };

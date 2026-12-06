@@ -235,7 +235,7 @@ const postUploadDefaultCv = async (req, res) => {
   }
 
   if (!req.file) {
-    req.flash("error", "Vui lòng chọn file CV định dạng PDF (tối đa 5MB).");
+    req.flash("error", "Vui lòng chọn file CV định dạng PDF (tối đa 4MB).");
     return res.redirect("/candidate/profile");
   }
 

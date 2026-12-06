@@ -37,6 +37,7 @@ const postMatchCv = async (req, res) => {
       _id: jobId,
       employerActive: true,
       moderation: JOB_MODERATION.VISIBLE,
+      isDraft: { $ne: true },
       deletedAt: null,
     }).lean();
     if (!job) {
@@ -88,6 +89,7 @@ const postInterviewPrep = async (req, res) => {
       _id: jobId,
       employerActive: true,
       moderation: JOB_MODERATION.VISIBLE,
+      isDraft: { $ne: true },
       deletedAt: null,
     }).lean();
     if (!job) {

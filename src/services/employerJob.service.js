@@ -1,15 +1,15 @@
 // src/services/employerJob.service.js
-const { Job, Skill, CompanyFollow } = require("../models");
+const { Job, Skill, CompanyFollow, Notification } = require("../models");
 const { CITIES, EMPLOYER_STATUS, JOB_MODERATION } = require("../config/constants");
 const { uploadLogo, uploadJobImage, deleteFile } = require("./storage.service");
 const { clearStatsCache } = require("./job.service");
 const { clearMenuCache } = require("./menu.service");
 const { notifyMatchingSubscribers } = require("./jobAlert.service");
-const { createNotification } = require("./notification.service");
 const sanitizeHtml = require("../utils/sanitizeHtml");
 const slugify = require("../utils/slugify");
 const { sanitizeGoogleMapsInput } = require("../utils/googleMaps");
 const { escapeHtml } = require("../utils/securityHelpers");
+const { runBackgroundTask } = require("../utils/serverlessTask");
 const env = require("../config/env");
 const logger = require("../utils/logger");
 
@@ -78,35 +78,33 @@ async function syncJobSkills(skills) {
 }
 
 /**
- * Báo chuông cho các ứng viên đang theo dõi công ty khi có tin tuyển dụng mới (chạy nền)
+ * Báo chuông cho các ứng viên đang theo dõi công ty khi có tin tuyển dụng mới (dùng insertMany tránh write storm)
  */
 async function notifyCompanyFollowers(employer, job) {
   const follows = await CompanyFollow.find({ employerId: employer._id })
     .select("candidateId")
     .limit(FOLLOWER_NOTIFY_LIMIT)
     .lean();
-  await Promise.all(
-    follows.map((f) =>
-      createNotification({
-        recipientId: f.candidateId,
-        recipientType: "candidate",
-        title: `${employer.companyName} vừa đăng tin tuyển dụng mới`,
-        message: `Vị trí "${job.title}" vừa được đăng bởi công ty bạn đang theo dõi. Xem ngay để ứng tuyển sớm!`,
-        link: `/jobs/${job.slug}`,
-        type: "system",
-      })
-    )
-  );
-  return follows.length;
+  if (!follows || follows.length === 0) return 0;
+
+  const docs = follows.map((f) => ({
+    recipientId: f.candidateId,
+    recipientType: "candidate",
+    title: `${employer.companyName} vừa đăng tin tuyển dụng mới`,
+    message: `Vị trí "${job.title}" vừa được đăng bởi công ty bạn đang theo dõi. Xem ngay để ứng tuyển sớm!`,
+    link: `/jobs/${job.slug}`,
+    type: "system",
+  }));
+
+  await Notification.insertMany(docs, { ordered: false });
+  return docs.length;
 }
 
-function triggerNewJobNotifications(employer, job) {
-  notifyMatchingSubscribers(job, employer).catch((err) =>
-    logger.error({ err, jobId: job._id }, "Lỗi gửi Job Alert")
-  );
-  notifyCompanyFollowers(employer, job).catch((err) =>
-    logger.error({ err, jobId: job._id }, "Lỗi thông báo người theo dõi công ty")
-  );
+async function triggerNewJobNotifications(employer, job) {
+  await Promise.all([
+    runBackgroundTask(() => notifyMatchingSubscribers(job, employer), `job_alert:${job._id}`),
+    runBackgroundTask(() => notifyCompanyFollowers(employer, job), `company_followers:${job._id}`),
+  ]);
 }
 
 async function uploadJobImages(files, logContext, logMessage) {
@@ -281,7 +279,7 @@ async function createEmployerJob(employer, data, files) {
   });
 
   if (isPublishedActive) {
-    triggerNewJobNotifications(employer, newJob);
+    await triggerNewJobNotifications(employer, newJob);
   }
 
   clearStatsCache();
@@ -339,7 +337,7 @@ async function updateEmployerJob(employer, job, data, files) {
   await job.save();
 
   if (publishedFromDraft) {
-    triggerNewJobNotifications(employer, job);
+    await triggerNewJobNotifications(employer, job);
   }
 
   clearStatsCache();
@@ -374,7 +372,7 @@ async function toggleEmployerJobActive(employer, job) {
   await job.save();
 
   if (wasDraft && employer.status === EMPLOYER_STATUS.ACTIVE) {
-    triggerNewJobNotifications(employer, job);
+    await triggerNewJobNotifications(employer, job);
   }
 
   clearStatsCache();

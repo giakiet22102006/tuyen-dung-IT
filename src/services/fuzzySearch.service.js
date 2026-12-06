@@ -164,6 +164,7 @@ async function getVocabulary() {
       const activeJobs = await Job.find({
         employerActive: true,
         moderation: JOB_MODERATION.VISIBLE,
+        isDraft: { $ne: true },
         deletedAt: null,
       })
         .select("title skills")

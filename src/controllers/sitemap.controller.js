@@ -42,6 +42,7 @@ async function renderSitemap(req, res) {
       Job.find({
         employerActive: true,
         moderation: JOB_MODERATION.VISIBLE,
+        isDraft: { $ne: true },
         deletedAt: null,
       })
         .select("slug updatedAt")

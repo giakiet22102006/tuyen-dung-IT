@@ -4,6 +4,7 @@ const { Job, Application, Candidate } = require("../../models");
 const { uploadCV, saveCvBuffer, deleteCV, ensureCVBuffer } = require("../../services/storage.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { createNotification } = require("../../services/notification.service");
+const { runBackgroundTask } = require("../../utils/serverlessTask");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
 const { parseWithSchema } = require("../../validators/validate.middleware");
@@ -178,17 +179,19 @@ const postApplyJob = async (req, res) => {
       status: "pending",
     });
 
-    // Tạo thông báo In-App cho Nhà tuyển dụng
-    createNotification({
-      recipientId: job.employerId,
-      recipientType: "employer",
-      title: "Ứng viên mới nộp hồ sơ",
-      message: `${cleanFullName} vừa ứng tuyển vào vị trí "${job.title}".`,
-      link: "/employer/cvs",
-      type: "application_new",
-    }).catch((err) => {
-      logger.warn({ err, jobId: job._id, employerId: job.employerId }, "Lỗi tạo thông báo ứng tuyển mới");
-    });
+    // Tạo thông báo In-App cho Nhà tuyển dụng (bounded background task cho Serverless)
+    await runBackgroundTask(
+      () =>
+        createNotification({
+          recipientId: job.employerId,
+          recipientType: "employer",
+          title: "Ứng viên mới nộp hồ sơ",
+          message: `${cleanFullName} vừa ứng tuyển vào vị trí "${job.title}".`,
+          link: "/employer/cvs",
+          type: "application_new",
+        }),
+      "notify_employer_new_application"
+    );
   } catch (err) {
     if (cvData && cvData.key) {
       deleteCV(cvData.key);

@@ -11,6 +11,8 @@ const FREQUENCY_COOLDOWN_MS = {
 };
 
 const MAX_ALERTS_PER_RUN = 50;
+const SCHEDULED_ALERT_CONCURRENCY = 5;
+const SCHEDULED_ALERT_TIME_BUDGET_MS = 38000;
 
 /**
  * Kiểm tra xem thông báo việc làm đã đủ chu kỳ gửi tiếp theo (instant / daily / weekly) hay chưa
@@ -138,24 +140,53 @@ async function notifyMatchingSubscribers(job, employer = null) {
   }
 }
 
+async function sendScheduledAlertBatch(batch, frequency, sentAt) {
+  const results = await Promise.all(
+    batch.map(async ({ alert, job }) => {
+      const companyName =
+        (job.employerId && typeof job.employerId === "object" && job.employerId.companyName) ||
+        "Công ty IT";
+      try {
+        const result = await mailService.sendJobAlertEmail({
+          toEmail: alert.email,
+          alert,
+          job,
+          companyName,
+        });
+        if (result?.success !== false) {
+          return {
+            updateOne: {
+              filter: { _id: alert._id },
+              update: { $set: { lastSentAt: sentAt } },
+            },
+          };
+        }
+      } catch (sendErr) {
+        logger.error({ err: sendErr, frequency, email: alert.email }, "Lỗi gửi Scheduled Job Alert");
+      }
+      return null;
+    })
+  );
+  return results.filter(Boolean);
+}
+
 /**
  * Chạy cron gửi Job Alert theo lịch (daily / weekly):
  * - Lấy các job đã duyệt & đang hiển thị trong 24h (daily) hoặc 7d (weekly)
  * - Truy vấn các alert đủ điều kiện (isActive, frequency, cooldown lastSentAt) tận dụng compound index
- * - Gửi tối đa 50 email mỗi đợt và cập nhật hàng loạt lastSentAt qua bulkWrite
+ * - Gửi song song theo batch (concurrency 5) trong time budget < 40s và cập nhật lastSentAt qua bulkWrite
  */
 async function runScheduledJobAlerts(frequency = "daily") {
   if (frequency !== "daily" && frequency !== "weekly") {
     throw new Error(`Invalid scheduled job alert frequency: ${frequency}`);
   }
 
-  const nowMs = Date.now();
-  const windowMs = FREQUENCY_COOLDOWN_MS[frequency];
-  const windowStart = new Date(nowMs - windowMs);
+  const windowStart = new Date(Date.now() - FREQUENCY_COOLDOWN_MS[frequency]);
 
   const recentJobs = await Job.find({
     employerActive: true,
     moderation: JOB_MODERATION.VISIBLE,
+    isDraft: { $ne: true },
     deletedAt: null,
     createdAt: { $gte: windowStart },
   })
@@ -183,37 +214,28 @@ async function runScheduledJobAlerts(frequency = "daily") {
   const matchedPairs = [];
   for (const alert of eligibleAlerts) {
     const matchedJob = recentJobs.find((job) => doesJobMatchAlert(job, alert));
-    if (matchedJob) {
-      matchedPairs.push({ alert, job: matchedJob });
-    }
+    if (matchedJob) matchedPairs.push({ alert, job: matchedJob });
   }
 
   const targets = matchedPairs.slice(0, MAX_ALERTS_PER_RUN);
   const sentAt = new Date();
   const bulkOps = [];
+  const deadlineMs = Date.now() + SCHEDULED_ALERT_TIME_BUDGET_MS;
 
-  for (const { alert, job } of targets) {
-    const companyName =
-      (job.employerId && typeof job.employerId === "object" && job.employerId.companyName) ||
-      "Công ty IT";
-    try {
-      const result = await mailService.sendJobAlertEmail({
-        toEmail: alert.email,
-        alert,
-        job,
-        companyName,
-      });
-      if (result?.success !== false) {
-        bulkOps.push({
-          updateOne: {
-            filter: { _id: alert._id },
-            update: { $set: { lastSentAt: sentAt } },
-          },
-        });
-      }
-    } catch (sendErr) {
-      logger.error({ err: sendErr, frequency, email: alert.email }, "Lỗi gửi Scheduled Job Alert");
+  for (let i = 0; i < targets.length; i += SCHEDULED_ALERT_CONCURRENCY) {
+    if (Date.now() >= deadlineMs) {
+      logger.warn(
+        { frequency, processed: i, totalTargets: targets.length },
+        "[JobAlert] Stopping scheduled alert batch early due to serverless time budget"
+      );
+      break;
     }
+    const ops = await sendScheduledAlertBatch(
+      targets.slice(i, i + SCHEDULED_ALERT_CONCURRENCY),
+      frequency,
+      sentAt
+    );
+    bulkOps.push(...ops);
   }
 
   if (bulkOps.length > 0) {

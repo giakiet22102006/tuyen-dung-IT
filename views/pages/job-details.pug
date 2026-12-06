@@ -316,14 +316,14 @@ block modals
 
                         //- Box kéo thả Upload file PDF
                         div(id="boxQuickUploadCv" class=(hasDefaultCv ? "hidden" : ""))
-                            label(class="font-[500] text-[13.5px] text-slate-800 block mb-[6px]") Hồ sơ CV (File PDF, tối đa 5MB) *
+                            label(class="font-[500] text-[13.5px] text-slate-800 block mb-[6px]") Hồ sơ CV (File PDF, tối đa 4MB) *
                             div(id="dropzoneCvQuickApply" class="border-2 border-dashed border-gray-300 hover:border-[#0088FF] bg-slate-50/60 hover:bg-blue-50/40 rounded-[12px] p-[20px] text-center cursor-pointer transition-colors relative")
                                 input(type="file" id="quickApplyCvInput" name="cv" accept="application/pdf" required=(!hasDefaultCv) class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10")
                                 div(id="dropzonePrompt" class="space-y-[4px]")
                                     div(class="w-[44px] h-[44px] mx-auto rounded-full bg-blue-100 text-[#0088FF] flex items-center justify-center text-[20px] mb-[8px]")
                                         <i class="fa-solid fa-cloud-arrow-up"></i>
                                     p(class="text-[14px] font-[600] text-slate-800") Kéo thả file PDF vào đây hoặc <span class="text-[#0088FF] underline underline-offset-2">bấm duyệt file</span>
-                                    p(class="text-[12px] text-slate-500") Chấp nhận duy nhất file PDF (Dung lượng &le; 5MB)
+                                    p(class="text-[12px] text-slate-500") Chấp nhận duy nhất file PDF (Dung lượng &le; 4MB)
                                 div(id="quickApplyFilePreview" class="hidden flex items-center justify-center gap-[10px] p-[10px] bg-emerald-50 border border-emerald-200 rounded-[8px]")
                                     <i class="fa-solid fa-file-pdf text-emerald-600 text-[24px]"></i>
                                     div(class="text-left")
@@ -379,7 +379,7 @@ block modals
                                     div(class="w-[44px] h-[44px] mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[20px] mb-[8px]")
                                         <i class="fa-solid fa-cloud-arrow-up"></i>
                                     p(class="text-[14px] font-[600] text-slate-800") Kéo thả file PDF vào đây hoặc <span class="text-emerald-600 underline underline-offset-2">bấm duyệt file</span>
-                                    p(class="text-[12px] text-slate-500") Chấp nhận duy nhất file PDF (Dung lượng &le; 5MB)
+                                    p(class="text-[12px] text-slate-500") Chấp nhận duy nhất file PDF (Dung lượng &le; 4MB)
                                 div(id="aiCvFilePreview" class="hidden flex items-center justify-center gap-[10px] p-[10px] bg-emerald-50 border border-emerald-200 rounded-[8px]")
                                     <i class="fa-solid fa-file-pdf text-emerald-600 text-[24px]"></i>
                                     div(class="text-left")

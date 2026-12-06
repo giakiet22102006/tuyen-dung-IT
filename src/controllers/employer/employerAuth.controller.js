@@ -6,19 +6,18 @@ const { sendRegistrationOtpEmail } = require("../../services/mail.service");
 const { verifyOtp } = require("../../services/otp.service");
 const {
   issueAndDeliverOtp,
+  parsePasswordChangePayload,
   revokeTokenVersion,
   sendSecurityLoginNotification,
 } = require("../../services/authAccount.service");
 const {
   employerSignupSchema,
   loginSchema,
-  changePasswordSchema,
 } = require("../../validators/auth.validator");
 const { parseWithSchema } = require("../../validators/validate.middleware");
 const slugify = require("../../utils/slugify");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
-const isSafeRedirect = require("../../utils/sanitizeRedirect");
 const {
   DUMMY_BCRYPT_HASH,
   UNIFORM_RESEND_OTP_MSG,
@@ -311,7 +310,7 @@ const postLogin = async (req, res) => {
     );
   }
 
-  const redirectUrl = isSafeRedirect(req.body.next) ? req.body.next : "/employer/company-profile";
+  const redirectUrl = safeNext || "/employer/company-profile";
 
   if (loggedInMember) {
     loggedInMember.tokenVersion = (loggedInMember.tokenVersion || 0) + 1;
@@ -319,7 +318,7 @@ const postLogin = async (req, res) => {
     await employer.save();
 
     setAuthCookie(res, signTeamMemberToken(employer, loggedInMember));
-    sendSecurityLoginNotification(req, {
+    await sendSecurityLoginNotification(req, {
       toEmail: loggedInMember.email,
       fullName: loggedInMember.fullName,
       userType: "employer",
@@ -336,7 +335,7 @@ const postLogin = async (req, res) => {
   await employer.save();
 
   setAuthCookie(res, signUserToken(employer, "employer"));
-  sendSecurityLoginNotification(req, {
+  await sendSecurityLoginNotification(req, {
     toEmail: employer.email,
     fullName: employer.companyName,
     userType: "employer",
@@ -410,9 +409,6 @@ async function handleTeamMemberPasswordChange(req, res, currentPassword, newPass
 const postChangePassword = async (req, res) => {
   // Chủ công ty đăng ký bằng Google chưa từng có mật khẩu thật → cho đặt mật khẩu lần đầu không cần mật khẩu hiện tại
   const isGoogleNoPassword = isGoogleNoPasswordUser(req.user);
-  const payload = isGoogleNoPassword
-    ? { ...req.body, currentPassword: "__google_initial_password__" }
-    : req.body;
   const renderError = (errors) =>
     res.status(400).render("pages/change-password", {
       title: "Đổi mật khẩu (Nhà tuyển dụng)",
@@ -422,7 +418,7 @@ const postChangePassword = async (req, res) => {
       old: req.body,
     });
 
-  const result = parseWithSchema(changePasswordSchema, payload);
+  const result = parsePasswordChangePayload(req.body, { isGoogleNoPassword });
   if (!result.success) return renderError(result.errors);
 
   const { currentPassword, newPassword } = result.data;
@@ -476,7 +472,7 @@ async function handleTeamMemberGoogleLogin(req, res, teamEmployer, cleanEmail, n
   await teamEmployer.save();
 
   setAuthCookie(res, signTeamMemberToken(teamEmployer, member));
-  sendSecurityLoginNotification(req, {
+  await sendSecurityLoginNotification(req, {
     toEmail: member.email,
     fullName: member.fullName,
     userType: "employer",
@@ -568,8 +564,13 @@ const handleGoogleCallback = async (req, res) => {
     }
 
     // QA-B10: Email là Chuyên viên (teamMember) của một công ty → đăng nhập vào ĐÚNG công ty đó
+    // Bắt buộc select +teamMembers.password để teamEmployer.save() không văng ValidationError: teamMembers.X.password is required
     if (!lookup.employer) {
-      const teamEmployer = await Employer.findOne({ "teamMembers.email": cleanEmail, deletedAt: null });
+      const teamQuery = Employer.findOne({ "teamMembers.email": cleanEmail, deletedAt: null });
+      const teamEmployer =
+        teamQuery && typeof teamQuery.select === "function"
+          ? await teamQuery.select("+teamMembers.password")
+          : await teamQuery;
       if (teamEmployer) {
         return handleTeamMemberGoogleLogin(req, res, teamEmployer, cleanEmail, nextUrl);
       }
@@ -583,7 +584,7 @@ const handleGoogleCallback = async (req, res) => {
 
     const employer = synced.employer;
     setAuthCookie(res, signUserToken(employer, "employer"));
-    sendSecurityLoginNotification(req, {
+    await sendSecurityLoginNotification(req, {
       toEmail: employer.email,
       fullName: employer.companyName,
       userType: "employer",

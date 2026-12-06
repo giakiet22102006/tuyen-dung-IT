@@ -74,6 +74,7 @@ async function renderBlogDetails(req, res) {
   const featuredJobs = await Job.find({
     employerActive: true,
     moderation: JOB_MODERATION.VISIBLE,
+    isDraft: { $ne: true },
     deletedAt: null,
   })
     .sort({ createdAt: -1 })

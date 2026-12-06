@@ -59,6 +59,7 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ recipientId: 1, recipientType: 1, createdAt: -1 });
+notificationSchema.index({ recipientId: 1, recipientType: 1, isRead: 1, createdAt: -1 });
 notificationSchema.index({ dedupeKey: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("Notification", notificationSchema);

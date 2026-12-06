@@ -1,10 +1,12 @@
 // src/middlewares/rateLimit.middleware.js
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const env = require("../config/env");
+const logger = require("../utils/logger");
 const UpstashRateLimitStore = require("../utils/upstashRateLimitStore");
 const { getSafeBackRedirect } = require("../utils/securityHelpers");
 
 const MAX_EMAIL_KEY_LENGTH = 254;
+let warnedMissingUpstashInProd = false;
 
 /**
  * Chuẩn hóa địa chỉ IP qua ipKeyGenerator (nhóm dải IPv6 /64 chống xoay vòng IPv6)
@@ -471,6 +473,12 @@ function createRateLimiters(options = {}) {
   const useUpstash = Boolean(
     env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN && !isTest
   );
+  if (!useUpstash && !isTest && env.NODE_ENV === "production" && !warnedMissingUpstashInProd) {
+    warnedMissingUpstashInProd = true;
+    logger.warn(
+      "[RateLimit] UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN not configured in production; falling back to per-instance MemoryStore."
+    );
+  }
   const buildLimiter = createLimiterBuilder({ isTest, useUpstash });
 
   return {

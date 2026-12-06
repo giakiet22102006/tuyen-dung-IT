@@ -1,5 +1,4 @@
 // src/controllers/candidate/candidateAuth.controller.js
-const { z } = require("zod");
 const { Candidate, Otp } = require("../../models");
 const { CANDIDATE_STATUS } = require("../../config/constants");
 const { hashPassword, comparePassword, signUserToken } = require("../../services/auth.service");
@@ -7,13 +6,13 @@ const { sendRegistrationOtpEmail } = require("../../services/mail.service");
 const { verifyOtp } = require("../../services/otp.service");
 const {
   issueAndDeliverOtp,
+  parsePasswordChangePayload,
   revokeTokenVersion,
   sendSecurityLoginNotification,
 } = require("../../services/authAccount.service");
 const {
   candidateSignupSchema,
   loginSchema,
-  changePasswordSchema,
 } = require("../../validators/auth.validator");
 const { parseWithSchema } = require("../../validators/validate.middleware");
 const env = require("../../config/env");
@@ -42,23 +41,6 @@ const CANDIDATE_OAUTH_CONFIG = {
   loginPath: "/candidate/login",
   defaultNext: "/",
 };
-
-const setInitialPasswordSchema = z
-  .object({
-    newPassword: z
-      .string({ error: () => "Mật khẩu không được để trống" })
-      .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
-      .max(72, "Mật khẩu tối đa 72 ký tự")
-      .regex(/[A-Za-z]/, "Mật khẩu phải chứa ít nhất một chữ cái")
-      .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất một chữ số"),
-    confirmPassword: z
-      .string({ error: () => "Xác nhận mật khẩu không được để trống" })
-      .min(1, "Vui lòng xác nhận mật khẩu mới"),
-  })
-  .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "Mật khẩu xác nhận không khớp",
-    path: ["confirmPassword"],
-  });
 
 function setSignupNextCookie(res, nextUrl) {
   if (!nextUrl) return;
@@ -323,7 +305,7 @@ const postLogin = async (req, res) => {
   await candidate.save();
 
   setAuthCookie(res, signUserToken(candidate, "candidate"));
-  sendSecurityLoginNotification(req, {
+  await sendSecurityLoginNotification(req, {
     toEmail: candidate.email,
     fullName: candidate.fullName,
     userType: "candidate",
@@ -378,10 +360,10 @@ const postChangePassword = async (req, res) => {
       old: req.body,
     });
 
-  if (isGoogleNoPassword) {
-    const result = parseWithSchema(setInitialPasswordSchema, req.body);
-    if (!result.success) return renderChangeError(result.errors);
+  const result = parsePasswordChangePayload(req.body, { isGoogleNoPassword });
+  if (!result.success) return renderChangeError(result.errors);
 
+  if (isGoogleNoPassword) {
     candidate.password = await hashPassword(result.data.newPassword);
     candidate.authProvider = "local"; // Giữ nguyên googleId để tiếp tục đăng nhập được cả 2 cách
     candidate.tokenVersion = (candidate.tokenVersion || 0) + 1;
@@ -391,9 +373,6 @@ const postChangePassword = async (req, res) => {
     req.flash("success", "Thiết lập mật khẩu thành công! Từ giờ bạn có thể đăng nhập bằng cả Email và Google.");
     return res.redirect("/candidate/profile");
   }
-
-  const result = parseWithSchema(changePasswordSchema, req.body);
-  if (!result.success) return renderChangeError(result.errors);
 
   const isMatch = await comparePassword(result.data.currentPassword, candidate.password);
   if (!isMatch) {
@@ -480,7 +459,7 @@ const handleGoogleCallback = async (req, res) => {
     }
 
     setAuthCookie(res, signUserToken(candidate, "candidate"));
-    sendSecurityLoginNotification(req, {
+    await sendSecurityLoginNotification(req, {
       toEmail: candidate.email,
       fullName: candidate.fullName,
       userType: "candidate",

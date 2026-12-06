@@ -62,8 +62,24 @@ function isCloudinaryReady() {
   );
 }
 
+function isServerlessRuntime() {
+  return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+}
+
+function shouldFailLoudOnStorageError() {
+  return isServerlessRuntime() || process.env.NODE_ENV === "production" || env.NODE_ENV === "production";
+}
+
 async function persistStoredFile(key, folder, contentType, buffer) {
-  if (mongoose.connection.readyState !== 1 || !Buffer.isBuffer(buffer)) return;
+  if (!Buffer.isBuffer(buffer)) return;
+  if (mongoose.connection.readyState !== 1) {
+    if (isServerlessRuntime()) {
+      const dbErr = new Error("MongoDB connection unavailable for serverless file persistence");
+      logger.error({ err: dbErr, key, folder }, "[Storage] Không thể lưu file vào DB trên môi trường serverless");
+      throw dbErr;
+    }
+    return;
+  }
   try {
     await StoredFile.findOneAndUpdate(
       { key },
@@ -78,7 +94,11 @@ async function persistStoredFile(key, folder, contentType, buffer) {
       { upsert: true, new: false }
     );
   } catch (err) {
-    logger.warn({ err, key }, "[Storage] Không thể lưu bản sao DB");
+    if (shouldFailLoudOnStorageError()) {
+      logger.error({ err, key, folder }, "[Storage] Lỗi lưu bản sao DB trên production/serverless");
+      throw err;
+    }
+    logger.warn({ err, key, folder }, "[Storage] Không thể lưu bản sao DB");
   }
 }
 
@@ -114,6 +134,10 @@ async function writeBufferToDisk(targetDir, absolutePath, buffer, warnMessage) {
     if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
     await fs.promises.writeFile(absolutePath, buffer);
   } catch (err) {
+    if (shouldFailLoudOnStorageError()) {
+      logger.error({ err, absolutePath }, warnMessage);
+      throw err;
+    }
     logger.warn({ err, absolutePath }, warnMessage);
   }
 }
@@ -136,7 +160,8 @@ function getCVPath(key) {
     if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
       return targetPath;
     }
-  } catch {
+  } catch (err) {
+    logger.debug({ err, key }, "[Storage] Không thể kiểm tra file CV trên ổ đĩa");
     return null;
   }
   return null;
@@ -153,8 +178,8 @@ async function ensureCVBuffer(key) {
   if (diskPath) {
     try {
       return await fs.promises.readFile(diskPath);
-    } catch {
-      // Fallback sang MongoDB bên dưới
+    } catch (err) {
+      logger.debug({ err, key }, "[Storage] Đọc CV từ ổ đĩa thất bại, fallback sang DB");
     }
   }
 
@@ -167,8 +192,8 @@ async function ensureCVBuffer(key) {
     try {
       if (!fs.existsSync(CV_STORAGE_DIR)) fs.mkdirSync(CV_STORAGE_DIR, { recursive: true });
       await fs.promises.writeFile(path.join(CV_STORAGE_DIR, key), buf);
-    } catch {
-      // Bỏ qua nếu hệ thống file read-only
+    } catch (cacheErr) {
+      logger.debug({ err: cacheErr, key }, "[Storage] Không thể ghi cache CV xuống ổ đĩa");
     }
     return buf;
   } catch (err) {
@@ -203,11 +228,12 @@ async function getStoredPublicFile(subfolder, key) {
       const targetDir = path.join(BASE_UPLOAD_DIR, subfolder);
       if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
       await fs.promises.writeFile(path.join(targetDir, key), buf);
-    } catch {
-      // Bỏ qua lỗi cache disk
+    } catch (cacheErr) {
+      logger.debug({ err: cacheErr, subfolder, key }, "[Storage] Không thể ghi cache ảnh xuống ổ đĩa");
     }
     return { buffer: buf, contentType };
-  } catch {
+  } catch (err) {
+    logger.warn({ err, subfolder, key }, "[Storage] Lỗi khôi phục file ảnh từ DB");
     return null;
   }
 }
@@ -234,7 +260,7 @@ function setPdfInlineHeaders(res, filename = "CV.pdf") {
 /**
  * Xóa file CV trong storage riêng
  */
-function deleteCV(key) {
+async function deleteCV(key) {
   if (!key) return;
   try {
     const targetPath = getCVPath(key);
@@ -246,16 +272,18 @@ function deleteCV(key) {
   }
   if (mongoose.connection.readyState === 1 && typeof key === "string") {
     const folder = "cv";
-    StoredFile.deleteOne({ key, folder }).catch((err) => {
+    try {
+      await StoredFile.deleteOne({ key, folder });
+    } catch (err) {
       logger.warn({ err, key, folder }, "[Storage] Không thể xóa bản sao CV trong DB");
-    });
+    }
   }
 }
 
 /**
  * Xóa file ảnh public cũ khi thay ảnh mới (kiểm soát chặt subfolder & key)
  */
-function deleteFile(key, subfolder = "logos") {
+async function deleteFile(key, subfolder = "logos") {
   if (!key || typeof key !== "string" || key.length > 255) return;
   if (!ALLOWED_UPLOAD_SUBFOLDERS.has(subfolder)) return;
   if (/[\0/\\]/.test(key) || key.includes("..") || !SAFE_PUBLIC_KEY_REGEX.test(key)) return;
@@ -272,15 +300,18 @@ function deleteFile(key, subfolder = "logos") {
   }
   if (mongoose.connection.readyState === 1) {
     const folder = subfolder;
-    StoredFile.deleteOne({ key, folder }).catch((err) => {
+    try {
+      await StoredFile.deleteOne({ key, folder });
+    } catch (err) {
       logger.warn({ err, key, folder }, "[Storage] Không thể xóa bản sao file ảnh trong DB");
-    });
+    }
   }
 }
 
 module.exports = {
   BASE_UPLOAD_DIR,
   CV_STORAGE_DIR,
+  isServerlessRuntime,
   sanitizeOriginalFilename,
   isCloudinaryReady,
   persistStoredFile,

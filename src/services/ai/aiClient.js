@@ -16,13 +16,10 @@ const { executeTool } = require("../aiTools.service");
 
 let aiClient = null;
 const cleanApiKey = (env.GEMINI_API_KEY || "").replace(/[\uFEFF\u200B-\u200D\s]/g, "");
-const isJestMock =
-  typeof globalThis.jest !== "undefined" &&
-  typeof globalThis.jest.isMockFunction === "function" &&
-  globalThis.jest.isMockFunction(GoogleGenAI);
-const isMockedGenAi = Boolean(GoogleGenAI && (GoogleGenAI._isMockFunction || isJestMock));
+const HARD_MAX_TOTAL_DEADLINE_MS = 45000;
+const PDF_EXTRACT_TIMEOUT_MS = 15000;
 
-if ((process.env.NODE_ENV !== "test" || isMockedGenAi) && cleanApiKey) {
+if (cleanApiKey) {
   try {
     aiClient = new GoogleGenAI({ apiKey: cleanApiKey });
     logger.info("Google Gemini AI Client initialized successfully.");
@@ -44,16 +41,45 @@ function buildCandidateModels(fallbackOrder = ["gemini-3.5-flash-lite", "gemini-
 }
 
 /**
- * Gọi một request generateContent duy nhất kèm timeout có unref và dọn timer an toàn.
+ * Bao bọc một Promise bất kỳ bằng timeout có unref và dọn timer an toàn.
  */
-async function callGeminiModelWithTimeout(requestParams, timeoutMs) {
+async function raceWithTimeout(promise, timeoutMs, errorMessage) {
   let timeoutHandle;
   try {
     const timeoutPromise = new Promise((_, reject) => {
-      timeoutHandle = setTimeout(() => reject(new Error("Timeout vượt quá hạn phản hồi")), timeoutMs);
+      timeoutHandle = setTimeout(() => reject(new Error(errorMessage)), timeoutMs);
       if (timeoutHandle && timeoutHandle.unref) timeoutHandle.unref();
     });
-    const callPromise = aiClient.models.generateContent(requestParams);
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+  }
+}
+
+/**
+ * Gọi một request generateContent duy nhất kèm AbortController/AbortSignal và timeout có unref.
+ */
+async function callGeminiModelWithTimeout(requestParams, timeoutMs) {
+  const controller = new AbortController();
+  const effectiveTimeoutMs = Math.max(100, Number(timeoutMs) || 15000);
+  let timeoutHandle;
+  try {
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        const timeoutErr = new Error("Timeout vượt quá hạn phản hồi");
+        controller.abort(timeoutErr);
+        reject(timeoutErr);
+      }, effectiveTimeoutMs);
+      if (timeoutHandle && timeoutHandle.unref) timeoutHandle.unref();
+    });
+    const mergedParams = {
+      ...requestParams,
+      config: {
+        ...(requestParams.config || {}),
+        abortSignal: controller.signal,
+      },
+    };
+    const callPromise = aiClient.models.generateContent(mergedParams);
     return await Promise.race([callPromise, timeoutPromise]);
   } finally {
     if (timeoutHandle) clearTimeout(timeoutHandle);
@@ -61,13 +87,24 @@ async function callGeminiModelWithTimeout(requestParams, timeoutMs) {
 }
 
 /**
- * Gọi Gemini API với cơ chế timeout an toàn, loại bỏ triệt để ký tự BOM và tối ưu hóa quota
+ * Gọi Gemini API với cơ chế timeout + hard total deadline cap (<= 45s) để không bao giờ vượt Vercel 60s maxDuration.
  */
-async function callGemini(prompt, systemInstruction = "", timeoutMs = 28000) {
+async function callGemini(prompt, systemInstruction = "", timeoutMs = 28000, options = {}) {
   if (!aiClient) return null;
   const modelsToTry = buildCandidateModels(["gemini-3.5-flash-lite", "gemini-3.5-flash"]);
+  const maxTotalMs = Math.min(
+    HARD_MAX_TOTAL_DEADLINE_MS,
+    Math.max(1000, Number(options.maxTotalMs) || HARD_MAX_TOTAL_DEADLINE_MS)
+  );
+  const deadline = Date.now() + maxTotalMs;
 
   for (let i = 0; i < modelsToTry.length; i++) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 200) {
+      logger.warn({ maxTotalMs }, "Gemini callGemini reached hard total deadline cap");
+      break;
+    }
+
     const modelName = modelsToTry[i];
     try {
       const response = await callGeminiModelWithTimeout(
@@ -76,7 +113,7 @@ async function callGemini(prompt, systemInstruction = "", timeoutMs = 28000) {
           contents: prompt,
           config: systemInstruction ? { systemInstruction } : undefined,
         },
-        timeoutMs
+        Math.min(timeoutMs, remainingMs)
       );
       if (response && response.text) {
         return response.text;
@@ -155,21 +192,34 @@ async function runToolCallingRound({
 }
 
 /**
- * Gọi Gemini có hỗ trợ Function Calling Loop (tối đa 3 vòng gọi tool DB thật)
+ * Gọi Gemini có hỗ trợ Function Calling Loop (tối đa 3 vòng gọi tool DB thật) kèm hard total deadline <= 45s
  */
-async function callGeminiWithTools({ contents, systemInstruction, functionDeclarations, timeoutMs = 15000 }) {
+async function callGeminiWithTools({
+  contents,
+  systemInstruction,
+  functionDeclarations,
+  timeoutMs = 15000,
+  maxTotalMs = HARD_MAX_TOTAL_DEADLINE_MS,
+}) {
   if (!aiClient) return null;
   const modelsToTry = buildCandidateModels(["gemini-3.5-flash", "gemini-3.5-flash-lite"]);
+  const cappedTotalMs = Math.min(HARD_MAX_TOTAL_DEADLINE_MS, Math.max(1000, Number(maxTotalMs) || HARD_MAX_TOTAL_DEADLINE_MS));
+  const deadline = Date.now() + cappedTotalMs;
 
   for (const modelName of modelsToTry) {
     const conversation = [...contents];
     for (let round = 0; round < 3; round++) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 200) {
+        logger.warn({ cappedTotalMs, modelName, round: round + 1 }, "Gemini callGeminiWithTools reached hard total deadline cap");
+        return null;
+      }
       const outcome = await runToolCallingRound({
         modelName,
         conversation,
         systemInstruction,
         functionDeclarations,
-        timeoutMs,
+        timeoutMs: Math.min(timeoutMs, remainingMs),
         round,
       });
       if (outcome.status === "text") return outcome.text;
@@ -180,34 +230,12 @@ async function callGeminiWithTools({ contents, systemInstruction, functionDeclar
   return null;
 }
 
-/**
- * Trích xuất text từ Buffer file PDF
- * - Cấp 1: pdf-parse@1.1.1 (Pure JavaScript, không native canvas, tương thích 100% Vercel Serverless & Node)
- * - Cấp 2: Gemini Multimodal Vision/OCR (Nếu PDF dạng ảnh scan / Canva flattened không có text stream)
- */
-async function extractTextFromPdf(pdfBuffer) {
-  if (!pdfBuffer || !Buffer.isBuffer(pdfBuffer) || pdfBuffer.length < 4) return "";
-
+async function extractPdfViaGeminiOcr(pdfBuffer, remainingMs) {
+  if (!aiClient || remainingMs <= 200) return "";
   try {
-    const pdfParse = require("pdf-parse");
-    // Tách ArrayBuffer độc lập (byteOffset === 0): Node.js dùng shared slab pool cho Buffer nhỏ
-    // (<4KB hoặc Buffer.concat), trong khi pdf.js v1.10.100 bên trong pdf-parse đọc thẳng data.buffer
-    // mà bỏ qua byteOffset -> sai lệch toàn bộ bảng XRef ("bad XRef entry").
-    const isolatedPdfBytes = new Uint8Array(
-      pdfBuffer.buffer.slice(pdfBuffer.byteOffset, pdfBuffer.byteOffset + pdfBuffer.byteLength)
-    );
-    const data = await pdfParse(isolatedPdfBytes);
-    if (data && typeof data.text === "string" && data.text.trim().length >= 20) {
-      return data.text.trim();
-    }
-  } catch (parseErr) {
-    logger.warn({ err: parseErr }, "[PDF Extractor] pdf-parse cảnh báo");
-  }
-
-  if (aiClient) {
-    try {
-      const primaryModel = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-      const response = await aiClient.models.generateContent({
+    const primaryModel = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const response = await callGeminiModelWithTimeout(
+      {
         model: primaryModel,
         contents: [
           {
@@ -225,17 +253,46 @@ async function extractTextFromPdf(pdfBuffer) {
             ],
           },
         ],
-      });
+      },
+      remainingMs
+    );
+    const extracted = response && typeof response.text === "string" ? response.text.trim() : "";
+    return extracted.length >= 20 ? extracted : "";
+  } catch (geminiOcrErr) {
+    logger.warn({ err: geminiOcrErr }, "[PDF Extractor] Gemini Multimodal OCR không đọc được");
+    return "";
+  }
+}
 
-      if (response && response.text && response.text.trim().length >= 20) {
-        return response.text.trim();
-      }
-    } catch (geminiOcrErr) {
-      logger.warn({ err: geminiOcrErr }, "[PDF Extractor] Gemini Multimodal OCR không đọc được");
-    }
+/**
+ * Trích xuất text từ Buffer file PDF (giới hạn timeout 15s tổng thể để tránh treo Serverless Lambda)
+ * - Cấp 1: pdf-parse@1.1.1 (Pure JavaScript, không native canvas, tương thích 100% Vercel Serverless & Node)
+ * - Cấp 2: Gemini Multimodal Vision/OCR (Nếu PDF dạng ảnh scan / Canva flattened không có text stream)
+ */
+async function extractTextFromPdf(pdfBuffer, { timeoutMs = PDF_EXTRACT_TIMEOUT_MS } = {}) {
+  if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.length < 4) return "";
+  const deadline = Date.now() + Math.max(1000, Number(timeoutMs) || PDF_EXTRACT_TIMEOUT_MS);
+
+  try {
+    const pdfParse = require("pdf-parse");
+    // Tách ArrayBuffer độc lập (byteOffset === 0): Node.js dùng shared slab pool cho Buffer nhỏ
+    // (<4KB hoặc Buffer.concat), trong khi pdf.js v1.10.100 bên trong pdf-parse đọc thẳng data.buffer
+    // mà bỏ qua byteOffset -> sai lệch toàn bộ bảng XRef ("bad XRef entry").
+    const isolatedPdfBytes = new Uint8Array(
+      pdfBuffer.buffer.slice(pdfBuffer.byteOffset, pdfBuffer.byteOffset + pdfBuffer.byteLength)
+    );
+    const data = await raceWithTimeout(
+      pdfParse(isolatedPdfBytes),
+      Math.max(200, deadline - Date.now()),
+      "PDF parse timeout vượt quá hạn"
+    );
+    const parsedText = data && typeof data.text === "string" ? data.text.trim() : "";
+    if (parsedText.length >= 20) return parsedText;
+  } catch (parseErr) {
+    logger.warn({ err: parseErr }, "[PDF Extractor] pdf-parse cảnh báo");
   }
 
-  return "";
+  return extractPdfViaGeminiOcr(pdfBuffer, deadline - Date.now());
 }
 
 /**

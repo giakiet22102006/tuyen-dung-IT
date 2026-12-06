@@ -64,14 +64,19 @@ const settingSchema = new mongoose.Schema(
   }
 );
 
+const CACHE_TTL_MS = 60_000;
 let cachedSettings = null;
+let cachedAt = 0;
 
 settingSchema.statics.clearCache = function () {
   cachedSettings = null;
+  cachedAt = 0;
 };
 
 settingSchema.statics.getSettings = async function () {
-  if (cachedSettings) return cachedSettings;
+  if (cachedSettings && Date.now() - cachedAt < CACHE_TTL_MS) {
+    return cachedSettings;
+  }
   let doc = await this.findOne({ key: "system_settings" });
   if (!doc) {
     try {
@@ -81,6 +86,7 @@ settingSchema.statics.getSettings = async function () {
     }
   }
   cachedSettings = doc || { key: "system_settings", about: { ...defaultAbout } };
+  cachedAt = Date.now();
   return cachedSettings;
 };
 

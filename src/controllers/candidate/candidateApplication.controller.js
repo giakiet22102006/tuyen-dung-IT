@@ -5,7 +5,7 @@ const { ensureCVBuffer, setPdfInlineHeaders, deleteCV } = require("../../service
 const { generateIcsEvent } = require("../../utils/calendar");
 const paginate = require("../../utils/pagination");
 const { htmlToPlainText, isValidObjectId } = require("../../utils/securityHelpers");
-const logger = require("../../utils/logger");
+const { runBackgroundTask } = require("../../utils/serverlessTask");
 
 const renderAppliedJobs = async (req, res) => {
   const page = req.query.page || 1;
@@ -211,26 +211,25 @@ function isDuplicateInterviewResponse(prevResponse, responseStatus) {
   return Boolean(prevRespondedAtMs && Date.now() - prevRespondedAtMs < 60 * 1000);
 }
 
-function notifyEmployerInterviewResponse(application, responseStatus, cleanNote) {
+async function notifyEmployerInterviewResponse(application, responseStatus, cleanNote) {
   if (!application.employerId?._id) return;
   const { createNotification } = require("../../services/notification.service");
   const actionText = INTERVIEW_ACTION_TEXT_MAP[responseStatus];
   const jobTitle = application.jobId?.title || "việc làm";
   const noteSuffix = cleanNote ? `Ghi chú: ${cleanNote}` : "";
 
-  createNotification({
-    recipientId: application.employerId._id,
-    recipientType: "employer",
-    title: `Ứng viên ${actionText} phỏng vấn`,
-    message: `Ứng viên ${application.fullName} ${actionText} phỏng vấn vị trí "${jobTitle}". ${noteSuffix}`,
-    link: `/employer/cvs/${application._id}`,
-    type: "interview_response",
-  }).catch((err) => {
-    logger.warn(
-      { err, applicationId: application._id, employerId: application.employerId._id },
-      "Không thể tạo thông báo phản hồi phỏng vấn cho nhà tuyển dụng"
-    );
-  });
+  await runBackgroundTask(
+    () =>
+      createNotification({
+        recipientId: application.employerId._id,
+        recipientType: "employer",
+        title: `Ứng viên ${actionText} phỏng vấn`,
+        message: `Ứng viên ${application.fullName} ${actionText} phỏng vấn vị trí "${jobTitle}". ${noteSuffix}`,
+        link: `/employer/cvs/${application._id}`,
+        type: "interview_response",
+      }),
+    "notify_employer_interview_response"
+  );
 }
 
 const postRespondInterview = async (req, res) => {
@@ -271,7 +270,7 @@ const postRespondInterview = async (req, res) => {
 
   // Bắn thông báo In-App cho Nhà tuyển dụng (bỏ qua nếu ứng viên gửi lặp cùng phản hồi trong vòng 60s)
   if (!isDuplicateRecentResponse) {
-    notifyEmployerInterviewResponse(application, responseStatus, cleanNote);
+    await notifyEmployerInterviewResponse(application, responseStatus, cleanNote);
   }
 
   req.flash("success", INTERVIEW_FLASH_MAP[responseStatus]);

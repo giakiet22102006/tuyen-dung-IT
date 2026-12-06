@@ -124,7 +124,7 @@ jobSchema.index({
 jobSchema.index({ employerId: 1, deletedAt: 1, createdAt: -1 });
 jobSchema.index({ "skills.slug": 1, employerActive: 1, moderation: 1, deletedAt: 1, createdAt: -1 });
 jobSchema.index({ employerActive: 1, moderation: 1, deletedAt: 1, employerId: 1 });
-jobSchema.index({ searchText: "text" });
+jobSchema.index({ employerActive: 1, moderation: 1, isDraft: 1, deletedAt: 1, createdAt: -1 });
 // ESR compound indexes cho sort/filter & admin listing
 jobSchema.index({ employerActive: 1, moderation: 1, deletedAt: 1, salaryMax: -1, createdAt: -1 });
 jobSchema.index({ employerActive: 1, moderation: 1, deletedAt: 1, viewsCount: -1, createdAt: -1 });

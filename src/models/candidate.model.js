@@ -140,6 +140,7 @@ candidateSchema.pre("save", function (next) {
 });
 
 // Indexes bắt buộc
+candidateSchema.index({ deletedAt: 1, createdAt: -1 });
 candidateSchema.index({ status: 1, deletedAt: 1, createdAt: -1 });
 candidateSchema.index({
   status: 1,

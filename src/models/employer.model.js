@@ -157,6 +157,7 @@ employerSchema.pre("save", function (next) {
 });
 
 // Indexes bắt buộc
+employerSchema.index({ deletedAt: 1, createdAt: -1 });
 employerSchema.index({ status: 1, deletedAt: 1, createdAt: -1 });
 employerSchema.index({ status: 1, city: 1 });
 employerSchema.index({ "teamMembers.email": 1 }, { unique: true, sparse: true });

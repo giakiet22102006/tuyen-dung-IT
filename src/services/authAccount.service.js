@@ -1,9 +1,40 @@
 // src/services/authAccount.service.js
+const { z } = require("zod");
 const { Otp } = require("../models");
 const { issueOtp } = require("./otp.service");
 const { sendSecurityAlertEmail } = require("./mail.service");
+const { changePasswordSchema } = require("../validators/auth.validator");
+const { parseWithSchema } = require("../validators/validate.middleware");
 const { buildClientRequestMeta } = require("../utils/authFlowHelpers");
+const { runBackgroundTask } = require("../utils/serverlessTask");
 const logger = require("../utils/logger");
+
+const setInitialPasswordSchema = z
+  .object({
+    newPassword: z
+      .string({ error: () => "Mật khẩu không được để trống" })
+      .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
+      .max(72, "Mật khẩu tối đa 72 ký tự")
+      .regex(/[A-Za-z]/, "Mật khẩu phải chứa ít nhất một chữ cái")
+      .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất một chữ số"),
+    confirmPassword: z
+      .string({ error: () => "Xác nhận mật khẩu không được để trống" })
+      .min(1, "Vui lòng xác nhận mật khẩu mới")
+      .max(72, "Mật khẩu tối đa 72 ký tự"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Mật khẩu xác nhận không khớp",
+    path: ["confirmPassword"],
+  });
+
+/**
+ * Validate payload đổi mật khẩu hoặc đặt mật khẩu lần đầu cho tài khoản Google-only
+ * bằng schema thống nhất (không cần sentinel password hack).
+ */
+function parsePasswordChangePayload(body, { isGoogleNoPassword = false } = {}) {
+  const schema = isGoogleNoPassword ? setInitialPasswordSchema : changePasswordSchema;
+  return parseWithSchema(schema, body || {});
+}
 
 async function rollbackOtpRecord(otpRecord, context = {}) {
   if (!otpRecord || !otpRecord._id) return;
@@ -64,19 +95,25 @@ async function issueAndDeliverOtp({
   }
 }
 
-function sendSecurityLoginNotification(req, { toEmail, fullName, userType, loginTime, logContext }) {
+async function sendSecurityLoginNotification(req, { toEmail, fullName, userType, loginTime, logContext }) {
   const { ip, userAgent } = buildClientRequestMeta(req);
-  sendSecurityAlertEmail({
-    toEmail,
-    fullName,
-    userType,
-    ip,
-    userAgent,
-    loginTime,
-  }).catch((err) => logger.error({ err }, logContext));
+  await runBackgroundTask(
+    () =>
+      sendSecurityAlertEmail({
+        toEmail,
+        fullName,
+        userType,
+        ip,
+        userAgent,
+        loginTime,
+      }),
+    logContext || "security_login_alert"
+  );
 }
 
 module.exports = {
+  setInitialPasswordSchema,
+  parsePasswordChangePayload,
   rollbackOtpRecord,
   rollbackAccountRecord,
   revokeTokenVersion,

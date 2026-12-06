@@ -215,7 +215,7 @@ async function approveEmployer(employerId, actor) {
   employer.approvedBy = actor.adminId;
   await employer.save();
 
-  await Job.updateMany({ employerId: employer._id, deletedAt: null }, { employerActive: true });
+  await Job.updateMany({ employerId: employer._id, deletedAt: null, isDraft: { $ne: true } }, { employerActive: true });
 
   await logAdminAction({
     adminId: actor.adminId,
@@ -268,7 +268,7 @@ async function unbanEmployer(employerId, actor) {
   await employer.save();
 
   if (shouldRestoreActive) {
-    await Job.updateMany({ employerId: employer._id, deletedAt: null }, { employerActive: true });
+    await Job.updateMany({ employerId: employer._id, deletedAt: null, isDraft: { $ne: true } }, { employerActive: true });
   } else {
     await Job.updateMany({ employerId: employer._id }, { employerActive: false });
   }
@@ -350,7 +350,7 @@ async function restoreEmployer(employerId, actor) {
   await employer.save();
 
   if (employer.status === EMPLOYER_STATUS.ACTIVE) {
-    await Job.updateMany({ employerId: employer._id, deletedAt: null }, { employerActive: true });
+    await Job.updateMany({ employerId: employer._id, deletedAt: null, isDraft: { $ne: true } }, { employerActive: true });
   } else {
     await Job.updateMany({ employerId: employer._id }, { employerActive: false });
   }
@@ -458,7 +458,7 @@ async function bulkApproveEmployers(targetIds, actor) {
       }
     );
     await Job.updateMany(
-      { employerId: { $in: pendingIds }, deletedAt: null },
+      { employerId: { $in: pendingIds }, deletedAt: null, isDraft: { $ne: true } },
       { $set: { employerActive: true } }
     );
   }

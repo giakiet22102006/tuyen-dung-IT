@@ -25,9 +25,38 @@ const GENERIC_COMPANY_TOKENS = new Set([
 const BASE_TALENT_FILTER = Object.freeze({
   deletedAt: null,
   status: "active",
-  "itProfile.openToWork": { $ne: false },
+  "itProfile.openToWork": true,
   "itProfile.title": { $exists: true, $ne: "" },
 });
+
+const VI_CHAR_CLASSES = {
+  a: "[aàáạảãâầấậẩẫăằắặẳẵ]",
+  d: "[dđ]",
+  e: "[eèéẹẻẽêềếệểễ]",
+  i: "[iìíịỉĩ]",
+  o: "[oòóọỏõôồốộổỗơờớợởỡ]",
+  u: "[uùúụủũưừứựửữ]",
+  y: "[yỳýỵỷỹ]",
+};
+
+function buildDiacriticInsensitivePattern(token) {
+  return token
+    .split("")
+    .map((ch) => VI_CHAR_CLASSES[ch] || escapeRegex(ch))
+    .join("");
+}
+
+function buildEmployerHidePrefilterRegex(employerNames) {
+  const tokenSet = new Set();
+  for (const name of employerNames) {
+    for (const tok of normalizeCompanyTokens(name)) {
+      if (tok.length >= 2) tokenSet.add(tok);
+    }
+  }
+  const tokens = Array.from(tokenSet).slice(0, 12);
+  if (tokens.length === 0) return null;
+  return new RegExp(tokens.map(buildDiacriticInsensitivePattern).join("|"), "i");
+}
 
 function normalizeCompanyTokens(name) {
   if (!name || typeof name !== "string") return [];
@@ -162,16 +191,19 @@ function buildTalentPoolFilter({ level, city, skill, keyword, showShortlisted, s
   return filter;
 }
 
-// Bảo vệ quyền riêng tư (QA-B09): quét cursor theo batch, không cắt limit fail-open
+// Bảo vệ quyền riêng tư (QA-B09): đẩy pre-filter regex xuống MongoDB trước khi xác minh token sequence
 async function findHiddenCandidateIds(filter, employerNames) {
+  const prefilterRegex = buildEmployerHidePrefilterRegex(employerNames);
+  if (!prefilterRegex) return [];
+
   const hiddenIds = [];
   const restrictedCursor = Candidate.find({
     ...filter,
-    "itProfile.hideFromCurrentCompany": { $exists: true, $nin: [null, ""] },
+    "itProfile.hideFromCurrentCompany": prefilterRegex,
   })
     .select("_id itProfile.hideFromCurrentCompany")
     .lean()
-    .cursor({ batchSize: 500 });
+    .cursor({ batchSize: 200 });
 
   for await (const cand of restrictedCursor) {
     if (isHiddenFromEmployer(cand.itProfile && cand.itProfile.hideFromCurrentCompany, employerNames)) {

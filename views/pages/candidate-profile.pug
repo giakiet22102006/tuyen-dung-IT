@@ -80,7 +80,7 @@ block main
                         input(type="hidden" name="_csrf" value=csrfToken)
                         div
                             label(for="defaultCvFile" class="font-[500] text-[14px] text-[#121212] block mb-[6px]")
-                                | #{candidate && candidate.defaultCv && candidate.defaultCv.key ? "Thay thế CV PDF mặc định (Tối đa 5MB)" : "Tải lên CV PDF mặc định (Tối đa 5MB)"}
+                                | #{candidate && candidate.defaultCv && candidate.defaultCv.key ? "Thay thế CV PDF mặc định (Tối đa 4MB)" : "Tải lên CV PDF mặc định (Tối đa 4MB)"}
                             input(type="file" id="defaultCvFile" name="cv" accept="application/pdf" required class="border border-[#DEDEDE] rounded-[4px] py-[10px] px-[16px] block w-full text-[14px]")
                         button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 py-[10px] px-[20px] rounded-[6px] font-[600] text-[14px] text-white cursor-pointer transition inline-flex items-center gap-[6px]")
                             <i class="fa-solid fa-cloud-arrow-up"></i>

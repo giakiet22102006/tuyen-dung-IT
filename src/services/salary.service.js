@@ -65,6 +65,7 @@ async function getSalaryStats({ position = "junior", skill = "", city = "" }) {
   const filter = {
     employerActive: true,
     moderation: JOB_MODERATION.VISIBLE,
+    isDraft: { $ne: true },
     deletedAt: null,
   };
   if (SALARY_BENCHMARKS.positions[safePosition]) filter.position = safePosition;
