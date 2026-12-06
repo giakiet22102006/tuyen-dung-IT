@@ -5,6 +5,8 @@ const formatSalary = require("../utils/formatSalary");
 const formatJobDescription = require("../utils/formatJobDescription");
 const labels = require("../utils/labels");
 const { safeUrl, safeJsonForScript } = require("../utils/securityHelpers");
+const { resolveCompanyLogoUrl, resolveJobImages } = require("../utils/mediaHelpers");
+const { UPLOAD_LIMITS } = require("../config/constants");
 const env = require("../config/env");
 const { SavedJob, Setting } = require("../models");
 const notificationService = require("../services/notification.service");
@@ -60,6 +62,7 @@ function isNonHtmlDataPath(p) {
   return (
     p.endsWith("/pdf") ||
     p.endsWith("/export.csv") ||
+    p.endsWith("/ics") ||
     p.endsWith("/interview.ics") ||
     p.includes("/pdf/")
   );
@@ -78,6 +81,9 @@ function setBaseLocals(req, res) {
   res.locals.labels = labels;
   res.locals.safeUrl = safeUrl;
   res.locals.safeJson = safeJsonForScript;
+  res.locals.uploadLimits = UPLOAD_LIMITS;
+  res.locals.resolveCompanyLogoUrl = resolveCompanyLogoUrl;
+  res.locals.resolveJobImages = resolveJobImages;
   res.locals.formatDate = (date) => {
     if (!date) return "";
     return new Date(date).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -133,6 +139,29 @@ async function loadViewOnlyLocals(req) {
   return { savedJobIds, unreadNotificationCount, menuData, siteSetting };
 }
 
+function attachLazyViewLocalsRender(req, res) {
+  if (typeof res.render !== "function") return;
+  const originalRender = res.render.bind(res);
+  let loaded = false;
+
+  res.render = function lazyRenderWithViewLocals(...args) {
+    if (loaded) {
+      return originalRender(...args);
+    }
+    loaded = true;
+    loadViewOnlyLocals(req)
+      .then((viewLocals) => {
+        Object.assign(res.locals, viewLocals);
+        return originalRender(...args);
+      })
+      .catch((err) => {
+        logger.warn({ err, path: req.path }, "Failed to lazy-load view locals on non-GET render");
+        return originalRender(...args);
+      });
+    return undefined;
+  };
+}
+
 async function localsMiddleware(req, res, next) {
   if (shouldSkipLocalsMiddleware(req)) {
     return next();
@@ -140,12 +169,16 @@ async function localsMiddleware(req, res, next) {
 
   setBaseLocals(req, res);
 
-  // Bỏ qua các truy vấn view-only trên request non-GET (POST/PUT/DELETE) hoặc endpoint trả binary/CSV để giảm latency
-  if ((req.method !== "GET" && req.method !== "HEAD") || isNonHtmlDataPath(req.path || "")) {
+  const nonHtmlDataPath = isNonHtmlDataPath(req.path || "");
+  // Bỏ qua các truy vấn view-only trên endpoint trả binary/CSV/ICS hoặc request non-GET (nhưng bọc lazy res.render cho POST validation re-render)
+  if (nonHtmlDataPath || (req.method !== "GET" && req.method !== "HEAD")) {
     res.locals.savedJobIds = new Set();
     res.locals.unreadNotificationCount = 0;
     res.locals.menuData = { skills: [], topEmployers: [], cities: [] };
     res.locals.siteSetting = {};
+    if (!nonHtmlDataPath) {
+      attachLazyViewLocalsRender(req, res);
+    }
     return next();
   }
 

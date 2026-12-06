@@ -33,7 +33,7 @@ block main
                     if jobs && jobs.length > 0
                         each job in jobs
                             div(class="card-item p-[16px] sm:p-[20px] hover:shadow-md transition-shadow")
-                                img(src="/assets/images/bg-card.png" class="inner-bg")
+                                img(src="/assets/images/bg-card.png" alt="" class="inner-bg")
                                 div(class="font-[700] text-[17px] sm:text-[18px] text-[#121212] text-center line-clamp-[2]") #{job.title}
                                 div(class="font-[600] text-[15px] sm:text-[16px] text-[#0088FF] text-center mt-[10px]") #{formatSalary(job.salaryMin, job.salaryMax)}
                                 div(class="font-[400] text-[13px] sm:text-[14px] text-[#121212] text-center mt-[6px]") 

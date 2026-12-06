@@ -12,6 +12,7 @@ const { requireCandidate, requireGuest, bypassCsrfIfLoggedOut } = require("../mi
 const { doubleCsrfProtection } = require("../middlewares/csrf.middleware");
 const {
   loginRateLimiter,
+  changePasswordRateLimiter,
   otpRateLimiter,
   otpSendRateLimiter,
   otpVerifyRateLimiter,
@@ -65,7 +66,7 @@ router.post(
 );
 
 router.get("/change-password", requireCandidate, candidateAuth.renderChangePassword);
-router.post("/change-password", requireCandidate, loginRateLimiter, doubleCsrfProtection, asyncHandler(candidateAuth.postChangePassword));
+router.post("/change-password", requireCandidate, changePasswordRateLimiter, doubleCsrfProtection, asyncHandler(candidateAuth.postChangePassword));
 
 // Hồ sơ cá nhân
 router.get("/profile", requireCandidate, asyncHandler(candidateProfile.renderProfile));

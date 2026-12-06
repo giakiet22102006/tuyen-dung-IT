@@ -62,18 +62,18 @@ JWT thông thường mang nhược điểm cố hữu là stateless: một khi �
 File CV chứa thông tin nhạy cảm (PII: họ tên, số điện thoại, lịch sử học tập/làm việc) nên không thể lưu trong thư mục public (`public/uploads/...`). Đồng thời, khi triển khai trên **Vercel Serverless**, filesystem cục bộ là tạm thời (ephemeral) và giới hạn request body là **4.5MB**.
 
 ### Quyết định & Đánh đổi
-- **Private Storage & Stream có phân quyền:** File CV được lưu ngoài web root (`storage/private/cv/`) với tên ngẫu nhiên `cv-<random_bytes_hex>.pdf` và bản sao bền vững trong collection `StoredFile` (MongoDB) khi chạy chế độ `local` trên môi trường serverless (hoặc đẩy lên Cloudinary khi `STORAGE_DRIVER=cloudinary`).
-- **Headers bảo vệ tuyệt đối khi stream PDF:** Chỉ phục vụ qua route kiểm tra quyền sở hữu (`/employer/cvs/:id/pdf` và `/candidate/applied-jobs/:id/pdf`) với:
+- **Private Storage & Stream có phân quyền:** File CV được đặt tên ngẫu nhiên `cv-<random_bytes_hex>.pdf`. Khi bật `STORAGE_DRIVER=cloudinary` (đủ credentials), ảnh được đẩy lên Cloudinary `image` (`vnitjobs/<subfolder>`) và CV PDF được lưu trực tiếp lên Cloudinary `raw` với `type: authenticated` (`vnitjobs/cv`), kèm phục hồi qua signed download URL khi `/tmp` cold-start miss và tự động xóa asset trên Cloudinary (`deleteFromCloudinary`) trong `deleteFile()` / `deleteCV()`. Ở chế độ `local` (dev hoặc chưa cấu hình Cloudinary), hệ thống lưu ra ổ đĩa `storage/private/cv/` kết hợp bản sao `StoredFile` (MongoDB).
+- **Headers bảo vệ khi stream PDF:** Chỉ phục vụ qua route kiểm tra quyền sở hữu (`/employer/cvs/:id/pdf`, `/employer/candidates/:id/pdf`, `/candidate/applied-jobs/:id/pdf`, `/candidate/it-profile/pdf`, `/candidate/profile/default-cv/pdf`) với:
   - `Content-Type: application/pdf`
   - `Content-Disposition: inline`
   - `X-Frame-Options: SAMEORIGIN`
   - `Content-Security-Policy: frame-ancestors 'self'`
-  - `Cache-Control: private, no-store` (ngăn trình duyệt/proxy lưu cache dữ liệu CV nhạy cảm)
+  - `Cache-Control: private, max-age=300`
   - `X-Content-Type-Options: nosniff`
-- **Giới hạn Upload 4MB:** Toàn bộ endpoint upload áp trần **4MB** để nằm an toàn dưới giới hạn 4.5MB của Vercel Serverless Functions, tránh lỗi `413 Payload Too Large`.
-- **Trade-off `StoredFile` (MongoDB) vs Object Storage (AWS S3 / Cloudflare R2):**
-  - *Lý do chọn `StoredFile` hiện tại:* Không phát sinh thêm dịch vụ cloud/billing ngoài MongoDB Atlas ở giai đoạn triển khai gọn nhẹ, đảm bảo ảnh/CV không bị mất giữa các cold-start của Vercel Serverless.
-  - *Hạn chế & Lộ trình mở rộng:* Bị giới hạn bởi ngưỡng 16MB/document của BSON, tốn dung lượng & băng thông DB, và làm nặng backup MongoDB. Khi lưu lượng lớn, chỉ cần triển khai adapter mới cho **S3 / Cloudflare R2** (kèm presigned URLs) phía sau `src/services/storage.service.js` mà không cần sửa controller.
+- **Giới hạn Upload 4MB đồng bộ (`UPLOAD_LIMITS`):** Hằng số tập trung trong `src/config/constants.js` áp trần CV tối đa **4MB** đồng bộ từ Multer tới UI/Client JS, nằm an toàn dưới giới hạn 4.5MB của Vercel Serverless Functions, tránh lỗi `413 Payload Too Large`.
+- **Trade-off Cloudinary Private Raw vs `StoredFile` (MongoDB) / S3-R2:**
+  - *Cloudinary Private Raw (`STORAGE_DRIVER=cloudinary`):* Giảm tải hoàn toàn dung lượng & băng thông MongoDB Atlas M0 (512MB) mà không phát sinh thêm vendor mới ngoài Cloudinary đã tích hợp sẵn.
+  - *Fallback `StoredFile` (`STORAGE_DRIVER=local`):* Gọn nhẹ cho phát triển cục bộ và test; giới hạn 16MB/BSON document nên chỉ dùng làm fallback khi không bật object storage. Khi mở rộng quy mô lớn hơn, có thể bổ sung adapter **S3 / Cloudflare R2** phía sau `src/services/storage.service.js` mà không cần sửa controller.
 
 ---
 
@@ -117,15 +117,15 @@ Người dùng Việt Nam thường gõ không dấu hoặc gõ một phần t�
 ### Quyết định
 - **Rate Limiting:** Khi chạy đa instance / Vercel Serverless, `src/utils/upstashRateLimitStore.js` dùng **single-pipeline atomic** trên Upstash Redis REST API (`INCR` + `PEXPIRE <key> <windowMs> NX` + `PTTL`) trong 1 round-trip duy nhất — tránh lỗi race condition mất TTL và giảm độ trễ mạng. Khi không cấu hình Upstash (dev/local), hệ thống tự động fallback sang MemoryStore cục bộ.
 - **Phân tầng Cache TTL (`node-cache`):**
-  - `menuCache`: **1800s** (30 phút) — menu kỹ năng, top công ty, thành phố.
-  - `statsCache`: **600s** (10 phút) — thống kê trang chủ.
+  - `menuCache`: **60s** trên Vercel Serverless (**1800s** trên server đơn) — menu kỹ năng, top công ty, thành phố.
+  - `statsCache`: **60s** trên Vercel Serverless (**600s** trên server đơn) — thống kê trang chủ & top nhà tuyển dụng.
   - `Setting` cache: **60s** — cấu hình `/about` & Footer, tránh query `Setting.getSettings()` lặp trên mọi request.
-  - `searchCache`: **30s** — đệm ngắn hạn cho truy vấn `/search` công khai.
+  - `searchCache`: **15s** trên Vercel Serverless (**30s** trên server đơn) — đệm ngắn hạn (`maxKeys: 200`) cho truy vấn `/search` công khai.
 
 ---
 
 ## 10. Kết nối MongoDB Trực tiếp & Cô lập Kiểm thử bằng `mongodb-memory-server`
 
 ### Quyết định
-- Ở runtime (`development` / `production`), `src/config/db.js` kết nối trực tiếp tới `env.MONGODB_URI` (MongoDB cục bộ, container `mongo:7.0` trong Docker Compose có root auth, hoặc MongoDB Atlas) với connection pool tối ưu (`maxPoolSize: 10`, `bufferCommands: false` cho môi trường Serverless) — không tự động fallback sang In-Memory DB khi chạy ứng dụng.
+- Ở runtime (`development` / `production`), `src/config/db.js` kết nối trực tiếp tới `env.MONGODB_URI` (MongoDB cục bộ, container `mongo:7.0` trong Docker Compose có root auth, hoặc MongoDB Atlas) với connection pool tối ưu cho Atlas M0 Serverless (`maxPoolSize: 5`, `minPoolSize: 0`, `bufferCommands: false`) — không tự động fallback sang In-Memory DB khi chạy ứng dụng.
 - Thư viện `mongodb-memory-server` chỉ được sử dụng riêng trong bộ kiểm thử tự động (`npm test` / Jest) để mỗi test suite chạy độc lập, sạch dữ liệu mà không ảnh hưởng đến cơ sở dữ liệu thật.

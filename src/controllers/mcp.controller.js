@@ -11,7 +11,7 @@ const SERVER_INFO = {
 };
 
 const MAX_BATCH_SIZE = 10;
-const SSE_TIMEOUT_MS = 60 * 1000;
+const SSE_TIMEOUT_MS = 25 * 1000;
 const MAX_SSE_PER_IP = 3;
 const MAX_TOTAL_SSE = 50;
 
@@ -235,6 +235,7 @@ module.exports = {
   TOOLS_MANIFEST,
   executeTool,
   MAX_BATCH_SIZE,
+  SSE_TIMEOUT_MS,
   MAX_SSE_PER_IP,
   MAX_TOTAL_SSE,
   getActiveSseStats,

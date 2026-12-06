@@ -17,6 +17,8 @@ const {
   isCloudinaryReady,
   persistStoredFile,
   uploadToCloudinary,
+  deleteFromCloudinary,
+  cacheCvBufferToDisk,
   writeBufferToDisk,
   getCVPath,
   hasCVFile,
@@ -113,8 +115,36 @@ async function uploadJobImage(file) {
   });
 }
 
+async function persistPrivateCvBuffer(pdfBuffer, filename, originalName, fallbackName, size) {
+  if (isCloudinaryReady()) {
+    try {
+      await uploadToCloudinary(pdfBuffer, "vnitjobs/cv", filename, "raw", {
+        accessType: "authenticated",
+      });
+      await cacheCvBufferToDisk(filename, pdfBuffer);
+      return {
+        key: filename,
+        originalName: sanitizeOriginalFilename(originalName, fallbackName),
+        size: size || pdfBuffer.length,
+      };
+    } catch (err) {
+      logger.warn({ err, filename }, "[Storage] Cloudinary private CV upload failed, fallback local/DB");
+    }
+  }
+
+  const absolutePath = path.join(CV_STORAGE_DIR, filename);
+  await writeBufferToDisk(CV_STORAGE_DIR, absolutePath, pdfBuffer, "[Storage] Ghi CV thất bại");
+  await persistStoredFile(filename, "cv", "application/pdf", pdfBuffer);
+
+  return {
+    key: filename,
+    originalName: sanitizeOriginalFilename(originalName, fallbackName),
+    size: size || pdfBuffer.length,
+  };
+}
+
 /**
- * Lưu trữ file PDF CV vào thư mục riêng biệt bảo mật (storage/private/cv/) + bản sao DB bền vững
+ * Lưu trữ file PDF CV vào Cloudinary private raw (khi bật STORAGE_DRIVER=cloudinary) hoặc thư mục riêng + bản sao DB bền vững
  */
 async function uploadCV(file) {
   if (!file || !file.buffer) return null;
@@ -125,16 +155,7 @@ async function uploadCV(file) {
   }
 
   const filename = `cv-${crypto.randomBytes(16).toString("hex")}.pdf`;
-  const absolutePath = path.join(CV_STORAGE_DIR, filename);
-
-  await writeBufferToDisk(CV_STORAGE_DIR, absolutePath, file.buffer, "[Storage] Ghi CV thất bại");
-  await persistStoredFile(filename, "cv", "application/pdf", file.buffer);
-
-  return {
-    key: filename,
-    originalName: sanitizeOriginalFilename(file.originalname, "CV.pdf"),
-    size: file.size || file.buffer.length,
-  };
+  return persistPrivateCvBuffer(file.buffer, filename, file.originalname, "CV.pdf", file.size);
 }
 
 /**
@@ -144,21 +165,8 @@ async function saveCvBuffer(buffer, originalName = "IT_Profile_CV.pdf") {
   if (!buffer) return null;
 
   const filename = `cv-${crypto.randomBytes(16).toString("hex")}.pdf`;
-  const absolutePath = path.join(CV_STORAGE_DIR, filename);
-
-  await writeBufferToDisk(CV_STORAGE_DIR, absolutePath, buffer, "[Storage] Ghi buffer CV thất bại");
-  await persistStoredFile(
-    filename,
-    "cv",
-    "application/pdf",
-    Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer)
-  );
-
-  return {
-    key: filename,
-    originalName: sanitizeOriginalFilename(originalName, "IT_Profile_CV.pdf"),
-    size: buffer.length,
-  };
+  const pdfBuffer = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+  return persistPrivateCvBuffer(pdfBuffer, filename, originalName, "IT_Profile_CV.pdf", pdfBuffer.length);
 }
 
 module.exports = {
@@ -178,6 +186,7 @@ module.exports = {
   ensureCVBuffer,
   getStoredPublicFile,
   setPdfInlineHeaders,
+  deleteFromCloudinary,
   deleteCV,
   deleteFile,
 };

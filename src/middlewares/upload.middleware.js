@@ -6,6 +6,7 @@ const {
   checkFileType,
   checkPdf,
 } = require("../services/storage.service");
+const { UPLOAD_LIMITS } = require("../config/constants");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
 const { stripMongoOperators } = require("../utils/securityHelpers");
 
@@ -157,39 +158,46 @@ const cvPdfFilter = buildFileFilter({
   invalidMessage: "File CV không đúng định dạng PDF hợp lệ.",
 });
 
-// Upload Logo: tối đa 1 ảnh, 2MB
+const MB = 1024 * 1024;
+
+// Upload Logo: tối đa 1 ảnh, theo UPLOAD_LIMITS.LOGO_MAX_MB
 const uploadLogoMulter = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 50, fieldSize: 512 * 1024 },
+  limits: { fileSize: UPLOAD_LIMITS.LOGO_MAX_MB * MB, files: 1, fields: 50, fieldSize: 512 * 1024 },
 });
 
-// Upload Avatar: tối đa 1 ảnh, 2MB
+// Upload Avatar: tối đa 1 ảnh, theo UPLOAD_LIMITS.AVATAR_MAX_MB
 const uploadAvatarMulter = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 50, fieldSize: 512 * 1024 },
+  limits: { fileSize: UPLOAD_LIMITS.AVATAR_MAX_MB * MB, files: 1, fields: 50, fieldSize: 512 * 1024 },
 });
 
-// Upload Job Images: tối đa 4 ảnh, mỗi ảnh tối đa 1MB (tổng < 4.5MB giới hạn payload Vercel)
+// Upload Job Images: tối đa UPLOAD_LIMITS.JOB_IMAGE_MAX_COUNT ảnh, mỗi ảnh tối đa UPLOAD_LIMITS.JOB_IMAGE_MAX_MB
 const uploadJobImagesMulter = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 1 * 1024 * 1024, files: 4, fields: 50, fieldSize: 512 * 1024 },
+  limits: {
+    fileSize: UPLOAD_LIMITS.JOB_IMAGE_MAX_MB * MB,
+    files: UPLOAD_LIMITS.JOB_IMAGE_MAX_COUNT,
+    fields: 50,
+    fieldSize: 512 * 1024,
+  },
 });
 
-// Upload CV PDF: tối đa 1 file PDF, 4MB (< 4.5MB giới hạn payload Vercel)
+// Upload CV PDF: tối đa 1 file PDF, theo UPLOAD_LIMITS.CV_MAX_MB (< 4.5MB giới hạn payload Vercel)
 const uploadCvMulter = multer({
   storage,
   fileFilter: cvPdfFilter,
-  limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 30, fieldSize: 256 * 1024 },
+  limits: { fileSize: UPLOAD_LIMITS.CV_MAX_MB * MB, files: 1, fields: 30, fieldSize: 256 * 1024 },
 });
 
-// Upload Article Thumbnail: tối đa 1 ảnh, 4MB (< 4.5MB giới hạn payload Vercel)
+// Upload Article Thumbnail: tối đa 1 ảnh, theo UPLOAD_LIMITS.ARTICLE_THUMB_MAX_MB (< 4.5MB giới hạn payload Vercel)
 const uploadArticleThumbnailMulter = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 50, fieldSize: 512 * 1024 },
+  limits: { fileSize: UPLOAD_LIMITS.ARTICLE_THUMB_MAX_MB * MB, files: 1, fields: 50, fieldSize: 512 * 1024 },
 });
 
 const INVALID_IMAGE_MAGIC_MSG = "Nội dung file ảnh không khớp định dạng thực tế (chỉ chấp nhận JPG, PNG hoặc WebP).";
@@ -198,27 +206,30 @@ const INVALID_PDF_MAGIC_MSG = "File CV không đúng định dạng PDF hợp l�
 module.exports = {
   uploadLogoMiddleware: wrapSafeUpload(uploadLogoMulter.single("logo"), {
     kind: "image",
-    maxMb: 2,
+    maxMb: UPLOAD_LIMITS.LOGO_MAX_MB,
     invalidMagicMessage: INVALID_IMAGE_MAGIC_MSG,
   }),
   uploadAvatarMiddleware: wrapSafeUpload(uploadAvatarMulter.single("avatar"), {
     kind: "image",
-    maxMb: 2,
+    maxMb: UPLOAD_LIMITS.AVATAR_MAX_MB,
     invalidMagicMessage: INVALID_IMAGE_MAGIC_MSG,
   }),
   uploadArticleThumbnailMiddleware: wrapSafeUpload(uploadArticleThumbnailMulter.single("thumbnailFile"), {
     kind: "image",
-    maxMb: 4,
+    maxMb: UPLOAD_LIMITS.ARTICLE_THUMB_MAX_MB,
     invalidMagicMessage: INVALID_IMAGE_MAGIC_MSG,
   }),
-  uploadJobImagesMiddleware: wrapSafeUpload(uploadJobImagesMulter.array("images", 4), {
-    kind: "image",
-    maxMb: 1,
-    invalidMagicMessage: INVALID_IMAGE_MAGIC_MSG,
-  }),
+  uploadJobImagesMiddleware: wrapSafeUpload(
+    uploadJobImagesMulter.array("images", UPLOAD_LIMITS.JOB_IMAGE_MAX_COUNT),
+    {
+      kind: "image",
+      maxMb: UPLOAD_LIMITS.JOB_IMAGE_MAX_MB,
+      invalidMagicMessage: INVALID_IMAGE_MAGIC_MSG,
+    }
+  ),
   uploadCvMiddleware: wrapSafeUpload(uploadCvMulter.single("cv"), {
     kind: "pdf",
-    maxMb: 4,
+    maxMb: UPLOAD_LIMITS.CV_MAX_MB,
     invalidMagicMessage: INVALID_PDF_MAGIC_MSG,
   }),
 };

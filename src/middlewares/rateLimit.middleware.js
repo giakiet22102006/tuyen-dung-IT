@@ -78,6 +78,16 @@ function loginLimitHandler(req, res) {
   return res.redirect(returnUrl);
 }
 
+function changePasswordLimitHandler(req, res) {
+  if (req.flash) {
+    req.flash("error", "Bạn đã thử đổi mật khẩu quá nhiều lần. Vui lòng thử lại sau 15 phút.");
+  }
+  const returnUrl = (req.originalUrl || "").includes("employer")
+    ? "/employer/change-password"
+    : "/candidate/change-password";
+  return res.redirect(returnUrl);
+}
+
 function adminLoginLimitHandler(req, res) {
   if (req.flash) {
     req.flash("error", "Đăng nhập trang Quản trị thất bại quá nhiều lần. Vui lòng thử lại sau 15 phút.");
@@ -144,7 +154,7 @@ function otpLimitHandler(req, res) {
 function apiLimitHandler(_req, res) {
   res.setHeader("Retry-After", 60);
   return res.status(429).json({
-    type: `${env.APP_URL}/docs/errors#rate-limited`,
+    type: `${env.APP_URL}/docs#errors`,
     title: "Too Many Requests",
     status: 429,
     detail: "Bạn đã vượt quá hạn mức yêu cầu API (Rate limit exceeded). Vui lòng thử lại sau.",
@@ -322,10 +332,18 @@ function createAuthLimiters(buildLimiter, maxCfg) {
     handler: admin2faVerifyLimitHandler,
   });
 
+  // 2c. Change Password: 10 lần/15p theo principal + IP (redirect đúng trang đổi mật khẩu thay vì /login)
+  const changePasswordRateLimiter = buildLimiter("change_password", {
+    max: maxCfg.changePassword ?? 10,
+    keyGenerator: (req) => buildPrincipalRateLimitKey("change_pw", req),
+    handler: changePasswordLimitHandler,
+  });
+
   return {
     loginRateLimiter: composeLimiters(loginIpLimiter, loginAccountLimiter),
     adminLoginRateLimiter: composeLimiters(adminIpLimiter, adminAccountLimiter),
     admin2faVerifyRateLimiter,
+    changePasswordRateLimiter,
   };
 }
 
@@ -498,4 +516,5 @@ module.exports = {
   buildAiRateLimitKey,
   buildPrincipalRateLimitKey,
   otpLimitHandler,
+  changePasswordLimitHandler,
 };

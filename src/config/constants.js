@@ -121,6 +121,19 @@ const JOB_REPORT_REASONS = [
   { value: "other", label: "Lý do khác" },
 ];
 
+// Nguồn duy nhất cho giới hạn upload (Multer middleware + res.locals + client JS)
+const UPLOAD_LIMITS = Object.freeze({
+  CV_MAX_MB: 4,
+  AVATAR_MAX_MB: 2,
+  LOGO_MAX_MB: 2,
+  JOB_IMAGE_MAX_MB: 1,
+  JOB_IMAGE_MAX_COUNT: 4,
+  ARTICLE_THUMB_MAX_MB: 4,
+});
+
+// Tỷ giá quy đổi tham chiếu USD -> VNĐ cho báo cáo lương
+const USD_TO_VND_RATE = 25500;
+
 module.exports = {
   CITIES,
   POSITIONS,
@@ -129,6 +142,8 @@ module.exports = {
   SALARY_RANGES,
   JOB_SORT_OPTIONS,
   JOB_REPORT_REASONS,
+  UPLOAD_LIMITS,
+  USD_TO_VND_RATE,
   CANDIDATE_STATUS,
   CANDIDATE_STATUS_LABELS,
   EMPLOYER_STATUS,

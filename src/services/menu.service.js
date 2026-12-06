@@ -4,9 +4,9 @@ const { Skill, Employer } = require("../models");
 const { CITIES, EMPLOYER_STATUS } = require("../config/constants");
 const logger = require("../utils/logger");
 
-// Cache TTL 1800 giây (30 phút)
+// Cache TTL: 60s trên Vercel Serverless (giảm lệch đa instance), 1800s (30 phút) trên server đơn
 const menuCache = new NodeCache({
-  stdTTL: 1800,
+  stdTTL: process.env.VERCEL ? 60 : 1800,
   checkperiod: process.env.NODE_ENV === "test" ? 0 : 120,
 });
 const CACHE_KEY = "global_menu_data";

@@ -41,6 +41,16 @@ function buildPublicActiveJobFilter(now = new Date()) {
   };
 }
 
+/**
+ * Kiểm tra JS thuần đồng nhất 100% với buildPublicActiveJobFilter(now).
+ */
+function isJobPubliclyAvailable(job, now = new Date()) {
+  if (!job || job.deletedAt || job.isDraft === true) return false;
+  if (!job.employerActive || job.moderation !== JOB_MODERATION.VISIBLE) return false;
+  if (job.deadline && new Date(job.deadline) < now) return false;
+  return true;
+}
+
 function buildSalaryRangeCondition(salaryRange) {
   switch (salaryRange) {
     case "under_1000":
@@ -298,6 +308,7 @@ module.exports = {
   JOBS_PER_PAGE,
   MAX_PAGE,
   buildPublicActiveJobFilter,
+  isJobPubliclyAvailable,
   buildSalaryRangeCondition,
   resolveJobSort,
   pickFirstString,

@@ -1,45 +1,185 @@
 /**
  * Idempotent, non-destructive DB sync script to clean up legacy seeded records:
- * 1. Clears shared demo logo URLs (/assets/images/demo/demo4.png or mismatched image1.png) on Employers.
- * 2. Normalizes Job positions, realistic salary ranges by position, skill tags matching job title, and demo images.
+ * 1. Clears shared demo logo URLs (/assets/images/demo/demo4.png, demo123.png, or mismatched image1.png) on Employers.
+ * 2. Replaces leaked personal dev contact info on seeded CGV employer with demo corporate contact.
+ * 3. Soft-deletes exact duplicate seeded jobs (same employerId + normalized title) ONLY when Application count === 0.
+ * 4. Normalizes Job positions (including explicit title seniority like Senior Backend), realistic salary ranges,
+ *    skill tags matching job title, clean JD text, and demo images.
  *
- * Safe to run on production: NEVER deletes users, candidates, applications, reviews, or jobs.
+ * Safe to run on production: NEVER hard-deletes users, candidates, applications, reviews, or jobs with applications.
  * Usage:
  *   node src/scripts/sync-seed-data.js --dry-run
  *   node src/scripts/sync-seed-data.js
  */
 require("dotenv").config();
 const { connectDB, closeDB } = require("../config/db");
-const { Employer, Job, Skill } = require("../models");
+const { Employer, Job, Skill, Application } = require("../models");
 const normalizeVi = require("../utils/normalizeVi");
 const slugify = require("../utils/slugify");
 const {
+  DEMO_CGV_REPLACEMENT_CONTACT,
   findJobTemplateByTitle,
   inferSkillsForJobTitle,
+  inferPositionFromTitle,
+  sanitizeSeededJobDescription,
   getNormalizedSalary,
   isDemoLogoMismatch,
 } = require("../constants/seed-templates");
 
 const isDryRun = process.argv.includes("--dry-run");
 
-async function syncEmployerLogos() {
-  const employers = await Employer.find({}).select("_id companyName logo").lean();
-  let updatedCount = 0;
+function normalizePhoneDigits(phone) {
+  return String(phone || "").replace(/[^\d]/g, "");
+}
+
+function isPersonalDevContact(emp) {
+  const emailLower = String(emp.email || "").trim().toLowerCase();
+  const phoneDigits = normalizePhoneDigits(emp.phone);
+  const hasDevEmail = DEMO_CGV_REPLACEMENT_CONTACT.devEmails.includes(emailLower);
+  const hasDevPhone = DEMO_CGV_REPLACEMENT_CONTACT.devPhones.includes(phoneDigits);
+  return { hasDevEmail, hasDevPhone };
+}
+
+function resolveReplacementEmail(emp, existingEmailSet) {
+  const candidateEmail = DEMO_CGV_REPLACEMENT_CONTACT.demoEmail;
+  const currentLower = String(emp.email || "").toLowerCase();
+  if (!existingEmailSet.has(candidateEmail) || candidateEmail === currentLower) {
+    existingEmailSet.add(candidateEmail);
+    return candidateEmail;
+  }
+  return null;
+}
+
+function buildEmployerUpdates(emp, existingEmailSet) {
+  const updates = {};
+  let logoChanged = false;
+  let contactChanged = false;
+
+  const logoUrl = emp.logo && emp.logo.url ? emp.logo.url : "";
+  if (isDemoLogoMismatch(logoUrl, emp.companyName)) {
+    logoChanged = true;
+    updates["logo.url"] = "";
+    console.log(`  - Employer [${emp.companyName}]: clear mismatched logo "${logoUrl}"`);
+  }
+
+  const { hasDevEmail, hasDevPhone } = isPersonalDevContact(emp);
+  if (hasDevEmail || hasDevPhone) {
+    contactChanged = true;
+    const replacementEmail = hasDevEmail ? resolveReplacementEmail(emp, existingEmailSet) : null;
+    if (replacementEmail) updates.email = replacementEmail;
+    if (hasDevPhone) updates.phone = DEMO_CGV_REPLACEMENT_CONTACT.demoPhone;
+    const nextEmail = replacementEmail || emp.email || "";
+    updates.searchText = normalizeVi(`${emp.companyName || ""} ${nextEmail} ${emp.address || ""}`);
+    console.log(
+      `  - Employer [${emp.companyName}] (${emp.slug}): replace personal dev contact -> email="${updates.email || emp.email}", phone="${updates.phone || emp.phone}"`
+    );
+  }
+
+  return { updates, logoChanged, contactChanged };
+}
+
+async function syncEmployers() {
+  const employers = await Employer.find({})
+    .select("_id companyName slug email phone address logo")
+    .lean();
+  const existingEmailSet = new Set(
+    employers.map((e) => String(e.email || "").trim().toLowerCase()).filter(Boolean)
+  );
+  let logoUpdatedCount = 0;
+  let contactUpdatedCount = 0;
   const employerNameById = new Map();
 
   for (const emp of employers) {
     employerNameById.set(String(emp._id), emp.companyName || "");
-    const logoUrl = emp.logo && emp.logo.url ? emp.logo.url : "";
-    if (!isDemoLogoMismatch(logoUrl, emp.companyName)) continue;
+    const { updates, logoChanged, contactChanged } = buildEmployerUpdates(emp, existingEmailSet);
+    if (logoChanged) logoUpdatedCount++;
+    if (contactChanged) contactUpdatedCount++;
 
-    updatedCount++;
-    console.log(`  - Employer [${emp.companyName}]: clear mismatched logo "${logoUrl}"`);
-    if (!isDryRun) {
-      await Employer.updateOne({ _id: emp._id }, { $set: { "logo.url": "" } });
+    if (Object.keys(updates).length > 0 && !isDryRun) {
+      await Employer.updateOne({ _id: emp._id }, { $set: updates });
     }
   }
 
-  return { employerNameById, updatedCount, total: employers.length };
+  return {
+    employerNameById,
+    updatedCount: logoUpdatedCount + contactUpdatedCount,
+    logoUpdatedCount,
+    contactUpdatedCount,
+    total: employers.length,
+  };
+}
+
+function scoreJobRichness(job, appCount) {
+  const descLen = typeof job.description === "string" ? job.description.length : 0;
+  const skillsLen = Array.isArray(job.skills) ? job.skills.length : 0;
+  const views = Number(job.viewsCount) || 0;
+  return (appCount > 0 ? 1_000_000 : 0) + descLen + skillsLen * 50 + views;
+}
+
+async function deduplicateSeededJobs(employerNameById) {
+  const jobs = await Job.find({ deletedAt: null })
+    .select("_id employerId title slug description skills viewsCount createdAt")
+    .sort({ createdAt: 1 })
+    .lean();
+
+  const groups = new Map();
+  for (const job of jobs) {
+    const key = `${String(job.employerId)}::${normalizeVi(job.title || "").trim()}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(job);
+  }
+
+  const dupGroups = [...groups.values()].filter((list) => list.length > 1);
+  if (dupGroups.length === 0) {
+    return { softDeletedCount: 0, skippedWithAppsCount: 0, duplicateGroupCount: 0 };
+  }
+
+  const allDupIds = dupGroups.flat().map((j) => j._id);
+  const appCounts = await Application.aggregate([
+    { $match: { jobId: { $in: allDupIds } } },
+    { $group: { _id: "$jobId", count: { $sum: 1 } } },
+  ]);
+  const appCountMap = new Map(appCounts.map((row) => [String(row._id), row.count]));
+
+  let softDeletedCount = 0;
+  let skippedWithAppsCount = 0;
+  const now = new Date();
+
+  for (const group of dupGroups) {
+    const sorted = [...group].sort((a, b) => {
+      const scoreDiff =
+        scoreJobRichness(b, appCountMap.get(String(b._id)) || 0) -
+        scoreJobRichness(a, appCountMap.get(String(a._id)) || 0);
+      if (scoreDiff !== 0) return scoreDiff;
+      return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+    });
+
+    const keeper = sorted[0];
+    const empName = employerNameById.get(String(keeper.employerId)) || String(keeper.employerId);
+    for (const dup of sorted.slice(1)) {
+      const apps = appCountMap.get(String(dup._id)) || 0;
+      if (apps > 0) {
+        skippedWithAppsCount++;
+        console.log(
+          `  - [SKIP DUPLICATE] Job "${dup.title}" @ ${empName} (${dup.slug}) has ${apps} application(s) -> keeping`
+        );
+        continue;
+      }
+
+      softDeletedCount++;
+      console.log(
+        `  - [SOFT-DELETE DUPLICATE] Job "${dup.title}" @ ${empName} (${dup.slug}, 0 apps) -> keeping "${keeper.slug}"`
+      );
+      if (!isDryRun) {
+        await Job.updateOne(
+          { _id: dup._id },
+          { $set: { deletedAt: now, employerActive: false } }
+        );
+      }
+    }
+  }
+
+  return { softDeletedCount, skippedWithAppsCount, duplicateGroupCount: dupGroups.length };
 }
 
 async function createSkillResolver() {
@@ -101,13 +241,25 @@ function shouldClearDemoImages(job, empName) {
   );
 }
 
+function resolveTargetPosition(job, tpl) {
+  const explicitFromTitle = inferPositionFromTitle(job.title);
+  if (tpl && tpl.positions && tpl.positions.length > 0) {
+    if (tpl.positions.includes(job.position)) return job.position;
+    if (explicitFromTitle && tpl.positions.includes(explicitFromTitle)) return explicitFromTitle;
+    return tpl.positions[0];
+  }
+  if (explicitFromTitle && explicitFromTitle !== job.position) {
+    return explicitFromTitle;
+  }
+  return job.position;
+}
+
 async function computeJobUpdates(job, index, employerNameById, resolveSkills) {
   const updates = {};
   const tpl = findJobTemplateByTitle(job.title);
 
-  let targetPosition = job.position;
-  if (tpl && tpl.positions && tpl.positions.length > 0 && !tpl.positions.includes(job.position)) {
-    targetPosition = tpl.positions[0];
+  const targetPosition = resolveTargetPosition(job, tpl);
+  if (targetPosition !== job.position) {
     updates.position = targetPosition;
   }
 
@@ -122,6 +274,12 @@ async function computeJobUpdates(job, index, employerNameById, resolveSkills) {
     Object.assign(updates, skillUpdates);
   }
 
+  const effectiveSkills = updates.skills || job.skills || [];
+  const cleanedDescription = sanitizeSeededJobDescription(job.description, job.title, effectiveSkills);
+  if (cleanedDescription && cleanedDescription !== job.description) {
+    updates.description = cleanedDescription;
+  }
+
   const empName = employerNameById.get(String(job.employerId)) || "";
   if (shouldClearDemoImages(job, empName)) {
     updates.images = [];
@@ -131,8 +289,8 @@ async function computeJobUpdates(job, index, employerNameById, resolveSkills) {
 }
 
 async function syncJobs(employerNameById, resolveSkills) {
-  const jobs = await Job.find({})
-    .select("_id employerId title position salaryMin salaryMax skills images searchText")
+  const jobs = await Job.find({ deletedAt: null })
+    .select("_id employerId title position salaryMin salaryMax skills images description searchText")
     .lean();
 
   let updatedCount = 0;
@@ -149,6 +307,7 @@ async function syncJobs(employerNameById, resolveSkills) {
         salaryMin: updates.salaryMin,
         salaryMax: updates.salaryMax,
         skillsUpdated: Boolean(updates.skills),
+        descriptionCleaned: Boolean(updates.description),
         imagesCleared: Boolean(updates.images),
       })
     );
@@ -164,19 +323,20 @@ async function syncDatabase() {
   await connectDB();
   console.log(
     isDryRun
-      ? "🔍 [DRY-RUN] Kiểm tra dữ liệu DB (không ghi đè)..."
-      : "🔧 Đang đồng bộ & chuẩn hóa dữ liệu DB (an toàn, không xóa record)..."
+      ? "🔍 [DRY-RUN] Kiểm tra dữ liệu DB (CHỈ ĐỌC — không ghi đè)..."
+      : "🔧 Đang đồng bộ & chuẩn hóa dữ liệu DB (idempotent, an toàn)..."
   );
 
-  const empStats = await syncEmployerLogos();
+  const empStats = await syncEmployers();
+  const dedupStats = await deduplicateSeededJobs(empStats.employerNameById);
   const resolveSkills = await createSkillResolver();
   const jobStats = await syncJobs(empStats.employerNameById, resolveSkills);
 
   console.log("\n==========================================");
   console.log(
     isDryRun
-      ? `✅ [DRY-RUN] Phát hiện ${empStats.updatedCount}/${empStats.total} công ty & ${jobStats.updatedCount}/${jobStats.total} việc làm cần chuẩn hóa.`
-      : `✅ Đã cập nhật ${empStats.updatedCount}/${empStats.total} công ty & ${jobStats.updatedCount}/${jobStats.total} việc làm.`
+      ? `✅ [DRY-RUN] Phát hiện ${empStats.logoUpdatedCount} logo + ${empStats.contactUpdatedCount} liên hệ dev trên công ty, ${dedupStats.softDeletedCount} tin trùng lặp (0 ứng tuyển, bỏ qua ${dedupStats.skippedWithAppsCount} tin có đơn), và ${jobStats.updatedCount}/${jobStats.total} việc làm cần chuẩn hóa.`
+      : `✅ Đã cập nhật ${empStats.logoUpdatedCount} logo + ${empStats.contactUpdatedCount} liên hệ công ty, soft-delete ${dedupStats.softDeletedCount} tin trùng lặp, và chuẩn hóa ${jobStats.updatedCount}/${jobStats.total} việc làm.`
   );
   console.log("==========================================\n");
 
@@ -184,8 +344,17 @@ async function syncDatabase() {
   process.exit(0);
 }
 
-syncDatabase().catch(async (err) => {
-  console.error("❌ Lỗi khi đồng bộ dữ liệu DB:", err);
-  await closeDB();
-  process.exit(1);
-});
+if (require.main === module) {
+  syncDatabase().catch(async (err) => {
+    console.error("❌ Lỗi khi đồng bộ dữ liệu DB:", err);
+    await closeDB();
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  isPersonalDevContact,
+  scoreJobRichness,
+  resolveTargetPosition,
+  syncDatabase,
+};

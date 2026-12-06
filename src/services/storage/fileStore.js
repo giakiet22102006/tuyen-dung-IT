@@ -102,11 +102,27 @@ async function persistStoredFile(key, folder, contentType, buffer) {
   }
 }
 
-async function uploadToCloudinary(buffer, folder, filename, resourceType = "image") {
+function buildCloudinarySignature(params) {
+  const sortedPayload = Object.keys(params)
+    .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== "")
+    .sort()
+    .map((k) => `${k}=${params[k]}`)
+    .join("&");
+  return crypto.createHash("sha1").update(`${sortedPayload}${env.CLOUDINARY_API_SECRET}`).digest("hex");
+}
+
+function buildCloudinaryPublicId(folder, filename, resourceType = "image") {
+  const cleanName = resourceType === "raw" ? filename : filename.replace(/\.[^.]+$/, "");
+  return `${folder}/${cleanName}`;
+}
+
+async function uploadToCloudinary(buffer, folder, filename, resourceType = "image", options = {}) {
   const timestamp = Math.floor(Date.now() / 1000);
-  const publicId = `${folder}/${filename.replace(/\.[^.]+$/, "")}`;
-  const signaturePayload = `public_id=${publicId}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
-  const signature = crypto.createHash("sha1").update(signaturePayload).digest("hex");
+  const publicId = buildCloudinaryPublicId(folder, filename, resourceType);
+  const accessType = options.accessType || "";
+  const signParams = { public_id: publicId, timestamp };
+  if (accessType) signParams.type = accessType;
+  const signature = buildCloudinarySignature(signParams);
 
   const form = new FormData();
   const mime = resourceType === "raw" ? "application/pdf" : "image/webp";
@@ -114,6 +130,7 @@ async function uploadToCloudinary(buffer, folder, filename, resourceType = "imag
   form.append("api_key", env.CLOUDINARY_API_KEY);
   form.append("timestamp", String(timestamp));
   form.append("public_id", publicId);
+  if (accessType) form.append("type", accessType);
   form.append("signature", signature);
 
   const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME)}/${resourceType}/upload`;
@@ -127,6 +144,76 @@ async function uploadToCloudinary(buffer, folder, filename, resourceType = "imag
     throw new Error(`Cloudinary upload failed (${resp.status}): ${errText.slice(0, 120)}`);
   }
   return resp.json();
+}
+
+async function deleteFromCloudinary(folder, key, resourceType = "image", options = {}) {
+  if (!isCloudinaryReady() || !folder || !key) return false;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const publicId = buildCloudinaryPublicId(folder, key, resourceType);
+  const accessType = options.accessType || "";
+  const signParams = { public_id: publicId, timestamp };
+  if (accessType) signParams.type = accessType;
+  const signature = buildCloudinarySignature(signParams);
+
+  const body = new URLSearchParams({
+    public_id: publicId,
+    timestamp: String(timestamp),
+    api_key: env.CLOUDINARY_API_KEY,
+    signature,
+  });
+  if (accessType) body.set("type", accessType);
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME)}/${resourceType}/destroy`;
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!resp.ok) {
+      logger.warn({ status: resp.status, publicId, resourceType }, "[Storage] Cloudinary destroy returned non-2xx");
+      return false;
+    }
+    return true;
+  } catch (err) {
+    logger.warn({ err, publicId, resourceType }, "[Storage] Cloudinary destroy failed");
+    return false;
+  }
+}
+
+async function downloadFromCloudinary(folder, key, resourceType = "raw", options = {}) {
+  if (!isCloudinaryReady() || !folder || !key) return null;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const publicId = buildCloudinaryPublicId(folder, key, resourceType);
+  const accessType = options.accessType || "authenticated";
+  const signature = buildCloudinarySignature({
+    public_id: publicId,
+    timestamp,
+    type: accessType,
+  });
+
+  const params = new URLSearchParams({
+    public_id: publicId,
+    timestamp: String(timestamp),
+    type: accessType,
+    api_key: env.CLOUDINARY_API_KEY,
+    signature,
+  });
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME)}/${resourceType}/download?${params.toString()}`;
+  try {
+    const resp = await fetch(endpoint, {
+      method: "GET",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!resp.ok) {
+      logger.warn({ status: resp.status, publicId }, "[Storage] Cloudinary download returned non-2xx");
+      return null;
+    }
+    return Buffer.from(await resp.arrayBuffer());
+  } catch (err) {
+    logger.warn({ err, publicId }, "[Storage] Cloudinary download failed");
+    return null;
+  }
 }
 
 async function writeBufferToDisk(targetDir, absolutePath, buffer, warnMessage) {
@@ -175,44 +262,49 @@ async function hasCVFile(key) {
   if (/[\0/\\]/.test(key) || key.includes("..") || !SAFE_CV_KEY_REGEX.test(key)) return false;
 
   if (getCVPath(key)) return true;
-  if (mongoose.connection.readyState !== 1) return false;
+  if (mongoose.connection.readyState === 1) {
+    try {
+      if (await StoredFile.exists({ key, folder: "cv" })) return true;
+    } catch (err) {
+      logger.warn({ err, key }, "[Storage] Lỗi kiểm tra tồn tại CV trong DB");
+    }
+  }
+  if (isCloudinaryReady()) {
+    const buf = await ensureCVBuffer(key);
+    return Boolean(buf);
+  }
+  return false;
+}
 
+async function cacheCvBufferToDisk(key, buf) {
   try {
-    return Boolean(await StoredFile.exists({ key, folder: "cv" }));
-  } catch (err) {
-    logger.warn({ err, key }, "[Storage] Lỗi kiểm tra tồn tại CV trong DB");
-    return false;
+    if (!fs.existsSync(CV_STORAGE_DIR)) fs.mkdirSync(CV_STORAGE_DIR, { recursive: true });
+    await fs.promises.writeFile(path.join(CV_STORAGE_DIR, key), buf);
+  } catch (cacheErr) {
+    logger.debug({ err: cacheErr, key }, "[Storage] Không thể ghi cache CV xuống ổ đĩa");
   }
 }
 
-/**
- * Đọc Buffer PDF an toàn: ưu tiên ổ đĩa/tmp cache, fallback khôi phục từ MongoDB StoredFile sau cold start
- */
-async function ensureCVBuffer(key) {
-  if (!key || typeof key !== "string" || key.length > 255) return null;
-  if (/[\0/\\]/.test(key) || key.includes("..") || !SAFE_CV_KEY_REGEX.test(key)) return null;
+function isSafeCvKey(key) {
+  if (!key || typeof key !== "string" || key.length > 255) return false;
+  if (/[\0/\\]/.test(key) || key.includes("..")) return false;
+  return SAFE_CV_KEY_REGEX.test(key);
+}
 
-  const diskPath = getCVPath(key);
-  if (diskPath) {
-    try {
-      return await fs.promises.readFile(diskPath);
-    } catch (err) {
-      logger.debug({ err, key }, "[Storage] Đọc CV từ ổ đĩa thất bại, fallback sang DB");
-    }
-  }
+function isSafePublicKey(key, subfolder) {
+  if (!ALLOWED_UPLOAD_SUBFOLDERS.has(subfolder)) return false;
+  if (!key || typeof key !== "string" || key.length > 255) return false;
+  if (/[\0/\\]/.test(key) || key.includes("..")) return false;
+  return SAFE_PUBLIC_KEY_REGEX.test(key);
+}
 
+async function readStoredCvFromDb(key) {
   if (mongoose.connection.readyState !== 1) return null;
-
   try {
     const stored = await StoredFile.findOne({ key, folder: "cv" }).lean();
     if (!stored || !stored.data) return null;
     const buf = Buffer.isBuffer(stored.data) ? stored.data : Buffer.from(stored.data.buffer || stored.data);
-    try {
-      if (!fs.existsSync(CV_STORAGE_DIR)) fs.mkdirSync(CV_STORAGE_DIR, { recursive: true });
-      await fs.promises.writeFile(path.join(CV_STORAGE_DIR, key), buf);
-    } catch (cacheErr) {
-      logger.debug({ err: cacheErr, key }, "[Storage] Không thể ghi cache CV xuống ổ đĩa");
-    }
+    await cacheCvBufferToDisk(key, buf);
     return buf;
   } catch (err) {
     logger.warn({ err, key }, "[Storage] Lỗi khôi phục CV từ DB");
@@ -221,12 +313,38 @@ async function ensureCVBuffer(key) {
 }
 
 /**
+ * Đọc Buffer PDF an toàn: ưu tiên ổ đĩa/tmp cache, sau đó Cloudinary (nếu bật) và fallback MongoDB StoredFile
+ */
+async function ensureCVBuffer(key) {
+  if (!isSafeCvKey(key)) return null;
+
+  const diskPath = getCVPath(key);
+  if (diskPath) {
+    try {
+      return await fs.promises.readFile(diskPath);
+    } catch (err) {
+      logger.debug({ err, key }, "[Storage] Đọc CV từ ổ đĩa thất bại, fallback sang object storage/DB");
+    }
+  }
+
+  if (isCloudinaryReady()) {
+    const cloudBuf = await downloadFromCloudinary("vnitjobs/cv", key, "raw", {
+      accessType: "authenticated",
+    });
+    if (cloudBuf && cloudBuf.length > 0) {
+      await cacheCvBufferToDisk(key, cloudBuf);
+      return cloudBuf;
+    }
+  }
+
+  return readStoredCvFromDb(key);
+}
+
+/**
  * Phục hồi file ảnh public từ StoredFile khi Vercel /tmp bị xóa sau cold start
  */
 async function getStoredPublicFile(subfolder, key) {
-  if (!ALLOWED_UPLOAD_SUBFOLDERS.has(subfolder)) return null;
-  if (!key || typeof key !== "string" || key.length > 255) return null;
-  if (/[\0/\\]/.test(key) || key.includes("..") || !SAFE_PUBLIC_KEY_REGEX.test(key)) return null;
+  if (!isSafePublicKey(key, subfolder)) return null;
   if (mongoose.connection.readyState !== 1) return null;
 
   try {
@@ -296,15 +414,16 @@ async function deleteCV(key) {
       logger.warn({ err, key, folder }, "[Storage] Không thể xóa bản sao CV trong DB");
     }
   }
+  if (isCloudinaryReady() && typeof key === "string" && SAFE_CV_KEY_REGEX.test(key)) {
+    await deleteFromCloudinary("vnitjobs/cv", key, "raw", { accessType: "authenticated" });
+  }
 }
 
 /**
  * Xóa file ảnh public cũ khi thay ảnh mới (kiểm soát chặt subfolder & key)
  */
 async function deleteFile(key, subfolder = "logos") {
-  if (!key || typeof key !== "string" || key.length > 255) return;
-  if (!ALLOWED_UPLOAD_SUBFOLDERS.has(subfolder)) return;
-  if (/[\0/\\]/.test(key) || key.includes("..") || !SAFE_PUBLIC_KEY_REGEX.test(key)) return;
+  if (!isSafePublicKey(key, subfolder)) return;
 
   try {
     const allowedDir = path.resolve(BASE_UPLOAD_DIR, subfolder);
@@ -317,12 +436,14 @@ async function deleteFile(key, subfolder = "logos") {
     logger.error({ err, key, subfolder }, "Không thể xóa file");
   }
   if (mongoose.connection.readyState === 1) {
-    const folder = subfolder;
     try {
-      await StoredFile.deleteOne({ key, folder });
+      await StoredFile.deleteOne({ key, folder: subfolder });
     } catch (err) {
-      logger.warn({ err, key, folder }, "[Storage] Không thể xóa bản sao file ảnh trong DB");
+      logger.warn({ err, key, folder: subfolder }, "[Storage] Không thể xóa bản sao file ảnh trong DB");
     }
+  }
+  if (isCloudinaryReady()) {
+    await deleteFromCloudinary(`vnitjobs/${subfolder}`, key, "image");
   }
 }
 
@@ -333,7 +454,11 @@ module.exports = {
   sanitizeOriginalFilename,
   isCloudinaryReady,
   persistStoredFile,
+  buildCloudinarySignature,
   uploadToCloudinary,
+  deleteFromCloudinary,
+  downloadFromCloudinary,
+  cacheCvBufferToDisk,
   writeBufferToDisk,
   getCVPath,
   hasCVFile,

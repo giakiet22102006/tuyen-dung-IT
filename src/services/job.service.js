@@ -10,6 +10,7 @@ const {
   JOBS_PER_PAGE,
   MAX_PAGE,
   buildPublicActiveJobFilter,
+  isJobPubliclyAvailable,
   resolveJobSort,
   pickFirstString,
   normalizeFilterArray,
@@ -22,13 +23,14 @@ const {
   resolveFuzzyFallback,
 } = require("./job/jobSearch.helper");
 
+const isVercelRuntime = Boolean(process.env.VERCEL);
 const statsCache = new NodeCache({
-  stdTTL: 600,
+  stdTTL: isVercelRuntime ? 60 : 600,
   checkperiod: process.env.NODE_ENV === "test" ? 0 : 120,
 });
 // Short-TTL bounded cache for public /search queries to absorb burst traffic on Atlas free tier
 const searchCache = new NodeCache({
-  stdTTL: 30,
+  stdTTL: isVercelRuntime ? 15 : 30,
   checkperiod: process.env.NODE_ENV === "test" ? 0 : 60,
   maxKeys: 200,
 });
@@ -343,6 +345,7 @@ async function getRecommendedJobsForCandidate(candidate, limit = 6) {
 
 module.exports = {
   buildPublicActiveJobFilter,
+  isJobPubliclyAvailable,
   getTotalPublicJobsCount,
   clearStatsCache,
   getTopEmployers,
