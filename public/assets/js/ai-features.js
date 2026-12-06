@@ -322,12 +322,45 @@
     });
   }
 
-  function buildCvMatchFormData(jobId) {
-    const fileInput = $id("aiCvFileInput");
-    const cvTextInput = $id("aiCvTextInput");
+  function getSelectedCvSource(form) {
+    if (!form) return "upload";
+    const checked = form.querySelector('input[name="cvSource"]:checked');
+    if (checked && checked.value) return checked.value;
+    const hidden = form.querySelector('input[name="cvSource"][type="hidden"]');
+    return hidden && hidden.value ? hidden.value : "upload";
+  }
+
+  function syncAiCvSourcePanels(form) {
+    const source = getSelectedCvSource(form);
+    const uploadBox = $id("aiBoxUploadCv");
+    const defaultCvBox = $id("aiBoxDefaultCv");
+    const itProfileBox = $id("aiBoxItProfile");
+    if (uploadBox) uploadBox.classList.toggle("hidden", source !== "upload");
+    if (defaultCvBox) defaultCvBox.classList.toggle("hidden", source !== "default_cv");
+    if (itProfileBox) itProfileBox.classList.toggle("hidden", source !== "it_profile");
+  }
+
+  function bindAiCvSourceSelector(form) {
+    if (!form) return;
+    const radios = form.querySelectorAll('input[name="cvSource"][type="radio"]');
+    radios.forEach((radio) => {
+      radio.addEventListener("change", () => syncAiCvSourcePanels(form));
+    });
+    syncAiCvSourcePanels(form);
+  }
+
+  function buildCvMatchFormData(jobId, form) {
+    const cvSource = getSelectedCvSource(form);
     const formData = new FormData();
     formData.append("jobId", jobId);
+    formData.append("cvSource", cvSource);
 
+    if (cvSource === "default_cv" || cvSource === "it_profile") {
+      return formData;
+    }
+
+    const fileInput = $id("aiCvFileInput");
+    const cvTextInput = $id("aiCvTextInput");
     if (fileInput && fileInput.files && fileInput.files[0]) {
       formData.append("cv", fileInput.files[0]);
       return formData;
@@ -341,7 +374,7 @@
 
   async function handleAiCvMatchSubmit(e, jobId, form, loading, resultDiv) {
     e.preventDefault();
-    const formData = buildCvMatchFormData(jobId);
+    const formData = buildCvMatchFormData(jobId, form);
     if (!formData) {
       toast("Vui lòng chọn 1 file PDF CV hoặc dán văn bản tóm tắt CV của bạn.", "warning");
       return;
@@ -390,6 +423,7 @@
     });
 
     bindAiCvDropzone();
+    bindAiCvSourceSelector(form);
 
     if (form) {
       form.addEventListener("submit", (e) => handleAiCvMatchSubmit(e, jobId, form, loading, resultDiv));

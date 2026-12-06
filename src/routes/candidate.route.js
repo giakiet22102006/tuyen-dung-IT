@@ -74,6 +74,8 @@ router.post("/profile", requireCandidate, uploadAvatarMiddleware, doubleCsrfProt
 router.post("/profile/default-cv", requireCandidate, uploadCvMiddleware, doubleCsrfProtection, asyncHandler(candidateProfile.postUploadDefaultCv));
 router.post("/profile/default-cv/delete", requireCandidate, doubleCsrfProtection, asyncHandler(candidateProfile.postDeleteDefaultCv));
 router.get("/profile/default-cv/pdf", requireCandidate, asyncHandler(candidateProfile.streamDefaultCvPdf));
+router.get("/profile/export-data", requireCandidate, candidateActionRateLimiter, asyncHandler(candidateProfile.exportCandidateData));
+router.post("/profile/delete-account", requireCandidate, candidateActionRateLimiter, doubleCsrfProtection, asyncHandler(candidateProfile.postDeleteAccount));
 
 // Hồ sơ IT Profile trực tuyến (Chuẩn ITviec Profile Builder)
 router.get("/it-profile", requireCandidate, asyncHandler(candidateProfile.renderItProfile));
@@ -84,6 +86,7 @@ router.get("/it-profile/pdf", requireCandidate, pdfExportRateLimiter, asyncHandl
 router.get("/applied-jobs", requireCandidate, asyncHandler(candidateApplication.renderAppliedJobs));
 router.post("/applied-jobs/:id/delete", requireCandidate, doubleCsrfProtection, asyncHandler(candidateApplication.postWithdrawApplication));
 router.post("/applied-jobs/:id/respond-interview", requireCandidate, candidateActionRateLimiter, doubleCsrfProtection, asyncHandler(candidateApplication.postRespondInterview));
+router.post("/applied-jobs/:id/respond-offer", requireCandidate, candidateActionRateLimiter, doubleCsrfProtection, asyncHandler(candidateApplication.postRespondOffer));
 router.get("/applied-jobs/:id/pdf", requireCandidate, asyncHandler(candidateApplication.streamCandidateCv));
 router.get("/applied-jobs/:id/ics", requireCandidate, asyncHandler(candidateApplication.downloadInterviewIcs));
 
@@ -94,6 +97,8 @@ router.post("/saved-jobs/:id/remove", requireCandidate, doubleCsrfProtection, as
 
 // Quản lý Thông báo việc làm (Job Alerts)
 router.get("/job-alerts", requireCandidate, asyncHandler(candidateJobAlert.renderCandidateJobAlerts));
+router.post("/job-alerts", requireCandidate, candidateActionRateLimiter, doubleCsrfProtection, asyncHandler(candidateJobAlert.postCreateJobAlert));
+router.post("/job-alerts/:id/frequency", requireCandidate, candidateActionRateLimiter, doubleCsrfProtection, asyncHandler(candidateJobAlert.postUpdateJobAlertFrequency));
 router.post("/job-alerts/:id/toggle", requireCandidate, doubleCsrfProtection, asyncHandler(candidateJobAlert.postToggleJobAlert));
 router.post("/job-alerts/:id/delete", requireCandidate, doubleCsrfProtection, asyncHandler(candidateJobAlert.postDeleteJobAlert));
 

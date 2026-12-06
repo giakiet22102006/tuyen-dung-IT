@@ -1,8 +1,9 @@
 // src/controllers/ai/ai.controller.js
 const { Job, Application, Employer, Candidate } = require("../../models");
 const { JOB_MODERATION } = require("../../config/constants");
+const { getCityLabel, getPositionLabel, getWorkingFormLabel } = require("../../utils/labels");
 const aiService = require("../../services/ai.service");
-const { checkPdf, ensureCVBuffer } = require("../../services/storage.service");
+const storageService = require("../../services/storage.service");
 const { isValidObjectId } = require("../../utils/securityHelpers");
 const logger = require("../../utils/logger");
 const env = require("../../config/env");
@@ -21,6 +22,188 @@ function formatAiError(err) {
     : "Lỗi xử lý AI: " + err.message;
 }
 
+const NOTICE_PERIOD_TEXT = {
+  immediate: "Có thể nhận việc ngay",
+  "2_weeks": "Sau 2 tuần",
+  "1_month": "Sau 1 tháng",
+  negotiable: "Thương lượng",
+};
+
+function appendWorkAndProjects(lines, profile) {
+  const works = (Array.isArray(profile.workExperience) ? profile.workExperience : []).filter(
+    (w) => w && (w.company || w.position || w.description)
+  );
+  if (works.length > 0) {
+    lines.push("Kinh nghiệm làm việc:");
+    works.forEach((w) => {
+      const period = [w.startDate, w.isCurrent ? "Hiện tại" : w.endDate].filter(Boolean).join(" - ");
+      lines.push(`- ${w.position || ""} tại ${w.company || ""}${period ? ` (${period})` : ""}: ${w.description || ""}`);
+    });
+  }
+
+  const projects = (Array.isArray(profile.projects) ? profile.projects : []).filter(
+    (p) => p && (p.name || p.description)
+  );
+  if (projects.length > 0) {
+    lines.push("Dự án tiêu biểu:");
+    projects.forEach((p) => {
+      const stack = p.techStack ? ` [${p.techStack}]` : "";
+      lines.push(`- ${p.name || ""}${p.role ? ` (${p.role})` : ""}${stack}: ${p.description || ""}`);
+    });
+  }
+}
+
+function appendEducationAndLanguages(lines, profile) {
+  const edu = (Array.isArray(profile.education) ? profile.education : []).filter((e) => e && e.school);
+  if (edu.length > 0) {
+    lines.push(
+      "Học vấn: " +
+        edu.map((e) => `${e.school}${e.major ? ` - ${e.major}` : ""}${e.gradYear ? ` (${e.gradYear})` : ""}`).join("; ")
+    );
+  }
+
+  const certs = (Array.isArray(profile.certificates) ? profile.certificates : []).filter((c) => c && c.name);
+  if (certs.length > 0) {
+    lines.push(
+      "Chứng chỉ: " +
+        certs.map((c) => `${c.name}${c.organization ? ` (${c.organization})` : ""}`).join("; ")
+    );
+  }
+
+  const langs = (Array.isArray(profile.languages) ? profile.languages : []).filter((l) => l && (l.name || l.level));
+  if (langs.length > 0) {
+    lines.push(
+      "Ngoại ngữ: " + langs.map((l) => `${l.name || ""}${l.level ? ` (${l.level})` : ""}`).join("; ")
+    );
+  }
+}
+
+function hasProfileSubstantiveContent(p, skills) {
+  return (
+    Boolean(p.title || p.bio || skills.length > 0) ||
+    [p.workExperience, p.projects, p.education, p.languages].some(
+      (arr) => Array.isArray(arr) && arr.length > 0
+    )
+  );
+}
+
+function collectProfileHeaderLines(candidate, p) {
+  const fields = [
+    candidate?.fullName ? `Ứng viên: ${candidate.fullName}` : "",
+    p.title ? `Chức danh: ${p.title}` : "",
+    p.level ? `Cấp bậc: ${getPositionLabel(p.level)}` : "",
+    p.yearsOfExperience ? `Số năm kinh nghiệm: ${p.yearsOfExperience} năm` : "",
+    p.preferredCity ? `Khu vực mong muốn: ${getCityLabel(p.preferredCity)}` : "",
+    p.preferredWorkingForm ? `Hình thức làm việc: ${getWorkingFormLabel(p.preferredWorkingForm)}` : "",
+    p.noticePeriod && NOTICE_PERIOD_TEXT[p.noticePeriod]
+      ? `Thời gian nhận việc: ${NOTICE_PERIOD_TEXT[p.noticePeriod]}`
+      : "",
+    p.bio ? `Giới thiệu: ${p.bio}` : "",
+  ];
+  return fields.filter(Boolean);
+}
+
+function serializeItProfileToText(candidate) {
+  const p = (candidate && candidate.itProfile) || {};
+  const skills = Array.isArray(p.skills) ? p.skills.filter(Boolean) : [];
+  if (!hasProfileSubstantiveContent(p, skills)) return "";
+
+  const lines = collectProfileHeaderLines(candidate, p);
+  if (skills.length > 0) lines.push(`Kỹ năng: ${skills.join(", ")}`);
+
+  appendWorkAndProjects(lines, p);
+  appendEducationAndLanguages(lines, p);
+  return lines.join("\n").slice(0, 20000);
+}
+
+async function resolveDefaultCvText(candidate) {
+  if (!candidate.defaultCv || !candidate.defaultCv.key) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Bạn chưa tải lên CV PDF mặc định. Vui lòng cập nhật trong mục Thông tin cá nhân.",
+    };
+  }
+  const buffer = await storageService.ensureCVBuffer(candidate.defaultCv.key);
+  if (!buffer) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Không tìm thấy tệp CV mặc định trên hệ thống lưu trữ. Vui lòng tải lên lại CV.",
+    };
+  }
+  const extracted = (await aiService.extractTextFromPdf(buffer)) || "";
+  if (extracted.trim().length < 20) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Không thể đọc nội dung chữ từ CV mặc định (có thể là file PDF dạng ảnh scan).",
+    };
+  }
+  return { ok: true, cvText: extracted.slice(0, 20000) };
+}
+
+async function resolveUploadedCvText(req, directCvText) {
+  let cvText = directCvText || "";
+  if (req.file && req.file.buffer) {
+    const isValidPdf = await storageService.checkPdf(req.file.buffer);
+    if (!isValidPdf) {
+      return {
+        ok: false,
+        status: 400,
+        message: "File CV không đúng định dạng PDF hợp lệ hoặc chứa nội dung không an toàn.",
+      };
+    }
+    const extracted = await aiService.extractTextFromPdf(req.file.buffer);
+    if (extracted) {
+      cvText = extracted.slice(0, 20000);
+    }
+  }
+  if (!cvText || cvText.trim().length < 20) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Không thể đọc nội dung từ file CV hoặc nội dung quá ngắn. Vui lòng thử tải lên file PDF hợp lệ hoặc dán nội dung CV.",
+    };
+  }
+  return { ok: true, cvText };
+}
+
+async function resolveCvTextForMatch(req, cvSource, directCvText) {
+  if (cvSource === "upload") {
+    return resolveUploadedCvText(req, directCvText);
+  }
+
+  if (!req.user || req.role !== "candidate") {
+    return {
+      ok: false,
+      status: 401,
+      message: "Vui lòng đăng nhập tài khoản ứng viên để sử dụng CV mặc định hoặc IT Profile.",
+    };
+  }
+
+  const candidate = await Candidate.findOne({ _id: req.user._id, deletedAt: null })
+    .select("fullName defaultCv itProfile")
+    .lean();
+  if (!candidate) {
+    return { ok: false, status: 401, message: "Không tìm thấy tài khoản ứng viên." };
+  }
+
+  if (cvSource === "default_cv") {
+    return resolveDefaultCvText(candidate);
+  }
+
+  const profileText = serializeItProfileToText(candidate);
+  if (!profileText || profileText.trim().length < 20) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Hồ sơ IT Profile của bạn đang trống hoặc quá ngắn. Vui lòng cập nhật kỹ năng và kinh nghiệm trước khi phân tích.",
+    };
+  }
+  return { ok: true, cvText: profileText };
+}
+
 /**
  * 1. AI CV Match & Gap Analysis (Candidate / Public)
  */
@@ -30,7 +213,7 @@ const postMatchCv = async (req, res) => {
     if (!parsed.success) {
       return res.status(400).json({ success: false, message: parsed.firstError });
     }
-    const { jobId, cvText: directCvText } = parsed.data;
+    const { jobId, cvSource, cvText: directCvText } = parsed.data;
 
     // Chỉ cho phép khớp CV với tin tuyển dụng đang hiển thị công khai (không lộ tin ẩn/đã xóa)
     const job = await Job.findOne({
@@ -44,29 +227,12 @@ const postMatchCv = async (req, res) => {
       return res.status(404).json({ success: false, message: "Không tìm thấy việc làm yêu cầu." });
     }
 
-    let cvText = directCvText || "";
-    if (req.file && req.file.buffer) {
-      const isValidPdf = await checkPdf(req.file.buffer);
-      if (!isValidPdf) {
-        return res.status(400).json({
-          success: false,
-          message: "File CV không đúng định dạng PDF hợp lệ hoặc chứa nội dung không an toàn.",
-        });
-      }
-      const extracted = await aiService.extractTextFromPdf(req.file.buffer);
-      if (extracted) {
-        cvText = extracted.slice(0, 20000);
-      }
+    const resolved = await resolveCvTextForMatch(req, cvSource, directCvText);
+    if (!resolved.ok) {
+      return res.status(resolved.status).json({ success: false, message: resolved.message });
     }
 
-    if (!cvText || cvText.trim().length < 20) {
-      return res.status(400).json({
-        success: false,
-        message: "Không thể đọc nội dung từ file CV hoặc nội dung quá ngắn. Vui lòng thử tải lên file PDF hợp lệ hoặc dán nội dung CV.",
-      });
-    }
-
-    const result = await aiService.matchCvWithJob(cvText, job);
+    const result = await aiService.matchCvWithJob(resolved.cvText, job);
     return res.status(200).json({ success: true, data: result });
   } catch (err) {
     logger.error({ err }, "AI postMatchCv error");
@@ -148,7 +314,7 @@ const postScreenCv = async (req, res) => {
 
     // Đọc PDF thật (ổ đĩa/tmp → MongoDB StoredFile). Thiếu file thì báo lỗi rõ ràng (422),
     // tuyệt đối không gửi vài chữ họ tên cho AI rồi chấm ứng viên "10% - Không phù hợp".
-    const buffer = await ensureCVBuffer(application.cv && application.cv.key);
+    const buffer = await storageService.ensureCVBuffer(application.cv && application.cv.key);
     if (!buffer) {
       return res.status(422).json({
         success: false,
@@ -285,4 +451,5 @@ module.exports = {
   postScreenCv,
   postModerateJob,
   getMarketInsights,
+  serializeItProfileToText,
 };

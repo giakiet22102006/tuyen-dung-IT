@@ -94,6 +94,22 @@ const candidateSchema = new mongoose.Schema(
           year: { type: String, default: "" },
         },
       ],
+      languages: [
+        {
+          name: { type: String, default: "", trim: true },
+          level: { type: String, default: "", trim: true },
+        },
+      ],
+      preferredWorkingForm: {
+        type: String,
+        enum: ["", "office", "remote", "flexible"],
+        default: "",
+      },
+      noticePeriod: {
+        type: String,
+        enum: ["", "immediate", "2_weeks", "1_month", "negotiable"],
+        default: "",
+      },
       updatedAt: { type: Date, default: null },
     },
     status: {

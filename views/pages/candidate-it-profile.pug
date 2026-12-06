@@ -22,6 +22,25 @@ block main
                             <i class="fa-solid fa-file-pdf"></i>
                             span Xem trước / Tải PDF CV
 
+                //- Thanh tiến độ hoàn thiện IT Profile
+                if completeness
+                    div(class="bg-white rounded-[10px] border border-gray-200 p-[16px] sm:p-[20px] mb-[20px] shadow-2xs")
+                        div(class="flex items-center justify-between gap-[12px] mb-[8px]")
+                            div(class="flex items-center gap-[8px]")
+                                <i class="fa-solid fa-gauge-high text-[#0088FF]"></i>
+                                span(class="font-[700] text-[14.5px] text-gray-900") Mức độ hoàn thiện hồ sơ IT Profile
+                            span(class=`font-[800] text-[15px] tabular-nums ${completeness.score >= 80 ? 'text-emerald-600' : (completeness.score >= 50 ? 'text-[#0088FF]' : 'text-amber-600')}`) #{completeness.score}%
+                        div(class="w-full h-[10px] bg-gray-100 rounded-full overflow-hidden")
+                            div(class=`h-full rounded-full transition-all duration-300 ${completeness.score >= 80 ? 'bg-emerald-500' : (completeness.score >= 50 ? 'bg-[#0088FF]' : 'bg-amber-500')}` style=`width: ${completeness.score}%`)
+                        if completeness.missingItems && completeness.missingItems.length > 0
+                            div(class="mt-[10px] flex flex-wrap items-center gap-[6px]")
+                                span(class="text-[12px] font-[600] text-gray-500") Gợi ý bổ sung:
+                                each item in completeness.missingItems
+                                    span(class="text-[11.5px] bg-amber-50 text-amber-800 border border-amber-200 px-[8px] py-[2px] rounded-full font-[500]") + #{item}
+                        else
+                            p(class="mt-[8px] text-[12.5px] text-emerald-700 font-[600]")
+                                <i class="fa-solid fa-circle-check mr-[4px]"></i> Tuyệt vời! Hồ sơ IT Profile của bạn đã hoàn thiện 100% và sẵn sàng nổi bật trước Nhà tuyển dụng.
+
                 form(action="/candidate/it-profile" method="POST" id="formItProfile" class="space-y-[24px]")
                     input(type="hidden" name="_csrf" value=csrfToken)
                     
@@ -30,6 +49,7 @@ block main
                     input(type="hidden" id="projectsJson" name="projects" value=JSON.stringify(profile.projects || []))
                     input(type="hidden" id="educationJson" name="education" value=JSON.stringify(profile.education || []))
                     input(type="hidden" id="certificatesJson" name="certificates" value=JSON.stringify(profile.certificates || []))
+                    input(type="hidden" id="languagesJson" name="languages" value=JSON.stringify(profile.languages || []))
 
                     //- 0. Cài đặt Bật/Tắt Tìm Việc & Quyền riêng tư Headhunting
                     - const isOpenWork = profile.openToWork !== false
@@ -62,6 +82,21 @@ block main
                             div
                                 label(for="hideFromCurrentCompany" class="block text-[12.5px] font-[600] text-gray-700 mb-[4px]") Ẩn hồ sơ với công ty hiện tại
                                 input(type="text" id="hideFromCurrentCompany" name="hideFromCurrentCompany" value=(profile.hideFromCurrentCompany || "") placeholder="VD: FPT, Viettel..." class="w-full bg-white border border-gray-300 rounded-[6px] px-[12px] py-[8px] text-[13.5px] focus:outline-none focus:ring-2 focus:ring-emerald-500")
+
+                        - const workingFormOptions = (workingForms && workingForms.length > 0) ? workingForms : (labels && labels.WORKING_FORMS ? labels.WORKING_FORMS : [])
+                        - const noticePeriodList = (noticePeriods && noticePeriods.length > 0) ? noticePeriods : [{ value: "", label: "Chưa chọn" }, { value: "immediate", label: "Có thể nhận việc ngay" }, { value: "2_weeks", label: "Sau 2 tuần" }, { value: "1_month", label: "Sau 1 tháng" }, { value: "negotiable", label: "Thương lượng" }]
+                        div(class="grid grid-cols-1 sm:grid-cols-2 gap-[14px] mt-[14px]")
+                            div
+                                label(for="preferredWorkingForm" class="block text-[12.5px] font-[600] text-gray-700 mb-[4px]") Hình thức làm việc mong muốn
+                                select(id="preferredWorkingForm" name="preferredWorkingForm" class="w-full bg-white border border-gray-300 rounded-[6px] px-[12px] py-[8px] text-[13.5px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500")
+                                    option(value="" selected=(!profile.preferredWorkingForm)) Chưa chọn
+                                    each wf in workingFormOptions
+                                        option(value=wf.value selected=(profile.preferredWorkingForm === wf.value)) #{wf.label}
+                            div
+                                label(for="noticePeriod" class="block text-[12.5px] font-[600] text-gray-700 mb-[4px]") Thời gian có thể nhận việc (Notice Period)
+                                select(id="noticePeriod" name="noticePeriod" class="w-full bg-white border border-gray-300 rounded-[6px] px-[12px] py-[8px] text-[13.5px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500")
+                                    each np in noticePeriodList
+                                        option(value=np.value selected=((profile.noticePeriod || "") === np.value)) #{np.label}
 
                     //- 1. Thông tin chuyên môn cốt lõi
                     div(class="bg-white rounded-[10px] border border-gray-200 p-[20px] sm:p-[24px] shadow-2xs")
@@ -164,6 +199,18 @@ block main
 
                             div(id="certificatesList" class="space-y-[12px]")
                                 //- Dynamically populated by JS
+
+                    //- 6. Ngoại ngữ (Languages)
+                    div(class="bg-white rounded-[10px] border border-gray-200 p-[20px] sm:p-[24px] shadow-2xs")
+                        div(class="flex items-center justify-between pb-[12px] mb-[18px] border-b border-gray-100")
+                            h2(class="font-[700] text-[16px] sm:text-[18px] text-gray-900 flex items-center gap-[8px]")
+                                <i class="fa-solid fa-language text-[#0088FF]"></i>
+                                span 6. Ngoại ngữ (Languages)
+                            button(type="button" id="btnAddLang" class="inline-flex items-center gap-[6px] px-[12px] py-[6px] bg-blue-50 text-[#0088FF] hover:bg-blue-100 text-[12px] font-[700] rounded-[6px] cursor-pointer transition-colors")
+                                <i class="fa-solid fa-plus"></i> Thêm ngoại ngữ
+
+                        div(id="languagesList" class="space-y-[12px]")
+                            //- Dynamically populated by JS
 
                     //- Nút Lưu & Xem PDF
                     div(class="flex flex-wrap items-center justify-end gap-[12px] pt-[10px]")
