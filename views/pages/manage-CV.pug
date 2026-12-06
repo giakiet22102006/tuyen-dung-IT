@@ -65,7 +65,7 @@ block main
                             option(value="") Tất cả vị trí
                             if jobs && jobs.length > 0
                                 each j in jobs
-                                    option(value=j._id selected=(filterJobId && filterJobId.toString() === j._id.toString())) #{j.title}
+                                    option(value=j._id selected=Boolean(filterJobId && filterJobId.toString() === j._id.toString())) #{j.title}
                     div
                         label(for="filterStatus" class="block text-[12px] font-[600] text-gray-600 mb-[4px]") Trạng thái hồ sơ
                         select(id="filterStatus" name="status" class="w-full border border-gray-300 rounded-[8px] py-[9px] px-[12px] text-[13px] bg-white cursor-pointer")

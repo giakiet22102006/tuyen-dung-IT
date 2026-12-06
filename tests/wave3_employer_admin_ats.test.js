@@ -372,6 +372,11 @@ describe("Wave 3 — Employer ATS Lifecycle, Job List, Transactional Emails & Ad
       expect(afterPage.status).toBe(200);
       expect(afterPage.text).toContain("Lịch phỏng vấn đã bị hủy");
       expect(afterPage.text).not.toContain('data-modal-open="cancelInterviewModal"');
+
+      // /employer/cvs without jobId must NOT mark job options as selected (Pug empty-string && guard)
+      const listPage = await request(app).get("/employer/cvs").set("Cookie", cookies);
+      expect(listPage.status).toBe(200);
+      expect(listPage.text).not.toContain(`value="${job._id}" selected`);
     });
 
     test("Upcoming Interviews tab filters future non-cancelled interviews sorted asc, and structured Offer saves cleanly without double-escape", async () => {

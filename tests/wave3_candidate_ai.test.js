@@ -436,6 +436,37 @@ describe("Wave 3 — 3. Applied Jobs Status Filters & Offer Response", () => {
     expect(notifsAfterDecline.length).toBe(2);
     expect(notifsAfterDecline.some((n) => n.title.includes("TỪ CHỐI"))).toBe(true);
   });
+
+  test("renders distinct 'HR đã hủy lịch' badge and cancelReason when employer cancels interview", async () => {
+    const { candidate, cookies } = await createAndLoginCandidate();
+    const { employer, job } = await createEmployerAndJob({ jobTitle: "Cancelled Interview Role" });
+
+    await Application.create({
+      jobId: job._id,
+      employerId: employer._id,
+      candidateId: candidate._id,
+      fullName: candidate.fullName,
+      email: candidate.email,
+      phone: "0912345678",
+      cv: { key: "cv-cancel.pdf", originalName: "cv-cancel.pdf" },
+      status: APPLICATION_STATUS.INTERVIEWING,
+      interviewSchedule: {
+        scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        durationMinutes: 60,
+        locationType: "online",
+        meetingLink: "https://meet.google.com/cancelled-room",
+        status: "cancelled",
+        cancelReason: "Thay đổi lịch nội bộ của Tech Lead",
+      },
+    });
+
+    const res = await request(app).get("/candidate/applied-jobs").set("Cookie", cookies);
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("✕ HR đã hủy lịch");
+    expect(res.text).toContain("Thay đổi lịch nội bộ của Tech Lead");
+    expect(res.text).not.toContain("✕ Đã từ chối");
+    expect(res.text).not.toContain("https://meet.google.com/cancelled-room");
+  });
 });
 
 describe("Wave 3 — 4. ND 13/2023 Data Export & Self-Service Account Deletion", () => {

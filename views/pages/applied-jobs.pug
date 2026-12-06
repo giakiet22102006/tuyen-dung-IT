@@ -151,12 +151,15 @@ block main
 
                                 if app.interviewSchedule && app.interviewSchedule.scheduledAt
                                     - const candRespStatus = app.interviewSchedule.candidateResponse && app.interviewSchedule.candidateResponse.status ? app.interviewSchedule.candidateResponse.status : ""
-                                    - const isDeclined = candRespStatus === 'declined' || app.interviewSchedule.status === 'cancelled'
+                                    - const isCancelled = app.interviewSchedule.status === 'cancelled'
+                                    - const isDeclined = !isCancelled && (candRespStatus === 'declined' || app.interviewSchedule.status === 'declined')
                                     div(class="mt-[10px] p-[10px] bg-purple-50 border border-purple-200 rounded-[8px] text-left text-[12.5px] space-y-[4px]")
                                         div(class="font-[700] text-purple-900 flex items-center justify-between gap-[6px]")
                                             span(class="flex items-center gap-[4px]")
                                                 <i class="fa-solid fa-calendar-check text-purple-600"></i> Lịch Phỏng Vấn:
-                                            if isDeclined
+                                            if isCancelled
+                                                span(class="text-[10px] bg-red-100 text-red-800 font-[700] px-[6px] py-[1px] rounded-full") ✕ HR đã hủy lịch
+                                            else if isDeclined
                                                 span(class="text-[10px] bg-red-100 text-red-800 font-[700] px-[6px] py-[1px] rounded-full") ✕ Đã từ chối
                                             else if app.interviewSchedule.status === 'confirmed'
                                                 span(class="text-[10px] bg-emerald-100 text-emerald-800 font-[700] px-[6px] py-[1px] rounded-full") ✓ Đã xác nhận
@@ -168,17 +171,22 @@ block main
                                         div(class="text-gray-700") ⏱️ <strong>Thời gian:</strong> #{formatDateTime(app.interviewSchedule.scheduledAt)} (#{app.interviewSchedule.durationMinutes || 60}p)
                                         div(class="text-gray-700 truncate") 📍 <strong>Hình thức:</strong> #{app.interviewSchedule.locationType === 'online' ? 'Trực tuyến (Online)' : (app.interviewSchedule.locationAddress || 'Văn phòng')}
                                         - const safeMeetingLink = safeUrl(app.interviewSchedule.meetingLink)
-                                        if safeMeetingLink && app.interviewSchedule.locationType === 'online'
+                                        if safeMeetingLink && app.interviewSchedule.locationType === 'online' && !isCancelled
                                             div(class="text-gray-700 truncate")
                                                 | 🔗 <strong>Link họp:</strong> 
                                                 a(href=safeMeetingLink target="_blank" rel="noopener noreferrer" class="text-[#0088FF] underline font-[600]") Mở phòng họp
                                         if app.interviewSchedule.notes
                                             div(class="text-gray-600 text-[12px] whitespace-pre-line") 📝 <strong>Ghi chú:</strong> #{app.interviewSchedule.notes}
+                                        if isCancelled && app.interviewSchedule.cancelReason
+                                            div(class="mt-[4px] p-[8px] bg-red-50 border border-red-200 rounded-[6px] text-red-900 text-[12px] whitespace-pre-line")
+                                                strong Lý do hủy lịch: 
+                                                span #{app.interviewSchedule.cancelReason}
 
                                         div(class="pt-[4px] flex flex-wrap items-center gap-[8px]")
-                                            a(href=`/candidate/applied-jobs/${app._id}/ics` class="inline-flex items-center gap-[5px] text-[11.5px] font-[600] text-purple-700 hover:text-purple-900 bg-white border border-purple-200 hover:bg-purple-100/70 px-[9px] py-[4px] rounded-[6px] transition")
-                                                i(class="fa-solid fa-calendar-plus")
-                                                span Tải lịch (.ics)
+                                            if !isCancelled
+                                                a(href=`/candidate/applied-jobs/${app._id}/ics` class="inline-flex items-center gap-[5px] text-[11.5px] font-[600] text-purple-700 hover:text-purple-900 bg-white border border-purple-200 hover:bg-purple-100/70 px-[9px] py-[4px] rounded-[6px] transition")
+                                                    i(class="fa-solid fa-calendar-plus")
+                                                    span Tải lịch (.ics)
                                             if app.interviewSchedule.emailContent
                                                 button(type="button" data-modal-open=`modalSchedInvite_${app._id}` data-modal-flex="true" class="inline-flex items-center gap-[5px] text-[11.5px] font-[600] text-[#0088FF] hover:underline cursor-pointer")
                                                     i(class="fa-solid fa-envelope-open-text")

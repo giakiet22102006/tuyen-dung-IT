@@ -76,7 +76,7 @@ block main
                             if benefitsList && benefitsList.length > 0
                                 each ben in benefitsList
                                     label(class="flex items-center gap-[8px] text-[13px] text-gray-700 cursor-pointer select-none hover:text-emerald-800")
-                                        input(type="checkbox" name="benefits" value=ben.value checked=(old && old.benefits && (Array.isArray(old.benefits) ? old.benefits.includes(ben.value) : old.benefits === ben.value)) class="w-[16px] h-[16px] text-[#0088FF] rounded border-gray-300 cursor-pointer")
+                                        input(type="checkbox" name="benefits" value=ben.value checked=Boolean(old && old.benefits && (Array.isArray(old.benefits) ? old.benefits.includes(ben.value) : old.benefits === ben.value)) class="w-[16px] h-[16px] text-[#0088FF] rounded border-gray-300 cursor-pointer")
                                         span(class="inline-flex items-center gap-[6px]")
                                             <i class="#{ben.icon} text-emerald-600 text-[13px]"></i>
                                             span #{ben.label}
