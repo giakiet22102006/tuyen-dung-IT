@@ -32,16 +32,34 @@ const logger = require("../../utils/logger");
 
 const VALID_SALARY_RANGES = new Set(SALARY_RANGES.map((s) => s.value));
 const VALID_SORT_OPTIONS = new Set(JOB_SORT_OPTIONS.map((s) => s.value));
+const POSTED_WITHIN_OPTIONS = [
+  { value: "24h", label: "24 giờ qua" },
+  { value: "7d", label: "7 ngày qua" },
+  { value: "30d", label: "30 ngày qua" },
+];
+const VALID_POSTED_WITHIN = new Set(POSTED_WITHIN_OPTIONS.map((o) => o.value));
 const REPORT_REASON_MAP = new Map(JOB_REPORT_REASONS.map((r) => [r.value, r.label]));
 
 // Xác định tiêu đề hiển thị an toàn chống Reflected XSS
-function buildSearchTitle({ totalItems, isFuzzyApplied, suggestedKeyword, benefit, skill, keyword, city }) {
+function buildSearchTitle({
+  totalItems,
+  isFuzzyApplied,
+  suggestedKeyword,
+  benefit,
+  skill,
+  skillList,
+  keyword,
+  city,
+}) {
   if (isFuzzyApplied) {
     return `${totalItems} việc làm cho từ khóa gợi ý <span class="text-[#0088FF]">"${escapeHtml(suggestedKeyword)}"</span>`;
   }
   if (benefit) {
     const foundBenefit = BENEFITS.find((b) => b.value === benefit);
     return `${totalItems} việc làm có đãi ngộ <span class="text-[#0088FF]">"${escapeHtml(foundBenefit ? foundBenefit.label : benefit)}"</span>`;
+  }
+  if (Array.isArray(skillList) && skillList.length > 1) {
+    return `${totalItems} việc làm <span class="text-[#0088FF]">${escapeHtml(skillList.join(", "))}</span>`;
   }
   if (skill) {
     return `${totalItems} việc làm <span class="text-[#0088FF]">${escapeHtml(skill)}</span>`;
@@ -60,18 +78,23 @@ function buildSearchTitle({ totalItems, isFuzzyApplied, suggestedKeyword, benefi
 function parseSearchQuery(query) {
   const rawSalaryRange = pickFirstString(query.salaryRange);
   const rawSort = pickFirstString(query.sort);
+  const rawPostedWithin = pickFirstString(query.postedWithin);
+  const rawHideApplied = pickFirstString(query.hideApplied);
+  const skillList = normalizeFilterArray(query.skill);
   return {
     city: pickFirstString(query.city) || "",
     keyword: pickFirstString(query.keyword) || "",
-    skill: pickFirstString(query.skill) || "",
+    skill: skillList[0] || "",
     position: pickFirstString(query.position) || "",
     workingForm: pickFirstString(query.workingForm) || "",
     benefit: pickFirstString(query.benefit) || "",
     company: pickFirstString(query.company) || "",
     salaryRange: VALID_SALARY_RANGES.has(rawSalaryRange) ? rawSalaryRange : "",
+    postedWithin: VALID_POSTED_WITHIN.has(rawPostedWithin) ? rawPostedWithin : "",
+    hideApplied: rawHideApplied === "1" || rawHideApplied === "true",
     sort: VALID_SORT_OPTIONS.has(rawSort) ? rawSort : "newest",
     exact: pickFirstString(query.exact) === "true",
-    skillList: normalizeFilterArray(query.skill),
+    skillList,
   };
 }
 
@@ -104,9 +127,18 @@ function resolveReportContact(body, user) {
 
 const renderSearch = async (req, res) => {
   const params = parseSearchQuery(req.query);
+  const isCandidate = req.role === "candidate" && Boolean(req.user);
+
+  let excludeJobIds = [];
+  if (isCandidate && params.hideApplied) {
+    const appliedApps = await Application.find({ candidateId: req.user._id })
+      .select("jobId")
+      .lean();
+    excludeJobIds = appliedApps.map((a) => a.jobId).filter(Boolean);
+  }
 
   const [searchResult, totalPublicJobs] = await Promise.all([
-    searchJobs(req.query),
+    searchJobs(req.query, { excludeJobIds }),
     getTotalPublicJobsCount(),
   ]);
 
@@ -126,6 +158,7 @@ const renderSearch = async (req, res) => {
     suggestedKeyword,
     benefit: params.benefit,
     skill: params.skill,
+    skillList: params.skillList,
     keyword: params.keyword,
     city: params.city,
   });
@@ -142,6 +175,7 @@ const renderSearch = async (req, res) => {
     workingForms: WORKING_FORMS,
     benefits: BENEFITS,
     salaryRanges: SALARY_RANGES,
+    postedWithinOptions: POSTED_WITHIN_OPTIONS,
     sortOptions: JOB_SORT_OPTIONS,
     selectedCity: params.city,
     selectedPosition: params.position,
@@ -149,6 +183,9 @@ const renderSearch = async (req, res) => {
     selectedBenefit: params.benefit,
     selectedCompany: params.company,
     selectedSalaryRange: params.salaryRange,
+    selectedPostedWithin: params.postedWithin,
+    hideApplied: Boolean(isCandidate && params.hideApplied),
+    canHideApplied: isCandidate,
     selectedSort: params.sort,
     keyword: params.keyword,
     selectedSkill: params.skill,

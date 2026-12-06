@@ -14,10 +14,21 @@ const { findDidYouMean } = require("../fuzzySearch.service");
 
 const VALID_SALARY_RANGES = new Set(SALARY_RANGES.map((s) => s.value));
 const VALID_SORT_OPTIONS = new Set(JOB_SORT_OPTIONS.map((s) => s.value));
+const POSTED_WITHIN_MS = Object.freeze({
+  "24h": 24 * 60 * 60 * 1000,
+  "7d": 7 * 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+});
 const PUBLIC_JOB_CARD_FIELDS =
   "title slug salaryMin salaryMax position workingForm skills benefits city deadline viewsCount createdAt employerId";
 const JOBS_PER_PAGE = 9;
 const MAX_PAGE = 1000;
+
+function buildPostedWithinCutoff(postedWithin, now = new Date()) {
+  const ms = POSTED_WITHIN_MS[postedWithin];
+  if (!ms) return null;
+  return new Date(now.getTime() - ms);
+}
 
 /**
  * Filter chuẩn cho việc làm đang hiển thị công khai (chưa xóa, không phải nháp, chưa hết hạn).
@@ -111,16 +122,19 @@ function pickFirstString(value) {
 }
 
 /**
- * Chuẩn hóa query param (string | string[]) thành mảng chuỗi sạch, không trùng lặp.
+ * Chuẩn hóa query param (string | string[] | CSV) thành mảng chuỗi sạch, không trùng lặp.
  */
 function normalizeFilterArray(value, { max = 10, maxLen = 100 } = {}) {
   const list = Array.isArray(value) ? value : [value];
   const out = [];
   for (const item of list) {
     if (typeof item !== "string") continue;
-    const t = item.trim().slice(0, maxLen);
-    if (t && !out.includes(t)) out.push(t);
-    if (out.length >= max) break;
+    const parts = item.split(",");
+    for (const part of parts) {
+      const t = part.trim().slice(0, maxLen);
+      if (t && !out.includes(t)) out.push(t);
+      if (out.length >= max) return out;
+    }
   }
   return out;
 }
@@ -128,7 +142,7 @@ function normalizeFilterArray(value, { max = 10, maxLen = 100 } = {}) {
 // 1 giá trị => so khớp trực tiếp (tận dụng index), nhiều giá trị => $in
 const toMatch = (values) => (values.length === 1 ? values[0] : { $in: values });
 
-function parseSearchParams(query = {}) {
+function parseSearchParams(query = {}, options = {}) {
   const cities = normalizeFilterArray(query.city);
   const positions = normalizeFilterArray(query.position);
   const workingForms = normalizeFilterArray(query.workingForm);
@@ -140,10 +154,13 @@ function parseSearchParams(query = {}) {
   const company = pickFirstString(query.company);
   const rawSalaryRange = pickFirstString(query.salaryRange);
   const salaryRange = VALID_SALARY_RANGES.has(rawSalaryRange) ? rawSalaryRange : "";
+  const rawPostedWithin = pickFirstString(query.postedWithin);
+  const postedWithin = POSTED_WITHIN_MS[rawPostedWithin] ? rawPostedWithin : "";
   const rawSort = pickFirstString(query.sort);
   const sort = VALID_SORT_OPTIONS.has(rawSort) ? rawSort : "newest";
   const pageNum = Math.min(Math.max(parseInt(query.page, 10) || 1, 1), MAX_PAGE);
   const exact = query.exact === "true" || query.exact === true;
+  const excludeJobIds = Array.isArray(options.excludeJobIds) ? options.excludeJobIds : [];
 
   return {
     cities,
@@ -154,9 +171,11 @@ function parseSearchParams(query = {}) {
     keyword,
     company,
     salaryRange,
+    postedWithin,
     sort,
     pageNum,
     exact,
+    excludeJobIds,
   };
 }
 
@@ -164,6 +183,7 @@ function buildSearchCacheKey(params) {
   const useSearchCache =
     process.env.NODE_ENV !== "test" || process.env.ENABLE_SEARCH_CACHE_IN_TEST === "1";
   if (!useSearchCache) return null;
+  if (params.excludeJobIds && params.excludeJobIds.length > 0) return null;
 
   return JSON.stringify({
     c: [...params.cities].sort(),
@@ -174,6 +194,7 @@ function buildSearchCacheKey(params) {
     k: params.keyword.slice(0, 100).toLowerCase(),
     co: params.company.toLowerCase(),
     sr: params.salaryRange,
+    pw: params.postedWithin,
     so: params.sort,
     pg: params.pageNum,
     ex: params.exact,
@@ -187,9 +208,15 @@ function buildBaseJobFilter(params) {
   if (params.workingForms.length) baseFilter.workingForm = toMatch(params.workingForms);
   if (params.benefits.length) baseFilter.benefits = toMatch(params.benefits);
   if (params.skillSlugs.length) baseFilter["skills.slug"] = toMatch([...new Set(params.skillSlugs)]);
+  if (params.excludeJobIds && params.excludeJobIds.length) {
+    baseFilter._id = { $nin: params.excludeJobIds };
+  }
 
   const salaryCond = buildSalaryRangeCondition(params.salaryRange);
   if (salaryCond) baseFilter.$and.push(salaryCond);
+
+  const postedCutoff = buildPostedWithinCutoff(params.postedWithin);
+  if (postedCutoff) baseFilter.$and.push({ createdAt: { $gte: postedCutoff } });
   return baseFilter;
 }
 
@@ -307,6 +334,8 @@ module.exports = {
   PUBLIC_JOB_CARD_FIELDS,
   JOBS_PER_PAGE,
   MAX_PAGE,
+  POSTED_WITHIN_MS,
+  buildPostedWithinCutoff,
   buildPublicActiveJobFilter,
   isJobPubliclyAvailable,
   buildSalaryRangeCondition,

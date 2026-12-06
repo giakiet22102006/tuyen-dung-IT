@@ -14,6 +14,20 @@ block main
     include ../partials/hero-carousel.pug
     include ../partials/logo-marquee.pug
 
+    if latestJobs && latestJobs.length > 0
+        //- Section: Latest Public IT Jobs for Guests & Developers
+        section(class="py-[36px] sm:py-[52px] bg-white border-b border-gray-200")
+            .contain
+                div(class="flex flex-col sm:flex-row sm:items-end justify-between gap-[10px] mb-[20px] sm:mb-[28px]")
+                    div
+                        h2(class="font-[600] sm:text-[28px] text-[22px] text-[#121212]") Việc làm IT mới nhất
+                        p(class="text-[14px] text-slate-600 mt-[4px]") Khám phá các vị trí tuyển dụng lập trình viên, kỹ sư phần mềm và công nghệ vừa được cập nhật.
+                    a(href="/search" class="text-[#0088FF] hover:underline font-[600] text-[14px] inline-flex items-center gap-[6px] shrink-0")
+                        span Xem tất cả việc làm &rarr;
+                div(class="grid lg:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-[20px]")
+                    each latestJob in latestJobs
+                        +jobCard(latestJob)
+
     if recommendedJobs && recommendedJobs.length > 0
         //- Section: Recommended Jobs for logged-in Candidate
         section(class="py-[36px] sm:py-[52px] bg-[#F8FAFC] border-b border-gray-200")

@@ -1,16 +1,19 @@
 // src/controllers/client/clientStatic.controller.js
 const {
   getTotalPublicJobsCount,
+  getLatestPublicJobs,
   getTopEmployers,
   getRecommendedJobsForCandidate,
+  buildPublicActiveJobFilter,
 } = require("../../services/job.service");
 const {
   getSafeBackRedirect,
   wantsJson: checkWantsJson,
   wantsMarkdown,
 } = require("../../utils/securityHelpers");
-const { CITIES } = require("../../config/constants");
-const { Feedback, Setting, Candidate } = require("../../models");
+const { CITIES, EMPLOYER_STATUS } = require("../../config/constants");
+const { Feedback, Setting, Candidate, Employer, Job } = require("../../models");
+const { defaultAbout } = require("../../models/setting.model");
 const { chatWithSupportAssistant } = require("../../services/ai.service");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
@@ -19,6 +22,58 @@ const { aiChatSchema } = require("../../validators/ai.validator");
 
 const FEEDBACK_TYPES = ["bug", "rating", "suggestion", "contact"];
 const ALLOWED_CHAT_QUERY_KEYS = ["keyword", "city", "position", "workingForm", "benefit", "skill"];
+const ABOUT_STATS_TTL_MS = 60_000;
+let cachedAboutStats = null;
+let cachedAboutStatsAt = 0;
+
+async function getLiveAboutStats() {
+  if (
+    process.env.NODE_ENV !== "test" &&
+    cachedAboutStats &&
+    Date.now() - cachedAboutStatsAt < ABOUT_STATS_TTL_MS
+  ) {
+    return cachedAboutStats;
+  }
+
+  const [totalActiveJobs, totalActiveEmployers, totalCandidates] = await Promise.all([
+    Job.countDocuments(buildPublicActiveJobFilter()),
+    Employer.countDocuments({ status: EMPLOYER_STATUS.ACTIVE, deletedAt: null }),
+    Candidate.countDocuments({ deletedAt: null }),
+  ]);
+
+  const stats = { totalActiveJobs, totalActiveEmployers, totalCandidates };
+  if (process.env.NODE_ENV !== "test") {
+    cachedAboutStats = stats;
+    cachedAboutStatsAt = Date.now();
+  }
+  return stats;
+}
+
+function resolveAboutStatValue(configured, fallbackDefault, liveCount) {
+  const trimmed = typeof configured === "string" ? configured.trim() : "";
+  if (trimmed && trimmed !== fallbackDefault) return trimmed;
+  if (liveCount > 0) return liveCount.toLocaleString("vi-VN");
+  return trimmed || fallbackDefault;
+}
+
+function buildResolvedAboutStats(about, liveStats) {
+  return {
+    jobs: resolveAboutStatValue(about.statsJobs, defaultAbout.statsJobs, liveStats.totalActiveJobs),
+    jobsLabel: about.statsJobsLabel || defaultAbout.statsJobsLabel,
+    companies: resolveAboutStatValue(
+      about.statsCompanies,
+      defaultAbout.statsCompanies,
+      liveStats.totalActiveEmployers
+    ),
+    companiesLabel: about.statsCompaniesLabel || defaultAbout.statsCompaniesLabel,
+    candidates: resolveAboutStatValue(
+      about.statsCandidates,
+      defaultAbout.statsCandidates,
+      liveStats.totalCandidates
+    ),
+    candidatesLabel: about.statsCandidatesLabel || defaultAbout.statsCandidatesLabel,
+  };
+}
 
 function buildIndexMarkdown(baseUrl, totalPublicJobs, topEmployers) {
   const employersList = topEmployers
@@ -62,31 +117,40 @@ ${employersList || "- FPT Software, Techcombank, MoMo, VNG, Viettel"}
 `;
 }
 
-function buildAboutMarkdown(about) {
-  return `# ${about.title || "Về chúng tôi - VN.ITJobs"}
+function buildAboutMarkdown(about, aboutStats = null) {
+  const a = { ...defaultAbout, ...(about || {}) };
+  const stats = aboutStats || {
+    jobs: a.statsJobs,
+    jobsLabel: a.statsJobsLabel,
+    companies: a.statsCompanies,
+    companiesLabel: a.statsCompaniesLabel,
+    candidates: a.statsCandidates,
+    candidatesLabel: a.statsCandidatesLabel,
+  };
+  return `# ${a.title}
 
-${about.subtitle || "Sứ mệnh kết nối tinh hoa công nghệ Việt Nam với các cơ hội nghề nghiệp bứt phá toàn cầu."}
+${a.subtitle}
 
 ## 1. Giới thiệu tổng quan
-${about.overviewParagraph1 || ""}
+${a.overviewParagraph1}
 
-${about.overviewParagraph2 || ""}
+${a.overviewParagraph2}
 
 ## 2. Sứ mệnh & Tầm nhìn
-- Sứ mệnh: ${about.mission || ""}
-- Tầm nhìn: ${about.vision || ""}
+- Sứ mệnh: ${a.mission}
+- Tầm nhìn: ${a.vision}
 
 ## 3. Các con số ấn tượng
-- ${about.statsJobsLabel || "Việc làm IT mở hàng ngày"}: ${about.statsJobs || "880+"}
-- ${about.statsCompaniesLabel || "Doanh nghiệp công nghệ đối tác"}: ${about.statsCompanies || "1.200+"}
-- ${about.statsCandidatesLabel || "Kỹ sư IT tin tưởng sử dụng"}: ${about.statsCandidates || "150.000+"}
+- ${stats.jobsLabel}: ${stats.jobs}
+- ${stats.companiesLabel}: ${stats.companies}
+- ${stats.candidatesLabel}: ${stats.candidates}
 
 ## 4. Thông tin pháp lý & Trụ sở
-- Pháp nhân: ${about.companyName || "Công ty Cổ phần Công nghệ VN.ITJobs Việt Nam"}
-- Giấy phép ĐKDN: ${about.businessCode || ""}
-- Trụ sở chính: ${about.headOffice || ""}
-- Văn phòng đại diện: ${about.branchOffice || ""}
-- Email: ${about.email || "contact@vn-itjobs.com"} | Hotline: ${about.hotline || "+84-24-3768-9999"}
+- Pháp nhân: ${a.companyName}
+- Giấy phép ĐKDN: ${a.businessCode}
+- Trụ sở chính: ${a.headOffice}
+- Văn phòng đại diện: ${a.branchOffice}
+- Email: ${a.email} | Hotline: ${a.hotline}
 `;
 }
 
@@ -179,9 +243,10 @@ function sanitizePageContext(pageContext) {
 const renderIndex = async (req, res) => {
   res.vary("Accept");
 
-  const [totalPublicJobs, marqueeEmployers] = await Promise.all([
+  const [totalPublicJobs, marqueeEmployers, latestJobs] = await Promise.all([
     getTotalPublicJobsCount(),
     getTopEmployers(16),
+    getLatestPublicJobs(6),
   ]);
   const topEmployers = (marqueeEmployers || []).slice(0, 9);
 
@@ -205,6 +270,7 @@ const renderIndex = async (req, res) => {
     totalPublicJobs,
     topEmployers,
     marqueeEmployers,
+    latestJobs,
     recommendedJobs,
     topSkills,
     cities: CITIES,
@@ -216,21 +282,25 @@ const renderIndex = async (req, res) => {
 const renderAbout = async (req, res) => {
   res.vary("Accept");
   let settingDoc;
+  let liveStats = { totalActiveJobs: 0, totalActiveEmployers: 0, totalCandidates: 0 };
   try {
-    settingDoc = await Setting.getSettings();
+    [settingDoc, liveStats] = await Promise.all([Setting.getSettings(), getLiveAboutStats()]);
   } catch (err) {
-    logger.error({ err }, "Lỗi lấy cấu hình Setting");
+    logger.error({ err }, "Lỗi lấy cấu hình Setting hoặc thống kê live /about");
   }
   const about = settingDoc && settingDoc.about ? settingDoc.about : {};
+  const aboutStats = buildResolvedAboutStats(about, liveStats);
 
   if (wantsMarkdown(req)) {
     res.setHeader("Content-Type", "text/markdown; charset=utf-8");
-    return res.send(buildAboutMarkdown(about));
+    return res.send(buildAboutMarkdown(about, aboutStats));
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.render("pages/about", {
     title: `${about.title || "Về chúng tôi"} - VN.ITJobs | Nền tảng tuyển dụng IT hàng đầu Việt Nam`,
     about,
+    aboutStats,
+    liveStats,
   });
 };
 
