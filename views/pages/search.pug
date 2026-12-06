@@ -5,8 +5,46 @@ block title
     title #{title || "Kết quả tìm kiếm"}
 
 block main
-    //- Xây URL /search giữ nguyên toàn bộ bộ lọc (skill, company, benefit, salaryRange, sort...), mã hóa bằng encodeURIComponent (QA-B06, QA-M05)
-    - const buildSearchUrl = (overrides = {}) => { const base = { keyword: keyword, city: selectedCity, position: selectedPosition, workingForm: selectedWorkingForm, benefit: selectedBenefit, company: selectedCompany, salaryRange: selectedSalaryRange, sort: (selectedSort && selectedSort !== "newest") ? selectedSort : "", exact: exact ? "true" : "" }; const merged = Object.assign({}, base, overrides); const parts = []; Object.keys(merged).forEach((k) => { const v = merged[k]; if (v === undefined || v === null || v === "") return; parts.push(k + "=" + encodeURIComponent(v)); }); const skillList = Object.prototype.hasOwnProperty.call(overrides, "skill") ? (overrides.skill ? [overrides.skill] : []) : (selectedSkills || []); skillList.forEach((s) => parts.push("skill=" + encodeURIComponent(s))); return "/search" + (parts.length ? "?" + parts.join("&") : ""); }
+    //- Xây URL /search giữ nguyên toàn bộ bộ lọc (skill, company, benefit, salaryRange, postedWithin, hideApplied, sort...), mã hóa bằng encodeURIComponent (QA-B06, QA-M05)
+    -
+        const buildSearchUrl = (overrides = {}) => {
+            const base = {
+                keyword: keyword,
+                city: selectedCity,
+                position: selectedPosition,
+                workingForm: selectedWorkingForm,
+                benefit: selectedBenefit,
+                company: selectedCompany,
+                salaryRange: selectedSalaryRange,
+                postedWithin: selectedPostedWithin,
+                hideApplied: hideApplied ? "1" : "",
+                sort: (selectedSort && selectedSort !== "newest") ? selectedSort : "",
+                exact: exact ? "true" : "",
+            };
+            const merged = Object.assign({}, base, overrides);
+            const parts = [];
+            Object.keys(merged).forEach((k) => {
+                if (k === "skills" || k === "skill") return;
+                const v = merged[k];
+                if (v === undefined || v === null || v === "") return;
+                parts.push(k + "=" + encodeURIComponent(v));
+            });
+            let skillList = selectedSkills || [];
+            if (Object.prototype.hasOwnProperty.call(overrides, "skills")) {
+                skillList = Array.isArray(overrides.skills) ? overrides.skills : [];
+            } else if (Object.prototype.hasOwnProperty.call(overrides, "skill")) {
+                skillList = overrides.skill ? [overrides.skill] : [];
+            }
+            skillList.forEach((s) => parts.push("skill=" + encodeURIComponent(s)));
+            return "/search" + (parts.length ? "?" + parts.join("&") : "");
+        };
+        const selectedSkillSet = new Set((selectedSkills || []).map((s) => String(s).toLowerCase()));
+        const toggleSkillUrl = (slug) => {
+            const lower = String(slug).toLowerCase();
+            const current = (selectedSkills || []).filter((s) => String(s).toLowerCase() !== lower);
+            const next = selectedSkillSet.has(lower) ? current : current.concat([slug]);
+            return buildSearchUrl({ skills: next, page: "" });
+        };
     //- Section 1
     include ../partials/section1.pug
     //- End Section 1
@@ -89,9 +127,47 @@ block main
                 span(class="text-[12px] font-[500] text-gray-600 mr-[4px]") Đãi ngộ phổ biến:
                 each b in (benefits || [])
                     - var isBenActive = (selectedBenefit === b.value)
-                    a(href=buildSearchUrl({ benefit: isBenActive ? '' : b.value }) class=`inline-flex items-center gap-[4px] px-[10px] py-[4px] rounded-full text-[12px] font-[500] transition-colors border ${isBenActive ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-400 hover:text-emerald-700'}`)
+                    a(href=buildSearchUrl({ benefit: isBenActive ? '' : b.value, page: '' }) class=`inline-flex items-center gap-[4px] px-[10px] py-[4px] rounded-full text-[12px] font-[500] transition-colors border ${isBenActive ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-400 hover:text-emerald-700'}`)
                         <i class="#{b.icon} text-[11px]"></i>
                         span #{b.shortLabel || b.label}
+
+            //- Posted Within + Hide Applied (Candidate only)
+            div(class="mt-[10px] flex items-center justify-between gap-[10px] flex-wrap")
+                div(class="flex items-center gap-[6px] flex-wrap")
+                    span(class="text-[12px] font-[500] text-gray-600 mr-[4px]") Thời gian đăng:
+                    each pw in (postedWithinOptions || [{ value: '24h', label: '24 giờ qua' }, { value: '7d', label: '7 ngày qua' }, { value: '30d', label: '30 ngày qua' }])
+                        - var isPwActive = (selectedPostedWithin === pw.value)
+                        a(href=buildSearchUrl({ postedWithin: isPwActive ? '' : pw.value, page: '' }) class=`inline-flex items-center gap-[4px] px-[10px] py-[4px] rounded-full text-[12px] font-[500] transition-colors border ${isPwActive ? 'bg-[#0088FF] text-white border-[#0088FF]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#0088FF] hover:text-[#0088FF]'}`)
+                            i(class="fa-regular fa-clock text-[11px]")
+                            span #{pw.label}
+
+                if canHideApplied
+                    a(href=buildSearchUrl({ hideApplied: hideApplied ? '' : '1', page: '' }) class=`inline-flex items-center gap-[6px] px-[12px] py-[5px] rounded-full text-[12.5px] font-[500] border transition-colors ${hideApplied ? 'bg-blue-50 border-[#0088FF] text-[#0066CC]' : 'bg-white border-gray-200 text-gray-700 hover:border-[#0088FF]'}` data-testid="toggle-hide-applied")
+                        input(type="checkbox" name="hideApplied" value="1" checked=hideApplied tabindex="-1" readonly aria-label="Ẩn tin đã ứng tuyển" class="pointer-events-none accent-[#0088FF] w-[14px] h-[14px]")
+                        span Ẩn tin đã ứng tuyển
+
+            //- Multi-select Skill Chips UI
+            -
+                const chipMap = new Map();
+                (topSkills || []).slice(0, 12).forEach((sk) => {
+                    if (sk && sk.slug) chipMap.set(String(sk.slug).toLowerCase(), { slug: sk.slug, name: sk.name || sk.slug });
+                });
+                (selectedSkills || []).forEach((s) => {
+                    const key = String(s).toLowerCase();
+                    if (!chipMap.has(key)) chipMap.set(key, { slug: s, name: s });
+                });
+                const skillChips = Array.from(chipMap.values());
+            if skillChips.length > 0
+                div(class="mt-[10px] flex items-center gap-[6px] flex-wrap" data-testid="multi-skill-chips")
+                    span(class="text-[12px] font-[500] text-gray-600 mr-[4px]") Kỹ năng (chọn nhiều):
+                    each chip in skillChips
+                        - var isChipActive = selectedSkillSet.has(String(chip.slug).toLowerCase())
+                        a(href=toggleSkillUrl(chip.slug) class=`inline-flex items-center gap-[4px] px-[10px] py-[4px] rounded-full text-[12px] font-[500] transition-colors border ${isChipActive ? 'bg-[#000065] text-white border-[#000065]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#0088FF] hover:text-[#0088FF]'}`)
+                            span #{chip.name}
+                            if isChipActive
+                                i(class="fa-solid fa-xmark text-[10px]")
+                    if selectedSkills && selectedSkills.length > 1
+                        a(href=buildSearchUrl({ skills: [], page: '' }) class="text-[12px] text-red-600 hover:underline font-[500] ml-[4px]") Xóa kỹ năng
 
             div(class="my-[28px] grid lg:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-[20px]") 
                 if jobs && jobs.length > 0

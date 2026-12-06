@@ -4,6 +4,8 @@ const { Job, Employer } = require("../models");
 const { EMPLOYER_STATUS, JOB_MODERATION } = require("../config/constants");
 const paginate = require("../utils/pagination");
 const slugify = require("../utils/slugify");
+const normalizeVi = require("../utils/normalizeVi");
+const { escapeRegex } = require("../utils/securityHelpers");
 const { clearVocabCache } = require("./fuzzySearch.service");
 const {
   PUBLIC_JOB_CARD_FIELDS,
@@ -36,6 +38,7 @@ const searchCache = new NodeCache({
 });
 const TOTAL_JOBS_KEY = "total_public_jobs";
 const TOP_EMPLOYERS_KEY = "top_employers_list";
+const LATEST_PUBLIC_JOBS_KEY = "latest_public_jobs";
 
 const PUBLIC_EMPLOYER_FIELDS =
   "companyName slug email phone logo city address googleMapsUrl companyModel companySize workingTime overtime description website createdAt";
@@ -110,10 +113,34 @@ async function getTopEmployers(limit = 9) {
 }
 
 /**
+ * Lấy danh sách việc làm IT công khai mới nhất cho trang chủ (cache ngắn 60s)
+ */
+async function getLatestPublicJobs(limit = 6) {
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 6, 1), 24);
+  const cacheKey = `${LATEST_PUBLIC_JOBS_KEY}_${safeLimit}`;
+  if (process.env.NODE_ENV !== "test") {
+    const cached = statsCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
+
+  const jobs = await Job.find(buildPublicActiveJobFilter())
+    .sort({ createdAt: -1 })
+    .limit(safeLimit)
+    .populate("employerId", "companyName slug logo")
+    .select(PUBLIC_JOB_CARD_FIELDS)
+    .lean();
+
+  if (process.env.NODE_ENV !== "test") {
+    statsCache.set(cacheKey, jobs, 60);
+  }
+  return jobs;
+}
+
+/**
  * Tìm kiếm việc làm công khai với bộ lọc, phân trang, Fuzzy Search và Typo Tolerance
  */
-async function searchJobs(query = {}) {
-  const params = parseSearchParams(query);
+async function searchJobs(query = {}, options = {}) {
+  const params = parseSearchParams(query, options);
   const cacheKey = buildSearchCacheKey(params);
 
   if (cacheKey) {
@@ -177,14 +204,41 @@ async function searchJobs(query = {}) {
   return result;
 }
 
-/**
- * Danh sách công ty có phân trang và đếm job bằng batch aggregate song song
- */
-async function getCompanyList(page = 1, limit = 9) {
+function buildCompanyListFilter(filters = {}) {
   const filter = {
     status: EMPLOYER_STATUS.ACTIVE,
     deletedAt: null,
   };
+  const keyword = pickFirstString(filters.keyword).slice(0, 100);
+  if (keyword) {
+    const rawEsc = escapeRegex(keyword);
+    const normEsc = escapeRegex(normalizeVi(keyword));
+    const or = [];
+    if (rawEsc) or.push({ companyName: { $regex: rawEsc, $options: "i" } });
+    if (normEsc) or.push({ searchText: { $regex: normEsc, $options: "i" } });
+    if (or.length) filter.$or = or;
+  }
+
+  const city = pickFirstString(filters.city);
+  if (city) filter.city = city;
+
+  const companyModel = pickFirstString(filters.companyModel).slice(0, 80);
+  if (companyModel) {
+    filter.companyModel = { $regex: escapeRegex(companyModel), $options: "i" };
+  }
+
+  const companySize = pickFirstString(filters.companySize).slice(0, 80);
+  if (companySize) {
+    filter.companySize = { $regex: escapeRegex(companySize), $options: "i" };
+  }
+  return filter;
+}
+
+/**
+ * Danh sách công ty có lọc theo keyword/city/companyModel/companySize, phân trang và đếm job song song
+ */
+async function getCompanyList(page = 1, limit = 9, filters = {}) {
+  const filter = buildCompanyListFilter(filters);
 
   const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 9, 1), 50);
   let pageNum = Math.min(Math.max(parseInt(page, 10) || 1, 1), MAX_PAGE);
@@ -197,7 +251,7 @@ async function getCompanyList(page = 1, limit = 9) {
         .sort({ createdAt: -1 })
         .skip((safeP - 1) * safeLimit)
         .limit(safeLimit)
-        .select("companyName slug logo city")
+        .select("companyName slug logo city companyModel companySize")
         .lean(),
     ]);
   };
@@ -347,6 +401,7 @@ module.exports = {
   buildPublicActiveJobFilter,
   isJobPubliclyAvailable,
   getTotalPublicJobsCount,
+  getLatestPublicJobs,
   clearStatsCache,
   getTopEmployers,
   searchJobs,

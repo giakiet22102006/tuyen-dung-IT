@@ -4,6 +4,7 @@ const { Skill } = require("../../models");
 const { POSITIONS, CITIES } = require("../../config/constants");
 const { wantsMarkdown } = require("../../utils/securityHelpers");
 const formatSalary = require("../../utils/formatSalary");
+const { grossToNet, netToGross } = require("../../utils/grossNetCalculator");
 
 function buildSalaryBenchmarkMarkdown({ stats, evaluation, levelRows }) {
   const fmtM = (v) => `${((v || 0) / 1000000).toFixed(1)} triệu VNĐ/tháng`;
@@ -171,8 +172,86 @@ async function getSalaryApi(req, res) {
   });
 }
 
+function parsePositiveNumber(raw, { allowDecimal = false, max = 10_000_000_000 } = {}) {
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  if (first === undefined || first === null || String(first).trim() === "") {
+    return { value: null, error: null };
+  }
+  const str = String(first).trim();
+  if (str.startsWith("-")) {
+    return { value: null, error: "Giá trị không được là số âm." };
+  }
+  const cleaned = allowDecimal ? str.replace(/[\s,]/g, "") : str.replace(/[.,\s]/g, "");
+  const pattern = allowDecimal ? /^\d+(\.\d{1,2})?$/ : /^\d+$/;
+  if (!pattern.test(cleaned)) {
+    return { value: null, error: "Giá trị số không hợp lệ." };
+  }
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value <= 0 || value > max) {
+    return { value: null, error: "Giá trị nằm ngoài phạm vi hợp lệ." };
+  }
+  return { value, error: null };
+}
+
+/**
+ * API tính chuyển đổi lương Gross <-> Net Việt Nam
+ * GET /api/salary/gross-net?amount=30000000&direction=gross_to_net&dependents=0&region=1&currency=VND
+ */
+async function getGrossNetApi(req, res) {
+  const rawDirection = pickFirstQueryParam(req.query.direction || req.query.mode, "gross_to_net");
+  const direction = rawDirection === "net_to_gross" ? "net_to_gross" : "gross_to_net";
+  const rawCurrency = pickFirstQueryParam(req.query.currency, "VND").toUpperCase();
+  const currency = rawCurrency === "USD" ? "USD" : "VND";
+
+  const { value: amount, error: amountError } = parsePositiveNumber(req.query.amount, {
+    allowDecimal: currency === "USD",
+    max: currency === "USD" ? 500_000 : 10_000_000_000,
+  });
+  if (amountError || !amount) {
+    return res.status(400).json({
+      success: false,
+      message: amountError || "Vui lòng nhập mức lương hợp lệ lớn hơn 0.",
+    });
+  }
+
+  const rawRegion = pickFirstQueryParam(req.query.region, "1");
+  const region = Number(rawRegion);
+  if (![1, 2, 3, 4].includes(region)) {
+    return res.status(400).json({
+      success: false,
+      message: "Vùng lương tối thiểu không hợp lệ (chỉ chấp nhận 1, 2, 3 hoặc 4).",
+    });
+  }
+
+  const rawDeps = pickFirstQueryParam(req.query.dependents, "0");
+  const dependents = Math.max(0, Math.min(20, parseInt(rawDeps, 10) || 0));
+
+  const { value: insuranceSalary, error: insError } = parsePositiveNumber(
+    req.query.insuranceSalary,
+    { allowDecimal: false, max: 10_000_000_000 }
+  );
+  if (insError) {
+    return res.status(400).json({
+      success: false,
+      message: "Mức lương đóng bảo hiểm không hợp lệ.",
+    });
+  }
+
+  const options = { dependents, region, currency, insuranceSalary };
+  const result =
+    direction === "net_to_gross" ? netToGross(amount, options) : grossToNet(amount, options);
+
+  return res.json({
+    success: true,
+    direction,
+    currency,
+    result,
+  });
+}
+
 module.exports = {
   renderSalaryBenchmark,
   getSalaryApi,
+  getGrossNetApi,
   parseSalaryInput,
 };

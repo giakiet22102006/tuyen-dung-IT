@@ -53,6 +53,37 @@ const reviewSchema = new mongoose.Schema(
       default: "",
       maxlength: 2000,
     },
+    subRatings: {
+      salary: { type: Number, min: 1, max: 5, default: null },
+      training: { type: Number, min: 1, max: 5, default: null },
+      management: { type: Number, min: 1, max: 5, default: null },
+      culture: { type: Number, min: 1, max: 5, default: null },
+      workspace: { type: Number, min: 1, max: 5, default: null },
+    },
+    recommendToFriends: {
+      type: Boolean,
+      default: null,
+    },
+    isVerifiedApplicant: {
+      type: Boolean,
+      default: false,
+    },
+    helpfulBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Candidate",
+      },
+    ],
+    helpfulCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    employerReply: {
+      content: { type: String, trim: true, maxlength: 2000, default: "" },
+      repliedBy: { type: String, trim: true, maxlength: 120, default: "" },
+      repliedAt: { type: Date, default: null },
+    },
     isApproved: {
       type: Boolean,
       default: true,

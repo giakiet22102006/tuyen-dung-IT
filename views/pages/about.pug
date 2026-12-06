@@ -42,14 +42,14 @@ block main
                 h2(class="font-[700] text-[22px] sm:text-[26px] text-[#121212] mb-[14px]") 3. Các con số ấn tượng
                 div(class="grid sm:grid-cols-3 grid-cols-1 gap-[16px] my-[20px]")
                     div(class="p-[20px] bg-[#F8FAFC] border border-gray-100 rounded-[12px] text-center shadow-xs")
-                        div(class="font-[800] text-[32px] text-[#0088FF]")= (about && about.statsJobs) || "880+"
-                        div(class="text-[14px] text-gray-600 mt-[4px]")= (about && about.statsJobsLabel) || "Việc làm IT mở hàng ngày"
+                        div(class="font-[800] text-[32px] text-[#0088FF] tabular-nums" data-live-jobs=(liveStats ? liveStats.totalActiveJobs : 0))= (aboutStats && aboutStats.jobs) || (about && about.statsJobs) || "880+"
+                        div(class="text-[14px] text-gray-600 mt-[4px]")= (aboutStats && aboutStats.jobsLabel) || (about && about.statsJobsLabel) || "Việc làm IT mở hàng ngày"
                     div(class="p-[20px] bg-[#F8FAFC] border border-gray-100 rounded-[12px] text-center shadow-xs")
-                        div(class="font-[800] text-[32px] text-[#2E7D32]")= (about && about.statsCompanies) || "1.200+"
-                        div(class="text-[14px] text-gray-600 mt-[4px]")= (about && about.statsCompaniesLabel) || "Doanh nghiệp công nghệ đối tác"
+                        div(class="font-[800] text-[32px] text-[#2E7D32] tabular-nums" data-live-employers=(liveStats ? liveStats.totalActiveEmployers : 0))= (aboutStats && aboutStats.companies) || (about && about.statsCompanies) || "1.200+"
+                        div(class="text-[14px] text-gray-600 mt-[4px]")= (aboutStats && aboutStats.companiesLabel) || (about && about.statsCompaniesLabel) || "Doanh nghiệp công nghệ đối tác"
                     div(class="p-[20px] bg-[#F8FAFC] border border-gray-100 rounded-[12px] text-center shadow-xs")
-                        div(class="font-[800] text-[32px] text-[#E65100]")= (about && about.statsCandidates) || "150.000+"
-                        div(class="text-[14px] text-gray-600 mt-[4px]")= (about && about.statsCandidatesLabel) || "Kỹ sư IT tin tưởng sử dụng"
+                        div(class="font-[800] text-[32px] text-[#E65100] tabular-nums" data-live-candidates=(liveStats ? liveStats.totalCandidates : 0))= (aboutStats && aboutStats.candidates) || (about && about.statsCandidates) || "150.000+"
+                        div(class="text-[14px] text-gray-600 mt-[4px]")= (aboutStats && aboutStats.candidatesLabel) || (about && about.statsCandidatesLabel) || "Kỹ sư IT tin tưởng sử dụng"
 
             section
                 h2(class="font-[700] text-[22px] sm:text-[26px] text-[#121212] mb-[14px]") 4. Thông tin pháp lý & Trụ sở hoạt động

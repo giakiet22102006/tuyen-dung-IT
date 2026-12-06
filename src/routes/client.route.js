@@ -3,6 +3,7 @@ const express = require("express");
 const path = require("path");
 const router = express.Router();
 const clientController = require("../controllers/client/client.controller");
+const clientCompanyController = require("../controllers/client/clientCompany.controller");
 const salaryController = require("../controllers/client/salary.controller");
 const jobAlertController = require("../controllers/client/jobAlert.controller");
 const cronController = require("../controllers/client/cron.controller");
@@ -12,7 +13,11 @@ const notificationController = require("../controllers/client/notification.contr
 const sitemapController = require("../controllers/sitemap.controller");
 const mcpController = require("../controllers/mcp.controller");
 const asyncHandler = require("../utils/asyncHandler");
-const { requireCandidate } = require("../middlewares/auth.middleware");
+const {
+  requireCandidate,
+  requireEmployer,
+  requireEmployerAdmin,
+} = require("../middlewares/auth.middleware");
 const { uploadCvMiddleware } = require("../middlewares/upload.middleware");
 const { doubleCsrfProtection } = require("../middlewares/csrf.middleware");
 const {
@@ -84,11 +89,28 @@ router.post(
   doubleCsrfProtection,
   asyncHandler(clientController.postCompanyReview)
 );
+router.post(
+  "/companies/:slug/reviews/:reviewId/helpful",
+  requireCandidate,
+  candidateActionRateLimiter,
+  doubleCsrfProtection,
+  asyncHandler(clientCompanyController.postToggleReviewHelpful)
+);
+router.post(
+  "/companies/:slug/reviews/:reviewId/reply",
+  requireEmployer,
+  requireEmployerAdmin,
+  candidateActionRateLimiter,
+  doubleCsrfProtection,
+  asyncHandler(clientCompanyController.postEmployerReviewReply)
+);
 
 // Tra cứu lương IT (Salary Benchmark & Calculator)
 router.get("/salary", asyncHandler(salaryController.renderSalaryBenchmark));
 router.get("/api/salary/calculate", asyncHandler(salaryController.getSalaryApi));
 router.get("/api/v1/salary/calculate", asyncHandler(salaryController.getSalaryApi));
+router.get("/api/salary/gross-net", asyncHandler(salaryController.getGrossNetApi));
+router.get("/api/v1/salary/gross-net", asyncHandler(salaryController.getGrossNetApi));
 
 // Đăng ký nhận thông báo việc làm mới (Job Alert)
 router.post("/job-alerts", jobAlertLimiter, doubleCsrfProtection, asyncHandler(jobAlertController.postSubscribeJobAlert));
