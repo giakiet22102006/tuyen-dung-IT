@@ -439,6 +439,36 @@ describe("Wave 1+2 Infra, Security, Storage, Middleware & Docs Regressions", () 
         [{ name: "Golang" }, { name: "PostgreSQL" }]
       );
       expect(cleanedGo).toContain("CI/CD, PostgreSQL");
+
+      const dottedSkills = [
+        { name: "C#" },
+        { name: ".NET Core" },
+        { name: "Node.js" },
+        { name: "PostgreSQL" },
+        { name: "Docker" },
+      ];
+      const dottedClean =
+        "<p>Yêu cầu thành thạo các kỹ năng: C#, .NET Core, Node.js, PostgreSQL, Docker. Môi trường tốt.</p>";
+      const firstPassDotted = sanitizeSeededJobDescription(
+        dottedClean,
+        "Software Engineer (.NET Core, C#)",
+        dottedSkills
+      );
+      expect(firstPassDotted).toBe(dottedClean);
+      expect(
+        sanitizeSeededJobDescription(firstPassDotted, "Software Engineer (.NET Core, C#)", dottedSkills)
+      ).toBe(dottedClean);
+
+      const mangledDotNet =
+        "<p>Yêu cầu thành thạo các kỹ năng: C#, .NET Core, PostgreSQL, Docker.NET Core, PostgreSQL, Docker. Môi trường tốt.</p>";
+      const healedDotNet = sanitizeSeededJobDescription(
+        mangledDotNet,
+        "Software Engineer (.NET Core, C#)",
+        [{ name: "C#" }, { name: ".NET Core" }, { name: "PostgreSQL" }, { name: "Docker" }]
+      );
+      expect(healedDotNet).toBe(
+        "<p>Yêu cầu thành thạo các kỹ năng: C#, .NET Core, PostgreSQL, Docker. Môi trường tốt.</p>"
+      );
     });
   });
 });

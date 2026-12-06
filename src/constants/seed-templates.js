@@ -155,7 +155,7 @@ function sanitizeSeededJobDescription(description, jobTitle, skills = []) {
 
   if (formattedSkills) {
     next = next.replace(
-      /(Yêu cầu thành thạo các kỹ năng:\s*)([^.<]+)(\.)/i,
+      /(Yêu cầu thành thạo các kỹ năng:\s*)([^<]+?)(\.(?=\s|<|$))/i,
       (_match, prefix, _oldList, suffix) => `${prefix}${formattedSkills}${suffix}`
     );
   }
