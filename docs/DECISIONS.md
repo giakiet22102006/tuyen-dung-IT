@@ -1,27 +1,28 @@
 # Tài liệu Ghi nhận Quyết định Kiến trúc (DECISIONS.md)
 
-Tài liệu này tổng hợp các quyết định kỹ thuật và kiến trúc cốt lõi đã được áp dụng trong quá trình xây dựng hệ thống **VN.ITJobs**.
+Tài liệu này tổng hợp các quyết định kỹ thuật, kiến trúc cốt lõi và các đánh đổi (trade-offs) thực tế đang được áp dụng trong hệ thống **VN.ITJobs**.
 
 ---
 
-## 1. Kiến trúc Server-Side Rendering (Express + Pug) thay vì SPA (React/Vue)
+## 1. Kiến trúc Server-Side Rendering (Express + Pug + Tailwind CSS v4) thay vì SPA
 
 ### Bối cảnh & Yêu cầu
-Dự án được khởi tạo từ bộ giao diện tĩnh viết bằng template Pug và Tailwind CSS v4. Yêu cầu số một là **Zero Redesign**: giữ nguyên $100\%$ cấu trúc DOM, thứ tự phần tử, class styling, không được thiết kế lại hoặc làm sai lệch giao diện.
+VN.ITJobs là một cổng thông tin tuyển dụng công khai kết hợp hệ thống ATS/CMS nội bộ, nơi tốc độ tải trang đầu tiên (TTFB/LCP), khả năng lập chỉ mục SEO cho hàng nghìn tin tuyển dụng (`/jobs/:slug`, `/companies/:slug`, `/blog/:slug`) và chi phí vận hành đơn giản là ưu tiên hàng đầu.
 
-### Quyết định
-Sử dụng mô hình **Express.js + Pug Template Engine (SSR)** kết hợp các Controller phục vụ trực tiếp HTML.
+### Quyết định & Đánh đổi
+Sử dụng mô hình **Express.js + Pug Template Engine (SSR)** kết hợp **Tailwind CSS v4** (file CSS biên dịch duy nhất `108.5 KB` minified):
 - **Ưu điểm:**
-  - Kế thừa trực tiếp toàn bộ template gốc trong `views/`, bảo toàn $100\%$ tính thẩm mỹ và giao diện.
-  - Tối ưu hóa SEO vượt trội cho các trang tin tuyển dụng công khai (`/jobs/:slug`, `/companies/:slug`).
-  - Đơn giản hóa kiến trúc: Không cần duy trì 2 project riêng (Frontend SPA và Backend REST API), giảm độ trễ mạng giữa client và server.
+  - Tối ưu SEO và OpenGraph tự nhiên cho các trang tuyển dụng, công ty và cẩm nang IT mà không cần thêm tầng Next.js/SSR hydration phức tạp.
+  - Kiến trúc hợp nhất (monolith sạch): không phải duy trì hai repo/pipeline riêng giữa Frontend SPA và Backend REST API, giảm độ trễ mạng client-server.
+  - Dễ kiểm soát bảo mật cookie `HttpOnly` và CSRF Double-Submit cho toàn bộ form nghiệp vụ.
+- **Đánh đổi:** Các màn hình tương tác giàu trạng thái (như Kanban Pipeline hoặc AI Chat widget) cần bổ sung JavaScript thuần phía client thay vì state reactive tự động của React/Vue.
 
 ---
 
 ## 2. Xác thực JWT qua HttpOnly Cookie kết hợp `tokenVersion`
 
 ### Bối cảnh & Yêu cầu
-JWT thông thường có nhược điểm cố hữu: một khi đã phát hành, server không thể thu hồi token trước khi hết hạn (stateless). Khi người dùng bị khóa tài khoản hoặc đổi mật khẩu, token cũ vẫn có thể tiếp tục truy cập.
+JWT thông thường mang nhược điểm cố hữu là stateless: một khi đã phát hành, server không thể thu hồi token trước khi hết hạn. Khi người dùng bị khóa tài khoản hoặc đổi mật khẩu, token cũ vẫn có thể tiếp tục truy cập.
 
 ### Quyết định
 - Lưu trữ JWT trong cookie `HttpOnly` với cờ `sameSite: 'lax'`, `secure: production`.
@@ -40,7 +41,7 @@ JWT thông thường có nhược điểm cố hữu: một khi đã phát hành
 - Khu vực Quản trị Admin chạy trên tiền tố cấu hình linh hoạt qua biến môi trường `ADMIN_PATH` (mặc định `/admin`).
 - Sử dụng tên cookie hoàn toàn riêng biệt `itj_admin_token` và khóa ký mật riêng `ADMIN_JWT_SECRET`.
 - Tuyệt đối không tái sử dụng token giữa User thường và Admin. Một ứng viên hoặc nhà tuyển dụng đang đăng nhập không thể sử dụng phiên đó để thâm nhập trang Admin.
-- Toàn bộ trang Admin được bảo vệ bởi header `X-Robots-Tag: noindex, nofollow` và bộ giới hạn tần suất đăng nhập chặt chẽ (`adminLoginRateLimiter`: 5 lần thử/15 phút).
+- Toàn bộ trang Admin được bảo vệ bởi **2FA/OTP qua Email**, header `X-Robots-Tag: noindex, nofollow`, và bộ giới hạn tần suất đăng nhập chặt chẽ (`adminLoginRateLimiter`: 5 lần thử/15 phút).
 
 ---
 
@@ -55,19 +56,24 @@ JWT thông thường có nhược điểm cố hữu: một khi đã phát hành
 
 ---
 
-## 5. Lưu trữ File CV Riêng tư (Private Storage)
+## 5. Lưu trữ File CV Riêng tư, `StoredFile` trong MongoDB vs S3/R2 & Trần 4MB Serverless
 
 ### Bối cảnh & Quy định An toàn Thông tin
-File CV chứa thông tin nhạy cảm của ứng viên (họ tên, ngày sinh, số điện thoại, địa chỉ nhà, lịch sử học tập và làm việc). Nếu lưu trữ trong thư mục public (`public/uploads/...`), bất kỳ ai đoán được tên file hoặc bot crawler đều có thể tải xuống trái phép.
+File CV chứa thông tin nhạy cảm (PII: họ tên, số điện thoại, lịch sử học tập/làm việc) nên không thể lưu trong thư mục public (`public/uploads/...`). Đồng thời, khi triển khai trên **Vercel Serverless**, filesystem cục bộ là tạm thời (ephemeral) và giới hạn request body là **4.5MB**.
 
-### Quyết định
-- File CV được lưu vào thư mục riêng biệt ngoài tầm với của web server: `storage/private/cv/`.
-- Tên file được đổi ngẫu nhiên hoàn toàn: `cv-<random_bytes_hex>.pdf`, không bao giờ dùng tên file nguyên bản của người dùng.
-- File PDF chỉ được phục vụ thông qua các route có phân quyền:
-  - Phía Nhà tuyển dụng: `/employer/cvs/:id/pdf` (Kiểm tra công ty sở hữu job).
-  - Phía Ứng viên: `/candidate/applied-jobs/:id/pdf` (Kiểm tra ứng viên sở hữu hồ sơ).
-- Khi stream file, thiết lập các header bảo vệ (`src/services/storage.service.js`):
-  `Content-Type: application/pdf`, `Content-Disposition: inline`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy` (`frame-ancestors 'self'`), `Cache-Control: private, max-age=300`.
+### Quyết định & Đánh đổi
+- **Private Storage & Stream có phân quyền:** File CV được lưu ngoài web root (`storage/private/cv/`) với tên ngẫu nhiên `cv-<random_bytes_hex>.pdf` và bản sao bền vững trong collection `StoredFile` (MongoDB) khi chạy chế độ `local` trên môi trường serverless (hoặc đẩy lên Cloudinary khi `STORAGE_DRIVER=cloudinary`).
+- **Headers bảo vệ tuyệt đối khi stream PDF:** Chỉ phục vụ qua route kiểm tra quyền sở hữu (`/employer/cvs/:id/pdf` và `/candidate/applied-jobs/:id/pdf`) với:
+  - `Content-Type: application/pdf`
+  - `Content-Disposition: inline`
+  - `X-Frame-Options: SAMEORIGIN`
+  - `Content-Security-Policy: frame-ancestors 'self'`
+  - `Cache-Control: private, no-store` (ngăn trình duyệt/proxy lưu cache dữ liệu CV nhạy cảm)
+  - `X-Content-Type-Options: nosniff`
+- **Giới hạn Upload 4MB:** Toàn bộ endpoint upload áp trần **4MB** để nằm an toàn dưới giới hạn 4.5MB của Vercel Serverless Functions, tránh lỗi `413 Payload Too Large`.
+- **Trade-off `StoredFile` (MongoDB) vs Object Storage (AWS S3 / Cloudflare R2):**
+  - *Lý do chọn `StoredFile` hiện tại:* Không phát sinh thêm dịch vụ cloud/billing ngoài MongoDB Atlas ở giai đoạn triển khai gọn nhẹ, đảm bảo ảnh/CV không bị mất giữa các cold-start của Vercel Serverless.
+  - *Hạn chế & Lộ trình mở rộng:* Bị giới hạn bởi ngưỡng 16MB/document của BSON, tốn dung lượng & băng thông DB, và làm nặng backup MongoDB. Khi lưu lượng lớn, chỉ cần triển khai adapter mới cho **S3 / Cloudflare R2** (kèm presigned URLs) phía sau `src/services/storage.service.js` mà không cần sửa controller.
 
 ---
 
@@ -75,29 +81,51 @@ File CV chứa thông tin nhạy cảm của ứng viên (họ tên, ngày sinh,
 
 ### Quyết định
 Không bao giờ tin tưởng MIME type hoặc đuôi file do người dùng gửi lên (`req.file.mimetype`).
-- Với ảnh (Logo, Avatar, Job): Sử dụng `file-type` kiểm tra magic bytes thực tế của Buffer. Tiếp tục đưa qua bộ vi xử lý ảnh `sharp` để giải mã và tái tạo lại thành định dạng chuẩn WebP. Bất kỳ mã độc thực thi (php, exe, sh) nào nhúng trong file ảnh đều bị loại bỏ hoàn toàn.
-- Với file CV: Kiểm tra header byte ma thuật `%PDF` (`0x25 0x50 0x44 0x46`) và `file-type` đảm bảo file thực sự là tài liệu PDF hợp lệ trước khi ghi vào đĩa.
+- **Ảnh (Logo, Avatar, Job):** Kiểm tra trực tiếp chữ ký nhị phân (magic bytes JPEG/PNG/WebP) qua `file-type` và `imageProcessor.js`, sau đó giải mã và tái tạo lại bằng `sharp` sang định dạng **WebP** (Logo chuẩn hóa tối đa **220x220 px**). Mọi payload mã độc nhúng kèm file ảnh đều bị loại bỏ.
+- **File CV PDF:** Kiểm tra header `%PDF-` + trailer `%%EOF`, đồng thời quét chặn các active action/JavaScript độc hại (`/OpenAction`, `/AA`, `/GoToR`, `/SubmitForm`, `/ImportData`, kể cả dạng hex-escaped như `/#4A#53`).
 
 ---
 
-## 7. Cơ chế Xóa Hồ sơ 2 Phía (Two-Sided Application Deletion)
+## 7. Cơ chế Rút Hồ sơ Ứng viên vs Xóa Mềm phía Nhà tuyển dụng / Admin
 
 ### Quyết định
-- Khi Ứng viên rút hồ sơ: Đánh dấu `hiddenByCandidate: true`.
-- Khi Nhà tuyển dụng xóa CV khỏi danh sách: Đánh dấu `hiddenByEmployer: true`.
-- Hồ sơ và file PDF vật lý chỉ bị xóa vĩnh viễn khỏi ổ cứng khi **cả hai phía cùng đánh dấu ẩn**:
-  ```javascript
-  if (application.hiddenByCandidate && application.hiddenByEmployer) {
-    deleteCV(application.cv.key);
-    await Application.findByIdAndDelete(application._id);
-  }
-  ```
-  Quy tắc này giúp bảo toàn bằng chứng và lịch sử dữ liệu khi một trong hai phía chưa đồng ý xóa.
+Phân tách rõ vòng đời dữ liệu theo vai trò và trạng thái xử lý:
+- **Ứng viên rút hồ sơ (`POST /candidate/applied-jobs/:id/delete`):**
+  - Chỉ cho phép rút khi hồ sơ đang ở trạng thái **`pending`**. Hệ thống thực thi lệnh xóa nguyên tử **`Application.findOneAndDelete({ _id, candidateId, hiddenByCandidate: false, status: "pending" })`** kết hợp xóa file CV (`deleteCV`) ngay lập tức.
+  - Cách làm này chống **race condition (TOCTOU)** khi HR vừa chuyển trạng thái cùng thời điểm, đồng thời giải phóng unique index `(jobId, candidateId)` để ứng viên có thể nộp lại CV mới nếu cần. Nếu hồ sơ đã được HR xem xét (`status !== "pending"`), hệ thống chặn rút để bảo toàn lịch sử tuyển dụng.
+- **Nhà tuyển dụng / Admin xóa hồ sơ (Soft-Delete):**
+  - Nhà tuyển dụng xóa CV khỏi danh sách sẽ đặt `hiddenByEmployer: true` (soft-delete) để không làm mất lịch sử ứng tuyển phía ứng viên.
+  - Hồ sơ và file PDF vật lý chỉ bị xóa vĩnh viễn khi cả hai phía không còn giữ bản ghi (`hiddenByCandidate && hiddenByEmployer`) hoặc khi `Superadmin` thực hiện hard-delete.
 
 ---
 
-## 8. Kết nối MongoDB Trực tiếp & Cô lập Kiểm thử bằng `mongodb-memory-server`
+## 8. Tìm kiếm Tiếng Việt Không Dấu (`$regex`) vs `$text` / MongoDB Atlas Search
+
+### Bối cảnh & Yêu cầu
+Người dùng Việt Nam thường gõ không dấu hoặc gõ một phần từ khóa (VD: `"lap trinh"`, `"node"`, `"react"`).
+
+### Quyết định & Đánh đổi
+- Mỗi bản ghi `Job` lưu trường chuẩn hóa không dấu `searchText` (qua `normalizeVi`).
+- Các truy vấn lọc cấu trúc (`city`, `position`, `workingForm`, `skills.slug`, `employerId`, `candidateId`) dùng **Compound / Multikey Index (`IXSCAN`)** cho tốc độ 1–5 ms.
+- Riêng tìm kiếm từ khóa dùng `$regex` không phân biệt hoa thường trên `searchText` kết hợp pre-filter bằng Compound Index (`employerActive`, `moderation`, `deletedAt`, `createdAt`) và bọc bởi `searchCache` (TTL **30 giây**).
+- **Trade-off & Lộ trình nâng cấp:** `$regex` cho phép khớp chuỗi con linh hoạt tốt hơn MongoDB `$text` (vốn chỉ khớp nguyên từ và không tách từ tiếng Việt tốt), nhưng phải quét tầng `FETCH` trên tập ứng viên sau pre-filter. Khi tập dữ liệu vượt ngưỡng >100.000 tin tuyển dụng, lộ trình chuẩn là chuyển sang **MongoDB Atlas Search (Lucene)** với custom Vietnamese analyzer / edgeGram để giữ độ trễ ổn định O(log n).
+
+---
+
+## 9. Distributed Rate Limiting nguyên tử bằng Upstash Redis (`PEXPIRE NX`) & Phân tầng Cache TTL
 
 ### Quyết định
-- Ở runtime (`development` / `production`), `src/config/db.js` kết nối trực tiếp tới `env.MONGODB_URI` (MongoDB cục bộ, container `mongo:7.0` trong Docker Compose, hoặc MongoDB Atlas) với connection pool tối ưu (`maxPoolSize: 10`, `bufferCommands: false` cho môi trường Serverless) — không tự động fallback sang In-Memory DB khi chạy ứng dụng.
+- **Rate Limiting:** Khi chạy đa instance / Vercel Serverless, `src/utils/upstashRateLimitStore.js` dùng **single-pipeline atomic** trên Upstash Redis REST API (`INCR` + `PEXPIRE <key> <windowMs> NX` + `PTTL`) trong 1 round-trip duy nhất — tránh lỗi race condition mất TTL và giảm độ trễ mạng. Khi không cấu hình Upstash (dev/local), hệ thống tự động fallback sang MemoryStore cục bộ.
+- **Phân tầng Cache TTL (`node-cache`):**
+  - `menuCache`: **1800s** (30 phút) — menu kỹ năng, top công ty, thành phố.
+  - `statsCache`: **600s** (10 phút) — thống kê trang chủ.
+  - `Setting` cache: **60s** — cấu hình `/about` & Footer, tránh query `Setting.getSettings()` lặp trên mọi request.
+  - `searchCache`: **30s** — đệm ngắn hạn cho truy vấn `/search` công khai.
+
+---
+
+## 10. Kết nối MongoDB Trực tiếp & Cô lập Kiểm thử bằng `mongodb-memory-server`
+
+### Quyết định
+- Ở runtime (`development` / `production`), `src/config/db.js` kết nối trực tiếp tới `env.MONGODB_URI` (MongoDB cục bộ, container `mongo:7.0` trong Docker Compose có root auth, hoặc MongoDB Atlas) với connection pool tối ưu (`maxPoolSize: 10`, `bufferCommands: false` cho môi trường Serverless) — không tự động fallback sang In-Memory DB khi chạy ứng dụng.
 - Thư viện `mongodb-memory-server` chỉ được sử dụng riêng trong bộ kiểm thử tự động (`npm test` / Jest) để mỗi test suite chạy độc lập, sạch dữ liệu mà không ảnh hưởng đến cơ sở dữ liệu thật.

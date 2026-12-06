@@ -216,14 +216,21 @@ jobs:
           echo "Deployed to $DEPLOY_URL"
 
       - name: Post-deploy production health check
+        env:
+          HEALTH_BASE_URL: ${{ vars.APP_URL || steps.deploy.outputs.url || 'https://tuyen-dung-it.vercel.app' }}
         run: |
+          BASE_URL="${HEALTH_BASE_URL%/}"
           for i in $(seq 1 5); do
-            if curl -fsS --max-time 15 "https://tuyen-dung-it.vercel.app/healthz"; then
+            if curl -fsS --max-time 15 "${BASE_URL}/healthz"; then
               echo ""
-              echo "Production /healthz OK"
-              exit 0
+              HEALTH_JSON=$(curl -fsS --max-time 15 "${BASE_URL}/health")
+              echo "$HEALTH_JSON"
+              if echo "$HEALTH_JSON" | grep -q '"status":"ok"' && echo "$HEALTH_JSON" | grep -q '"database":"connected"'; then
+                echo "Production /healthz & /health OK (${BASE_URL})"
+                exit 0
+              fi
             fi
             sleep 3
           done
-          echo "Production /healthz failed after 5 attempts"
+          echo "Production /healthz or /health failed after 5 attempts (${BASE_URL})"
           exit 1

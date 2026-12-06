@@ -1,8 +1,15 @@
 # Sơ Đồ Chức Năng & Hướng Dẫn Review Theo Phân Luồng — VN.ITJobs
 
-Tài liệu này giúp bạn và người review nắm nhanh toàn bộ **các phân luồng người dùng**, **những gì từng vai trò có thể làm**, và **kịch bản test gợi ý** trước khi truy cập website:
+Tài liệu này giúp người review nắm nhanh **cách khởi chạy cục bộ trong 1 phút**, **toàn bộ 4 phân luồng người dùng**, **điểm nhấn kiến trúc/bảo mật**, và **kịch bản test gợi ý trong 10 phút**:
 
 - **Website Production:** `https://tuyen-dung-it.vercel.app`
+- **Tài liệu kỹ thuật liên quan:** [README](../README.md) · [Architecture Decisions (ADR)](./DECISIONS.md) · [Performance & Benchmark](./PERFORMANCE.md) · [Technical Specifications](./SPECIFICATIONS.md) · `/openapi.json` · `/llms.txt`
+- **Khởi chạy nhanh Local (Docker Compose):**
+  ```bash
+  cp .env.example .env && docker compose up --build -d
+  ```
+  *(Mặc định `.env.example` đặt `NODE_ENV=development` để boot out-of-the-box cho review tại `http://localhost:3000`; ở production bắt buộc `NODE_ENV=production` và thay secret bằng `openssl rand -hex 32`.)*
+- **Kiểm chứng tự động (Node 22.x):** **632+ Jest tests trên 54+ suites** (`npm test`) + **4 Playwright E2E specs** (`npm run test:e2e`) + ESLint gate (`npm run lint`) + Docker `/healthz`/`/health`/SIGTERM smoke test trong CI.
 - **Các cửa truy cập chính:**
 
 | Phân luồng | Đường dẫn bắt đầu | Yêu cầu đăng nhập |
@@ -12,7 +19,7 @@ Tài liệu này giúp bạn và người review nắm nhanh toàn bộ **các p
 | **3. Nhà tuyển dụng (Employer)** | `/employer/login` hoặc `/employer/signup` | Email + OTP hoặc Google OAuth *(cần Admin duyệt để đăng tin)* |
 | **4. Quản trị viên (Admin / Superadmin)** | `/admin/login` | Tài khoản được cấp + **2FA qua Email** |
 
-> **Lưu ý:** Không lưu mật khẩu thật trong tài liệu này. Liên hệ chủ dự án để nhận tài khoản `Admin` dùng cho đợt review.
+> **Lưu ý:** Không lưu mật khẩu thật trong tài liệu này. Liên hệ chủ dự án để nhận tài khoản `Admin` dùng cho đợt review (hoặc chạy `npm run create-admin` khi review local).
 
 ---
 
@@ -113,8 +120,8 @@ Vào từ `/candidate/signup` (nhập email thật để nhận mã OTP 6 số) 
 | **Tài khoản & Bảo mật** | `/candidate/login`, `/candidate/forgot-password`, `/candidate/change-password` | Đăng ký xác thực OTP, đăng nhập Google OAuth, quên mật khẩu qua OTP Gmail, đổi mật khẩu. *(Đăng nhập ở trình duyệt khác sẽ tự đá phiên cũ để chống lộ tài khoản).* |
 | **Hồ sơ cá nhân** | `/candidate/profile` | Cập nhật thông tin cá nhân, số điện thoại, **upload ảnh đại diện** (tự tối ưu sang WebP). |
 | **IT Profile Builder** | `/candidate/it-profile`, `/candidate/it-profile/pdf` | Xây dựng hồ sơ lập trình viên trực tuyến (kỹ năng, kinh nghiệm, học vấn, dự án, bậc cho phép Nhà tuyển dụng tìm thấy) và **xuất trực tiếp ra file CV PDF**. |
-| **Ứng tuyển việc làm** | Nút *Ứng tuyển* tại `/jobs/:slug` | Nộp hồ sơ kèm file CV PDF (file được lưu bảo mật, người ngoài không mở được link trực tiếp). |
-| **Quản lý CV đã nộp** | `/candidate/applied-jobs` | Xem trạng thái hồ sơ theo thời gian thực (`Chờ duyệt` → `Phù hợp` → `Phỏng vấn` → `Offer` → `Đã tuyển` / `Từ chối`), xem lại PDF đã nộp, **rút hồ sơ**, **phản hồi đồng ý/từ chối lịch phỏng vấn**, và **tải file lịch `.ics`** thêm vào Google Calendar. |
+| **Ứng tuyển việc làm** | Nút *Ứng tuyển* tại `/jobs/:slug` | Nộp hồ sơ kèm file CV PDF (tối đa **4MB**, kiểm tra magic bytes & chặn PDF JS độc hại; lưu riêng tư và stream với `Cache-Control: private, no-store`, người ngoài không mở được link trực tiếp). |
+| **Quản lý CV đã nộp** | `/candidate/applied-jobs` | Xem trạng thái hồ sơ theo thời gian thực (`Chờ duyệt` → `Phù hợp` → `Phỏng vấn` → `Offer` → `Đã tuyển` / `Từ chối`), xem lại PDF đã nộp, **rút hồ sơ** *(chỉ khi đang ở trạng thái `Chờ duyệt/pending`, xóa nguyên tử chống race condition để có thể nộp lại)*, **phản hồi đồng ý/từ chối lịch phỏng vấn**, và **tải file lịch `.ics`** thêm vào Google Calendar. |
 | **Lưu việc & Theo dõi** | `/candidate/saved-jobs`, `/candidate/followed-companies`, `/candidate/job-alerts` | Lưu việc làm quan tâm, theo dõi công ty (nhận thông báo khi có job mới), bật/tắt hoặc xóa các Job Alert đã đăng ký. |
 | **Thông báo In-App** | Biểu tượng chuông trên Header | Nhận thông báo tức thì khi Nhà tuyển dụng xem/đổi trạng thái CV hoặc mời phỏng vấn; đánh dấu đã đọc. |
 

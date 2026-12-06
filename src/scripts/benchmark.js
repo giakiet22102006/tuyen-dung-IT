@@ -1,4 +1,9 @@
 // src/scripts/benchmark.js
+// Đo hiệu năng truy vấn trên 10.000 bản ghi bằng explain("executionStats"):
+// - Các truy vấn lọc danh sách/kỹ năng/ATS cốt lõi sử dụng Compound & Multikey IXSCAN (không COLLSCAN).
+// - Riêng truy vấn từ khóa tiếng Việt không dấu dùng $regex trên `searchText` (khớp chuỗi con linh hoạt),
+//   kết hợp pre-filter bằng Compound Index (`employerActive`, `moderation`, `deletedAt`, `createdAt`)
+//   và lọc regex trên tập ứng viên đã thu hẹp — khi mở rộng quy mô lớn có thể nâng cấp sang MongoDB Atlas Search.
 const { connectDB, closeDB } = require("../config/db");
 const { Job, Application, Employer, Candidate } = require("../models");
 const { JOB_MODERATION, EMPLOYER_STATUS, POSITIONS, WORKING_FORMS, CITIES } = require("../config/constants");
@@ -110,7 +115,7 @@ async function populateJobsIfEmpty() {
   return await Job.countDocuments();
 }
 
-async function runExplainCase({ label, heading, model, query, strictNoCollscan = true }) {
+async function runExplainCase({ label, heading, model, query, strictNoCollscan = true, planNote = "" }) {
   console.log(`\n--- ${heading} ---`);
   const start = process.hrtime.bigint();
   const explain = await model.find(query).sort({ createdAt: -1 }).limit(9).explain("executionStats");
@@ -119,13 +124,18 @@ async function runExplainCase({ label, heading, model, query, strictNoCollscan =
   const stats = explain.executionStats;
   const stage = stats.executionStages?.stage || stats.executionStages?.inputStage?.stage;
   const serialized = JSON.stringify(explain);
-  const isIxscan = strictNoCollscan
-    ? serialized.includes("IXSCAN") && !serialized.includes("COLLSCAN")
-    : serialized.includes("IXSCAN");
+  const hasIxscan = serialized.includes("IXSCAN");
+  const hasCollscan = serialized.includes("COLLSCAN");
+  const ixscanCovered = strictNoCollscan ? hasIxscan && !hasCollscan : hasIxscan;
 
   console.log(`⏱️ Thời gian phản hồi: ${timeMs.toFixed(2)} ms (DB Server Time: ${stats.executionTimeMillis} ms)`);
-  console.log(`🔍 Winning Stage: ${stage} | IXSCAN: ${isIxscan ? "✅ YES" : "❌ NO"}`);
+  console.log(
+    `🔍 Winning Stage: ${stage} | IXSCAN: ${hasIxscan ? "✅ YES" : "❌ NO"} | COLLSCAN: ${hasCollscan ? "⚠️ YES" : "✅ NO"}`
+  );
   console.log(`📄 Docs Examined: ${stats.totalDocsExamined} | Returned: ${stats.nReturned}`);
+  if (planNote) {
+    console.log(`ℹ️ Ghi chú kế hoạch truy vấn: ${planNote}`);
+  }
 
   return {
     test: label,
@@ -135,7 +145,7 @@ async function runExplainCase({ label, heading, model, query, strictNoCollscan =
     docsExamined: stats.totalDocsExamined,
     returned: stats.nReturned,
     stage,
-    zeroCollscan: isIxscan,
+    ixscanCovered,
   };
 }
 
@@ -176,8 +186,8 @@ async function runBenchmark() {
       },
     },
     {
-      label: "Tìm kiếm từ khóa (searchText)",
-      heading: "[Test 3] Tìm kiếm Từ khóa tiếng Việt không dấu (searchText: 'nodejs')",
+      label: "Tìm kiếm từ khóa (searchText $regex)",
+      heading: "[Test 3] Tìm kiếm Từ khóa tiếng Việt không dấu ($regex trên searchText: 'nodejs')",
       model: Job,
       query: {
         searchText: new RegExp(normalizeVi("nodejs"), "i"),
@@ -186,6 +196,8 @@ async function runBenchmark() {
         deletedAt: null,
       },
       strictNoCollscan: false,
+      planNote:
+        "Truy vấn $regex không neo đầu (unanchored) dùng Compound Index để thu hẹp tập tin công khai trước rồi lọc regex ở tầng FETCH; phù hợp tiếng Việt không dấu ở quy mô vừa, khuyến nghị MongoDB Atlas Search khi vượt >100k tin.",
     },
     {
       label: "Quản lý Job của NTD (employerId + deletedAt)",
@@ -209,6 +221,9 @@ async function runBenchmark() {
   console.log("\n=========================================================================================");
   console.log("🏁 TỔNG HỢP KẾT QUẢ BENCHMARK TRÊN 10.000 BẢN GHI:");
   console.table(results);
+  console.log(
+    "ℹ️ Lưu ý: Các truy vấn lọc cốt lõi & ATS (Test 1, 2, 4, 5) dùng IXSCAN không COLLSCAN; riêng Test 3 ($regex trên searchText) đánh đổi lọc FETCH để hỗ trợ tìm chuỗi con tiếng Việt không dấu."
+  );
   console.log("=========================================================================================\n");
 
   await closeDB();
