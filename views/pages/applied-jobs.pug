@@ -8,7 +8,27 @@ block main
     div(class="py-[35px] sm:py-[60px]") 
         .contain 
             div(class="")
-                h1(class="font-[700] text-[20px] sm:text-[28px] text-[#121212] mb-[20px]") Quản lý CV đã gửi
+                h1(class="font-[700] text-[20px] sm:text-[28px] text-[#121212] mb-[16px]") Quản lý CV đã gửi
+
+                //- Thanh lọc theo trạng thái ATS (Zero N+1 statusCounts)
+                - const currentTab = activeStatus || 'all'
+                - const counts = statusCounts || { all: 0, pending: 0, reviewing: 0, interviewing: 0, offered: 0, hired: 0, rejected: 0 }
+                -
+                    const statusTabs = [
+                        { key: 'all', label: 'Tất cả', count: counts.all || 0 },
+                        { key: 'pending', label: 'Chờ duyệt', count: counts.pending || 0 },
+                        { key: 'reviewing', label: 'Đang xem xét', count: counts.reviewing || 0 },
+                        { key: 'interviewing', label: 'Phỏng vấn', count: counts.interviewing || 0 },
+                        { key: 'offered', label: 'Đề nghị (Offer)', count: counts.offered || 0 },
+                        { key: 'hired', label: 'Đã tuyển', count: counts.hired || 0 },
+                        { key: 'rejected', label: 'Từ chối', count: counts.rejected || 0 },
+                    ]
+                div(class="flex flex-wrap items-center gap-[8px] mb-[22px]")
+                    each tab in statusTabs
+                        - const isTabActive = currentTab === tab.key
+                        a(href=(tab.key === 'all' ? '/candidate/applied-jobs' : `/candidate/applied-jobs?status=${tab.key}`) class=`inline-flex items-center gap-[6px] px-[12px] py-[7px] rounded-full text-[13px] font-[600] border transition-colors ${isTabActive ? 'bg-[#0088FF] text-white border-[#0088FF]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#0088FF] hover:text-[#0088FF]'}`)
+                            span #{tab.label}
+                            span(class=`text-[11px] font-[700] px-[6px] py-[1px] rounded-full tabular-nums ${isTabActive ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'}`) #{tab.count}
 
                 div(class="grid lg:grid-cols-3 md:grid-cols-2 grid-cols-1 gap-[20px]")
                     if applications && applications.length > 0
@@ -56,6 +76,63 @@ block main
                                     else
                                         span(class="inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-full bg-gray-100 border border-gray-200 text-gray-700")
                                             | #{labels.getApplicationStatusLabel(app.status)}
+
+                                if app.status === 'offered' || (app.offerDetails && app.offerDetails.sentAt)
+                                    - const offer = app.offerDetails || {}
+                                    div(class="mt-[10px] p-[12px] bg-blue-50 border border-blue-200 rounded-[8px] text-left text-[12.5px] space-y-[6px]")
+                                        div(class="font-[700] text-blue-900 flex items-center justify-between gap-[6px]")
+                                            span(class="inline-flex items-center gap-[5px]")
+                                                <i class="fa-solid fa-envelope-open-text text-[#0088FF]"></i> Thư mời nhận việc (Offer)
+                                            if offer.candidateResponse === 'accepted'
+                                                span(class="text-[10.5px] bg-emerald-100 text-emerald-800 font-[700] px-[7px] py-[1px] rounded-full") ✓ Đã chấp nhận
+                                            else if offer.candidateResponse === 'declined'
+                                                span(class="text-[10.5px] bg-red-100 text-red-800 font-[700] px-[7px] py-[1px] rounded-full") ✕ Đã từ chối
+                                            else
+                                                span(class="text-[10.5px] bg-blue-200 text-blue-900 font-[700] px-[7px] py-[1px] rounded-full") Chờ phản hồi
+                                        if offer.salary
+                                            div(class="text-gray-800") <strong>Mức lương đề nghị:</strong> <span class="font-[700] text-[#0088FF]">#{offer.salary}</span>
+                                        if offer.onboardingDate
+                                            div(class="text-gray-800") <strong>Ngày nhận việc dự kiến:</strong> #{offer.onboardingDate}
+                                        if offer.note
+                                            div(class="text-gray-700 bg-white/80 p-[8px] rounded-[4px] border border-blue-100 whitespace-pre-line")= offer.note
+                                        if offer.candidateNote
+                                            div(class="text-gray-600 text-[12px] italic") Phản hồi của bạn: "#{offer.candidateNote}"
+
+                                        if app.status === 'offered' && !offer.candidateResponse
+                                            div(class="flex flex-wrap items-center gap-[6px] pt-[6px] border-t border-blue-200/80")
+                                                button(type="button" data-modal-open=`modalAcceptOffer_${app._id}` data-modal-flex="true" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-[700] text-[11.5px] py-[6px] px-[10px] rounded-[6px] cursor-pointer transition") ✓ Chấp nhận Offer
+                                                button(type="button" data-modal-open=`modalDeclineOffer_${app._id}` data-modal-flex="true" class="px-[10px] py-[6px] bg-white border border-red-300 hover:bg-red-50 text-red-600 font-[600] text-[11.5px] rounded-[6px] cursor-pointer transition") Từ chối Offer
+
+                                    if app.status === 'offered' && !offer.candidateResponse
+                                        //- MODAL CHẤP NHẬN OFFER
+                                        div(id=`modalAcceptOffer_${app._id}` class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-[16px] text-left")
+                                            div(class="bg-white rounded-[12px] shadow-2xl max-w-[480px] w-full p-[20px]")
+                                                h3(class="font-[700] text-[16px] text-emerald-700 mb-[4px]") Xác Nhận Chấp Nhận Offer
+                                                p(class="text-[12px] text-gray-500 mb-[14px]") Gửi xác nhận nhận việc chính thức tới #{app.employerId ? app.employerId.companyName : "Nhà tuyển dụng"}.
+                                                form(action=`/candidate/applied-jobs/${app._id}/respond-offer` method="POST" class="space-y-[12px]")
+                                                    input(type="hidden" name="_csrf" value=csrfToken)
+                                                    input(type="hidden" name="decision" value="accept")
+                                                    div
+                                                        label(class="block text-[12px] font-[600] text-gray-700 mb-[4px]") Lời nhắn gửi nhà tuyển dụng (tùy chọn)
+                                                        textarea(name="candidateNote" rows="3" maxlength="1000" placeholder="VD: Em xin cảm ơn và xác nhận sẽ bắt đầu làm việc đúng ngày dự kiến..." class="w-full p-[10px] rounded-[6px] border border-gray-300 text-[13px] focus:outline-none focus:ring-2 focus:ring-emerald-500")
+                                                    div(class="flex justify-end gap-[8px]")
+                                                        button(type="button" data-modal-close=`modalAcceptOffer_${app._id}` data-modal-flex="true" class="px-[14px] py-[6px] border border-gray-300 rounded-[6px] text-[12px] font-[600] text-gray-600 hover:bg-gray-100 cursor-pointer") Hủy
+                                                        button(type="submit" class="px-[16px] py-[6px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-[6px] text-[12px] font-[700] cursor-pointer") Xác nhận nhận việc
+
+                                        //- MODAL TỪ CHỐI OFFER
+                                        div(id=`modalDeclineOffer_${app._id}` class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-[16px] text-left")
+                                            div(class="bg-white rounded-[12px] shadow-2xl max-w-[480px] w-full p-[20px]")
+                                                h3(class="font-[700] text-[16px] text-red-700 mb-[4px]") Từ Chối Thư Mời Nhận Việc (Offer)
+                                                p(class="text-[12px] text-gray-500 mb-[14px]") Thông báo tới #{app.employerId ? app.employerId.companyName : "Nhà tuyển dụng"} rằng bạn từ chối đề nghị này.
+                                                form(action=`/candidate/applied-jobs/${app._id}/respond-offer` method="POST" class="space-y-[12px]")
+                                                    input(type="hidden" name="_csrf" value=csrfToken)
+                                                    input(type="hidden" name="decision" value="decline")
+                                                    div
+                                                        label(class="block text-[12px] font-[600] text-gray-700 mb-[4px]") Lý do từ chối (tùy chọn)
+                                                        textarea(name="candidateNote" rows="3" maxlength="1000" placeholder="VD: Em đã quyết định theo định hướng khác. Cảm ơn quý công ty rất nhiều..." class="w-full p-[10px] rounded-[6px] border border-gray-300 text-[13px] focus:outline-none focus:ring-2 focus:ring-red-400")
+                                                    div(class="flex justify-end gap-[8px]")
+                                                        button(type="button" data-modal-close=`modalDeclineOffer_${app._id}` data-modal-flex="true" class="px-[14px] py-[6px] border border-gray-300 rounded-[6px] text-[12px] font-[600] text-gray-600 hover:bg-gray-100 cursor-pointer") Hủy
+                                                        button(type="submit" class="px-[16px] py-[6px] bg-red-600 hover:bg-red-700 text-white rounded-[6px] text-[12px] font-[700] cursor-pointer") Xác nhận từ chối
 
                                 if app.status === 'rejected'
                                     div(class="mt-[10px] p-[10px] bg-red-50/90 border border-red-200 rounded-[8px] text-left space-y-[4px]")

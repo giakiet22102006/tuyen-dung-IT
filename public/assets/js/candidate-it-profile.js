@@ -125,6 +125,18 @@
     `;
   }
 
+  function buildLangCardHtml(l, idx) {
+    return `
+      <div class="grid sm:grid-cols-2 grid-cols-1 gap-[8px] flex-1">
+        <input type="text" class="border border-gray-300 rounded-[4px] px-[8px] py-[5px] text-[13px] bg-white inp-lang-name" value="${esc(l.name || "")}" placeholder="Ngôn ngữ (VD: Tiếng Anh, Tiếng Nhật)">
+        <input type="text" class="border border-gray-300 rounded-[4px] px-[8px] py-[5px] text-[13px] bg-white inp-lang-level" value="${esc(l.level || "")}" placeholder="Trình độ (VD: IELTS 7.0, JLPT N2, Giao tiếp tốt)">
+      </div>
+      <button type="button" class="btn-del-lang text-red-500 hover:text-red-700 text-[14px] p-[4px] cursor-pointer" data-idx="${idx}" title="Xóa ngoại ngữ">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+    `;
+  }
+
   function createListSectionController(cfg) {
     const container = $id(cfg.containerId);
     const addBtn = $id(cfg.addBtnId);
@@ -244,6 +256,22 @@
         name: card.querySelector(".inp-cert-name").value.trim(),
         organization: card.querySelector(".inp-cert-org").value.trim(),
         year: card.querySelector(".inp-cert-year").value.trim(),
+      }),
+    },
+    {
+      containerId: "languagesList",
+      inputId: "languagesJson",
+      addBtnId: "btnAddLang",
+      cardSelector: ".lang-card",
+      deleteSelector: ".btn-del-lang",
+      cardClass: "lang-card p-[12px] bg-blue-50/40 border border-blue-200/70 rounded-[8px] flex items-center justify-between gap-[10px]",
+      emptyClass: "text-[13px] text-gray-400 italic py-[8px]",
+      emptyMessage: "Chưa có thông tin ngoại ngữ. Bấm '+ Thêm ngoại ngữ' để bổ sung (Tiếng Anh - IELTS 7.0, Tiếng Nhật - JLPT N2...).",
+      buildCardHtml: buildLangCardHtml,
+      createEmptyItem: () => ({ name: "", level: "" }),
+      readCard: (card) => ({
+        name: card.querySelector(".inp-lang-name").value.trim(),
+        level: card.querySelector(".inp-lang-level").value.trim(),
       }),
     },
   ];

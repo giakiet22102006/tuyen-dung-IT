@@ -3,7 +3,14 @@ const fs = require("fs");
 const path = require("path");
 const PDFDocument = require("pdfkit");
 const env = require("../config/env");
-const { getCityLabel, getPositionLabel } = require("../utils/labels");
+const { getCityLabel, getPositionLabel, getWorkingFormLabel } = require("../utils/labels");
+
+const NOTICE_PERIOD_LABELS = {
+  immediate: "Có thể nhận việc ngay",
+  "2_weeks": "Sau 2 tuần",
+  "1_month": "Sau 1 tháng",
+  negotiable: "Thương lượng",
+};
 
 const REGULAR_FONT_PATH = path.join(__dirname, "../assets/fonts/Roboto-Regular.ttf");
 const BOLD_FONT_PATH = path.join(__dirname, "../assets/fonts/Roboto-Bold.ttf");
@@ -89,21 +96,28 @@ function renderHeaderBanner(ctx, profile, safeCandidateName) {
   doc.text(subtitleParts.join("  |  "), 55, 76, { width: 485 });
 }
 
+function buildContactEntries(txt, candidate, profile) {
+  const pairs = [
+    ["Email", capText(candidate?.email || "", 254)],
+    [txt("Điện thoại"), capText(candidate?.phone || "", 30)],
+    [txt("Khu vực"), profile.preferredCity ? capText(getCityLabel(profile.preferredCity), 100) : ""],
+    [txt("Hình thức"), profile.preferredWorkingForm ? capText(getWorkingFormLabel(profile.preferredWorkingForm), 60) : ""],
+    [
+      txt("Nhận việc"),
+      profile.noticePeriod && NOTICE_PERIOD_LABELS[profile.noticePeriod]
+        ? capText(NOTICE_PERIOD_LABELS[profile.noticePeriod], 60)
+        : "",
+    ],
+    ["GitHub", capText(profile.githubUrl || "", 300)],
+    ["LinkedIn", capText(profile.linkedinUrl || "", 300)],
+    ["Portfolio", capText(profile.portfolioUrl || "", 300)],
+  ];
+  return pairs.filter(([, val]) => Boolean(val)).map(([label, val]) => `${label}: ${txt(val)}`);
+}
+
 function renderContactBar(ctx, candidate, profile) {
   const { doc, txt, fontRegular } = ctx;
-  const email = txt(capText(candidate?.email || "", 254));
-  const phone = txt(capText(candidate?.phone || "", 30));
-  const preferredCityLabel = profile.preferredCity ? txt(capText(getCityLabel(profile.preferredCity), 100)) : "";
-  const contacts = [
-    email ? `Email: ${email}` : null,
-    phone ? `${txt("Điện thoại")}: ${phone}` : null,
-    preferredCityLabel ? `${txt("Khu vực")}: ${preferredCityLabel}` : null,
-    profile.githubUrl ? `GitHub: ${txt(capText(profile.githubUrl, 300))}` : null,
-    profile.linkedinUrl ? `LinkedIn: ${txt(capText(profile.linkedinUrl, 300))}` : null,
-    profile.portfolioUrl ? `Portfolio: ${txt(capText(profile.portfolioUrl, 300))}` : null,
-  ].filter(Boolean);
-
-  const contactText = contacts.join("   |   ");
+  const contactText = buildContactEntries(txt, candidate, profile).join("   |   ");
   doc.fontSize(8.5).font(fontRegular);
   const contactHeight = Math.max(24, doc.heightOfString(contactText, { width: 495 }) + 12);
   const contactTop = 112;
@@ -227,6 +241,27 @@ function renderEducationAndCerts(ctx, profile) {
   });
 }
 
+function renderLanguages(ctx, profile) {
+  const { doc, txt, fontRegular, fontBold, ensureSpace, drawSection } = ctx;
+  const languages = (Array.isArray(profile.languages) ? profile.languages : [])
+    .filter((l) => l && (l.name || l.level))
+    .slice(0, 15);
+  if (languages.length === 0) return;
+
+  drawSection("6. Ngoại ngữ (Languages)");
+  languages.forEach((lang) => {
+    ensureSpace(26);
+    doc.fillColor("#111827").fontSize(9.5).font(fontBold);
+    const nameStr = txt(capText(lang.name || "Ngoại ngữ", 80));
+    const levelStr = lang.level ? txt(capText(lang.level, 80)) : "";
+    doc.text(`• ${nameStr}`, 45, doc.y, { continued: Boolean(levelStr), width: 505 });
+    if (levelStr) {
+      doc.font(fontRegular).fillColor("#4B5563").text(` — ${levelStr}`);
+    }
+    doc.moveDown(0.2);
+  });
+}
+
 function renderFooter(ctx) {
   const { doc, txt, fontRegular, ensureSpace } = ctx;
   const appHost = String(env.APP_URL || "")
@@ -288,6 +323,7 @@ function generateItProfilePdf(candidate, jobTitle = "") {
       renderWorkExperience(ctx, profile);
       renderFeaturedProjects(ctx, profile);
       renderEducationAndCerts(ctx, profile);
+      renderLanguages(ctx, profile);
       renderFooter(ctx);
 
       doc.end();

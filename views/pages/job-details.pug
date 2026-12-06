@@ -367,29 +367,70 @@ block modals
 
                 //- Modal Body
                 div(class="p-[16px] sm:p-[24px] overflow-y-auto flex-1")
-                    //- Form nộp CV để phân tích
+                    //- Form nộp CV để phân tích (3 nguồn: upload PDF/text, CV mặc định, IT Profile)
+                    - const isCandidateViewer = Boolean(currentUser && role === "candidate")
+                    - const cvMaxMbDisplay = (typeof uploadLimits !== "undefined" && uploadLimits && uploadLimits.CV_MAX_MB) ? uploadLimits.CV_MAX_MB : 4
                     form(id="formAiCvMatch" class="space-y-[16px]")
-                        div
-                            label(class="block font-[600] text-[14px] text-gray-800 mb-[6px]") Cách 1: Tải lên file CV PDF của bạn
-                            div(id="dropzoneAiCvMatch" class="border-2 border-dashed border-gray-300 hover:border-emerald-500 bg-slate-50/60 hover:bg-emerald-50/40 rounded-[12px] p-[20px] text-center cursor-pointer transition-colors relative")
-                                input(type="file" id="aiCvFileInput" accept="application/pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10")
-                                div(id="aiDropzonePrompt" class="space-y-[4px]")
-                                    div(class="w-[44px] h-[44px] mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[20px] mb-[8px]")
-                                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                                    p(class="text-[14px] font-[600] text-slate-800") Kéo thả file PDF vào đây hoặc <span class="text-emerald-600 underline underline-offset-2">bấm duyệt file</span>
-                                    p(class="text-[12px] text-slate-500") Chấp nhận duy nhất file PDF (Dung lượng &le; 4MB)
-                                div(id="aiCvFilePreview" class="hidden flex items-center justify-center gap-[10px] p-[10px] bg-emerald-50 border border-emerald-200 rounded-[8px]")
-                                    <i class="fa-solid fa-file-pdf text-emerald-600 text-[24px]"></i>
-                                    div(class="text-left")
-                                        p(id="aiCvFileName" class="text-[13.5px] font-[600] text-emerald-950 truncate max-w-[260px] sm:max-w-[340px]") CV.pdf
-                                        p(id="aiCvFileSize" class="text-[11.5px] text-emerald-700") 0 KB
-                                    span(class="ml-auto text-[12px] font-[600] text-emerald-700 bg-white px-[8px] py-[3px] rounded-full border border-emerald-300") Đã chọn
-                        
-                        div(class="text-center text-[12px] text-gray-400 font-[600]") — HOẶC —
+                        if isCandidateViewer
+                            div(class="p-[12px] bg-slate-50 border border-slate-200 rounded-[10px]")
+                                label(class="font-[600] text-[13px] text-slate-700 block mb-[8px]") Chọn nguồn CV để AI phân tích:
+                                div(class=`grid ${hasDefaultCv ? "sm:grid-cols-3" : "sm:grid-cols-2"} grid-cols-1 gap-[8px]`)
+                                    label(class="flex items-center gap-[8px] p-[10px] bg-white border border-gray-200 rounded-[8px] cursor-pointer hover:border-emerald-500 transition-colors")
+                                        input(type="radio" name="cvSource" value="upload" checked id="aiSourceUpload" class="cursor-pointer text-emerald-600")
+                                        <i class="fa-regular fa-file-pdf text-emerald-600 text-[14px]"></i>
+                                        span(class="text-[12.5px] font-[600] text-slate-800") Tải PDF / Dán text
+                                    if hasDefaultCv
+                                        label(class="flex items-center gap-[8px] p-[10px] bg-white border border-blue-200 rounded-[8px] cursor-pointer hover:border-[#0088FF] transition-colors")
+                                            input(type="radio" name="cvSource" value="default_cv" id="aiSourceDefaultCv" class="cursor-pointer text-[#0088FF]")
+                                            <i class="fa-solid fa-file-circle-check text-[#0088FF] text-[14px]"></i>
+                                            span(class="text-[12.5px] font-[600] text-[#0088FF]") Dùng CV mặc định
+                                    label(class="flex items-center gap-[8px] p-[10px] bg-white border border-emerald-200 rounded-[8px] cursor-pointer hover:border-emerald-500 transition-colors")
+                                        input(type="radio" name="cvSource" value="it_profile" id="aiSourceItProfile" class="cursor-pointer text-emerald-600")
+                                        <i class="fa-solid fa-bolt text-emerald-600 text-[14px]"></i>
+                                        span(class="text-[12.5px] font-[600] text-emerald-700") Dùng IT Profile
+                        else
+                            input(type="hidden" name="cvSource" value="upload")
 
-                        div
-                            label(class="block font-[600] text-[14px] text-gray-800 mb-[6px]") Cách 2: Dán văn bản tóm tắt CV / Kinh nghiệm
-                            textarea(id="aiCvTextInput" rows="4" placeholder="Ví dụ: 3 năm kinh nghiệm lập trình NodeJS, ReactJS, MongoDB, RESTful API, Docker, AWS..." class="border border-[#D1D5DB] rounded-[8px] p-[12px] w-full text-[14px]")
+                        if isCandidateViewer && hasDefaultCv
+                            div(id="aiBoxDefaultCv" class="hidden p-[14px] bg-blue-50 border border-blue-200 rounded-[10px] text-[13px] text-slate-800 space-y-[6px]")
+                                div(class="flex items-center gap-[6px] font-[600] text-[#0066CC]")
+                                    <i class="fa-solid fa-file-pdf text-red-500"></i>
+                                    span Phân tích trực tiếp từ CV PDF mặc định
+                                p(class="text-[12.5px] text-slate-700 truncate")
+                                    | Tệp hiện tại: <strong>#{candidateDefaultCv.originalName || "CV_Mac_Dinh.pdf"}</strong>
+                                a(href="/candidate/profile" target="_blank" rel="noopener noreferrer" class="inline-block text-[#0088FF] font-[600] text-[12px] underline") Quản lý CV mặc định →
+
+                        if isCandidateViewer
+                            div(id="aiBoxItProfile" class="hidden p-[14px] bg-emerald-50 border border-emerald-200 rounded-[10px] text-[13px] text-emerald-950 space-y-[6px]")
+                                div(class="flex items-center gap-[6px] font-[600] text-emerald-800")
+                                    <i class="fa-solid fa-file-code text-emerald-600"></i>
+                                    span Phân tích trực tiếp từ Hồ sơ IT Profile của bạn
+                                p(class="text-[12.5px] text-emerald-800 leading-relaxed")
+                                    | AI sẽ tự động đọc chức danh, kỹ năng, kinh nghiệm làm việc, dự án, học vấn và ngoại ngữ trong IT Profile của bạn để so khớp với tin tuyển dụng này.
+                                a(href="/candidate/it-profile" target="_blank" rel="noopener noreferrer" class="inline-block text-[#0088FF] font-[600] text-[12px] underline") Cập nhật IT Profile →
+
+                        div(id="aiBoxUploadCv" class="space-y-[16px]")
+                            div
+                                label(class="block font-[600] text-[14px] text-gray-800 mb-[6px]") Cách 1: Tải lên file CV PDF của bạn
+                                div(id="dropzoneAiCvMatch" class="border-2 border-dashed border-gray-300 hover:border-emerald-500 bg-slate-50/60 hover:bg-emerald-50/40 rounded-[12px] p-[20px] text-center cursor-pointer transition-colors relative")
+                                    input(type="file" id="aiCvFileInput" accept="application/pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10")
+                                    div(id="aiDropzonePrompt" class="space-y-[4px]")
+                                        div(class="w-[44px] h-[44px] mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[20px] mb-[8px]")
+                                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                                        p(class="text-[14px] font-[600] text-slate-800") Kéo thả file PDF vào đây hoặc <span class="text-emerald-600 underline underline-offset-2">bấm duyệt file</span>
+                                        p(class="text-[12px] text-slate-500") Chấp nhận duy nhất file PDF (Dung lượng &le; #{cvMaxMbDisplay}MB)
+                                    div(id="aiCvFilePreview" class="hidden flex items-center justify-center gap-[10px] p-[10px] bg-emerald-50 border border-emerald-200 rounded-[8px]")
+                                        <i class="fa-solid fa-file-pdf text-emerald-600 text-[24px]"></i>
+                                        div(class="text-left")
+                                            p(id="aiCvFileName" class="text-[13.5px] font-[600] text-emerald-950 truncate max-w-[260px] sm:max-w-[340px]") CV.pdf
+                                            p(id="aiCvFileSize" class="text-[11.5px] text-emerald-700") 0 KB
+                                        span(class="ml-auto text-[12px] font-[600] text-emerald-700 bg-white px-[8px] py-[3px] rounded-full border border-emerald-300") Đã chọn
+                            
+                            div(class="text-center text-[12px] text-gray-400 font-[600]") — HOẶC —
+
+                            div
+                                label(class="block font-[600] text-[14px] text-gray-800 mb-[6px]") Cách 2: Dán văn bản tóm tắt CV / Kinh nghiệm
+                                textarea(id="aiCvTextInput" rows="4" placeholder="Ví dụ: 3 năm kinh nghiệm lập trình NodeJS, ReactJS, MongoDB, RESTful API, Docker, AWS..." class="border border-[#D1D5DB] rounded-[8px] p-[12px] w-full text-[14px]")
 
                         button(type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-[600] py-[12px] px-[20px] rounded-[6px] text-[15px] cursor-pointer transition-colors")
                             <i class="fa-solid fa-bolt mr-[6px]"></i> Bắt đầu phân tích với AI

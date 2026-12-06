@@ -85,4 +85,43 @@ block main
                         button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 py-[10px] px-[20px] rounded-[6px] font-[600] text-[14px] text-white cursor-pointer transition inline-flex items-center gap-[6px]")
                             <i class="fa-solid fa-cloud-arrow-up"></i>
                             span Lưu CV mặc định
+
+                //- Quyền riêng tư & Dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)
+                div(class="border border-[#DEDEDE] rounded-[8px] p-[20px] bg-white mt-[20px] space-y-[20px]")
+                    div
+                        h2(class="font-[700] text-[18px] sm:text-[20px] text-[#121212] flex items-center gap-[8px]")
+                            <i class="fa-solid fa-shield-halved text-[#0088FF]"></i>
+                            span Quyền riêng tư & Dữ liệu cá nhân — NĐ 13/2023
+                        p(class="text-[13px] text-gray-500 mt-[4px]")
+                            | Theo Nghị định 13/2023/NĐ-CP về Bảo vệ dữ liệu cá nhân, bạn có quyền trích xuất toàn bộ dữ liệu cá nhân hoặc yêu cầu xóa vĩnh viễn tài khoản bất cứ lúc nào.
+
+                    div(class="p-[16px] rounded-[8px] bg-blue-50/60 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-[12px]")
+                        div
+                            div(class="font-[600] text-[14.5px] text-slate-900") Xuất bản sao dữ liệu cá nhân (.json)
+                            p(class="text-[12.5px] text-slate-600 mt-[2px]") Bao gồm hồ sơ cá nhân, IT Profile, danh sách ứng tuyển, việc làm đã lưu, công ty theo dõi và Job Alerts.
+                        a(href="/candidate/profile/export-data" class="px-[16px] py-[9px] rounded-[6px] bg-[#0088FF] hover:bg-[#0070D2] text-white text-[13.5px] font-[600] inline-flex items-center justify-center gap-[6px] shrink-0 transition")
+                            <i class="fa-solid fa-download"></i>
+                            span Tải xuống dữ liệu
+
+                    div(class="p-[16px] rounded-[8px] bg-red-50/70 border border-red-200 space-y-[12px]")
+                        div
+                            div(class="font-[700] text-[14.5px] text-red-800 flex items-center gap-[6px]")
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                span Xóa vĩnh viễn tài khoản
+                            p(class="text-[12.5px] text-red-700 mt-[2px]")
+                                | Hành động này không thể hoàn tác. Ảnh đại diện, CV mặc định, việc làm đã lưu, thông báo và hồ sơ cá nhân của bạn sẽ bị xóa và ẩn danh hóa khỏi hệ thống.
+
+                        form(action="/candidate/profile/delete-account" method="POST" class="space-y-[10px]" data-confirm="Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản và toàn bộ dữ liệu cá nhân? Hành động này không thể hoàn tác!")
+                            input(type="hidden" name="_csrf" value=csrfToken)
+                            if candidate && candidate.authProvider === 'google'
+                                div
+                                    label(for="deleteConfirmText" class="block text-[13px] font-[600] text-red-900 mb-[4px]") Nhập chính xác cụm từ <code class="bg-white px-[6px] py-[1px] rounded border border-red-200 font-mono">XOA TAI KHOAN</code> để xác nhận:
+                                    input(type="text" id="deleteConfirmText" name="confirmText" required placeholder="XOA TAI KHOAN" class="border border-red-300 bg-white rounded-[6px] py-[9px] px-[14px] text-[14px] w-full sm:max-w-[360px]")
+                            else
+                                div
+                                    label(for="deletePassword" class="block text-[13px] font-[600] text-red-900 mb-[4px]") Nhập mật khẩu hiện tại để xác nhận xóa tài khoản:
+                                    input(type="password" id="deletePassword" name="password" required placeholder="Mật khẩu hiện tại của bạn" class="border border-red-300 bg-white rounded-[6px] py-[9px] px-[14px] text-[14px] w-full sm:max-w-[360px]")
+                            button(type="submit" class="bg-red-600 hover:bg-red-700 py-[9px] px-[18px] rounded-[6px] font-[600] text-[13.5px] text-white cursor-pointer transition inline-flex items-center gap-[6px]")
+                                <i class="fa-solid fa-user-xmark"></i>
+                                span Xóa tài khoản vĩnh viễn
     //- Hết Thông tin cá nhân

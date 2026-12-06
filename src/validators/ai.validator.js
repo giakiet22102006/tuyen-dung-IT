@@ -82,6 +82,12 @@ const aiChatSchema = z.object({
 
 const aiMatchCvSchema = z.object({
   jobId: objectIdSchema("Mã việc làm (jobId) không hợp lệ."),
+  cvSource: z
+    .enum(["upload", "default_cv", "it_profile"], {
+      error: () => "Nguồn CV không hợp lệ.",
+    })
+    .optional()
+    .default("upload"),
   cvText: z.any().optional().transform((raw, ctx) => {
     if (raw === undefined || raw === null) return "";
     if (typeof raw !== "string") {

@@ -13,9 +13,44 @@ block main
                         | Thông Báo Việc Làm (Job Alerts)
                     p(class="text-[14px] text-gray-500 mt-[4px]")
                         | Nhận thông báo qua email ngay khi có việc làm IT mới khớp với tiêu chí bạn quan tâm.
-                a(href="/search" class="bg-[#0088FF] hover:bg-[#0070D2] text-white font-[600] text-[13px] sm:text-[14px] py-[9px] px-[18px] rounded-[8px] transition flex items-center gap-[6px]")
-                    i(class="fa-solid fa-plus")
-                    | Tạo thông báo mới từ tìm kiếm
+                a(href="/search" class="bg-white hover:bg-gray-50 text-[#0088FF] border border-[#0088FF] font-[600] text-[13px] sm:text-[14px] py-[9px] px-[16px] rounded-[8px] transition flex items-center gap-[6px]")
+                    i(class="fa-solid fa-magnifying-glass")
+                    | Tìm việc làm
+
+            //- Form tạo thông báo việc làm mới trực tiếp
+            - const alertCityOptions = (cities && cities.length > 0) ? cities : (labels && labels.CITIES ? labels.CITIES : [])
+            - const alertPositionOptions = (positions && positions.length > 0) ? positions : (labels && labels.POSITIONS ? labels.POSITIONS : [])
+            div(class="bg-white rounded-[12px] p-[20px] shadow-sm border border-gray-200 mb-[24px]")
+                h2(class="font-[700] text-[16px] text-gray-900 mb-[14px] flex items-center gap-[8px]")
+                    i(class="fa-solid fa-plus-circle text-[#0088FF]")
+                    span Tạo thông báo việc làm mới
+                form(action="/candidate/job-alerts" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-[12px] items-end" data-disable-on-submit="true")
+                    input(type="hidden" name="_csrf" value=csrfToken)
+                    div
+                        label(for="alertKeyword" class="block text-[12px] font-[600] text-gray-600 mb-[4px]") Từ khóa / Kỹ năng
+                        input(type="text" id="alertKeyword" name="keyword" maxlength="100" placeholder="VD: NodeJS, React, DevOps..." class="w-full border border-gray-300 rounded-[6px] px-[12px] py-[9px] text-[13.5px] focus:border-[#0088FF] focus:outline-none")
+                    div
+                        label(for="alertCity" class="block text-[12px] font-[600] text-gray-600 mb-[4px]") Khu vực
+                        select(id="alertCity" name="city" class="w-full border border-gray-300 rounded-[6px] px-[12px] py-[9px] text-[13.5px] bg-white cursor-pointer focus:border-[#0088FF] focus:outline-none")
+                            option(value="") Toàn quốc
+                            each c in alertCityOptions
+                                option(value=c.value) #{c.label}
+                    div
+                        label(for="alertPosition" class="block text-[12px] font-[600] text-gray-600 mb-[4px]") Cấp bậc
+                        select(id="alertPosition" name="position" class="w-full border border-gray-300 rounded-[6px] px-[12px] py-[9px] text-[13.5px] bg-white cursor-pointer focus:border-[#0088FF] focus:outline-none")
+                            option(value="") Tất cả cấp bậc
+                            each p in alertPositionOptions
+                                option(value=p.value) #{p.label}
+                    div
+                        label(for="alertFrequency" class="block text-[12px] font-[600] text-gray-600 mb-[4px]") Tần suất nhận
+                        select(id="alertFrequency" name="frequency" class="w-full border border-gray-300 rounded-[6px] px-[12px] py-[9px] text-[13.5px] bg-white cursor-pointer focus:border-[#0088FF] focus:outline-none")
+                            option(value="instant") Tức thì
+                            option(value="daily") Hàng ngày
+                            option(value="weekly") Hàng tuần
+                    div
+                        button(type="submit" class="w-full bg-[#0088FF] hover:bg-[#0070D2] text-white font-[600] text-[13.5px] py-[9px] px-[16px] rounded-[6px] cursor-pointer transition flex items-center justify-center gap-[6px]")
+                            i(class="fa-solid fa-bell-concierge")
+                            span Tạo thông báo
 
             if alerts && alerts.length > 0
                 div(class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[18px]")
@@ -44,7 +79,16 @@ block main
                                     i(class="fa-solid fa-envelope text-gray-400 text-[12px]")
                                     span Gửi đến: <span class="font-mono text-gray-700">#{alert.email}</span>
 
-                            div(class="pt-[14px] border-t border-gray-100 flex items-center justify-between text-[13px]")
+                            form(action=`/candidate/job-alerts/${alert._id}/frequency` method="POST" class="mb-[14px] pt-[10px] border-t border-gray-100 flex items-center gap-[8px]")
+                                input(type="hidden" name="_csrf" value=csrfToken)
+                                label(for=`freq_${alert._id}` class="text-[12px] font-[600] text-gray-600 shrink-0") Tần suất:
+                                select(id=`freq_${alert._id}` name="frequency" class="flex-1 border border-gray-300 rounded-[6px] px-[8px] py-[5px] text-[12.5px] bg-white cursor-pointer focus:border-[#0088FF] focus:outline-none")
+                                    option(value="instant" selected=(alert.frequency === 'instant')) Tức thì
+                                    option(value="daily" selected=(alert.frequency === 'daily')) Hàng ngày
+                                    option(value="weekly" selected=(alert.frequency === 'weekly')) Hàng tuần
+                                button(type="submit" class="px-[10px] py-[5px] rounded-[6px] bg-blue-50 hover:bg-blue-100 text-[#0088FF] text-[12px] font-[600] cursor-pointer transition shrink-0") Lưu
+
+                            div(class="pt-[12px] border-t border-gray-100 flex items-center justify-between text-[13px]")
                                 form(action=`/candidate/job-alerts/${alert._id}/toggle` method="POST")
                                     input(type="hidden" name="_csrf" value=csrfToken)
                                     button(type="submit" class=`font-[600] cursor-pointer hover:underline ${alert.isActive ? 'text-amber-600' : 'text-emerald-600'}`)
