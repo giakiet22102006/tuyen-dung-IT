@@ -83,9 +83,23 @@
   }
   window.itjRedirectToCandidateLogin = redirectToCandidateLogin;
 
+  function guardBookmarkActor(btn) {
+    if (btn.getAttribute("data-guest") === "true") {
+      redirectToCandidateLogin("Bạn cần đăng nhập tài khoản Ứng viên để lưu việc làm.");
+      return false;
+    }
+    if (btn.getAttribute("data-role") === "employer") {
+      showToast("Tính năng lưu việc làm chỉ dành cho tài khoản Ứng viên.", "info");
+      return false;
+    }
+    return true;
+  }
+
   async function handleBookmarkClick(btn, e) {
     e.preventDefault();
     e.stopPropagation();
+
+    if (!guardBookmarkActor(btn)) return;
 
     const jobId = btn.getAttribute("data-job-id");
     if (!jobId) return;

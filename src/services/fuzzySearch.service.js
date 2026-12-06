@@ -346,6 +346,41 @@ async function findDidYouMean(rawQuery) {
 }
 
 /**
+ * Chuẩn hóa khóa để khử trùng lặp các biến thể như "React Native", "reactnative", "react-native"
+ */
+function normalizeSuggestionKey(str) {
+  return normalizeVi(String(str || "")).replace(/[^a-z0-9]/g, "");
+}
+
+function rankSuggestionDisplay(text) {
+  let rank = 0;
+  if (/[A-Z\u00C0-\u1EF8]/.test(text)) rank += 2;
+  if (/\s/.test(text)) rank += 1;
+  if (!/-/.test(text)) rank += 1;
+  return rank;
+}
+
+function deduplicateSuggestions(candidates, limit) {
+  const byKey = new Map();
+  for (const item of candidates) {
+    const key = normalizeSuggestionKey(item.text || item.query);
+    if (!key) continue;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, item);
+      continue;
+    }
+    const existingBetter =
+      existing.score > item.score ||
+      (existing.score === item.score && rankSuggestionDisplay(existing.text) >= rankSuggestionDisplay(item.text));
+    if (!existingBetter) {
+      byKey.set(key, item);
+    }
+  }
+  return Array.from(byKey.values()).slice(0, limit);
+}
+
+/**
  * Gợi ý tìm kiếm tức thì cho Auto-complete dropdown (Search suggestions)
  */
 async function getAutocompleteSuggestions(query, limit = 5) {
@@ -376,7 +411,7 @@ async function getAutocompleteSuggestions(query, limit = 5) {
     }
   }
 
-  const results = [...prefixMatches, ...containsMatches].slice(0, limit);
+  const results = deduplicateSuggestions([...prefixMatches, ...containsMatches], limit);
 
   // 3. Tìm gợi ý "Có phải bạn muốn tìm..." nếu gõ sai chính tả
   const didYouMean = await findDidYouMean(query);

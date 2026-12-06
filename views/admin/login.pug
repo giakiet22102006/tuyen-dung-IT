@@ -10,15 +10,17 @@ html(lang="vi")
         link(rel="apple-touch-icon" sizes="192x192" href="/assets/images/favicon.png?v=20261108")
         link(rel="alternate icon" href="/favicon.ico?v=20261108")
         link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous" referrerpolicy="no-referrer")
-        link(rel="stylesheet" href="/assets/css/tailwind.css")
+        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.18")
     body(class="bg-[#F4F6F8] font-['Lexend',sans-serif] min-h-screen flex items-center justify-center p-[20px]")
-        div(class="w-full max-w-[440px] bg-white rounded-[12px] shadow-sm border border-[#E5E7EB] p-[32px]")
+        main(class="w-full max-w-[440px] bg-white rounded-[12px] shadow-sm border border-[#E5E7EB] p-[32px]")
             div(class="text-center mb-[28px]")
                 div(class="inline-flex items-center gap-[10px] mb-[12px]")
                     img(src="/assets/images/logo.svg?v=20261108" alt="VN.ITJobs Logo" class="w-[32px] h-[32px] rounded-[8px] shadow-sm object-contain")
-                    span(class="font-[800] text-[28px] text-[#0088FF]") VN.
-                    span(class="font-[800] text-[28px] text-[#000065]") ITJobs
+                    span(class="inline-flex items-center font-[800] text-[28px]")
+                        span(class="text-[#0088FF]") VN.
+                        span(class="text-[#000065]") ITJobs
                     span(class="text-[12px] bg-[#000065] text-white px-[8px] py-[2px] rounded font-[600]") ADMIN
+                h1(class="text-[18px] font-[700] text-[#111827] mb-[4px]") Đăng nhập Quản trị viên
                 p(class="text-[#6B7280] text-[14px]") Cổng quản trị hệ thống tuyển dụng
 
             if flash && flash.error
@@ -37,7 +39,10 @@ html(lang="vi")
 
                 div
                     label(for="password" class="block font-[500] text-[14px] text-[#374151] mb-[6px]") Mật khẩu
-                    input(type="password" id="password" name="password" required placeholder="••••••••" class="w-full border border-[#D1D5DB] rounded-[6px] px-[16px] py-[10px] text-[14px] focus:outline-none focus:border-[#0088FF]")
+                    div(class="relative")
+                        input(type="password" id="password" name="password" required placeholder="••••••••" class="w-full border border-[#D1D5DB] rounded-[6px] pl-[16px] pr-[44px] py-[10px] text-[14px] focus:outline-none focus:border-[#0088FF]")
+                        button(type="button" class="btn-toggle-password absolute inset-y-0 right-0 px-[12px] text-[#6B7280] hover:text-[#111827] flex items-center justify-center cursor-pointer" data-target="password" title="Hiện mật khẩu" aria-label="Hiện hoặc ẩn mật khẩu")
+                            <i class="fa-regular fa-eye-slash text-[15px]"></i>
 
                 div(class="pt-[6px]")
                     button(type="submit" class="w-full bg-[#0088FF] hover:bg-[#0070D2] text-white font-[600] text-[15px] py-[12px] rounded-[6px] transition-colors cursor-pointer flex items-center justify-center gap-[8px]")
@@ -47,3 +52,21 @@ html(lang="vi")
             div(class="mt-[24px] pt-[20px] border-t border-[#F3F4F6] text-center")
                 a(href="/" class="text-[13px] text-[#6B7280] hover:text-[#0088FF] transition-colors")
                     <i class="fa-solid fa-arrow-left mr-[4px]"></i> Quay lại trang chủ tuyển dụng
+        script(nonce=cspNonce).
+            (function () {
+                document.querySelectorAll('.btn-toggle-password').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var targetId = btn.getAttribute('data-target');
+                        var input = targetId ? document.getElementById(targetId) : null;
+                        if (!input) return;
+                        var showText = input.getAttribute('type') === 'password';
+                        input.setAttribute('type', showText ? 'text' : 'password');
+                        var icon = btn.querySelector('i');
+                        if (icon) {
+                            icon.classList.toggle('fa-eye', showText);
+                            icon.classList.toggle('fa-eye-slash', !showText);
+                        }
+                        btn.setAttribute('title', showText ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+                    });
+                });
+            })();

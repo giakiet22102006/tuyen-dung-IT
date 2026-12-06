@@ -66,12 +66,29 @@
     );
   }
 
+  function buildStrengthItemHtml(strength) {
+    return (
+      '<li class="flex items-start gap-2 text-sm text-emerald-950">' +
+      '<i class="fa-solid fa-circle-check text-emerald-600 mt-1 shrink-0"></i> ' +
+      `<span>${esc(strength)}</span></li>`
+    );
+  }
+
   function buildAdviceItemHtml(advice) {
     return (
       '<li class="flex items-start gap-2 text-sm text-gray-700">' +
       '<i class="fa-solid fa-lightbulb text-amber-500 mt-1 shrink-0"></i> ' +
       `<span>${esc(advice)}</span></li>`
     );
+  }
+
+  function renderMatchStrengths(rawStrengths) {
+    const strengthsBoxEl = $id("aiMatchStrengthsBox");
+    const strengthsEl = $id("aiMatchStrengths");
+    if (!strengthsBoxEl || !strengthsEl) return;
+    const strengths = Array.isArray(rawStrengths) ? rawStrengths.filter(Boolean) : [];
+    strengthsBoxEl.classList.toggle("hidden", strengths.length === 0);
+    strengthsEl.innerHTML = strengths.map(buildStrengthItemHtml).join("");
   }
 
   function renderMatchResult(match) {
@@ -96,6 +113,8 @@
       const missing = (match.missingSkills || []).map((s) => buildSkillPillHtml(s, "missing")).join(" ");
       missingSkillsEl.innerHTML = missing || '<span class="text-xs text-gray-500">CV đáp ứng đầy đủ yêu cầu chính</span>';
     }
+
+    renderMatchStrengths(match.strengths);
 
     const adviceEl = $id("aiMatchAdvice");
     if (adviceEl) {

@@ -83,77 +83,77 @@ block main
                         if filterJobId || filterKeyword
                             a(href="/employer/pipeline" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-[500] text-[13px] px-[12px] py-[9px] rounded-[8px] transition") Xóa lọc
 
-            //- Bảng Kanban 6 cột
+            //- Bảng Kanban 6 cột (vừa khung .contain 1184px trên desktop, scroll ngang ở màn hình nhỏ)
             div(class="overflow-x-auto pb-[20px]")
-                div(class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-[14px] min-w-[1200px]")
+                div(class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-[10px] min-w-[960px] xl:min-w-0")
                     //- Cột 1: Chờ Duyệt (Pending)
                     - var colPending = pipeline.pending || []
-                    div(class="kanban-col bg-gray-100/90 rounded-[10px] p-[12px] flex flex-col min-h-[550px] border border-gray-200/80" data-status="pending")
-                        div(class="flex items-center justify-between pb-[10px] mb-[12px] border-b border-gray-300")
-                            div(class="flex items-center gap-[6px]")
-                                span(class="w-[8px] h-[8px] rounded-full bg-slate-500")
-                                h3(class="font-[700] text-[13px] text-gray-800 uppercase tracking-wide") Chờ Duyệt
-                            span(id="count-pending" class="bg-gray-200 text-gray-700 font-bold text-[11px] px-[8px] py-[2px] rounded-full") #{colPending.length}
+                    div(class="kanban-col min-w-0 bg-gray-100/90 rounded-[10px] p-[10px] flex flex-col min-h-[550px] border border-gray-200/80" data-status="pending")
+                        div(class="flex items-center justify-between gap-[4px] pb-[10px] mb-[12px] border-b border-gray-300")
+                            div(class="flex items-center gap-[6px] min-w-0")
+                                span(class="w-[8px] h-[8px] rounded-full bg-slate-500 shrink-0")
+                                h3(class="font-[700] text-[12px] text-gray-800 uppercase tracking-wide truncate") Chờ Duyệt
+                            span(id="count-pending" class="bg-gray-200 text-gray-700 font-bold text-[11px] px-[7px] py-[2px] rounded-full shrink-0") #{colPending.length}
                         div(class="cards-container space-y-[10px] flex-1")
                             each app in colPending
                                 +kanbanCard(app, "pending")
 
                     //- Cột 2: Phù Hợp (Approved)
                     - var colApproved = pipeline.approved || []
-                    div(class="kanban-col bg-blue-50/70 rounded-[10px] p-[12px] flex flex-col min-h-[550px] border border-blue-200" data-status="approved")
-                        div(class="flex items-center justify-between pb-[10px] mb-[12px] border-b border-blue-200")
-                            div(class="flex items-center gap-[6px]")
-                                span(class="w-[8px] h-[8px] rounded-full bg-[#0088FF]")
-                                h3(class="font-[700] text-[13px] text-blue-900 uppercase tracking-wide") Phù Hợp
-                            span(id="count-approved" class="bg-blue-100 text-[#0088FF] font-bold text-[11px] px-[8px] py-[2px] rounded-full") #{colApproved.length}
+                    div(class="kanban-col min-w-0 bg-blue-50/70 rounded-[10px] p-[10px] flex flex-col min-h-[550px] border border-blue-200" data-status="approved")
+                        div(class="flex items-center justify-between gap-[4px] pb-[10px] mb-[12px] border-b border-blue-200")
+                            div(class="flex items-center gap-[6px] min-w-0")
+                                span(class="w-[8px] h-[8px] rounded-full bg-[#0088FF] shrink-0")
+                                h3(class="font-[700] text-[12px] text-blue-900 uppercase tracking-wide truncate") Phù Hợp
+                            span(id="count-approved" class="bg-blue-100 text-[#0088FF] font-bold text-[11px] px-[7px] py-[2px] rounded-full shrink-0") #{colApproved.length}
                         div(class="cards-container space-y-[10px] flex-1")
                             each app in colApproved
                                 +kanbanCard(app, "approved")
 
                     //- Cột 3: Phỏng Vấn (Interviewing)
                     - var colInterviewing = pipeline.interviewing || []
-                    div(class="kanban-col bg-amber-50/70 rounded-[10px] p-[12px] flex flex-col min-h-[550px] border border-amber-200" data-status="interviewing")
-                        div(class="flex items-center justify-between pb-[10px] mb-[12px] border-b border-amber-200")
-                            div(class="flex items-center gap-[6px]")
-                                span(class="w-[8px] h-[8px] rounded-full bg-amber-500")
-                                h3(class="font-[700] text-[13px] text-amber-900 uppercase tracking-wide") Phỏng Vấn
-                            span(id="count-interviewing" class="bg-amber-100 text-amber-800 font-bold text-[11px] px-[8px] py-[2px] rounded-full") #{colInterviewing.length}
+                    div(class="kanban-col min-w-0 bg-amber-50/70 rounded-[10px] p-[10px] flex flex-col min-h-[550px] border border-amber-200" data-status="interviewing")
+                        div(class="flex items-center justify-between gap-[4px] pb-[10px] mb-[12px] border-b border-amber-200")
+                            div(class="flex items-center gap-[6px] min-w-0")
+                                span(class="w-[8px] h-[8px] rounded-full bg-amber-500 shrink-0")
+                                h3(class="font-[700] text-[12px] text-amber-900 uppercase tracking-wide truncate") Phỏng Vấn
+                            span(id="count-interviewing" class="bg-amber-100 text-amber-800 font-bold text-[11px] px-[7px] py-[2px] rounded-full shrink-0") #{colInterviewing.length}
                         div(class="cards-container space-y-[10px] flex-1")
                             each app in colInterviewing
                                 +kanbanCard(app, "interviewing")
 
                     //- Cột 4: Đề Nghị Nhận Việc (Offered)
                     - var colOffered = pipeline.offered || []
-                    div(class="kanban-col bg-purple-50/70 rounded-[10px] p-[12px] flex flex-col min-h-[550px] border border-purple-200" data-status="offered")
-                        div(class="flex items-center justify-between pb-[10px] mb-[12px] border-b border-purple-200")
-                            div(class="flex items-center gap-[6px]")
-                                span(class="w-[8px] h-[8px] rounded-full bg-purple-600")
-                                h3(class="font-[700] text-[13px] text-purple-900 uppercase tracking-wide") Offer
-                            span(id="count-offered" class="bg-purple-100 text-purple-800 font-bold text-[11px] px-[8px] py-[2px] rounded-full") #{colOffered.length}
+                    div(class="kanban-col min-w-0 bg-purple-50/70 rounded-[10px] p-[10px] flex flex-col min-h-[550px] border border-purple-200" data-status="offered")
+                        div(class="flex items-center justify-between gap-[4px] pb-[10px] mb-[12px] border-b border-purple-200")
+                            div(class="flex items-center gap-[6px] min-w-0")
+                                span(class="w-[8px] h-[8px] rounded-full bg-purple-600 shrink-0")
+                                h3(class="font-[700] text-[12px] text-purple-900 uppercase tracking-wide truncate") Offer
+                            span(id="count-offered" class="bg-purple-100 text-purple-800 font-bold text-[11px] px-[7px] py-[2px] rounded-full shrink-0") #{colOffered.length}
                         div(class="cards-container space-y-[10px] flex-1")
                             each app in colOffered
                                 +kanbanCard(app, "offered")
 
                     //- Cột 5: Đã Tuyển Dụng (Hired)
                     - var colHired = pipeline.hired || []
-                    div(class="kanban-col bg-emerald-50/70 rounded-[10px] p-[12px] flex flex-col min-h-[550px] border border-emerald-200" data-status="hired")
-                        div(class="flex items-center justify-between pb-[10px] mb-[12px] border-b border-emerald-200")
-                            div(class="flex items-center gap-[6px]")
-                                span(class="w-[8px] h-[8px] rounded-full bg-emerald-600")
-                                h3(class="font-[700] text-[13px] text-emerald-900 uppercase tracking-wide") Đã Tuyển
-                            span(id="count-hired" class="bg-emerald-100 text-emerald-800 font-bold text-[11px] px-[8px] py-[2px] rounded-full") #{colHired.length}
+                    div(class="kanban-col min-w-0 bg-emerald-50/70 rounded-[10px] p-[10px] flex flex-col min-h-[550px] border border-emerald-200" data-status="hired")
+                        div(class="flex items-center justify-between gap-[4px] pb-[10px] mb-[12px] border-b border-emerald-200")
+                            div(class="flex items-center gap-[6px] min-w-0")
+                                span(class="w-[8px] h-[8px] rounded-full bg-emerald-600 shrink-0")
+                                h3(class="font-[700] text-[12px] text-emerald-900 uppercase tracking-wide truncate") Đã Tuyển
+                            span(id="count-hired" class="bg-emerald-100 text-emerald-800 font-bold text-[11px] px-[7px] py-[2px] rounded-full shrink-0") #{colHired.length}
                         div(class="cards-container space-y-[10px] flex-1")
                             each app in colHired
                                 +kanbanCard(app, "hired")
 
                     //- Cột 6: Từ Chối (Rejected)
                     - var colRejected = pipeline.rejected || []
-                    div(class="kanban-col bg-rose-50/70 rounded-[10px] p-[12px] flex flex-col min-h-[550px] border border-rose-200" data-status="rejected")
-                        div(class="flex items-center justify-between pb-[10px] mb-[12px] border-b border-rose-200")
-                            div(class="flex items-center gap-[6px]")
-                                span(class="w-[8px] h-[8px] rounded-full bg-rose-500")
-                                h3(class="font-[700] text-[13px] text-rose-900 uppercase tracking-wide") Từ Chối
-                            span(id="count-rejected" class="bg-rose-100 text-rose-800 font-bold text-[11px] px-[8px] py-[2px] rounded-full") #{colRejected.length}
+                    div(class="kanban-col min-w-0 bg-rose-50/70 rounded-[10px] p-[10px] flex flex-col min-h-[550px] border border-rose-200" data-status="rejected")
+                        div(class="flex items-center justify-between gap-[4px] pb-[10px] mb-[12px] border-b border-rose-200")
+                            div(class="flex items-center gap-[6px] min-w-0")
+                                span(class="w-[8px] h-[8px] rounded-full bg-rose-500 shrink-0")
+                                h3(class="font-[700] text-[12px] text-rose-900 uppercase tracking-wide truncate") Từ Chối
+                            span(id="count-rejected" class="bg-rose-100 text-rose-800 font-bold text-[11px] px-[7px] py-[2px] rounded-full shrink-0") #{colRejected.length}
                         div(class="cards-container space-y-[10px] flex-1")
                             each app in colRejected
                                 +kanbanCard(app, "rejected")

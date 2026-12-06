@@ -287,6 +287,13 @@ footer.site-footer {
   left: 0;
   width: 100%;
   height: auto;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card-item > :not(.inner-bg):not(.absolute) {
+  position: relative;
+  z-index: 1;
 }
 
 .card-item .inner-box {

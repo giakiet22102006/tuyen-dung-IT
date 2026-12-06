@@ -368,24 +368,34 @@ async function restoreEmployer(employerId, actor) {
   return employer;
 }
 
-function cleanupEmployerMediaFiles(employer, employerJobs, applications) {
+async function cleanupEmployerMediaFiles(employer, employerJobs, applications) {
+  const fileDeleteTasks = [];
+
   if (employer.logo && employer.logo.key) {
-    storageService.deleteFile(employer.logo.key, "logos");
+    fileDeleteTasks.push(storageService.deleteFile(employer.logo.key, "logos"));
   }
 
+  const jobImageKeys = new Set();
   employerJobs.forEach((job) => {
     (job.images || []).forEach((img) => {
-      if (img && img.key) {
-        storageService.deleteFile(img.key, "jobs");
-      }
+      if (img && img.key) jobImageKeys.add(img.key);
     });
   });
-
-  applications.forEach((appItem) => {
-    if (appItem.cv && appItem.cv.key) {
-      storageService.deleteCV(appItem.cv.key);
-    }
+  jobImageKeys.forEach((key) => {
+    fileDeleteTasks.push(storageService.deleteFile(key, "jobs"));
   });
+
+  const cvKeys = new Set();
+  applications.forEach((appItem) => {
+    if (appItem.cv && appItem.cv.key) cvKeys.add(appItem.cv.key);
+  });
+  cvKeys.forEach((key) => {
+    fileDeleteTasks.push(storageService.deleteCV(key));
+  });
+
+  if (fileDeleteTasks.length > 0) {
+    await Promise.allSettled(fileDeleteTasks);
+  }
 }
 
 async function hardDeleteEmployer(employerId, actor) {
@@ -399,7 +409,7 @@ async function hardDeleteEmployer(employerId, actor) {
     : { employerId: employer._id };
   const applications = await Application.find(appFilter).select("cv").lean();
 
-  cleanupEmployerMediaFiles(employer, employerJobs, applications);
+  await cleanupEmployerMediaFiles(employer, employerJobs, applications);
 
   const employerEmails = [
     employer.email,

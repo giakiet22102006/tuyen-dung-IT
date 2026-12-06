@@ -59,7 +59,7 @@ block main
         //- Thông tin ứng viên Card
         div(class="bg-white p-[24px] rounded-[10px] border border-[#E5E7EB] shadow-xs")
             div(class="flex flex-col sm:flex-row items-start sm:items-center gap-[20px] pb-[20px] border-b border-[#E5E7EB]")
-                img(src=(candidate.avatar && candidate.avatar.url ? candidate.avatar.url : "/assets/images/avatar.svg") alt=candidate.fullName class="w-[80px] h-[80px] object-cover rounded-full border border-[#E5E7EB]")
+                img(src=(candidate.avatar && candidate.avatar.url ? candidate.avatar.url : "/assets/images/avatar.svg") data-fallback-src="/assets/images/avatar.svg" alt=candidate.fullName class="w-[80px] h-[80px] object-cover rounded-full border border-[#E5E7EB]")
                 div(class="flex-1")
                     div(class="flex items-center gap-[12px] flex-wrap")
                         h2(class="font-[700] text-[22px] text-[#111827]") #{candidate.fullName}

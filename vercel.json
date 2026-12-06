@@ -2,7 +2,7 @@
   "regions": ["sin1"],
   "functions": {
     "api/index.js": {
-      "includeFiles": "{views,src/assets}/**",
+      "includeFiles": "{views,src/assets,node_modules/pdfkit/js/standard-fonts}/**",
       "maxDuration": 60
     }
   },

@@ -14,7 +14,7 @@ block main
                     if applications && applications.length > 0
                         each app in applications
                             div(class="card-item p-[16px] sm:p-[20px] hover:shadow-md transition-shadow")
-                                img(src="/assets/images/bg-card.png" class="inner-bg")
+                                img(src="/assets/images/bg-card.png" alt="" aria-hidden="true" class="inner-bg")
                                 if app.jobId
                                     a(href="/jobs/" + app.jobId.slug class="font-[700] text-[17px] sm:text-[18px] text-[#121212] text-center line-clamp-[2] hover:text-[#0088FF]") #{app.jobId.title}
                                 else

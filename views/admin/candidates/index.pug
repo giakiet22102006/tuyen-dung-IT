@@ -74,7 +74,7 @@ block main
                                         input(type="checkbox" name="ids" value=cand._id class="cand-checkbox w-[16px] h-[16px] rounded cursor-pointer")
                                     td(class="py-[12px] px-[10px] 2xl:px-[14px]")
                                         div(class="flex items-center gap-[10px] min-w-0 max-w-[185px] 2xl:max-w-[240px]")
-                                            img(src=(cand.avatar && cand.avatar.url ? cand.avatar.url : "/assets/images/avatar.svg") alt=cand.fullName class="w-[32px] h-[32px] object-cover rounded-full border border-[#E5E7EB] shrink-0")
+                                            img(src=(cand.avatar && cand.avatar.url ? cand.avatar.url : "/assets/images/avatar.svg") data-fallback-src="/assets/images/avatar.svg" alt=cand.fullName class="w-[32px] h-[32px] object-cover rounded-full border border-[#E5E7EB] shrink-0")
                                             a(href="/" + adminPath + "/candidates/" + cand._id class="font-[600] text-[#111827] hover:text-[#0088FF] truncate" title=cand.fullName) #{cand.fullName}
                                     td(class="py-[12px] px-[10px] 2xl:px-[14px] text-[#4B5563] max-w-[190px] 2xl:max-w-[240px]")
                                         div(class="truncate" title=cand.email) #{cand.email}

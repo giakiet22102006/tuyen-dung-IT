@@ -257,8 +257,10 @@ function generateItProfilePdf(candidate, jobTitle = "") {
       const safeCandidateName = capText(candidate?.fullName, 120);
       const safeJobTitle = capText(jobTitle, 200);
 
-      // compress: false để giữ bảng XRef cổ điển tương thích tốt với cả trình duyệt lẫn pdf-parse (AI Screening)
-      const doc = new PDFDocument({
+      // compress: false để giữ bảng XRef cổ điển tương thích tốt với cả trình duyệt lẫn pdf-parse (AI Screening).
+      // Truyền trực tiếp font TrueType khi có sẵn để pdfkit@0.20.2 không nạp mặc định '#standard-fonts/Helvetica'
+      // qua dynamic createRequire (tránh lỗi HTTP 500 do bundler bỏ sót trên Vercel Serverless).
+      const docOptions = {
         size: "A4",
         compress: false,
         margins: { top: 36, bottom: 44, left: 40, right: 40 },
@@ -267,7 +269,11 @@ function generateItProfilePdf(candidate, jobTitle = "") {
           Author: safeCandidateName || "VN.ITJobs Candidate",
           Subject: `IT Profile for ${safeJobTitle || "Developer"}`,
         },
-      });
+      };
+      if (useUnicode) {
+        docOptions.font = REGULAR_FONT_PATH;
+      }
+      const doc = new PDFDocument(docOptions);
 
       const buffers = [];
       doc.on("data", (chunk) => buffers.push(chunk));

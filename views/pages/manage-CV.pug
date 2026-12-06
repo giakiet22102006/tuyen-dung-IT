@@ -91,8 +91,8 @@ block main
                             div(class="card-item relative p-[16px] sm:p-[20px] hover:shadow-md transition-shadow")
                                 label(class="absolute top-[12px] left-[12px] z-10 inline-flex items-center justify-center w-[26px] h-[26px] rounded-[6px] bg-white/90 border border-gray-200 shadow-2xs cursor-pointer" title="Chọn hồ sơ để thao tác hàng loạt")
                                     input(type="checkbox" class="cv-select-checkbox w-[15px] h-[15px] text-[#0088FF] rounded border-gray-300 cursor-pointer" value=app._id aria-label=`Chọn hồ sơ ${app.fullName}`)
-                                img(src="/assets/images/bg-card.png" class="inner-bg")
-                                div(class="font-[700] text-[17px] sm:text-[18px] text-[#121212] text-center line-clamp-[2]") #{app.jobId ? app.jobId.title : "Việc làm không còn tồn tại"}
+                                img(src="/assets/images/bg-card.png" alt="" aria-hidden="true" class="inner-bg")
+                                div(class="font-[700] text-[17px] sm:text-[18px] text-[#121212] text-center line-clamp-[2] px-[32px]") #{app.jobId ? app.jobId.title : "Việc làm không còn tồn tại"}
                                 div(class="mt-[10px] font-[400] text-[13px] sm:text-[14px] text-center") Ứng viên: <span class="font-[700]">#{app.fullName}</span>
                                 div(class="mt-[4px] font-[400] text-[13px] sm:text-[14px] text-[#121212] text-center truncate") <i class="fa-solid fa-envelope mr-[4px]"></i> #{app.email}
                                 div(class="mt-[4px] font-[400] text-[13px] sm:text-[14px] text-[#121212] text-center") <i class="fa-solid fa-phone mr-[4px]"></i> #{app.phone}

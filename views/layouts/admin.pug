@@ -15,7 +15,7 @@ html(lang="vi")
         block title
             title #{title || "Quản trị viên - VN.ITJobs"}
         link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous" referrerpolicy="no-referrer")
-        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.16")
+        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.18")
         style.
             .admin-stat-card {
                 padding: 22px 24px !important;
@@ -29,11 +29,12 @@ html(lang="vi")
         aside(id="adminSidebar" class="hidden lg:flex w-full lg:w-[240px] 2xl:w-[260px] bg-[#000065] text-white flex-shrink-0 flex-col justify-between py-[24px] px-[16px] 2xl:px-[20px] transition-all")
             div
                 div(class="flex items-center justify-between pb-[24px] border-b border-white/10 mb-[24px]")
-                    a(href="/" + adminPath class="font-[700] text-[20px] tracking-wide flex items-center gap-[10px]")
-                        img(src="/assets/images/logo.svg?v=20261108" alt="VN.ITJobs Logo" class="w-[28px] h-[28px] rounded-[7px] shadow-sm object-contain")
-                        span(class="text-[#0088FF]") VN.
-                        span ITJobs
-                        span(class="text-[12px] bg-[#0088FF] px-[8px] py-[2px] rounded font-[600]") ADMIN
+                    a(href="/" + adminPath class="font-[700] text-[20px] tracking-wide flex items-center gap-[8px]")
+                        img(src="/assets/images/logo.svg?v=20261108" alt="VN.ITJobs Logo" class="w-[28px] h-[28px] rounded-[7px] shadow-sm object-contain shrink-0")
+                        span(class="inline-flex items-center")
+                            span(class="text-[#0088FF]") VN.
+                            span ITJobs
+                        span(class="text-[11px] bg-[#0088FF] px-[7px] py-[2px] rounded font-[600]") ADMIN
                     button(id="sidebarCloseBtn" class="lg:hidden text-white/80 hover:text-white text-[20px]")
                         <i class="fa-solid fa-xmark"></i>
 
@@ -188,7 +189,7 @@ html(lang="vi")
 
         script(src="/assets/js/dom-helpers.js?v=1.0")
         script(src="/assets/js/ui-actions.js?v=1.0")
-        script(src="/assets/js/ai-features.js?v=3.2")
+        script(src="/assets/js/ai-features.js?v=3.3")
         script(nonce=cspNonce).
             const toggleBtn = document.getElementById('sidebarToggleBtn');
             const closeBtn = document.getElementById('sidebarCloseBtn');
@@ -203,3 +204,19 @@ html(lang="vi")
                     sidebar.classList.add('hidden');
                 });
             }
+            // CSP-safe fallback cho ảnh đại diện/logo legacy bị thiếu file
+            function applyImageFallback(img) {
+                if (!img || img.tagName !== 'IMG') return;
+                const fallback = img.getAttribute('data-fallback-src');
+                if (!fallback) return;
+                img.removeAttribute('data-fallback-src');
+                img.src = fallback;
+            }
+            document.addEventListener('error', (event) => {
+                applyImageFallback(event.target);
+            }, true);
+            document.querySelectorAll('img[data-fallback-src]').forEach((img) => {
+                if (img.complete && img.naturalWidth === 0) {
+                    applyImageFallback(img);
+                }
+            });

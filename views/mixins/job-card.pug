@@ -5,7 +5,7 @@ mixin jobCard(job)
     - const isLgMismatch = empLogoUrl.includes('/assets/images/demo/image1.png') && (!empName || !empName.toLowerCase().includes('lg'))
     - const hasValidLogo = empLogoUrl && !isDemo4 && !isLgMismatch
     div(class="card-item hover:border-[#0088FF] transition-colors relative")
-        button(type="button" class="btn-bookmark-job absolute top-[12px] right-[12px] z-10 w-[32px] h-[32px] rounded-full flex items-center justify-center bg-white hover:bg-slate-50 border border-[#E2E8F0] text-gray-400 hover:text-red-500 cursor-pointer transition-colors" data-job-id=job._id title="Lưu việc làm")
+        button(type="button" class="btn-bookmark-job absolute top-[12px] right-[12px] z-10 w-[32px] h-[32px] rounded-full flex items-center justify-center bg-white hover:bg-slate-50 border border-[#E2E8F0] text-gray-400 hover:text-red-500 cursor-pointer transition-colors" data-job-id=job._id data-guest=(!currentUser ? "true" : undefined) data-role=(role || "") title="Lưu việc làm")
             if savedJobIds && savedJobIds.has(job._id.toString())
                 <i class="fa-solid fa-bookmark text-red-500 text-[14px]"></i>
             else
