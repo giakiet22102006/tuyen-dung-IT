@@ -5,7 +5,7 @@ mixin companyCard(company)
             div(class="pt-[24px] sm:pt-[28px] pb-[16px] sm:pb-[20px] px-[12px] sm:px-[16px]")
                 div(class="inner-img w-[100px] sm:w-[132px] border border-[#E2E8F0] flex items-center justify-center overflow-hidden" style="box-shadow: none;")
                     if compLogoUrl
-                        img(src=compLogoUrl alt=(company.companyName || "Logo công ty"))
+                        img(src=compLogoUrl alt="")
                     else
                         div(class="w-full h-full flex items-center justify-center bg-[#EFF6FF] text-[#000065] font-[600] text-[28px] sm:text-[32px]")
                             | #{company.companyName ? company.companyName.charAt(0).toUpperCase() : "IT"}

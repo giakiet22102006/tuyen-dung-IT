@@ -37,7 +37,7 @@ div(class="bg-[#F8FAFC] py-[20px] sm:py-[28px] border-y border-[#E2E8F0] overflo
                     a(href=`/companies/${emp.slug}` class="partner-marquee-item group inline-flex items-center gap-[12px] bg-white border border-[#E2E8F0] hover:border-[#0088FF] px-[14px] sm:px-[16px] py-[10px] rounded-[10px] transition-colors cursor-pointer shrink-0")
                         div(class="w-[40px] sm:w-[44px] h-[40px] sm:h-[44px] rounded-[8px] bg-white border border-[#E2E8F0] p-[3px] flex items-center justify-center shrink-0 overflow-hidden")
                             if empLogoUrl
-                                img(src=empLogoUrl alt=(emp.companyName || "Logo công ty") class="w-full h-full object-contain" loading="lazy")
+                                img(src=empLogoUrl alt="" class="w-full h-full object-contain" loading="lazy")
                             else
                                 div(class="w-full h-full rounded-[6px] bg-[#0066CC] text-white flex items-center justify-center font-[600] text-[14px]")
                                     | #{emp.companyName ? emp.companyName.charAt(0).toUpperCase() : 'IT'}
