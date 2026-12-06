@@ -57,13 +57,13 @@ function toIcsDate(dateValue) {
 
 function buildInterviewUid(applicationId, explicitUid) {
   if (explicitUid) {
-    return sanitizeIcsParam(String(explicitUid), "interview@vn-itjobs").replace(/\s+/g, "");
+    return sanitizeIcsParam(String(explicitUid), "interview@vn-itjobs.com").replace(/\s+/g, "");
   }
   if (applicationId) {
     const cleanId = sanitizeIcsParam(String(applicationId), "event").replace(/\s+/g, "");
-    return `interview-${cleanId}@vn-itjobs`;
+    return `interview-${cleanId}@vn-itjobs.com`;
   }
-  return `interview-${crypto.randomUUID()}@vn-itjobs`;
+  return `interview-${crypto.randomUUID()}@vn-itjobs.com`;
 }
 
 /**
