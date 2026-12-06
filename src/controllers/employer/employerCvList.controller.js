@@ -1,7 +1,7 @@
 // src/controllers/employer/employerCvList.controller.js
 const { Application, Job } = require("../../models");
 const { APPLICATION_STATUS, APPLICATION_STATUS_LABELS } = require("../../config/constants");
-const { getCVPath, deleteCV, ensureCVBuffer, setPdfInlineHeaders } = require("../../services/storage.service");
+const { hasCVFile, deleteCV, ensureCVBuffer, setPdfInlineHeaders } = require("../../services/storage.service");
 const paginate = require("../../utils/pagination");
 const { escapeRegex, htmlToPlainText, isValidObjectId, wantsJson } = require("../../utils/securityHelpers");
 const { getActorIdentity, toVietnamParts, formatVietnamDateTime, buildInterviewIcs } = require("../../utils/employerCvHelpers");
@@ -122,9 +122,9 @@ const renderCvDetails = async (req, res) => {
     await application.save();
   }
 
-  // Kiểm tra file PDF tồn tại (ổ đĩa/tmp hoặc khôi phục từ MongoDB sau cold start Vercel)
+  // Kiểm tra file PDF tồn tại bằng disk stat hoặc StoredFile.exists (không kéo toàn bộ binary PDF vào RAM)
   const cvKey = application.cv && application.cv.key;
-  const cvExists = Boolean(cvKey) && (Boolean(getCVPath(cvKey)) || Boolean(await ensureCVBuffer(cvKey)));
+  const cvExists = Boolean(cvKey) && (await hasCVFile(cvKey));
 
   const schedule = application.interviewSchedule || {};
   const schedulePrefill = toVietnamParts(schedule.scheduledAt);
@@ -163,7 +163,7 @@ const postDeleteCv = async (req, res) => {
   // Khi cả hai phía cùng ẩn thì xóa vĩnh viễn bản ghi và file PDF
   if (application.hiddenByCandidate === true) {
     if (application.cv && application.cv.key) {
-      deleteCV(application.cv.key);
+      await deleteCV(application.cv.key);
     }
     await Application.findByIdAndDelete(application._id);
   } else {

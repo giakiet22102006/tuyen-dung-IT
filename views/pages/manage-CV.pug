@@ -16,6 +16,7 @@ block main
                 - if (filterStatus) exportQueryParts.push('status=' + encodeURIComponent(filterStatus))
                 - const exportQuery = exportQueryParts.length ? '?' + exportQueryParts.join('&') : ''
 
+                - const isRecruiterRole = Boolean(currentUser && currentUser.currentMember && currentUser.currentMember.role !== 'admin')
                 div(class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-[16px] mb-[20px]")
                     div
                         h1(class="font-[700] text-[20px] sm:text-[28px] text-[#121212] flex items-center gap-[10px]")
@@ -23,9 +24,10 @@ block main
                             span Quản lý Ứng viên (ATS)
                         p(class="text-[13.5px] text-gray-500 mt-[2px]") Xem, lọc, chấm điểm và chuyển vòng tuyển dụng cho toàn bộ hồ sơ ứng tuyển.
                     div(class="flex flex-wrap items-center gap-[8px] shrink-0")
-                        a(href="/employer/cvs/export.csv" + exportQuery class="inline-flex items-center gap-[6px] px-[14px] py-[8px] rounded-[8px] text-[13px] font-[600] bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition whitespace-nowrap" download)
-                            i(class="fa-solid fa-file-csv")
-                            | Xuất CSV
+                        if !isRecruiterRole
+                            a(href="/employer/cvs/export.csv" + exportQuery class="inline-flex items-center gap-[6px] px-[14px] py-[8px] rounded-[8px] text-[13px] font-[600] bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition whitespace-nowrap" download)
+                                i(class="fa-solid fa-file-csv")
+                                | Xuất CSV
                         div(class="flex items-center gap-[8px] bg-white p-[4px] rounded-[8px] border border-gray-200 shadow-2xs shrink-0")
                             a(href="/employer/cvs" + sharedQuery class="inline-flex items-center gap-[6px] px-[14px] py-[7px] rounded-[6px] text-[13px] font-[600] bg-[#0088FF] text-white shadow-xs whitespace-nowrap")
                                 i(class="fa-solid fa-list")
@@ -35,7 +37,6 @@ block main
                                 | Bảng Kanban
 
                 //- Flash hiển thị tập trung ở layouts/default.pug (QA-m01)
-                - const isRecruiterRole = Boolean(currentUser && currentUser.currentMember && currentUser.currentMember.role !== 'admin')
                 - const stageLabels = statusLabels || { pending: 'Chờ duyệt', approved: 'Phù hợp', interviewing: 'Phỏng vấn', offered: 'Đề nghị (Offer)', hired: 'Đã tuyển', rejected: 'Từ chối' }
                 - const stageList = statusOptions || ['pending', 'approved', 'interviewing', 'offered', 'hired', 'rejected']
                 - const stageStyles = { pending: 'text-[#B7791F]', approved: 'text-[#0088FF]', interviewing: 'text-purple-700', offered: 'text-indigo-700', hired: 'text-[#2E7D32]', rejected: 'text-[#C62828]' }

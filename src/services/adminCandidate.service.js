@@ -273,16 +273,27 @@ async function hardDeleteCandidate(candidateId, actor) {
   const candidate = await Candidate.findById(candidateId);
   if (!candidate) return null;
 
+  const fileDeleteTasks = [];
   if (candidate.avatar && candidate.avatar.key) {
-    storageService.deleteFile(candidate.avatar.key, "avatars");
+    fileDeleteTasks.push(storageService.deleteFile(candidate.avatar.key, "avatars"));
   }
 
   const candidateApps = await Application.find({ candidateId: candidate._id }).select("cv").lean();
+  const cvKeysToDelete = new Set();
+  if (candidate.defaultCv && candidate.defaultCv.key) {
+    cvKeysToDelete.add(candidate.defaultCv.key);
+  }
   candidateApps.forEach((appItem) => {
     if (appItem.cv && appItem.cv.key) {
-      storageService.deleteCV(appItem.cv.key);
+      cvKeysToDelete.add(appItem.cv.key);
     }
   });
+  cvKeysToDelete.forEach((cvKey) => {
+    fileDeleteTasks.push(storageService.deleteCV(cvKey));
+  });
+  if (fileDeleteTasks.length > 0) {
+    await Promise.allSettled(fileDeleteTasks);
+  }
 
   const cleanCandEmail = candidate.email ? candidate.email.toLowerCase().trim() : "";
   const alertFilter = cleanCandEmail

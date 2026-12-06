@@ -318,7 +318,8 @@
 
     const startAutoPlay = () => {
       stopAutoPlay();
-      autoPlayTimer = setInterval(nextSlide, 7000);
+      // 10s interval: đảm bảo người dùng đủ thời gian đọc nội dung & bảng lương trên slide (WCAG 2.2.2)
+      autoPlayTimer = setInterval(nextSlide, 10000);
     };
 
     return { showSlide, nextSlide, prevSlide, stopAutoPlay, startAutoPlay };

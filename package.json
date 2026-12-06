@@ -2,6 +2,15 @@
   "name": "vn-itjobs",
   "version": "1.0.0",
   "description": "VN.ITJobs - Nền tảng tuyển dụng IT và Quản trị Admin",
+  "license": "MIT",
+  "homepage": "https://tuyen-dung-it.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/giakiet22102006/tuyen-dung-IT.git"
+  },
+  "bugs": {
+    "url": "https://github.com/giakiet22102006/tuyen-dung-IT/issues"
+  },
   "main": "src/server.js",
   "bin": {
     "vn-itjobs": "./bin/cli.js",

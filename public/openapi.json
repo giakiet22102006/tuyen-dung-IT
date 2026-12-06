@@ -10,8 +10,8 @@
       "url": "https://tuyen-dung-it.vercel.app/docs"
     },
     "license": {
-      "name": "Proprietary",
-      "url": "https://tuyen-dung-it.vercel.app/privacy"
+      "name": "MIT",
+      "url": "https://github.com/giakiet22102006/tuyen-dung-IT/blob/main/LICENSE"
     }
   },
   "servers": [

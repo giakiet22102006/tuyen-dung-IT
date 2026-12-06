@@ -168,6 +168,24 @@ function getCVPath(key) {
 }
 
 /**
+ * Kiểm tra nhanh sự tồn tại của file CV (ưu tiên disk stat O(1), fallback StoredFile.exists không tải binary buffer vào RAM)
+ */
+async function hasCVFile(key) {
+  if (!key || typeof key !== "string" || key.length > 255) return false;
+  if (/[\0/\\]/.test(key) || key.includes("..") || !SAFE_CV_KEY_REGEX.test(key)) return false;
+
+  if (getCVPath(key)) return true;
+  if (mongoose.connection.readyState !== 1) return false;
+
+  try {
+    return Boolean(await StoredFile.exists({ key, folder: "cv" }));
+  } catch (err) {
+    logger.warn({ err, key }, "[Storage] Lỗi kiểm tra tồn tại CV trong DB");
+    return false;
+  }
+}
+
+/**
  * Đọc Buffer PDF an toàn: ưu tiên ổ đĩa/tmp cache, fallback khôi phục từ MongoDB StoredFile sau cold start
  */
 async function ensureCVBuffer(key) {
@@ -318,6 +336,7 @@ module.exports = {
   uploadToCloudinary,
   writeBufferToDisk,
   getCVPath,
+  hasCVFile,
   ensureCVBuffer,
   getStoredPublicFile,
   setPdfInlineHeaders,

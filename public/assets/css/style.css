@@ -379,10 +379,12 @@ select.appearance-none::-ms-expand {
 .hero-carousel-slide {
   grid-area: 1 / 1 / 2 / 2;
   opacity: 0;
+  visibility: hidden;
   transform: translateY(4px);
   /* Animate opacity & transform trên GPU trong lúc chuyển slide; tránh đặt will-change vĩnh viễn để không làm mờ chữ (mất ClearType) khi đứng yên */
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0s linear 0.3s;
   pointer-events: none;
   position: relative;
   overflow: hidden;
@@ -391,33 +393,33 @@ select.appearance-none::-ms-expand {
 
 .hero-carousel-slide.active {
   opacity: 1;
+  visibility: visible;
   /* transform: none giải phóng GPU compositor layer sau transition để trả lại subpixel antialiasing sắc nét */
   transform: none;
+  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0s linear 0s;
   pointer-events: auto;
   z-index: 10;
 }
 
-/* Subtle Stagger for Slide Inner Elements */
+/* Subtle Stagger for Slide Inner Elements (chỉ dịch chuyển transform, không chồng lớp opacity thứ 2 để giữ chuẩn WCAG contrast) */
 .hero-carousel-slide .slide-content-left {
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   transform: translateX(-8px);
-  opacity: 0.6;
 }
 
 .hero-carousel-slide.active .slide-content-left {
   transform: none;
-  opacity: 1;
 }
 
 .hero-carousel-slide .slide-content-right {
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   transform: translateX(8px);
-  opacity: 0.6;
 }
 
 .hero-carousel-slide.active .slide-content-right {
   transform: none;
-  opacity: 1;
 }
 
 /* Dots: Clean Capsule Indicator (WCAG 24x24px touch target) */

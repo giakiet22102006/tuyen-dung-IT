@@ -142,6 +142,22 @@ const renderCompanyDetails = async (req, res) => {
   });
 };
 
+function checkReviewEligibility(req, company) {
+  if (!req.user) {
+    return { error: "Vui lòng đăng nhập (Ứng viên hoặc Doanh nghiệp) để gửi đánh giá.", redirect: `/companies/${company.slug}` };
+  }
+  if (req.role === "employer" && req.user.status !== EMPLOYER_STATUS.ACTIVE) {
+    return { error: "Tài khoản doanh nghiệp đang chờ phê duyệt nên chưa thể gửi đánh giá." };
+  }
+  if (req.role === "employer" && req.user.currentMember && req.user.currentMember.role !== "admin") {
+    return { error: "Chỉ quản trị viên doanh nghiệp mới có quyền gửi đánh giá dưới danh nghĩa công ty." };
+  }
+  if (req.role === "employer" && req.user._id.toString() === company._id.toString()) {
+    return { error: "Bạn không thể tự gửi đánh giá cho chính công ty của mình." };
+  }
+  return null;
+}
+
 const postCompanyReview = async (req, res) => {
   const { slug } = req.params;
   const reviewRedirect = `/companies/${slug}#review-section`;
@@ -156,21 +172,10 @@ const postCompanyReview = async (req, res) => {
     return res.redirect("/companies");
   }
 
-  if (!req.user) {
-    req.flash("error", "Vui lòng đăng nhập (Ứng viên hoặc Doanh nghiệp) để gửi đánh giá.");
-    return res.redirect(`/companies/${slug}`);
-  }
-
-  // Chặn tài khoản doanh nghiệp đang chờ duyệt gửi đánh giá
-  if (req.role === "employer" && req.user.status !== EMPLOYER_STATUS.ACTIVE) {
-    req.flash("error", "Tài khoản doanh nghiệp đang chờ phê duyệt nên chưa thể gửi đánh giá.");
-    return res.redirect(reviewRedirect);
-  }
-
-  // Chặn doanh nghiệp tự đánh giá chính công ty mình
-  if (req.role === "employer" && req.user._id.toString() === company._id.toString()) {
-    req.flash("error", "Bạn không thể tự gửi đánh giá cho chính công ty của mình.");
-    return res.redirect(reviewRedirect);
+  const eligibilityError = checkReviewEligibility(req, company);
+  if (eligibilityError) {
+    req.flash("error", eligibilityError.error);
+    return res.redirect(eligibilityError.redirect || reviewRedirect);
   }
 
   // Chặn spam: mỗi tài khoản chỉ gửi 1 đánh giá cho cùng một công ty

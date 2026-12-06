@@ -24,5 +24,5 @@ If applicable, add screenshots or terminal logs to help explain your problem.
 
 **Environment:**
  - OS: [e.g. Ubuntu 22.04, Windows 11, macOS]
- - Node.js version: [e.g. 20.x, 22.x]
+ - Node.js version: [e.g. 22.x (required by engines)]
  - Browser: [e.g. Chrome, Firefox, Safari]

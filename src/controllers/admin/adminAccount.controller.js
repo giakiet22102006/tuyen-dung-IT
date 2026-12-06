@@ -5,9 +5,9 @@ const { ADMIN_ROLES, ADMIN_STATUS } = require("../../config/constants");
 const { hashPassword } = require("../../services/auth.service");
 const { logAdminAction } = require("../../services/audit.service");
 const { escapeRegex } = require("../../utils/securityHelpers");
+const { parseWithSchema } = require("../../validators/validate.middleware");
+const { createAdminSchema } = require("../../validators/admin.validator");
 const env = require("../../config/env");
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function getAdminBasePath() {
   return `/${env.ADMIN_PATH || "admin"}`;
@@ -86,24 +86,12 @@ const renderList = async (req, res) => {
 
 const postCreate = async (req, res) => {
   const basePath = getAdminBasePath();
-  const fullName = typeof req.body.fullName === "string" ? req.body.fullName.trim() : "";
-  const email = typeof req.body.email === "string" ? req.body.email.toLowerCase().trim() : "";
-  const password = typeof req.body.password === "string" ? req.body.password : "";
-
-  if (fullName.length < 2 || fullName.length > 100) {
-    req.flash("error", "Họ tên quản trị viên phải từ 2 đến 100 ký tự.");
+  const parsed = parseWithSchema(createAdminSchema, req.body || {});
+  if (!parsed.success) {
+    req.flash("error", parsed.firstError);
     return res.redirect(`${basePath}/admins`);
   }
-
-  if (!EMAIL_REGEX.test(email)) {
-    req.flash("error", "Địa chỉ email không hợp lệ.");
-    return res.redirect(`${basePath}/admins`);
-  }
-
-  if (password.length < 8 || password.length > 72) {
-    req.flash("error", "Mật khẩu phải từ 8 đến 72 ký tự.");
-    return res.redirect(`${basePath}/admins`);
-  }
+  const { fullName, email, password } = parsed.data;
 
   const existing = await Admin.findOne({ email }).lean();
   if (existing) {

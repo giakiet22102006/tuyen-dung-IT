@@ -7,6 +7,20 @@
 
 const BASE_URL = process.env.VN_ITJOBS_API_URL || "https://tuyen-dung-it.vercel.app";
 const VERSION = "1.0.0";
+const REQUEST_TIMEOUT_MS = Number(process.env.VN_ITJOBS_CLI_TIMEOUT_MS) || 15000;
+
+async function fetchJson(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const res = await fetch(url, {
+    ...options,
+    signal: options.signal || AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) {
+    const bodySnippet = await res.text().catch(() => "");
+    const suffix = bodySnippet ? ` — ${bodySnippet.slice(0, 160).trim()}` : "";
+    throw new Error(`HTTP ${res.status} ${res.statusText || ""}${suffix}`.trim());
+  }
+  return res.json();
+}
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -61,7 +75,7 @@ async function handleSearch() {
   const limit = getFlag("--limit") || "10";
 
   try {
-    const res = await fetch(`${BASE_URL}/mcp`, {
+    const data = await fetchJson(`${BASE_URL}/mcp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -74,8 +88,6 @@ async function handleSearch() {
         },
       }),
     });
-
-    const data = await res.json();
     const content = data?.result?.content?.[0]?.text;
     const resultObj = content ? JSON.parse(content) : null;
 
@@ -104,10 +116,9 @@ async function handleSalary() {
   const salary = getFlag("--salary") || "";
 
   try {
-    const res = await fetch(
+    const data = await fetchJson(
       `${BASE_URL}/api/v1/salary/calculate?position=${encodeURIComponent(position)}&skill=${encodeURIComponent(skill)}&city=${encodeURIComponent(city)}${salary ? `&salary=${encodeURIComponent(salary)}` : ""}`
     );
-    const data = await res.json();
 
     if (isJson) {
       console.log(JSON.stringify(data, null, 2));
@@ -141,7 +152,7 @@ async function handleCompanies() {
   const limit = getFlag("--limit") || "9";
 
   try {
-    const res = await fetch(`${BASE_URL}/mcp`, {
+    const data = await fetchJson(`${BASE_URL}/mcp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -154,8 +165,6 @@ async function handleCompanies() {
         },
       }),
     });
-
-    const data = await res.json();
     const content = data?.result?.content?.[0]?.text;
     const resultObj = content ? JSON.parse(content) : null;
 
@@ -178,8 +187,7 @@ async function handleCompanies() {
 
 async function handleMcp() {
   try {
-    const res = await fetch(`${BASE_URL}/.well-known/mcp`);
-    const data = await res.json();
+    const data = await fetchJson(`${BASE_URL}/.well-known/mcp`);
     console.log(JSON.stringify(data, null, 2));
   } catch (err) {
     console.error("Lỗi khi kiểm tra MCP server:", err.message);
@@ -189,7 +197,7 @@ async function handleMcp() {
 
 async function handleInfo() {
   try {
-    const res = await fetch(`${BASE_URL}/mcp`, {
+    const data = await fetchJson(`${BASE_URL}/mcp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -202,7 +210,6 @@ async function handleInfo() {
         },
       }),
     });
-    const data = await res.json();
     const content = data?.result?.content?.[0]?.text;
     console.log(content ? JSON.stringify(JSON.parse(content), null, 2) : JSON.stringify(data, null, 2));
   } catch (err) {
@@ -237,7 +244,14 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error("Unexpected error:", err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error("Unexpected error:", err);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  fetchJson,
+  REQUEST_TIMEOUT_MS,
+};

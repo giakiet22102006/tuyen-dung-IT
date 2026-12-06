@@ -86,7 +86,7 @@ router.post("/jobs/:id/duplicate", requireEmployerAdmin, requireActiveEmployer, 
 router.get("/cvs", requireEmployer, asyncHandler(employerCv.renderManageCv));
 router.get("/pipeline", requireEmployer, asyncHandler(employerCv.renderHiringPipeline));
 router.post("/cvs/bulk-status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postBulkCvStatus));
-router.get("/cvs/export.csv", requireEmployer, asyncHandler(employerCv.exportCvsCsv));
+router.get("/cvs/export.csv", requireEmployerAdmin, pdfExportRateLimiter, asyncHandler(employerCv.exportCvsCsv));
 router.get("/cvs/:id", requireEmployer, asyncHandler(employerCv.renderCvDetails));
 router.post("/cvs/:id/status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postCvStatus));
 router.post("/cvs/:id/invite", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postSendInterviewInvite));
