@@ -43,9 +43,10 @@ block main
                         div(class="flex flex-wrap items-center justify-between gap-[14px] text-[13px] text-gray-500")
                             div(class="flex items-center gap-[10px]")
                                 - const rawAuthorAvatar = (article.author && article.author.avatar) ? article.author.avatar : ""
-                                - const isLegacyDemo4Avatar = !rawAuthorAvatar || rawAuthorAvatar.includes("/assets/images/demo/demo4.png")
-                                - const authorAvatar = isLegacyDemo4Avatar ? "/assets/images/logo.svg" : rawAuthorAvatar
-                                img(src=authorAvatar alt=(article.author && article.author.name ? article.author.name : "VN.ITJobs") class=`w-[40px] h-[40px] rounded-full border border-gray-200 ${isLegacyDemo4Avatar ? 'object-contain bg-slate-50 p-[4px]' : 'object-cover'}`)
+                                - const resolvedAuthorAvatar = typeof resolveCompanyLogoUrl === "function" ? resolveCompanyLogoUrl({ logo: { url: rawAuthorAvatar } }) : rawAuthorAvatar
+                                - const isDefaultAuthorAvatar = !resolvedAuthorAvatar
+                                - const authorAvatar = resolvedAuthorAvatar || "/assets/images/logo.svg"
+                                img(src=authorAvatar alt=(article.author && article.author.name ? article.author.name : "VN.ITJobs") class=`w-[40px] h-[40px] rounded-full border border-gray-200 ${isDefaultAuthorAvatar ? 'object-contain bg-slate-50 p-[4px]' : 'object-cover'}`)
                                 div
                                     div(class="font-[700] text-gray-800") #{article.author.name}
                                     div(class="text-[12px] text-gray-400") #{article.author.role}
@@ -85,7 +86,8 @@ block main
 
                     //- Ảnh bìa cẩm nang (Thumbnail)
                     if article.thumbnail
-                        - const safeArticleThumb = article.thumbnail.includes("/assets/images/demo/demo4.png") ? "/assets/images/demo/demo2.png" : article.thumbnail
+                        - const resolvedArticleThumb = typeof resolveCompanyLogoUrl === "function" ? resolveCompanyLogoUrl({ logo: { url: article.thumbnail } }) : article.thumbnail
+                        - const safeArticleThumb = resolvedArticleThumb || "/assets/images/demo/demo2.png"
                         div(class="mb-[25px] rounded-[12px] overflow-hidden shadow-sm border border-gray-100 bg-gray-50 text-center")
                             img(src=safeArticleThumb alt=article.title class="w-full max-h-[460px] object-cover mx-auto" loading="eager" data-hide-parent-on-error="true")
 
@@ -168,7 +170,8 @@ block main
                                 | Bài Viết Cùng Chuyên Mục
                             div(class="space-y-[14px]")
                                 each rel in relatedArticles
-                                    - const safeRelThumb = (rel.thumbnail && !rel.thumbnail.includes("/assets/images/demo/demo4.png")) ? rel.thumbnail : "/assets/images/demo/demo2.png"
+                                    - const resolvedRelThumb = typeof resolveCompanyLogoUrl === "function" ? resolveCompanyLogoUrl({ logo: { url: rel.thumbnail } }) : (rel.thumbnail || "")
+                                    - const safeRelThumb = resolvedRelThumb || "/assets/images/demo/demo2.png"
                                     div(class="flex gap-[12px] group")
                                         img(src=safeRelThumb alt=rel.title class="w-[70px] h-[55px] object-cover rounded-[6px] bg-gray-100 shrink-0 group-hover:opacity-90")
                                         div(class="min-w-0 flex-1")

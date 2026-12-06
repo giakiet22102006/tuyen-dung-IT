@@ -17,7 +17,11 @@ const {
 } = require("../src/config/constants");
 const { hashPassword, comparePassword } = require("../src/services/auth.service");
 const { generateItProfilePdf, toAscii } = require("../src/services/pdfGenerator.service");
-const { notifyMatchingSubscribers, isAlertEligibleByFrequency } = require("../src/services/jobAlert.service");
+const {
+  notifyMatchingSubscribers,
+  isAlertEligibleByFrequency,
+  runScheduledJobAlerts,
+} = require("../src/services/jobAlert.service");
 const mailService = require("../src/services/mail.service");
 const logger = require("../src/utils/logger");
 const googleAuthService = require("../src/services/googleAuth.service");
@@ -519,6 +523,7 @@ describe("Slice 3 QA Remediation: Candidate Flows, Unicode PDF, Withdraw, Auth &
 
       const logSpy = jest.spyOn(logger, "info").mockImplementation(() => {});
       try {
+        // notifyMatchingSubscribers chỉ bắn cho frequency: "instant", không spam subscriber weekly
         await notifyMatchingSubscribers(
           {
             title: "Senior Rust Systems Engineer",
@@ -531,6 +536,33 @@ describe("Slice 3 QA Remediation: Candidate Flows, Unicode PDF, Withdraw, Auth &
           },
           { companyName: "Rust Labs" }
         );
+
+        expect((await JobAlert.findById(weeklyFresh._id)).lastSentAt).toBeNull();
+
+        // Weekly subscriber được xử lý qua cron runScheduledJobAlerts("weekly")
+        const rustEmp = await Employer.create({
+          companyName: "Rust Labs",
+          slug: "rust-labs-weekly",
+          email: "hr@rustlabs.test",
+          password: await hashPassword("Password123"),
+          city: "ho-chi-minh",
+          status: EMPLOYER_STATUS.ACTIVE,
+        });
+        await Job.create({
+          employerId: rustEmp._id,
+          title: "Senior Rust Systems Engineer",
+          slug: "senior-rust-weekly-job",
+          city: "ho-chi-minh",
+          position: "senior",
+          workingForm: "remote",
+          salaryMin: 2000,
+          salaryMax: 3500,
+          skills: [{ name: "Rust", slug: "rust" }],
+          employerActive: true,
+          moderation: JOB_MODERATION.VISIBLE,
+        });
+
+        await runScheduledJobAlerts("weekly");
       } finally {
         logSpy.mockRestore();
       }

@@ -194,7 +194,8 @@ const postApplyJob = async (req, res) => {
     );
   } catch (err) {
     if (cvData && cvData.key) {
-      deleteCV(cvData.key);
+      const rollbackKey = cvData.key;
+      await runBackgroundTask(() => deleteCV(rollbackKey), "rollback_failed_application_cv");
     }
     if (err.code === 11000) {
       req.flash("error", "Bạn đã ứng tuyển công việc này rồi.");

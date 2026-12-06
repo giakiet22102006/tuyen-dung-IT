@@ -193,6 +193,7 @@ describe("Nhóm 3: Value-added Features (Hiring Pipeline ATS & IT Career Blog)",
   // -------------------------------------------------------------
   describe("Feature 2: IT Career Blog & Cẩm nang nghề nghiệp", () => {
     test("blogService khởi tạo seed data và lấy danh sách bài viết", async () => {
+      await blogService.ensureSeedArticles();
       const result = await blogService.getArticles({ page: 1, limit: 10 });
       expect(result.articles.length).toBeGreaterThanOrEqual(5);
       expect(result.total).toBeGreaterThanOrEqual(5);
@@ -205,6 +206,7 @@ describe("Nhóm 3: Value-added Features (Hiring Pipeline ATS & IT Career Blog)",
     });
 
     test("GET /blog render danh sách bài viết và hỗ trợ tìm kiếm", async () => {
+      await blogService.ensureSeedArticles();
       const res = await request(app).get("/blog");
       expect(res.status).toBe(200);
       expect(res.text).toContain("Cẩm Nang IT");
