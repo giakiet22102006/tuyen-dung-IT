@@ -360,7 +360,7 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       });
 
       const bulkWriteSpy = jest.spyOn(JobAlert, "bulkWrite").mockResolvedValue({ modifiedCount: 50 });
-      const sendSpy = jest.spyOn(mailService, "sendJobAlertEmail").mockResolvedValue({ success: true });
+      const sendSpy = jest.spyOn(mailService, "sendJobAlertDigestEmail").mockResolvedValue({ success: true });
 
       const summary = await jobAlertService.runScheduledJobAlerts("daily");
 

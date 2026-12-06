@@ -71,16 +71,6 @@ const postCvStatus = async (req, res) => {
   return res.redirect(getSafeBackRedirect(req, `/employer/cvs/${result.applicationId}`));
 };
 
-// Legacy endpoint retired (Wave 2): giữ stub 410 Gone tạm thời cho đến khi route /cvs/:id/invite được gỡ bỏ
-const postSendInterviewInvite = async (req, res) => {
-  const message =
-    "Tính năng gửi thư mời phỏng vấn cũ đã ngừng hỗ trợ. Vui lòng dùng tính năng Lập lịch & Gửi thư mời phỏng vấn (.ics).";
-  if (wantsJson(req)) {
-    return res.status(410).json({ success: false, message });
-  }
-  return res.status(410).send(message);
-};
-
 const postAiDraftInterviewInvite = async (req, res) => {
   try {
     const application = await Application.findOne({
@@ -295,7 +285,6 @@ const postBulkCvStatus = async (req, res) => {
 module.exports = {
   postCvStatus,
   postBulkCvStatus,
-  postSendInterviewInvite,
   postAiDraftInterviewInvite,
   postAiDraftRejection,
   postAddInternalNote,

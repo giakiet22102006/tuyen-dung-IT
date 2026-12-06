@@ -13,7 +13,6 @@ module.exports = {
   postBulkCvStatus: cvActions.postBulkCvStatus,
   exportCvsCsv: cvList.exportCvsCsv,
   postDeleteCv: cvList.postDeleteCv,
-  postSendInterviewInvite: cvActions.postSendInterviewInvite,
   postAiDraftInterviewInvite: cvActions.postAiDraftInterviewInvite,
   postAiDraftRejection: cvActions.postAiDraftRejection,
   streamEmployerCvPdf: cvList.streamEmployerCvPdf,
