@@ -31,6 +31,9 @@ block main
                             button(type="submit" class="bg-[#059669] hover:bg-[#047857] text-white px-[16px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
                                 <i class="fa-solid fa-check"></i>
                                 span Phê duyệt
+                        button(type="button" data-modal-open="rejectEmployerModal" data-modal-flex="true" class="bg-amber-600 hover:bg-amber-700 text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
+                            <i class="fa-solid fa-xmark"></i>
+                            span Từ chối đăng ký NTD
 
                     if employer.status === 'active'
                         button(type="button" data-modal-open="banModal" data-modal-flex="true" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
@@ -110,8 +113,36 @@ block main
 
             if employer.banReason
                 div(class="mt-[20px] p-[12px] bg-red-50 border border-red-200 rounded-[6px] text-red-700 text-[14px]")
-                    span(class="font-[600]") Lý do khóa tài khoản: 
+                    span(class="font-[600]") Lý do khóa / từ chối tài khoản: 
                     span #{employer.banReason}
+
+        //- Đội ngũ tuyển dụng (Team Members)
+        div(class="bg-white rounded-[10px] border border-[#E5E7EB] shadow-xs overflow-hidden")
+            div(class="p-[20px] border-b border-[#E5E7EB] flex items-center justify-between")
+                h3(class="font-[700] text-[17px] text-[#111827]") Đội ngũ tuyển dụng (HR Team) (#{employer.teamMembers ? employer.teamMembers.length : 0})
+            div(class="overflow-x-auto")
+                table(class="w-full text-left border-collapse text-[14px]")
+                    thead(class="bg-[#F9FAFB] text-[#4B5563] text-[12px] uppercase font-[600] border-b border-[#E5E7EB]")
+                        tr
+                            th(class="py-[10px] px-[20px]") Họ tên
+                            th(class="py-[10px] px-[20px]") Email
+                            th(class="py-[10px] px-[20px]") Vai trò
+                            th(class="py-[10px] px-[20px]") Ngày tham gia
+                    tbody(class="divide-y divide-[#E5E7EB]")
+                        if employer.teamMembers && employer.teamMembers.length > 0
+                            each member in employer.teamMembers
+                                tr(class="hover:bg-gray-50")
+                                    td(class="py-[12px] px-[20px] font-[600] text-[#111827]") #{member.fullName}
+                                    td(class="py-[12px] px-[20px] text-[#4B5563]") #{member.email}
+                                    td(class="py-[12px] px-[20px]")
+                                        if member.role === 'admin'
+                                            span(class="inline-block px-[8px] py-[2px] rounded-full text-[12px] font-[600] bg-indigo-50 text-indigo-700 border border-indigo-200") Quản trị nhóm
+                                        else
+                                            span(class="inline-block px-[8px] py-[2px] rounded-full text-[12px] font-[600] bg-blue-50 text-blue-700 border border-blue-200") Chuyên viên HR
+                                    td(class="py-[12px] px-[20px] text-[#6B7280] whitespace-nowrap") #{member.createdAt ? formatDateTime(member.createdAt) : "—"}
+                        else
+                            tr
+                                td(colspan="4" class="py-[20px] text-center text-[#6B7280]") Công ty chưa thêm thành viên HR phụ nào.
 
         //- Danh sách tin tuyển dụng của công ty
         div(class="bg-white rounded-[10px] border border-[#E5E7EB] shadow-xs overflow-hidden")
@@ -195,5 +226,17 @@ block main
                 div(class="flex justify-end gap-[10px]")
                     button(type="button" data-modal-close="banModal" data-modal-flex="true" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy bỏ
                     button(type="submit" class="px-[16px] py-[8px] bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận khóa
+
+    //- Modal Từ chối đăng ký Nhà tuyển dụng chờ duyệt
+    div(id="rejectEmployerModal" data-modal-flex="true" class="hidden fixed inset-0 bg-black/50 z-50 items-center justify-center p-[20px]")
+        div(class="bg-white rounded-[10px] max-w-[480px] w-full p-[24px] shadow-lg")
+            h3(class="font-[700] text-[18px] text-[#111827] mb-[12px]") Từ chối đăng ký Nhà tuyển dụng
+            p(class="text-[14px] text-[#6B7280] mb-[16px]") Nhập lý do từ chối phê duyệt hồ sơ đăng ký của công ty <strong>#{employer.companyName}</strong>. Hệ thống sẽ gửi email thông báo lý do này tới NTD.
+            form(action="/" + adminPath + "/employers/" + employer._id + "/reject" method="POST")
+                input(type="hidden" name="_csrf" value=csrfToken)
+                textarea(name="reason" required rows="3" placeholder="Ví dụ: Thiếu thông tin xác minh pháp nhân doanh nghiệp / email không hợp lệ..." class="w-full border border-[#D1D5DB] rounded-[6px] p-[12px] text-[14px] focus:outline-none focus:border-amber-500 mb-[16px]")
+                div(class="flex justify-end gap-[10px]")
+                    button(type="button" data-modal-close="rejectEmployerModal" data-modal-flex="true" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy bỏ
+                    button(type="submit" class="px-[16px] py-[8px] bg-amber-600 hover:bg-amber-700 text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận từ chối
 
     script(src="/assets/js/admin-employer-detail.js?v=1.0" defer)

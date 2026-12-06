@@ -1,9 +1,17 @@
 // src/controllers/employer/employerJob.controller.js
-const { Employer, Job } = require("../../models");
-const { CITIES, POSITIONS, WORKING_FORMS, BENEFITS, EMPLOYER_STATUS } = require("../../config/constants");
+const { Employer, Job, Application } = require("../../models");
+const {
+  CITIES,
+  POSITIONS,
+  WORKING_FORMS,
+  BENEFITS,
+  EMPLOYER_STATUS,
+  JOB_MODERATION,
+} = require("../../config/constants");
 const paginate = require("../../utils/pagination");
+const normalizeVi = require("../../utils/normalizeVi");
 const { getCompanyMapData } = require("../../utils/googleMaps");
-const { htmlToPlainText, wantsJson } = require("../../utils/securityHelpers");
+const { escapeRegex, htmlToPlainText, wantsJson } = require("../../utils/securityHelpers");
 const { jobInputSchema, parseSalaryInput } = require("../../validators/job.validator");
 const { parseWithSchema } = require("../../validators/validate.middleware");
 const {
@@ -75,13 +83,62 @@ const postCompanyProfile = async (req, res) => {
   return res.redirect("/employer/company-profile");
 };
 
+const ALLOWED_EMPLOYER_JOB_STATUSES = new Set(["all", "active", "paused", "draft", "expired"]);
+
+function buildEmployerJobsFilter(employerId, { keyword, status }, now = new Date()) {
+  const filter = { employerId, deletedAt: null };
+  const andClauses = [];
+
+  const cleanStatus =
+    typeof status === "string" && ALLOWED_EMPLOYER_JOB_STATUSES.has(status.trim())
+      ? status.trim()
+      : "all";
+  const cleanKeyword = typeof keyword === "string" ? keyword.trim().slice(0, 100) : "";
+
+  if (cleanStatus === "draft") {
+    filter.isDraft = true;
+  } else if (cleanStatus === "expired") {
+    filter.isDraft = { $ne: true };
+    filter.deadline = { $ne: null, $lt: now };
+  } else if (cleanStatus === "paused") {
+    filter.isDraft = { $ne: true };
+    filter.employerActive = false;
+    andClauses.push({
+      $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: now } }],
+    });
+  } else if (cleanStatus === "active") {
+    filter.isDraft = { $ne: true };
+    filter.employerActive = true;
+    filter.moderation = JOB_MODERATION.VISIBLE;
+    andClauses.push({
+      $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: now } }],
+    });
+  }
+
+  if (cleanKeyword) {
+    const rawRegex = new RegExp(escapeRegex(cleanKeyword), "i");
+    const norm = normalizeVi(cleanKeyword);
+    const kwOr = [{ title: rawRegex }, { searchText: rawRegex }];
+    if (norm) kwOr.push({ searchText: new RegExp(escapeRegex(norm), "i") });
+    andClauses.push({ $or: kwOr });
+  }
+
+  if (andClauses.length > 0) {
+    filter.$and = andClauses;
+  }
+
+  return { filter, cleanKeyword, cleanStatus };
+}
+
 // 2. Quản lý việc làm
 const renderManageJobs = async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const filter = {
-    employerId: req.user._id,
-    deletedAt: null,
-  };
+  const now = new Date();
+  const { filter, cleanKeyword, cleanStatus } = buildEmployerJobsFilter(
+    req.user._id,
+    { keyword: req.query.keyword, status: req.query.status },
+    now
+  );
 
   const total = await Job.countDocuments(filter);
   const pagination = paginate(total, page, 9);
@@ -92,10 +149,30 @@ const renderManageJobs = async (req, res) => {
     .limit(pagination.limit)
     .lean();
 
+  // Batch aggregate applicationsCount cho toàn bộ job trên trang hiện tại (Zero N+1)
+  const jobIds = jobs.map((j) => j._id);
+  const appCounts = jobIds.length
+    ? await Application.aggregate([
+        { $match: { employerId: req.user._id, hiddenByEmployer: false, jobId: { $in: jobIds } } },
+        { $group: { _id: "$jobId", count: { $sum: 1 } } },
+      ])
+    : [];
+  const appCountMap = new Map(appCounts.map((item) => [String(item._id), item.count]));
+
+  jobs.forEach((job) => {
+    job.applicationsCount = appCountMap.get(String(job._id)) || 0;
+    job.viewsCount = job.viewsCount || 0;
+  });
+
   res.render("pages/manage-jobs", {
     title: "Quản lý công việc",
     jobs,
     pagination,
+    totalJobs: total,
+    filter: {
+      keyword: cleanKeyword,
+      status: cleanStatus,
+    },
   });
 };
 

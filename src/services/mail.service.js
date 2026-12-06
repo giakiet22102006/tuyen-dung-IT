@@ -9,11 +9,16 @@ const {
   buildOtpEmailHtml,
   buildRegistrationOtpEmailHtml,
   buildInterviewInvitationEmailHtml,
+  buildInterviewCancelledEmailHtml,
+  buildOfferLetterEmailHtml,
   buildRejectionEmailHtml,
   buildJobAlertEmailHtml,
   buildJobAlertDigestEmailHtml,
   buildSecurityAlertEmailHtml,
   buildAdmin2faOtpEmailHtml,
+  buildEmployerStatusEmailHtml,
+  buildAdminWelcomeEmailHtml,
+  buildEmployerTeamInviteEmailHtml,
 } = require("./mail/emailTemplates");
 
 function sanitizeEmailHeader(addr) {
@@ -136,20 +141,27 @@ async function sendRegistrationOtpEmail(toEmail, otpCode, userType = "candidate"
   }
 }
 
-function attachInterviewCalendar(mailOptions, icsContent) {
+function attachCalendarIcs(mailOptions, icsContent, { method = "REQUEST", filename = "interview-invitation.ics" } = {}) {
   if (!icsContent) return;
   mailOptions.attachments = [
     {
-      filename: "interview-invitation.ics",
+      filename,
       content: icsContent,
-      contentType: "text/calendar; charset=utf-8; method=REQUEST",
+      contentType: `text/calendar; charset=utf-8; method=${method}`,
     },
   ];
   mailOptions.icalEvent = {
-    filename: "interview-invitation.ics",
-    method: "REQUEST",
+    filename,
+    method,
     content: icsContent,
   };
+}
+
+function attachInterviewCalendar(mailOptions, icsContent) {
+  attachCalendarIcs(mailOptions, icsContent, {
+    method: "REQUEST",
+    filename: "interview-invitation.ics",
+  });
 }
 
 /**
@@ -503,13 +515,258 @@ async function sendAdmin2faOtpEmail(toEmail, otpCode, adminName) {
   }
 }
 
+/**
+ * Gửi email thông báo hủy lịch phỏng vấn kèm file .ics (METHOD:CANCEL)
+ */
+async function sendInterviewCancelledEmail({
+  toEmail,
+  candidateName,
+  companyName,
+  jobTitle,
+  interviewDate,
+  location,
+  cancelReason,
+  replyTo,
+  icsContent,
+}) {
+  const mailTransporter = getTransporter();
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const safeReplyTo = replyTo ? sanitizeEmailHeader(replyTo) : "";
+  const safeSubject = sanitizeSingleLine(
+    `[VN.ITJobs] Hủy lịch phỏng vấn vị trí ${jobTitle} - ${companyName}`,
+    200
+  );
+  const htmlContent = buildInterviewCancelledEmailHtml({
+    jobTitle,
+    candidateName,
+    companyName,
+    interviewDate,
+    location,
+    cancelReason,
+    safeReplyTo,
+  });
+
+  if (!mailTransporter) {
+    logMailEvent(
+      { simulated: true, type: "interview_cancelled", toEmail: safeToEmail, companyName, jobTitle, cancelReason },
+      "[MÔ PHỎNG EMAIL HỦY LỊCH PHỎNG VẤN]"
+    );
+    return { success: true, simulated: true };
+  }
+
+  try {
+    const mailOptions = {
+      from: env.SMTP_FROM,
+      to: safeToEmail,
+      replyTo: safeReplyTo || undefined,
+      subject: safeSubject,
+      text: `Chào ${candidateName}, lịch phỏng vấn vị trí ${jobTitle} tại ${companyName} đã bị hủy. Lý do: ${cancelReason || ""}`,
+      html: htmlContent,
+    };
+    attachCalendarIcs(mailOptions, icsContent, {
+      method: "CANCEL",
+      filename: "interview-cancelled.ics",
+    });
+    const info = await mailTransporter.sendMail(mailOptions);
+    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email hủy lịch phỏng vấn");
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email hủy lịch phỏng vấn");
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Gửi email Thư đề nghị tuyển dụng (Job Offer) tới ứng viên
+ */
+async function sendOfferLetterEmail({
+  toEmail,
+  candidateName,
+  companyName,
+  jobTitle,
+  salary,
+  onboardingDate,
+  note,
+  replyTo,
+}) {
+  const mailTransporter = getTransporter();
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const safeReplyTo = replyTo ? sanitizeEmailHeader(replyTo) : "";
+  const safeSubject = sanitizeSingleLine(
+    `[VN.ITJobs] Thư đề nghị tuyển dụng (Offer) vị trí ${jobTitle} - ${companyName}`,
+    200
+  );
+  const htmlContent = buildOfferLetterEmailHtml({
+    jobTitle,
+    candidateName,
+    companyName,
+    salary,
+    onboardingDate,
+    note,
+    safeReplyTo,
+  });
+
+  if (!mailTransporter) {
+    logMailEvent(
+      { simulated: true, type: "offer_letter", toEmail: safeToEmail, companyName, jobTitle, salary, onboardingDate },
+      "[MÔ PHỎNG EMAIL OFFER LETTER]"
+    );
+    return { success: true, simulated: true };
+  }
+
+  try {
+    const info = await mailTransporter.sendMail({
+      from: env.SMTP_FROM,
+      to: safeToEmail,
+      replyTo: safeReplyTo || undefined,
+      subject: safeSubject,
+      text: `Chúc mừng ${candidateName}! Công ty ${companyName} gửi đề nghị tuyển dụng vị trí ${jobTitle}. Mức lương: ${salary || "Trao đổi"}. Ngày nhận việc: ${onboardingDate || "Trao đổi"}. Ghi chú: ${note || ""}`,
+      html: htmlContent,
+    });
+    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email Offer Letter");
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email Offer Letter");
+    return { success: false, error: err.message };
+  }
+}
+
+const EMPLOYER_STATUS_SUBJECTS = {
+  approved: "Tài khoản Nhà tuyển dụng đã được phê duyệt",
+  rejected: "Thông báo từ chối đăng ký tài khoản Nhà tuyển dụng",
+  banned: "Thông báo khóa tài khoản Nhà tuyển dụng",
+};
+
+/**
+ * Gửi email thông báo trạng thái tài khoản Nhà tuyển dụng (approved / rejected / banned)
+ */
+async function sendEmployerStatusEmail({ toEmail, companyName, status, reason = "" }) {
+  const mailTransporter = getTransporter();
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const statusTitle = EMPLOYER_STATUS_SUBJECTS[status] || "Cập nhật trạng thái tài khoản Nhà tuyển dụng";
+  const safeSubject = sanitizeSingleLine(`[VN.ITJobs] ${statusTitle} - ${companyName || ""}`, 200);
+  const htmlContent = buildEmployerStatusEmailHtml({ companyName, status, reason });
+
+  if (!mailTransporter) {
+    logMailEvent(
+      { simulated: true, type: "employer_status", status, toEmail: safeToEmail, companyName, reason },
+      "[MÔ PHỎNG EMAIL TRẠNG THÁI NTD]"
+    );
+    return { success: true, simulated: true };
+  }
+
+  try {
+    const info = await mailTransporter.sendMail({
+      from: env.SMTP_FROM,
+      to: safeToEmail,
+      subject: safeSubject,
+      text: `${statusTitle} cho ${companyName || "doanh nghiệp"}. ${reason ? `Lý do: ${reason}` : ""}`,
+      html: htmlContent,
+    });
+    logMailEvent({ toEmail: safeToEmail, status, messageId: info.messageId }, "Đã gửi email trạng thái NTD");
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    logger.error({ err: err.message, toEmail: safeToEmail, status }, "Lỗi gửi email trạng thái NTD");
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Gửi email chào mừng cho tài khoản Admin mới được Superadmin tạo
+ */
+async function sendAdminWelcomeEmail({ toEmail, fullName, role, adminPath, createdByName }) {
+  const mailTransporter = getTransporter();
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const cleanAppUrl = String(safeUrl(env.APP_URL) || env.APP_URL || "").replace(/\/+$/, "");
+  const resolvedAdminPath = String(adminPath || env.ADMIN_PATH || "admin").replace(/^\/+|\/+$/g, "");
+  const adminLoginUrl = `${cleanAppUrl}/${resolvedAdminPath}/login`;
+  const safeSubject = sanitizeSingleLine(`[VN.ITJobs Admin] Tài khoản quản trị viên của bạn đã sẵn sàng`, 200);
+  const htmlContent = buildAdminWelcomeEmailHtml({
+    fullName,
+    safeToEmail,
+    role,
+    adminLoginUrl,
+    createdByName,
+  });
+
+  if (!mailTransporter) {
+    logMailEvent(
+      { simulated: true, type: "admin_welcome", toEmail: safeToEmail, fullName, role },
+      "[MÔ PHỎNG EMAIL CHÀO MỪNG ADMIN]"
+    );
+    return { success: true, simulated: true };
+  }
+
+  try {
+    const info = await mailTransporter.sendMail({
+      from: env.SMTP_FROM,
+      to: safeToEmail,
+      subject: safeSubject,
+      text: `Chào ${fullName || safeToEmail}, tài khoản quản trị viên VN.ITJobs của bạn đã được tạo. Đăng nhập tại: ${adminLoginUrl}`,
+      html: htmlContent,
+    });
+    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email chào mừng Admin");
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email chào mừng Admin");
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Gửi email mời thành viên HR mới gia nhập đội ngũ tuyển dụng công ty
+ */
+async function sendEmployerTeamInviteEmail({ toEmail, fullName, companyName, role, invitedByName }) {
+  const mailTransporter = getTransporter();
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const safeSubject = sanitizeSingleLine(
+    `[VN.ITJobs] Lời mời tham gia đội ngũ tuyển dụng của ${companyName || "doanh nghiệp"}`,
+    200
+  );
+  const htmlContent = buildEmployerTeamInviteEmailHtml({
+    fullName,
+    safeToEmail,
+    companyName,
+    role,
+    invitedByName,
+  });
+
+  if (!mailTransporter) {
+    logMailEvent(
+      { simulated: true, type: "employer_team_invite", toEmail: safeToEmail, companyName, role },
+      "[MÔ PHỎNG EMAIL MỜI THÀNH VIÊN HR]"
+    );
+    return { success: true, simulated: true };
+  }
+
+  try {
+    const info = await mailTransporter.sendMail({
+      from: env.SMTP_FROM,
+      to: safeToEmail,
+      subject: safeSubject,
+      text: `Chào ${fullName || safeToEmail}, bạn đã được thêm vào đội ngũ tuyển dụng của ${companyName} trên VN.ITJobs.`,
+      html: htmlContent,
+    });
+    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email mời thành viên HR");
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email mời thành viên HR");
+    return { success: false, error: err.message };
+  }
+}
+
 module.exports = {
   sendOtpEmail,
   sendRegistrationOtpEmail,
   sendInterviewInvitationEmail,
+  sendInterviewCancelledEmail,
+  sendOfferLetterEmail,
   sendRejectionEmail,
   sendJobAlertEmail,
   sendJobAlertDigestEmail,
   sendSecurityAlertEmail,
   sendAdmin2faOtpEmail,
+  sendEmployerStatusEmail,
+  sendAdminWelcomeEmail,
+  sendEmployerTeamInviteEmail,
 };

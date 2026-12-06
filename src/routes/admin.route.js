@@ -65,6 +65,7 @@ router.get("/employers/:id", requireAdmin, asyncHandler(adminEmployer.renderDeta
 router.get("/employers/:id/edit", requireAdmin, asyncHandler(adminEmployer.renderEdit));
 router.post("/employers/:id/edit", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postEdit));
 router.post("/employers/:id/approve", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postApprove));
+router.post("/employers/:id/reject", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postReject));
 router.post("/employers/:id/ban", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postBan));
 router.post("/employers/:id/unban", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postUnban));
 router.post("/employers/:id/reset-password", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postResetPassword));
@@ -75,6 +76,8 @@ router.post("/employers/:id/hard-delete", requireAdmin, requireSuperAdmin, doubl
 // Quản lý Tin tuyển dụng tập trung (đăng ký /jobs/bulk TRƯỚC /jobs/:id/...)
 router.get("/jobs", requireAdmin, asyncHandler(adminJob.renderList));
 router.post("/jobs/bulk", requireAdmin, doubleCsrfProtection, asyncHandler(adminJob.postBulkAction));
+router.get("/jobs/:id", requireAdmin, asyncHandler(adminJob.renderDetail));
+router.post("/jobs/:id/restore", requireAdmin, doubleCsrfProtection, asyncHandler(adminJob.postRestore));
 router.post("/jobs/:id/moderation", requireAdmin, doubleCsrfProtection, asyncHandler(adminEmployer.postToggleJobModeration));
 
 // Quản lý Danh mục Kỹ năng IT

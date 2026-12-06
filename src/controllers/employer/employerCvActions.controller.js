@@ -9,6 +9,7 @@ const {
   parseBulkApplicationIds,
   transitionApplicationStatus,
   scheduleInterview,
+  cancelInterview,
   bulkUpdateApplicationStatus,
 } = require("../../services/employerCvAction.service");
 
@@ -21,7 +22,15 @@ function sendJsonOrRedirect(req, res, { statusCode = 200, success, message, redi
 }
 
 const postCvStatus = async (req, res) => {
-  const { status, rejectionReason, rejectionNote, sendEmail } = req.body || {};
+  const {
+    status,
+    rejectionReason,
+    rejectionNote,
+    offerSalary,
+    offerOnboardingDate,
+    offerNote,
+    sendEmail,
+  } = req.body || {};
 
   if (!isValidApplicationStatus(status)) {
     if (wantsJson(req)) {
@@ -37,6 +46,9 @@ const postCvStatus = async (req, res) => {
     status,
     rejectionReason,
     rejectionNote,
+    offerSalary,
+    offerOnboardingDate,
+    offerNote,
     sendEmail,
     actor: getActorIdentity(req),
   });
@@ -282,6 +294,34 @@ const postBulkCvStatus = async (req, res) => {
   });
 };
 
+const postCancelInterview = async (req, res) => {
+  const body = req.body || {};
+  const result = await cancelInterview({
+    appId: req.params.id,
+    employerId: req.user._id,
+    cancelReason: body.cancelReason || body.reason || "",
+    actor: getActorIdentity(req),
+  });
+
+  if (!result.ok) {
+    const statusCode = result.code === "not_found" ? 404 : 400;
+    return sendJsonOrRedirect(req, res, {
+      statusCode,
+      success: false,
+      message: result.message,
+      redirectTo: result.code === "not_found" ? "/employer/cvs" : `/employer/cvs/${req.params.id}`,
+    });
+  }
+
+  return sendJsonOrRedirect(req, res, {
+    statusCode: 200,
+    success: true,
+    message: `Đã hủy lịch phỏng vấn và gửi thông báo (.ics hủy) tới ứng viên (${result.application.email}).`,
+    redirectTo: `/employer/cvs/${result.application._id}`,
+    jsonExtra: { interviewStatus: "cancelled" },
+  });
+};
+
 module.exports = {
   postCvStatus,
   postBulkCvStatus,
@@ -290,4 +330,5 @@ module.exports = {
   postAddInternalNote,
   postUpdateRating,
   postScheduleInterview,
+  postCancelInterview,
 };

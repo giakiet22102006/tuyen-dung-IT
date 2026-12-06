@@ -431,6 +431,250 @@ function buildAdmin2faOtpEmailHtml({ adminName, safeToEmail, safeOtpCode }) {
   });
 }
 
+function buildInterviewCancelledEmailHtml({
+  jobTitle,
+  candidateName,
+  companyName,
+  interviewDate,
+  location,
+  cancelReason,
+  safeReplyTo,
+}) {
+  const escJobTitle = escapeHtml(jobTitle || "");
+  const escCandidateName = escapeHtml(candidateName || "");
+  const escCompanyName = escapeHtml(companyName || "");
+  const escInterviewDate = escapeHtml(interviewDate || "");
+  const escLocation = escapeHtml(location || "");
+  const escReplyTo = escapeHtml(safeReplyTo || "");
+  const formattedReason = formatMultilineParagraphs(cancelReason || "Nhà tuyển dụng đã hủy lịch hẹn.", "#7F1D1D");
+
+  const bodyHtml = `
+    <div style="display: inline-block; background-color: #FEE2E2; color: #991B1B; font-size: 12px; font-weight: bold; padding: 4px 10px; border-radius: 4px; margin-bottom: 12px;">
+      ⚠️ THÔNG BÁO HỦY LỊCH PHỎNG VẤN
+    </div>
+    <h2 style="color: #121212; font-size: 19px; margin: 0 0 16px 0;">Hủy Lịch Phỏng Vấn: ${escJobTitle}</h2>
+    <p style="color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 18px;">
+      Kính gửi bạn <strong>${escCandidateName}</strong>,<br/>
+      Công ty <strong>${escCompanyName}</strong> xin thông báo lịch phỏng vấn trước đó của bạn cho vị trí <strong>${escJobTitle}</strong> đã được hủy.
+    </p>
+    <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 14px 16px; margin-bottom: 18px;">
+      ${escInterviewDate ? `<div style="margin-bottom: 6px; font-size: 14px; color: #334155;"><strong>⏱️ Thời gian cũ:</strong> ${escInterviewDate}</div>` : ""}
+      ${escLocation ? `<div style="margin-bottom: 6px; font-size: 14px; color: #334155;"><strong>📍 Hình thức / Địa điểm:</strong> ${escLocation}</div>` : ""}
+      ${escReplyTo ? `<div style="font-size: 14px; color: #334155;"><strong>📧 Liên hệ HR:</strong> <a href="mailto:${encodeURIComponent(safeReplyTo)}" style="color: #0088FF; text-decoration: none;">${escReplyTo}</a></div>` : ""}
+    </div>
+    <div style="background-color: #FFF5F5; border-left: 4px solid #EF4444; border-radius: 4px; padding: 14px 16px; margin-bottom: 20px;">
+      <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #991B1B; text-transform: uppercase;">Lý do hủy lịch:</h4>
+      ${formattedReason}
+    </div>
+    <p style="color: #64748B; font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+      File lịch hủy (.ics) được đính kèm để cập nhật tự động trên Google Calendar / Outlook của bạn.
+    </p>
+    <div style="text-align: center; margin: 22px 0 8px;">
+      <a href="${escapeHtml(APP_BASE_URL)}/candidate/applied-jobs" style="display: inline-block; background-color: #0088FF; color: #ffffff; font-weight: bold; text-decoration: none; padding: 11px 22px; border-radius: 6px; font-size: 14px;">
+        Xem Hồ Sơ Ứng Tuyển
+      </a>
+    </div>
+  `;
+
+  return renderBrandedEmailLayout({
+    bodyHtml,
+    footerHtml: `Thông báo được gửi từ <strong>${escCompanyName}</strong> thông qua cổng tuyển dụng <strong>VN.ITJobs</strong>.<br/>${DEFAULT_FOOTER_HTML}`,
+  });
+}
+
+function buildOfferLetterEmailHtml({
+  jobTitle,
+  candidateName,
+  companyName,
+  salary,
+  onboardingDate,
+  note,
+  safeReplyTo,
+}) {
+  const escJobTitle = escapeHtml(jobTitle || "");
+  const escCandidateName = escapeHtml(candidateName || "");
+  const escCompanyName = escapeHtml(companyName || "");
+  const escSalary = escapeHtml(salary || "");
+  const escOnboardingDate = escapeHtml(onboardingDate || "");
+  const escReplyTo = escapeHtml(safeReplyTo || "");
+  const formattedNote = note ? formatMultilineParagraphs(note, "#334155") : "";
+
+  const bodyHtml = `
+    <div style="display: inline-block; background-color: #EEF2FF; color: #3730A3; font-size: 12px; font-weight: bold; padding: 4px 10px; border-radius: 4px; margin-bottom: 12px;">
+      🎉 THƯ ĐỀ NGHỊ TUYỂN DỤNG (JOB OFFER)
+    </div>
+    <h2 style="color: #121212; font-size: 19px; margin: 0 0 16px 0;">Chúc Mừng! Đề Nghị Tuyển Dụng: ${escJobTitle}</h2>
+    <p style="color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 18px;">
+      Kính gửi bạn <strong>${escCandidateName}</strong>,<br/>
+      Công ty <strong>${escCompanyName}</strong> trân trọng gửi tới bạn Thư Đề Nghị Tuyển Dụng (Offer) cho vị trí <strong>${escJobTitle}</strong>.
+    </p>
+    <div style="background-color: #F8FAFC; border: 1px solid #C7D2FE; border-left: 4px solid #4F46E5; border-radius: 6px; padding: 16px; margin-bottom: 20px;">
+      <h3 style="margin: 0 0 10px 0; font-size: 13px; color: #312E81; text-transform: uppercase;">Chi tiết đề nghị (Offer)</h3>
+      ${escSalary ? `<div style="margin-bottom: 8px; font-size: 14px; color: #1E293B;"><strong>💰 Mức lương đề nghị:</strong> ${escSalary}</div>` : ""}
+      ${escOnboardingDate ? `<div style="margin-bottom: 8px; font-size: 14px; color: #1E293B;"><strong>📅 Ngày nhận việc dự kiến:</strong> ${escOnboardingDate}</div>` : ""}
+      ${escReplyTo ? `<div style="margin-bottom: 4px; font-size: 14px; color: #1E293B;"><strong>📧 Email HR liên hệ:</strong> <a href="mailto:${encodeURIComponent(safeReplyTo)}" style="color: #0088FF; text-decoration: none;">${escReplyTo}</a></div>` : ""}
+    </div>
+    ${
+      formattedNote
+        ? `<div style="background-color: #ffffff; border-left: 4px solid #0088FF; padding: 12px 16px; margin-bottom: 20px;">
+            <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #0088FF; text-transform: uppercase;">Ghi chú &amp; phúc lợi đi kèm:</h4>
+            ${formattedNote}
+          </div>`
+        : ""
+    }
+    <div style="text-align: center; margin: 24px 0 8px;">
+      <a href="${escapeHtml(APP_BASE_URL)}/candidate/applied-jobs" style="display: inline-block; background-color: #4F46E5; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px;">
+        Phản Hồi Đề Nghị (Chấp Nhận / Từ Chối)
+      </a>
+    </div>
+  `;
+
+  return renderBrandedEmailLayout({
+    bodyHtml,
+    footerHtml: `Đề nghị tuyển dụng được gửi từ <strong>${escCompanyName}</strong> thông qua <strong>VN.ITJobs</strong>.<br/>${DEFAULT_FOOTER_HTML}`,
+  });
+}
+
+const EMPLOYER_STATUS_META = {
+  approved: {
+    badgeBg: "#E8F5E9",
+    badgeColor: "#2E7D32",
+    badgeText: "✅ TÀI KHOẢN ĐÃ ĐƯỢC PHÊ DUYỆT",
+    heading: "Chào mừng doanh nghiệp gia nhập VN.ITJobs!",
+    intro: "Hồ sơ đăng ký Nhà tuyển dụng của doanh nghiệp đã được Quản trị viên phê duyệt thành công. Bạn có thể đăng tin tuyển dụng và tìm kiếm nhân tài IT ngay bây giờ.",
+    ctaLabel: "Đăng Nhập & Đăng Tin Tuyển Dụng",
+    ctaPath: "/employer/login",
+    ctaBg: "#059669",
+  },
+  rejected: {
+    badgeBg: "#FEF3C7",
+    badgeColor: "#92400E",
+    badgeText: "⚠️ TỪ CHỐI PHÊ DUYỆT ĐĂNG KÝ",
+    heading: "Thông báo về yêu cầu đăng ký Nhà tuyển dụng",
+    intro: "Rất tiếc, yêu cầu đăng ký tài khoản Nhà tuyển dụng của công ty bạn chưa được phê duyệt tại thời điểm này.",
+    ctaLabel: "Liên Hệ Hỗ Trợ VN.ITJobs",
+    ctaPath: "/",
+    ctaBg: "#0088FF",
+  },
+  banned: {
+    badgeBg: "#FEE2E2",
+    badgeColor: "#991B1B",
+    badgeText: "⛔ TÀI KHOẢN TẠM BỊ KHÓA",
+    heading: "Thông báo khóa tài khoản Nhà tuyển dụng",
+    intro: "Tài khoản Nhà tuyển dụng của công ty bạn hiện đã bị tạm khóa bởi Quản trị viên hệ thống. Các tin tuyển dụng đang hoạt động cũng đã được tạm ẩn.",
+    ctaLabel: "Truy Cập VN.ITJobs",
+    ctaPath: "/",
+    ctaBg: "#DC2626",
+  },
+};
+
+function buildEmployerStatusEmailHtml({ companyName, status, reason }) {
+  const escCompanyName = escapeHtml(companyName || "Quý doanh nghiệp");
+  const meta = EMPLOYER_STATUS_META[status] || EMPLOYER_STATUS_META.banned;
+  const formattedReason = reason ? formatMultilineParagraphs(reason, "#7F1D1D") : "";
+
+  const bodyHtml = `
+    <div style="display: inline-block; background-color: ${meta.badgeBg}; color: ${meta.badgeColor}; font-size: 12px; font-weight: bold; padding: 4px 10px; border-radius: 4px; margin-bottom: 12px;">
+      ${meta.badgeText}
+    </div>
+    <h2 style="color: #121212; font-size: 19px; margin: 0 0 14px 0;">${meta.heading}</h2>
+    <p style="color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 16px;">
+      Kính gửi <strong>${escCompanyName}</strong>,<br/>
+      ${meta.intro}
+    </p>
+    ${
+      formattedReason
+        ? `<div style="background-color: #FFF5F5; border-left: 4px solid #EF4444; border-radius: 4px; padding: 14px 16px; margin-bottom: 20px;">
+            <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #991B1B; text-transform: uppercase;">Lý do từ Quản trị viên:</h4>
+            ${formattedReason}
+          </div>`
+        : ""
+    }
+    <div style="text-align: center; margin: 22px 0 8px;">
+      <a href="${escapeHtml(APP_BASE_URL)}${meta.ctaPath}" style="display: inline-block; background-color: ${meta.ctaBg}; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px;">
+        ${meta.ctaLabel}
+      </a>
+    </div>
+  `;
+
+  return renderBrandedEmailLayout({
+    bodyHtml,
+    footerHtml: `Email thông báo tự động từ Ban Quản trị <strong>VN.ITJobs</strong>.<br/>${DEFAULT_FOOTER_HTML}`,
+  });
+}
+
+function buildAdminWelcomeEmailHtml({ fullName, safeToEmail, role, adminLoginUrl, createdByName }) {
+  const escName = escapeHtml(fullName || safeToEmail);
+  const escRole = escapeHtml(role === "superadmin" ? "Super Admin" : "Quản trị viên (Admin)");
+  const escCreator = escapeHtml(createdByName || "Super Admin");
+  const escLoginUrl = escapeHtml(adminLoginUrl || `${APP_BASE_URL}/admin/login`);
+
+  const bodyHtml = `
+    <p style="color: #374151; font-size: 15px; line-height: 1.6;">
+      Xin chào <strong>${escName}</strong>,
+    </p>
+    <p style="color: #374151; font-size: 14px; line-height: 1.6;">
+      Tài khoản quản trị viên của bạn trên hệ thống <strong>VN.ITJobs</strong> vừa được tạo bởi <strong>${escCreator}</strong>.
+    </p>
+    <div style="background-color: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 6px; padding: 16px; margin: 18px 0; font-size: 13.5px; line-height: 1.8;">
+      <div>📧 <strong>Email đăng nhập:</strong> ${escapeHtml(safeToEmail)}</div>
+      <div>🛡️ <strong>Vai trò:</strong> ${escRole}</div>
+      <div>🔐 <strong>Mật khẩu khởi tạo:</strong> Được bàn giao trực tiếp qua kênh nội bộ bởi Super Admin.</div>
+    </div>
+    <div style="text-align: center; margin: 22px 0;">
+      <a href="${escLoginUrl}" style="display: inline-block; background-color: #000065; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px;">
+        Đăng Nhập Bảng Điều Khiển Admin
+      </a>
+    </div>
+    <p style="color: #6B7280; font-size: 12.5px; line-height: 1.5;">
+      Vì lý do bảo mật, vui lòng đổi mật khẩu ngay sau lần đăng nhập đầu tiên.
+    </p>
+  `;
+
+  return renderSecurityEmailLayout({
+    headerHtml: `<h2 style="color: #000065; margin: 0; font-size: 24px;">VN.<span style="color: #0088FF;">ITJobs</span> <span style="font-size: 13px; background-color: #0088FF; color: white; padding: 2px 8px; border-radius: 4px;">ADMIN</span></h2>`,
+    subtitle: "Chào mừng Quản trị viên mới",
+    bodyHtml,
+    footerText: "Email này được gửi tự động từ hệ thống quản trị VN.ITJobs.",
+  });
+}
+
+function buildEmployerTeamInviteEmailHtml({ fullName, safeToEmail, companyName, role, invitedByName }) {
+  const escName = escapeHtml(fullName || safeToEmail);
+  const escCompany = escapeHtml(companyName || "Doanh nghiệp");
+  const escInviter = escapeHtml(invitedByName || companyName || "Quản trị viên công ty");
+  const roleLabel = role === "admin" ? "Quản trị viên nhóm (HR Admin)" : "Chuyên viên tuyển dụng (Recruiter)";
+
+  const bodyHtml = `
+    <div style="display: inline-block; background-color: #EFF6FF; color: #1D4ED8; font-size: 12px; font-weight: bold; padding: 4px 10px; border-radius: 4px; margin-bottom: 12px;">
+      🤝 LỜI MỜI THAM GIA ĐỘI NGŨ HR
+    </div>
+    <h2 style="color: #121212; font-size: 19px; margin: 0 0 14px 0;">Bạn đã được thêm vào đội ngũ tuyển dụng của ${escCompany}</h2>
+    <p style="color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 16px;">
+      Xin chào <strong>${escName}</strong>,<br/>
+      <strong>${escInviter}</strong> đã khởi tạo tài khoản thành viên HR cho bạn trên cổng tuyển dụng <strong>VN.ITJobs</strong>.
+    </p>
+    <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 16px; margin-bottom: 20px; font-size: 14px; line-height: 1.8;">
+      <div>🏢 <strong>Công ty:</strong> ${escCompany}</div>
+      <div>📧 <strong>Email đăng nhập:</strong> ${escapeHtml(safeToEmail)}</div>
+      <div>👤 <strong>Vai trò:</strong> ${escapeHtml(roleLabel)}</div>
+    </div>
+    <p style="color: #64748B; font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+      Vui lòng sử dụng mật khẩu khởi tạo do Quản trị viên công ty cung cấp để đăng nhập và đổi mật khẩu cá nhân ngay sau khi vào hệ thống.
+    </p>
+    <div style="text-align: center; margin: 22px 0 8px;">
+      <a href="${escapeHtml(APP_BASE_URL)}/employer/login" style="display: inline-block; background-color: #0088FF; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px;">
+        Đăng Nhập Cổng Nhà Tuyển Dụng
+      </a>
+    </div>
+  `;
+
+  return renderBrandedEmailLayout({
+    bodyHtml,
+    footerHtml: `Lời mời được gửi thay mặt <strong>${escCompany}</strong> qua <strong>VN.ITJobs</strong>.<br/>${DEFAULT_FOOTER_HTML}`,
+  });
+}
+
 module.exports = {
   renderBrandedEmailLayout,
   renderSecurityEmailLayout,
@@ -438,9 +682,14 @@ module.exports = {
   buildOtpEmailHtml,
   buildRegistrationOtpEmailHtml,
   buildInterviewInvitationEmailHtml,
+  buildInterviewCancelledEmailHtml,
+  buildOfferLetterEmailHtml,
   buildRejectionEmailHtml,
   buildJobAlertEmailHtml,
   buildJobAlertDigestEmailHtml,
   buildSecurityAlertEmailHtml,
   buildAdmin2faOtpEmailHtml,
+  buildEmployerStatusEmailHtml,
+  buildAdminWelcomeEmailHtml,
+  buildEmployerTeamInviteEmailHtml,
 };

@@ -123,14 +123,46 @@ const applicationSchema = new mongoose.Schema(
       emailContent: { type: String, default: "", trim: true },
       status: {
         type: String,
-        enum: ["pending", "confirmed", "rescheduled", "cancelled"],
+        enum: ["pending", "scheduled", "confirmed", "rescheduled", "cancelled", "completed"],
         default: "pending",
       },
+      cancelledAt: { type: Date, default: null },
+      cancelReason: { type: String, default: "", trim: true },
+      sequence: { type: Number, default: 0 },
       candidateResponse: {
         status: { type: String, default: "" },
         note: { type: String, default: "" },
         respondedAt: { type: Date, default: null },
       },
+    },
+    // Lịch sử chuyển trạng thái hồ sơ (ATS Timeline)
+    statusHistory: [
+      {
+        fromStatus: { type: String, default: "" },
+        toStatus: { type: String, required: true },
+        actorRole: {
+          type: String,
+          enum: ["employer", "candidate", "system"],
+          default: "employer",
+        },
+        actorName: { type: String, default: "" },
+        note: { type: String, default: "", trim: true },
+        at: { type: Date, default: Date.now },
+      },
+    ],
+    // Thông tin đề nghị tuyển dụng (Offer Details) & Phản hồi ứng viên
+    offerDetails: {
+      salary: { type: String, default: "", trim: true },
+      onboardingDate: { type: String, default: "", trim: true },
+      note: { type: String, default: "", trim: true },
+      sentAt: { type: Date, default: null },
+      candidateResponse: {
+        type: String,
+        enum: ["", "accepted", "declined"],
+        default: "",
+      },
+      candidateNote: { type: String, default: "", trim: true },
+      respondedAt: { type: Date, default: null },
     },
   },
   { timestamps: true }
@@ -139,6 +171,7 @@ const applicationSchema = new mongoose.Schema(
 // Indexes bắt buộc
 applicationSchema.index({ jobId: 1, candidateId: 1 }, { unique: true });
 applicationSchema.index({ employerId: 1, hiddenByEmployer: 1, createdAt: -1 });
+applicationSchema.index({ employerId: 1, hiddenByEmployer: 1, "interviewSchedule.scheduledAt": 1 });
 applicationSchema.index({ candidateId: 1, hiddenByCandidate: 1, createdAt: -1 });
 
 const Application = mongoose.model("Application", applicationSchema);

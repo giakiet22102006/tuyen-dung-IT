@@ -41,7 +41,14 @@ function buildManageCvFilter(req) {
     ];
   }
 
-  return { filter, filterJobId, filterStatus, filterKeyword };
+  // Lọc theo chế độ xem (all vs upcoming_interviews)
+  const filterView = req.query.view === "upcoming_interviews" ? "upcoming_interviews" : "all";
+  if (filterView === "upcoming_interviews") {
+    filter["interviewSchedule.scheduledAt"] = { $gte: new Date() };
+    filter["interviewSchedule.status"] = { $ne: "cancelled" };
+  }
+
+  return { filter, filterJobId, filterStatus, filterKeyword, filterView };
 }
 
 /**
@@ -58,14 +65,17 @@ function escapeCsvCell(val) {
 
 const renderManageCv = async (req, res) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const { filter, filterJobId, filterStatus, filterKeyword } = buildManageCvFilter(req);
+  const { filter, filterJobId, filterStatus, filterKeyword, filterView } = buildManageCvFilter(req);
+  const sortOption =
+    filterView === "upcoming_interviews" ? { "interviewSchedule.scheduledAt": 1 } : { createdAt: -1 };
+  const now = new Date();
 
   const total = await Application.countDocuments(filter);
   const pagination = paginate(total, page, 9);
 
-  const [applications, jobs] = await Promise.all([
+  const [applications, jobs, upcomingInterviewsCount] = await Promise.all([
     Application.find(filter)
-      .sort({ createdAt: -1 })
+      .sort(sortOption)
       .skip(pagination.skip)
       .limit(pagination.limit)
       .populate({
@@ -81,6 +91,12 @@ const renderManageCv = async (req, res) => {
       .select("title _id")
       .limit(200)
       .lean(),
+    Application.countDocuments({
+      employerId: req.user._id,
+      hiddenByEmployer: false,
+      "interviewSchedule.scheduledAt": { $gte: now },
+      "interviewSchedule.status": { $ne: "cancelled" },
+    }),
   ]);
 
   applications.forEach((app) => {
@@ -96,6 +112,8 @@ const renderManageCv = async (req, res) => {
     filterJobId,
     filterStatus,
     filterKeyword,
+    filterView,
+    upcomingInterviewsCount,
     statusOptions: Object.values(APPLICATION_STATUS),
     statusLabels: APPLICATION_STATUS_LABELS,
   });
@@ -141,6 +159,16 @@ const renderCvDetails = async (req, res) => {
   if (appObj.interviewSchedule) {
     appObj.interviewSchedule.emailSubject = htmlToPlainText(appObj.interviewSchedule.emailSubject);
     appObj.interviewSchedule.emailContent = htmlToPlainText(appObj.interviewSchedule.emailContent);
+    if (appObj.interviewSchedule.cancelReason) {
+      appObj.interviewSchedule.cancelReason = htmlToPlainText(appObj.interviewSchedule.cancelReason);
+    }
+  }
+  if (appObj.offerDetails) {
+    if (appObj.offerDetails.salary) appObj.offerDetails.salary = htmlToPlainText(appObj.offerDetails.salary);
+    if (appObj.offerDetails.onboardingDate) {
+      appObj.offerDetails.onboardingDate = htmlToPlainText(appObj.offerDetails.onboardingDate);
+    }
+    if (appObj.offerDetails.note) appObj.offerDetails.note = htmlToPlainText(appObj.offerDetails.note);
   }
 
   res.render("pages/CV-details", {
