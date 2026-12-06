@@ -322,27 +322,42 @@ describe("Round 3 Option A — Security Remediation (H1, H2, M1, M2, M8)", () =>
       expect(mailService.sendRejectionEmail).toHaveBeenCalledTimes(1);
     });
 
-    test("postSendInterviewInvite enforces 60s resend cooldown without sending duplicate SMTP email", async () => {
+    test("postScheduleInterview enforces 60s resend cooldown without sending duplicate SMTP email", async () => {
       const emp = await createEmployer();
       const cand = await createCandidate();
       const job = await createJob(emp);
       const appDoc = await createApplication(emp, job, cand, { status: APPLICATION_STATUS.PENDING });
+      const nextYear = new Date().getUTCFullYear() + 1;
 
       const req1 = createMockReq({
         user: emp,
         params: { id: appDoc._id.toString() },
-        body: { subject: "Mời phỏng vấn", content: "Mời bạn tham gia vòng 1." },
+        body: {
+          scheduledDate: `${nextYear}-06-15`,
+          scheduledTime: "10:00",
+          durationMinutes: "60",
+          locationType: "online",
+          emailSubject: "Mời phỏng vấn",
+          emailContent: "Mời bạn tham gia vòng 1.",
+        },
       });
-      await employerCvActions.postSendInterviewInvite(req1, createMockRes());
+      await employerCvActions.postScheduleInterview(req1, createMockRes());
       expect(mailService.sendInterviewInvitationEmail).toHaveBeenCalledTimes(1);
 
       const req2 = createMockReq({
         user: emp,
         params: { id: appDoc._id.toString() },
-        body: { subject: "Mời phỏng vấn lại", content: "Spam email" },
+        body: {
+          scheduledDate: `${nextYear}-06-16`,
+          scheduledTime: "11:00",
+          durationMinutes: "60",
+          locationType: "online",
+          emailSubject: "Mời phỏng vấn lại",
+          emailContent: "Spam email",
+        },
       });
       const res2 = createMockRes();
-      await employerCvActions.postSendInterviewInvite(req2, res2);
+      await employerCvActions.postScheduleInterview(req2, res2);
       expect(mailService.sendInterviewInvitationEmail).toHaveBeenCalledTimes(1);
       expect(req2._flashes.some((f) => f.type === "error" && f.msg.includes("60 giây"))).toBe(true);
       expect(res2.redirectedTo).toBe(`/employer/cvs/${appDoc._id}`);
@@ -587,24 +602,13 @@ describe("Round 3 Option A — Security Remediation (H1, H2, M1, M2, M8)", () =>
       expect(unchanged.status).toBe(APPLICATION_STATUS.HIRED);
     });
 
-    test("postSendInterviewInvite and postScheduleInterview block hired and rejected applications", async () => {
+    test("postScheduleInterview blocks hired and rejected applications without sending SMTP email", async () => {
       const emp = await createEmployer();
       const cand = await createCandidate();
 
       for (const terminalStatus of [APPLICATION_STATUS.HIRED, APPLICATION_STATUS.REJECTED]) {
         const job = await createJob(emp);
         const appDoc = await createApplication(emp, job, cand, { status: terminalStatus });
-
-        const reqInvite = createMockReq({
-          user: emp,
-          params: { id: appDoc._id.toString() },
-          body: { subject: "Mời PV", content: "Nội dung mời phỏng vấn" },
-        });
-        const resInvite = createMockRes();
-        await employerCvActions.postSendInterviewInvite(reqInvite, resInvite);
-        expect(resInvite.redirectedTo).toBe(`/employer/cvs/${appDoc._id}`);
-        expect(reqInvite._flashes.some((f) => f.type === "error")).toBe(true);
-        expect(mailService.sendInterviewInvitationEmail).not.toHaveBeenCalled();
 
         const nextYear = new Date().getUTCFullYear() + 1;
         const reqSched = createMockReq({
@@ -614,12 +618,15 @@ describe("Round 3 Option A — Security Remediation (H1, H2, M1, M2, M8)", () =>
             scheduledDate: `${nextYear}-06-15`,
             scheduledTime: "10:00",
             locationType: "online",
+            emailSubject: "Mời PV",
+            emailContent: "Nội dung mời phỏng vấn",
           },
         });
         const resSched = createMockRes();
         await employerCvActions.postScheduleInterview(reqSched, resSched);
         expect(resSched.redirectedTo).toBe(`/employer/cvs/${appDoc._id}`);
         expect(reqSched._flashes.some((f) => f.type === "error")).toBe(true);
+        expect(mailService.sendInterviewInvitationEmail).not.toHaveBeenCalled();
 
         const reloaded = await Application.findById(appDoc._id).lean();
         expect(reloaded.status).toBe(terminalStatus);

@@ -75,6 +75,10 @@ const jobSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    pausedByEmployer: {
+      type: Boolean,
+      default: false,
+    },
     moderation: {
       type: String,
       enum: Object.values(JOB_MODERATION),

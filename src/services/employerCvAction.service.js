@@ -5,17 +5,25 @@ const { sendInterviewInvitationEmail, sendRejectionEmail } = require("./mail.ser
 const { createNotification } = require("./notification.service");
 const sanitizeHtml = require("../utils/sanitizeHtml");
 const logger = require("../utils/logger");
-const { safeUrl, isValidObjectId } = require("../utils/securityHelpers");
+const { safeUrl, isValidObjectId, htmlToPlainText } = require("../utils/securityHelpers");
 const {
   parseVietnamDateTime,
   formatVietnamDateTime,
   buildInterviewIcs,
 } = require("../utils/employerCvHelpers");
 
-const INVITE_RESEND_COOLDOWN_MS = 60 * 1000;
 const SCHEDULE_RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_BULK_STATUS_IDS = 50;
 const DEFAULT_REJECTION_REASON = "Chưa phù hợp với yêu cầu vị trí tại thời điểm này";
+
+function cleanPlainText(raw, maxLen = 5000) {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim().slice(0, maxLen);
+  if (!trimmed) return "";
+  // Sanitize trước để gỡ bỏ hoàn toàn thẻ nguy hiểm (<script>...</script>) cùng nội dung bên trong,
+  // rồi giải mã sang plain-text sạch 1 lần để emailTemplates.js escapeHtml() đúng 1 lần (chống double-escape).
+  return htmlToPlainText(sanitizeHtml(trimmed));
+}
 
 // Ma trận chuyển trạng thái ATS hợp lệ — giữ nguyên luồng Kanban của HR nhưng khóa chặt trạng thái kết thúc (hired)
 const ALLOWED_TRANSITIONS = Object.freeze({
@@ -82,10 +90,7 @@ function buildStatusUpdateFields(status, { rejectionReason, rejectionNote, now }
     typeof rejectionReason === "string" && rejectionReason.trim()
       ? rejectionReason.trim().slice(0, 500)
       : DEFAULT_REJECTION_REASON;
-  updateFields.rejectionNote =
-    typeof rejectionNote === "string" && rejectionNote.trim()
-      ? sanitizeHtml(rejectionNote.trim().slice(0, 5000))
-      : "";
+  updateFields.rejectionNote = cleanPlainText(rejectionNote, 5000);
   updateFields.rejectedAt = now;
   return updateFields;
 }
@@ -267,7 +272,7 @@ function parseSchedulePayload(body, reqUser, actor) {
       interviewers: trimmedString(body.interviewers, 300) || actor.name,
       notes: trimmedString(body.notes, 2000),
       emailSubject: trimmedString(body.emailSubject, 300),
-      emailContent: rawEmailContent ? sanitizeHtml(rawEmailContent) : "",
+      emailContent: cleanPlainText(rawEmailContent, 5000),
       status: "pending",
       candidateResponse: { status: "", note: "", respondedAt: null },
     },
@@ -313,103 +318,6 @@ async function dispatchInterviewScheduleNotifications(application, scheduleMeta,
       }),
     },
   ]);
-}
-
-async function resolveInvitationRejectReason(appId, employerId, defaultMsg) {
-  const existing = await findVisibleEmployerAppStatus(appId, employerId);
-  if (!existing) {
-    return { ok: false, redirectTo: "/employer/cvs", message: "Không tìm thấy hồ sơ CV yêu cầu." };
-  }
-  const msg = isTerminalLockedStatus(existing.status)
-    ? "Không thể gửi thư mời phỏng vấn cho hồ sơ đã tuyển hoặc đã từ chối."
-    : defaultMsg;
-  return { ok: false, redirectTo: `/employer/cvs/${existing._id}`, message: msg };
-}
-
-function buildInvitationPayload(payload, actor, employerPhone, now) {
-  const { subject, content, interviewDate, location } = payload || {};
-  const cleanSubject = trimmedString(subject, 300);
-  return {
-    cleanSubject,
-    invitationPayload: {
-      sentAt: now,
-      subject: cleanSubject,
-      content: sanitizeHtml(content.trim()),
-      employerEmail: actor.email,
-      employerPhone: employerPhone || "",
-      interviewDate: trimmedString(interviewDate, 200),
-      location: trimmedString(location, 300),
-    },
-  };
-}
-
-async function sendInterviewInvitation({ appId, employerId, employerPhone, payload, actor }) {
-  const { content } = payload || {};
-  if (typeof content !== "string" || !content.trim()) {
-    return resolveInvitationRejectReason(appId, employerId, "Nội dung thư mời phỏng vấn không được để trống.");
-  }
-
-  const now = new Date();
-  const cutoff = new Date(now.getTime() - INVITE_RESEND_COOLDOWN_MS);
-  const { cleanSubject, invitationPayload } = buildInvitationPayload(payload, actor, employerPhone, now);
-
-  // Chiếm quyền gửi nguyên tử kèm điều kiện cooldown 60s & khóa trạng thái hired/rejected trước khi gọi SMTP
-  const application = await Application.findOneAndUpdate(
-    {
-      _id: appId,
-      employerId,
-      hiddenByEmployer: false,
-      status: { $nin: [APPLICATION_STATUS.HIRED, APPLICATION_STATUS.REJECTED] },
-      $or: [
-        { "interviewInvitation.sentAt": { $exists: false } },
-        { "interviewInvitation.sentAt": null },
-        { "interviewInvitation.sentAt": { $lte: cutoff } },
-      ],
-    },
-    { $set: { interviewInvitation: invitationPayload } },
-    { new: true }
-  ).populate("jobId", "title slug");
-
-  if (!application) {
-    return resolveInvitationRejectReason(
-      appId,
-      employerId,
-      "Bạn vừa gửi thư mời phỏng vấn cho hồ sơ này. Vui lòng đợi ít nhất 60 giây trước khi gửi lại."
-    );
-  }
-
-  const jobTitle = application.jobId ? application.jobId.title : "";
-  const finalSubject = cleanSubject || `[Thư Mời Phỏng Vấn] ${jobTitle}`;
-  const postUpdate = {};
-  if (!cleanSubject) postUpdate["interviewInvitation.subject"] = finalSubject;
-  if (application.status === APPLICATION_STATUS.PENDING) {
-    postUpdate.status = APPLICATION_STATUS.APPROVED;
-    postUpdate.reviewedAt = now;
-  }
-  if (Object.keys(postUpdate).length > 0) {
-    await Application.updateOne({ _id: application._id }, { $set: postUpdate });
-  }
-
-  await settleSideEffects([
-    {
-      label: "Lỗi khi gửi email thư mời",
-      meta: { applicationId: application._id },
-      promise: sendInterviewInvitationEmail({
-        toEmail: application.email,
-        candidateName: application.fullName,
-        companyName: actor.companyName,
-        jobTitle: jobTitle || "Vị trí tuyển dụng",
-        subject: finalSubject,
-        content: invitationPayload.content,
-        interviewDate: invitationPayload.interviewDate,
-        location: invitationPayload.location,
-        replyTo: actor.email,
-        contactPhone: employerPhone,
-      }),
-    },
-  ]);
-
-  return { ok: true, application };
 }
 
 async function scheduleInterview({ appId, employerId, reqUser, body, actor }) {
@@ -567,13 +475,11 @@ async function bulkUpdateApplicationStatus({ validIds, status, employerId, actor
 
 module.exports = {
   ALLOWED_TRANSITIONS,
-  INVITE_RESEND_COOLDOWN_MS,
   SCHEDULE_RESEND_COOLDOWN_MS,
   MAX_BULK_STATUS_IDS,
   isValidApplicationStatus,
   parseBulkApplicationIds,
   transitionApplicationStatus,
-  sendInterviewInvitation,
   scheduleInterview,
   bulkUpdateApplicationStatus,
 };

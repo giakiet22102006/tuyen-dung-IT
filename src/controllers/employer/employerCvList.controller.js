@@ -83,6 +83,11 @@ const renderManageCv = async (req, res) => {
       .lean(),
   ]);
 
+  applications.forEach((app) => {
+    if (app.rejectionNote) app.rejectionNote = htmlToPlainText(app.rejectionNote);
+    if (app.rejectionReason) app.rejectionReason = htmlToPlainText(app.rejectionReason);
+  });
+
   res.render("pages/manage-CV", {
     title: "Quản lý Ứng viên (ATS) - VN.ITJobs",
     applications,
@@ -131,6 +136,8 @@ const renderCvDetails = async (req, res) => {
 
   const appObj = application.toObject();
   appObj.coverLetter = typeof appObj.coverLetter === "string" ? appObj.coverLetter.trim() : "";
+  if (appObj.rejectionNote) appObj.rejectionNote = htmlToPlainText(appObj.rejectionNote);
+  if (appObj.rejectionReason) appObj.rejectionReason = htmlToPlainText(appObj.rejectionReason);
   if (appObj.interviewSchedule) {
     appObj.interviewSchedule.emailSubject = htmlToPlainText(appObj.interviewSchedule.emailSubject);
     appObj.interviewSchedule.emailContent = htmlToPlainText(appObj.interviewSchedule.emailContent);

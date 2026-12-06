@@ -48,7 +48,7 @@ block main
                                     td(class="py-[14px] px-[16px]")
                                         code(class="px-[8px] py-[2px] rounded bg-gray-100 text-[#374151] text-[12.5px]") #{sk.slug}
                                     td(class="py-[14px] px-[16px] text-center")
-                                        a(href="/jobs?skill=" + encodeURIComponent(sk.slug) target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-[4px] px-[10px] py-[2px] rounded-full text-[12.5px] font-[600] bg-blue-50 text-[#0088FF] hover:bg-blue-100")
+                                        a(href="/search?skill=" + encodeURIComponent(sk.slug) target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-[4px] px-[10px] py-[2px] rounded-full text-[12.5px] font-[600] bg-blue-50 text-[#0088FF] hover:bg-blue-100")
                                             span #{sk.jobCount || 0} tin
                                     td(class="py-[14px] px-[16px] text-right whitespace-nowrap")
                                         div(class="inline-flex items-center justify-end gap-[8px]")

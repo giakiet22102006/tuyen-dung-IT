@@ -96,7 +96,7 @@ block main
                             button(type="button" id="btnAiGenerateJd" class="inline-flex items-center gap-[6px] px-[14px] py-[6px] rounded-[4px] bg-[#0088FF] hover:bg-[#0070D2] text-white text-[13px] font-[600] cursor-pointer shadow-xs transition-all")
                                 <i class="fa-solid fa-wand-magic-sparkles"></i>
                                 span ✨ AI Viết Lại Mô Tả Việc Làm
-                        textarea(id="description" name="description" placeholder="Mô tả trách nhiệm, yêu cầu công việc, quyền lợi..." class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] block w-full min-h-[350px]")= (job && job.description || "")
+                        textarea(id="description" name="description" placeholder="Mô tả trách nhiệm, yêu cầu công việc, quyền lợi..." class="border border-[#DEDEDE] rounded-[4px] py-[11px] px-[20px] block w-full min-h-[350px]")= (descriptionPlain !== undefined ? descriptionPlain : (job && job.description || ""))
   
                     div(class="flex flex-wrap items-center gap-[12px]")
                         button(type="submit" name="saveMode" value="publish" class="bg-[#0088FF] hover:bg-[#0070d6] rounded-[4px] py-[14px] px-[22px] font-[700] text-[15px] text-white cursor-pointer shadow-xs") #{job && job.isDraft ? 'Lưu & Đăng công khai' : 'Cập nhật'}

@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const {
   Candidate,
+  Employer,
   Application,
   AuditLog,
   SavedJob,
@@ -307,6 +308,10 @@ async function hardDeleteCandidate(candidateId, actor) {
     Review.deleteMany({ authorCandidateId: candidate._id }),
     JobAlert.deleteMany(alertFilter),
     Notification.deleteMany({ recipientId: candidate._id, recipientType: "candidate" }),
+    Employer.updateMany(
+      { savedCandidateIds: candidate._id },
+      { $pull: { savedCandidateIds: candidate._id } }
+    ),
     cleanCandEmail
       ? Otp.deleteMany({ email: cleanCandEmail, userType: "candidate" })
       : Promise.resolve(),

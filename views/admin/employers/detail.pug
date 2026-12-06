@@ -24,24 +24,25 @@ block main
                         <i class="fa-solid fa-key"></i>
                         span Đặt lại MK
 
-                if employer.status === 'pending'
-                    form(action="/" + adminPath + "/employers/" + employer._id + "/approve" method="POST" class="inline")
-                        input(type="hidden" name="_csrf" value=csrfToken)
-                        button(type="submit" class="bg-[#059669] hover:bg-[#047857] text-white px-[16px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
-                            <i class="fa-solid fa-check"></i>
-                            span Phê duyệt
+                if !employer.deletedAt
+                    if employer.status === 'pending'
+                        form(action="/" + adminPath + "/employers/" + employer._id + "/approve" method="POST" class="inline")
+                            input(type="hidden" name="_csrf" value=csrfToken)
+                            button(type="submit" class="bg-[#059669] hover:bg-[#047857] text-white px-[16px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
+                                <i class="fa-solid fa-check"></i>
+                                span Phê duyệt
 
-                if employer.status === 'active'
-                    button(type="button" data-modal-open="banModal" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
-                        <i class="fa-solid fa-ban"></i>
-                        span Khóa tài khoản
+                    if employer.status === 'active'
+                        button(type="button" data-modal-open="banModal" data-modal-flex="true" class="bg-[#DC2626] hover:bg-[#B91C1C] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
+                            <i class="fa-solid fa-ban"></i>
+                            span Khóa tài khoản
 
-                if employer.status === 'banned'
-                    form(action="/" + adminPath + "/employers/" + employer._id + "/unban" method="POST" class="inline")
-                        input(type="hidden" name="_csrf" value=csrfToken)
-                        button(type="submit" class="bg-[#059669] hover:bg-[#047857] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
-                            <i class="fa-solid fa-unlock"></i>
-                            span Mở khóa
+                    if employer.status === 'banned'
+                        form(action="/" + adminPath + "/employers/" + employer._id + "/unban" method="POST" class="inline")
+                            input(type="hidden" name="_csrf" value=csrfToken)
+                            button(type="submit" class="bg-[#059669] hover:bg-[#047857] text-white px-[14px] py-[8px] rounded-[6px] text-[13px] font-[600] flex items-center gap-[6px] cursor-pointer")
+                                <i class="fa-solid fa-unlock"></i>
+                                span Mở khóa
 
                 if !employer.deletedAt
                     form(action="/" + adminPath + "/employers/" + employer._id + "/delete" method="POST" data-confirm="Bạn có chắc chắn muốn xóa mềm Nhà tuyển dụng này không?" class="inline")
@@ -185,7 +186,7 @@ block main
                                 td(colspan="4" class="py-[20px] text-center text-[#6B7280]") Chưa có nhật ký thao tác nào đối với công ty này.
 
     //- Modal Nhập lý do khóa tài khoản
-    div(id="banModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-[20px]")
+    div(id="banModal" data-modal-flex="true" class="hidden fixed inset-0 bg-black/50 z-50 items-center justify-center p-[20px]")
         div(class="bg-white rounded-[10px] max-w-[480px] w-full p-[24px] shadow-lg")
             h3(class="font-[700] text-[18px] text-[#111827] mb-[12px]") Khóa tài khoản Nhà tuyển dụng
             p(class="text-[14px] text-[#6B7280] mb-[16px]") Vui lòng nhập lý do khóa tài khoản. Người dùng sẽ nhìn thấy lý do này khi cố gắng đăng nhập.
@@ -193,7 +194,7 @@ block main
                 input(type="hidden" name="_csrf" value=csrfToken)
                 textarea(name="reason" required rows="3" placeholder="Ví dụ: Vi phạm điều khoản đăng tin tuyển dụng sai sự thật..." class="w-full border border-[#D1D5DB] rounded-[6px] p-[12px] text-[14px] focus:outline-none focus:border-[#0088FF] mb-[16px]")
                 div(class="flex justify-end gap-[10px]")
-                    button(type="button" data-modal-close="banModal" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy bỏ
+                    button(type="button" data-modal-close="banModal" data-modal-flex="true" class="px-[16px] py-[8px] bg-gray-100 hover:bg-gray-200 text-[#374151] rounded text-[13px] font-[500] cursor-pointer") Hủy bỏ
                     button(type="submit" class="px-[16px] py-[8px] bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded text-[13px] font-[600] cursor-pointer") Xác nhận khóa
 
     script(src="/assets/js/admin-employer-detail.js?v=1.0" defer)

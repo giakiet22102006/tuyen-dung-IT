@@ -117,8 +117,22 @@
     }
   }
 
+  function isCardLocked(card) {
+    if (!card) return true;
+    return (
+      card.getAttribute("draggable") === "false" ||
+      card.getAttribute("data-locked") === "true" ||
+      card.closest(".kanban-col")?.getAttribute("data-status") === "hired"
+    );
+  }
+
   async function moveCard(card, targetStatus, csrfToken) {
     const snap = snapshotCard(card);
+    if (snap.status === "hired" || isCardLocked(card)) {
+      notify("Hồ sơ đã ở trạng thái Đã tuyển nên không thể chuyển sang vòng khác.", "warning");
+      rollbackCard(card, snap);
+      return;
+    }
     if (snap.status === targetStatus) return;
     const targetContainer = document.querySelector(`.kanban-col[data-status="${targetStatus}"] .cards-container`);
     if (!targetContainer) return;
@@ -148,6 +162,10 @@
 
     document.querySelectorAll(".kanban-card").forEach((card) => {
       card.addEventListener("dragstart", (e) => {
+        if (isCardLocked(card)) {
+          e.preventDefault();
+          return;
+        }
         draggedCard = card;
         card.classList.add("opacity-50");
         e.dataTransfer.setData("text/plain", card.getAttribute("data-id"));

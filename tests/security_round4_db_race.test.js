@@ -444,21 +444,29 @@ describe("Round 4 Security Remediation — M3, M4, M5, L6, L7", () => {
   });
 
   describe("M5 — Atomic TOCTOU Cooldowns & Dedupe", () => {
-    test("postSendInterviewInvite concurrent calls only send 1 SMTP email", async () => {
+    test("postScheduleInterview concurrent calls from PENDING only send 1 SMTP email", async () => {
       const emp = await createEmployer();
       const cand = await createCandidate();
       const job = await createJob(emp);
-      const appDoc = await createApplication(emp, job, cand);
+      const appDoc = await createApplication(emp, job, cand, { status: APPLICATION_STATUS.PENDING });
+      const nextYear = new Date().getUTCFullYear() + 1;
 
       const reqs = Array.from({ length: 4 }, () =>
         createMockReq({
           user: emp,
           params: { id: appDoc._id.toString() },
-          body: { subject: "Mời phỏng vấn", content: "Chào bạn, mời phỏng vấn." },
+          body: {
+            scheduledDate: `${nextYear}-06-22`,
+            scheduledTime: "09:30",
+            durationMinutes: "45",
+            locationType: "online",
+            emailSubject: "Mời phỏng vấn",
+            emailContent: "Chào bạn, mời phỏng vấn.",
+          },
         })
       );
       await Promise.all(
-        reqs.map((req) => employerCvActionsController.postSendInterviewInvite(req, createMockRes()))
+        reqs.map((req) => employerCvActionsController.postScheduleInterview(req, createMockRes()))
       );
 
       expect(mailService.sendInterviewInvitationEmail).toHaveBeenCalledTimes(1);

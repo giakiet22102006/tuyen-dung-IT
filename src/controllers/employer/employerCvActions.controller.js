@@ -8,7 +8,6 @@ const {
   isValidApplicationStatus,
   parseBulkApplicationIds,
   transitionApplicationStatus,
-  sendInterviewInvitation,
   scheduleInterview,
   bulkUpdateApplicationStatus,
 } = require("../../services/employerCvAction.service");
@@ -72,22 +71,14 @@ const postCvStatus = async (req, res) => {
   return res.redirect(getSafeBackRedirect(req, `/employer/cvs/${result.applicationId}`));
 };
 
+// Legacy endpoint retired (Wave 2): giữ stub 410 Gone tạm thời cho đến khi route /cvs/:id/invite được gỡ bỏ
 const postSendInterviewInvite = async (req, res) => {
-  const result = await sendInterviewInvitation({
-    appId: req.params.id,
-    employerId: req.user._id,
-    employerPhone: req.user.phone,
-    payload: req.body || {},
-    actor: getActorIdentity(req),
-  });
-
-  if (!result.ok) {
-    req.flash("error", result.message);
-    return res.redirect(result.redirectTo);
+  const message =
+    "Tính năng gửi thư mời phỏng vấn cũ đã ngừng hỗ trợ. Vui lòng dùng tính năng Lập lịch & Gửi thư mời phỏng vấn (.ics).";
+  if (wantsJson(req)) {
+    return res.status(410).json({ success: false, message });
   }
-
-  req.flash("success", `Đã gửi thư mời phỏng vấn thành công đến ứng viên (${result.application.email})!`);
-  return res.redirect(`/employer/cvs/${result.application._id}`);
+  return res.status(410).send(message);
 };
 
 const postAiDraftInterviewInvite = async (req, res) => {

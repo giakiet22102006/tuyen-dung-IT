@@ -18,6 +18,7 @@ const { logAdminAction } = require("./audit.service");
 const storageService = require("./storage.service");
 const { clearStatsCache } = require("./job.service");
 const { clearMenuCache } = require("./menu.service");
+const { trackPreviousCompanyName } = require("./employerJob.service");
 const slugify = require("../utils/slugify");
 const paginate = require("../utils/pagination");
 const env = require("../config/env");
@@ -37,6 +38,37 @@ function generateTempPassword() {
 function invalidatePublicCaches() {
   clearStatsCache();
   clearMenuCache();
+}
+
+/**
+ * Filter các tin tuyển dụng được phép kích hoạt lại khi Admin duyệt / mở khóa / khôi phục NTD:
+ * loại trừ tin đã xóa mềm, tin nháp, tin NTD chủ động tạm dừng (pausedByEmployer) và tin quá hạn deadline.
+ */
+function buildReactivatableEmployerJobsFilter(employerIdCond, now = new Date()) {
+  return {
+    employerId: employerIdCond,
+    deletedAt: null,
+    isDraft: { $ne: true },
+    pausedByEmployer: { $ne: true },
+    $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: now } }],
+  };
+}
+
+/**
+ * Đánh dấu pausedByEmployer=true cho các tin non-draft đã ở trạng thái employerActive=false
+ * trước khi Admin khóa/xóa mềm NTD (bảo toàn dữ liệu legacy trước Wave 1).
+ */
+async function backfillEmployerPausedJobs(employerIdCond) {
+  await Job.updateMany(
+    {
+      employerId: employerIdCond,
+      deletedAt: null,
+      isDraft: { $ne: true },
+      employerActive: false,
+      pausedByEmployer: { $ne: true },
+    },
+    { $set: { pausedByEmployer: true } }
+  );
 }
 
 function buildEmployerListFilter({ status, city, keyword }) {
@@ -172,6 +204,7 @@ async function updateEmployer(employerId, body, actor) {
     return { invalidCompanyName: true, employer };
   }
 
+  trackPreviousCompanyName(employer, cleanCompanyName);
   employer.companyName = cleanCompanyName;
   if (typeof city === "string" && ALLOWED_CITY_VALUES.has(city)) {
     employer.city = city;
@@ -215,7 +248,7 @@ async function approveEmployer(employerId, actor) {
   employer.approvedBy = actor.adminId;
   await employer.save();
 
-  await Job.updateMany({ employerId: employer._id, deletedAt: null, isDraft: { $ne: true } }, { employerActive: true });
+  await Job.updateMany(buildReactivatableEmployerJobsFilter(employer._id), { $set: { employerActive: true } });
 
   await logAdminAction({
     adminId: actor.adminId,
@@ -234,6 +267,9 @@ async function banEmployer(employerId, reason, actor) {
   const employer = await Employer.findById(employerId);
   if (!employer) return null;
 
+  if (employer.status === EMPLOYER_STATUS.ACTIVE && !employer.deletedAt) {
+    await backfillEmployerPausedJobs(employer._id);
+  }
   await Employer.updateOne(
     { _id: employer._id },
     {
@@ -241,7 +277,7 @@ async function banEmployer(employerId, reason, actor) {
       $inc: { tokenVersion: 1, "teamMembers.$[].tokenVersion": 1 },
     }
   );
-  await Job.updateMany({ employerId: employer._id }, { employerActive: false });
+  await Job.updateMany({ employerId: employer._id }, { $set: { employerActive: false } });
 
   await logAdminAction({
     adminId: actor.adminId,
@@ -268,9 +304,9 @@ async function unbanEmployer(employerId, actor) {
   await employer.save();
 
   if (shouldRestoreActive) {
-    await Job.updateMany({ employerId: employer._id, deletedAt: null, isDraft: { $ne: true } }, { employerActive: true });
+    await Job.updateMany(buildReactivatableEmployerJobsFilter(employer._id), { $set: { employerActive: true } });
   } else {
-    await Job.updateMany({ employerId: employer._id }, { employerActive: false });
+    await Job.updateMany({ employerId: employer._id }, { $set: { employerActive: false } });
   }
 
   await logAdminAction({
@@ -316,6 +352,9 @@ async function softDeleteEmployer(employerId, actor) {
   const employer = await Employer.findById(employerId);
   if (!employer) return null;
 
+  if (employer.status === EMPLOYER_STATUS.ACTIVE && !employer.deletedAt) {
+    await backfillEmployerPausedJobs(employer._id);
+  }
   await Employer.updateOne(
     { _id: employer._id },
     {
@@ -323,7 +362,7 @@ async function softDeleteEmployer(employerId, actor) {
       $inc: { tokenVersion: 1, "teamMembers.$[].tokenVersion": 1 },
     }
   );
-  await Job.updateMany({ employerId: employer._id }, { employerActive: false });
+  await Job.updateMany({ employerId: employer._id }, { $set: { employerActive: false } });
 
   await logAdminAction({
     adminId: actor.adminId,
@@ -350,9 +389,9 @@ async function restoreEmployer(employerId, actor) {
   await employer.save();
 
   if (employer.status === EMPLOYER_STATUS.ACTIVE) {
-    await Job.updateMany({ employerId: employer._id, deletedAt: null, isDraft: { $ne: true } }, { employerActive: true });
+    await Job.updateMany(buildReactivatableEmployerJobsFilter(employer._id), { $set: { employerActive: true } });
   } else {
-    await Job.updateMany({ employerId: employer._id }, { employerActive: false });
+    await Job.updateMany({ employerId: employer._id }, { $set: { employerActive: false } });
   }
 
   await logAdminAction({
@@ -468,7 +507,7 @@ async function bulkApproveEmployers(targetIds, actor) {
       }
     );
     await Job.updateMany(
-      { employerId: { $in: pendingIds }, deletedAt: null, isDraft: { $ne: true } },
+      buildReactivatableEmployerJobsFilter({ $in: pendingIds }),
       { $set: { employerActive: true } }
     );
   }
@@ -487,6 +526,18 @@ async function bulkApproveEmployers(targetIds, actor) {
 }
 
 async function bulkBanEmployers(targetIds, reason, actor) {
+  const activeEmployers = await Employer.find({
+    _id: { $in: targetIds },
+    status: EMPLOYER_STATUS.ACTIVE,
+    deletedAt: null,
+  })
+    .select("_id")
+    .lean();
+  const activeIds = activeEmployers.map((e) => e._id);
+  if (activeIds.length > 0) {
+    await backfillEmployerPausedJobs({ $in: activeIds });
+  }
+
   await Employer.updateMany(
     { _id: { $in: targetIds } },
     {
@@ -494,7 +545,7 @@ async function bulkBanEmployers(targetIds, reason, actor) {
       $inc: { tokenVersion: 1, "teamMembers.$[].tokenVersion": 1 },
     }
   );
-  await Job.updateMany({ employerId: { $in: targetIds } }, { employerActive: false });
+  await Job.updateMany({ employerId: { $in: targetIds } }, { $set: { employerActive: false } });
 
   await logAdminAction({
     adminId: actor.adminId,
@@ -546,5 +597,6 @@ module.exports = {
   bulkApproveEmployers,
   bulkBanEmployers,
   toggleEmployerJobModeration,
+  buildReactivatableEmployerJobsFilter,
   invalidatePublicCaches,
 };
