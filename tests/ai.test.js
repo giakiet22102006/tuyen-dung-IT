@@ -240,7 +240,9 @@ describe("Hệ thống Trí Tuệ Nhân Tạo (VN.ITJobs AI Suite)", () => {
 
     const info = await aiTools.executeTool("get_platform_info");
     expect(Array.isArray(info.supportedSearchFilters)).toBe(true);
-    expect(info.unsupportedFilters.join(" ")).toContain("/salary");
+    expect(info.supportedSearchFilters.join(" ")).toContain("salaryRange");
+    expect(info.supportedSearchFilters.join(" ")).toContain("sort");
+    expect(info.unsupportedFilters).toBeUndefined();
   });
 
   test("Feature 8: generateInterviewPrep trả đủ 7 câu hỏi sát stack Python/AI (không lệch sang async/await JS)", async () => {

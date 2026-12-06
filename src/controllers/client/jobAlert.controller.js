@@ -4,9 +4,11 @@ const { getSafeBackRedirect, wantsJson } = require("../../utils/securityHelpers"
 const logger = require("../../utils/logger");
 const { parseJobAlertInput, subscribeJobAlert } = require("../../services/jobAlertSub.service");
 
-function sendAlertResponse(req, res, { status = 200, success, message, flashMessage }) {
+function sendAlertResponse(req, res, { status = 200, success, message, flashMessage, code }) {
   if (wantsJson(req)) {
-    return res.status(status).json({ success, message });
+    const payload = { success, message };
+    if (code) payload.code = code;
+    return res.status(status).json(payload);
   }
   req.flash(success ? "success" : "error", flashMessage || message);
   return res.redirect(getSafeBackRedirect(req, "/"));
@@ -27,6 +29,7 @@ async function postSubscribeJobAlert(req, res) {
       return sendAlertResponse(req, res, {
         status: result.statusCode || 400,
         success: false,
+        code: result.code,
         message: result.message,
       });
     }

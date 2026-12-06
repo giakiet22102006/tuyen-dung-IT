@@ -299,6 +299,76 @@ function buildJobAlertEmailHtml({
   });
 }
 
+function renderDigestJobCard(item) {
+  const title = escapeHtml(item.title || "Việc làm IT mới");
+  const company = escapeHtml(item.companyName || "Công ty công nghệ hàng đầu");
+  const salary = escapeHtml(item.salaryDisplay || "Thương lượng");
+  const city = escapeHtml(item.cityDisplay || "Toàn quốc");
+  const position = escapeHtml(item.positionDisplay || "Tất cả cấp bậc");
+  const url = escapeHtml(item.jobUrl || `${APP_BASE_URL}/search`);
+
+  return `
+    <div style="background-color: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid #0088FF; border-radius: 6px; padding: 14px 16px; margin-bottom: 12px;">
+      <h3 style="font-size: 15px; font-weight: bold; margin: 0 0 6px; color: #000071;">
+        <a href="${url}" style="color: #000071; text-decoration: none;">${title}</a>
+      </h3>
+      <div style="font-size: 13px; color: #475569; font-weight: 600; margin-bottom: 4px;">
+        🏢 ${company}
+      </div>
+      <div style="font-size: 13px; color: #EA1E30; font-weight: bold; margin-bottom: 4px;">
+        💰 ${salary}
+      </div>
+      <div style="font-size: 12px; color: #64748B;">
+        📍 ${city} • ${position}
+      </div>
+    </div>
+  `;
+}
+
+function buildJobAlertDigestEmailHtml({ jobs = [], frequency = "daily", alert = {}, unsubUrl = "" }) {
+  const safeJobs = Array.isArray(jobs) ? jobs : [];
+  const freqLabel = frequency === "weekly" ? "hàng tuần" : "hàng ngày";
+  const keywordHint = alert && alert.keyword ? ` cho từ khóa <strong>${escapeHtml(alert.keyword)}</strong>` : "";
+  const cardsHtml = safeJobs.map(renderDigestJobCard).join("");
+  const searchUrl = `${APP_BASE_URL}/search`;
+
+  const bodyHtml = `
+    <p style="color: #334155; font-size: 14px; margin-top: 0; line-height: 1.6;">
+      Xin chào! Dưới đây là bản tổng hợp ${escapeHtml(freqLabel)} gồm <strong>${safeJobs.length} việc làm IT mới</strong> phù hợp với tiêu chí của bạn${keywordHint}:
+    </p>
+
+    <div style="margin: 18px 0;">
+      ${cardsHtml}
+    </div>
+
+    <div style="text-align: center; margin: 24px 0 16px;">
+      <a href="${escapeHtml(searchUrl)}" style="display: inline-block; background-color: #0088FF; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 26px; border-radius: 6px; font-size: 14px;">
+        🔍 Xem Thêm Việc Làm IT Trên VN.ITJobs
+      </a>
+    </div>
+
+    <p style="color: #94A3B8; font-size: 12px; margin-top: 24px; border-top: 1px solid #E2E8F0; padding-top: 14px; text-align: center;">
+      Bạn nhận được bản tin tổng hợp ${escapeHtml(freqLabel)} này vì đã đăng ký Job Alert trên VN.ITJobs.<br/>
+      Nếu không muốn nhận thông báo này nữa, bạn có thể <a href="${escapeHtml(unsubUrl)}" style="color: #0088FF; text-decoration: underline;">hủy đăng ký tại đây</a> bất kỳ lúc nào.
+    </p>
+  `;
+
+  return renderBrandedEmailLayout({
+    borderColor: "#E2E8F0",
+    headerTitleExtraStyle: "",
+    subtitle: `Tổng Hợp Việc Làm IT Mới (${frequency === "weekly" ? "Hàng Tuần" : "Hàng Ngày"}) 🔔`,
+    subtitleColor: "#9FDB7C",
+    subtitleExtraStyle: " font-weight: 600;",
+    bodyPadding: "24px",
+    bodyHtml,
+    footerBg: "#F1F5F9",
+    footerPadding: "14px",
+    footerColor: "#64748B",
+    footerSize: 11,
+    footerHtml: "© 2026 VN.ITJobs. Nền tảng tuyển dụng IT hàng đầu Việt Nam.",
+  });
+}
+
 function buildSecurityAlertEmailHtml({ fullName, safeToEmail, roleTitle, formattedTime, ip, userAgent }) {
   const escName = escapeHtml(fullName || safeToEmail);
   const escIp = escapeHtml(String(ip || "Không xác định").slice(0, 100));
@@ -370,6 +440,7 @@ module.exports = {
   buildInterviewInvitationEmailHtml,
   buildRejectionEmailHtml,
   buildJobAlertEmailHtml,
+  buildJobAlertDigestEmailHtml,
   buildSecurityAlertEmailHtml,
   buildAdmin2faOtpEmailHtml,
 };

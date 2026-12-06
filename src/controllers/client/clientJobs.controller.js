@@ -9,9 +9,11 @@ const {
 } = require("../../services/job.service");
 const {
   escapeHtml,
+  htmlToPlainText,
   wantsJson: checkWantsJson,
   getSafeBackRedirect,
 } = require("../../utils/securityHelpers");
+const { getCityLabel } = require("../../utils/labels");
 const { getAutocompleteSuggestions } = require("../../services/fuzzySearch.service");
 const {
   CITIES,
@@ -159,6 +161,54 @@ const renderSearch = async (req, res) => {
   });
 };
 
+function buildJobPostingSalarySchema(job) {
+  if (!job.salaryMin && !job.salaryMax) return null;
+  const value = { "@type": "QuantitativeValue", unitText: "MONTH" };
+  if (job.salaryMin) value.minValue = Number(job.salaryMin);
+  if (job.salaryMax) value.maxValue = Number(job.salaryMax);
+  return { "@type": "MonetaryAmount", currency: "USD", value };
+}
+
+function buildJobPostingOrgSchema(company, baseUrl) {
+  const org = {
+    "@type": "Organization",
+    name: company?.companyName || "VN.ITJobs Employer",
+  };
+  if (company?.slug) {
+    org.sameAs = `${baseUrl}/companies/${company.slug}`;
+  }
+  return org;
+}
+
+function buildJobPostingJsonLd(job, company, appBaseUrl) {
+  const baseUrl = String(appBaseUrl || "").replace(/\/+$/, "");
+  const plainDesc = htmlToPlainText(job.description || job.title || "").slice(0, 5000);
+  const cityLabel = job.city ? getCityLabel(job.city) : "Việt Nam";
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: job.title,
+    description: plainDesc || job.title,
+    datePosted: new Date(job.createdAt || Date.now()).toISOString(),
+    employmentType: job.position === "intern" ? "INTERN" : "FULL_TIME",
+    hiringOrganization: buildJobPostingOrgSchema(company, baseUrl),
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: job.address || company?.address || cityLabel,
+        addressLocality: cityLabel,
+        addressCountry: "VN",
+      },
+    },
+  };
+  if (job.deadline) schema.validThrough = new Date(job.deadline).toISOString();
+  if (job.workingForm === "remote") schema.jobLocationType = "TELECOMMUTE";
+  const baseSalary = buildJobPostingSalarySchema(job);
+  if (baseSalary) schema.baseSalary = baseSalary;
+  return schema;
+}
+
 const renderJobDetails = async (req, res) => {
   const data = await getJobDetails(req.params.slug);
   if (!data) {
@@ -168,16 +218,11 @@ const renderJobDetails = async (req, res) => {
     });
   }
 
-  // Tăng lượt xem thực tế cho tin tuyển dụng (Recruitment Analytics)
-  Job.updateOne({ _id: data.job._id }, { $inc: { viewsCount: 1 } }).catch((err) => {
-    logger.debug({ err, jobId: data.job._id }, "Lỗi tăng lượt xem tin tuyển dụng");
-  });
-
   const mapData = getCompanyMapData(data.job.employerId, data.job);
   const isExpired = Boolean(data.job.deadline && new Date(data.job.deadline) < new Date());
   const isCandidate = req.role === "candidate" && Boolean(req.user);
 
-  // QA-m02: ứng viên đã nộp CV thì nút "Ứng tuyển ngay" đổi thành "Đã ứng tuyển"
+  // Chạy song song cùng viewsCount trong Promise.all để Vercel Serverless không bị freeze trước khi ghi DB
   const [hasApplied, similarJobs, candidateDoc] = await Promise.all([
     isCandidate
       ? Application.exists({ jobId: data.job._id, candidateId: req.user._id }).then(Boolean)
@@ -186,7 +231,12 @@ const renderJobDetails = async (req, res) => {
     isCandidate
       ? Candidate.findById(req.user._id).select("defaultCv").lean()
       : Promise.resolve(null),
+    Job.updateOne({ _id: data.job._id }, { $inc: { viewsCount: 1 } }).catch((err) => {
+      logger.debug({ err, jobId: data.job._id }, "Lỗi tăng lượt xem tin tuyển dụng");
+    }),
   ]);
+
+  const jobPostingJsonLd = buildJobPostingJsonLd(data.job, data.job.employerId, env.APP_URL);
 
   res.render("pages/job-details", {
     title: `${data.job.title} - ${data.job.employerId.companyName}`,
@@ -199,6 +249,7 @@ const renderJobDetails = async (req, res) => {
     similarJobs,
     candidateDefaultCv: candidateDoc && candidateDoc.defaultCv ? candidateDoc.defaultCv : null,
     reportReasons: JOB_REPORT_REASONS,
+    jobPostingJsonLd,
   });
 };
 

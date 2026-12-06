@@ -3,6 +3,8 @@ include ../mixins/job-card.pug
 
 block title 
     title #{title || (job ? job.title : "Chi tiết công việc")}
+    if jobPostingJsonLd && typeof safeJson === "function"
+        script(type="application/ld+json") !{safeJson(jobPostingJsonLd)}
 
 block main
     //- CTA ứng tuyển: khách => đăng nhập (kèm ?next), NTD => vô hiệu hóa, đã nộp => link tới danh sách (QA-B03, QA-m02)
@@ -59,10 +61,10 @@ block main
 
                         //- AI Career Assist Actions
                         div(class="grid grid-cols-1 sm:grid-cols-2 gap-[10px] mt-[12px]")
-                            button(type="button" id="btnOpenAiCvMatch" class="flex items-center justify-center gap-[8px] bg-[#059669] hover:bg-[#047857] text-white font-[600] text-[13px] sm:text-[14px] py-[11px] sm:py-[12px] px-[14px] rounded-[6px] cursor-pointer transition-colors")
+                            button(type="button" id="btnOpenAiCvMatch" aria-haspopup="dialog" aria-controls="modalAiCvMatch" class="flex items-center justify-center gap-[8px] bg-[#059669] hover:bg-[#047857] text-white font-[600] text-[13px] sm:text-[14px] py-[11px] sm:py-[12px] px-[14px] rounded-[6px] cursor-pointer transition-colors")
                                 <i class="fa-solid fa-wand-magic-sparkles"></i>
                                 span AI So Khớp Độ Phù Hợp CV
-                            button(type="button" id="btnOpenAiInterview" class="flex items-center justify-center gap-[8px] bg-[#4F46E5] hover:bg-[#4338CA] text-white font-[600] text-[13px] sm:text-[14px] py-[11px] sm:py-[12px] px-[14px] rounded-[6px] cursor-pointer transition-colors")
+                            button(type="button" id="btnOpenAiInterview" aria-haspopup="dialog" aria-controls="modalAiInterview" class="flex items-center justify-center gap-[8px] bg-[#4F46E5] hover:bg-[#4338CA] text-white font-[600] text-[13px] sm:text-[14px] py-[11px] sm:py-[12px] px-[14px] rounded-[6px] cursor-pointer transition-colors")
                                 <i class="fa-solid fa-comments"></i>
                                 span Luyện Phỏng Vấn Với AI
 

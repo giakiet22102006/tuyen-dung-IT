@@ -2,6 +2,57 @@
 const salaryService = require("../../services/salary.service");
 const { Skill } = require("../../models");
 const { POSITIONS, CITIES } = require("../../config/constants");
+const { wantsMarkdown } = require("../../utils/securityHelpers");
+const formatSalary = require("../../utils/formatSalary");
+
+function buildSalaryBenchmarkMarkdown({ stats, evaluation, levelRows }) {
+  const fmtM = (v) => `${((v || 0) / 1000000).toFixed(1)} triệu VNĐ/tháng`;
+  const sourceLabel =
+    stats.dataSource === "database"
+      ? `Dữ liệu thực tế từ DB (${stats.matchedJobCount} tin tuyển dụng, tỷ giá ${stats.usdToVndRate} VNĐ/USD)`
+      : `Ước tính thị trường IT Việt Nam 2026 (hệ số x${(stats.multiplier || 1).toFixed(2)})`;
+
+  const lines = [
+    "# VN.ITJobs Salary Benchmarking — Báo Cáo Mức Lương IT Việt Nam 2026",
+    "",
+    `- **Cấp bậc:** ${stats.position}`,
+    `- **Kỹ năng / Công nghệ:** ${stats.skill}`,
+    `- **Khu vực:** ${stats.city}`,
+    `- **Nguồn dữ liệu:** ${sourceLabel}`,
+    "",
+    "## Thang lương tham khảo",
+    `- **Khởi điểm (Min):** ${fmtM(stats.salaryMin)}`,
+    `- **Trung vị (Median):** ${fmtM(stats.salaryMedian)}`,
+    `- **Cao nhất (Max):** ${fmtM(stats.salaryMax)}`,
+  ];
+
+  if (evaluation) {
+    lines.push(
+      "",
+      "## Đánh giá phân vị cá nhân",
+      `- **Mức lương hiện tại:** ${evaluation.amount.toLocaleString("vi-VN")} VNĐ/tháng`,
+      `- **Phân vị:** Cao hơn **${evaluation.percentile}%** thị trường (${evaluation.rankLabel})`
+    );
+  }
+
+  if (Array.isArray(levelRows) && levelRows.length > 0) {
+    lines.push("", "## Lộ trình lương theo cấp bậc", "| Cấp bậc | Khởi điểm | Trung vị | Cao nhất |", "|---|---|---|---|");
+    for (const row of levelRows) {
+      lines.push(`| ${row.label} | ${fmtM(row.min)} | ${fmtM(row.median)} | ${fmtM(row.max)} |`);
+    }
+  }
+
+  if (Array.isArray(stats.sampleJobs) && stats.sampleJobs.length > 0) {
+    lines.push("", "## Việc làm đang mở tương ứng");
+    for (const job of stats.sampleJobs) {
+      const comp = job.employerId?.companyName || "Công ty IT";
+      lines.push(`- **${job.title}** — ${comp} (${formatSalary(job.salaryMin, job.salaryMax)}) — /jobs/${job.slug}`);
+    }
+  }
+
+  lines.push("", "---", "API JSON: `/api/salary/calculate` | Tìm việc làm: `/search`");
+  return lines.join("\n");
+}
 
 /**
  * Parse mức lương người dùng nhập (VNĐ/tháng). Trả về { value, error }.
@@ -33,14 +84,19 @@ function parseSalaryInput(raw) {
   return { value, error: null };
 }
 
+function pickFirstQueryParam(v, def = "") {
+  const first = Array.isArray(v) ? v[0] : v;
+  return typeof first === "string" ? first : def;
+}
+
 /**
  * Hiển thị trang Tra cứu & So sánh Lương IT
  */
 async function renderSalaryBenchmark(req, res) {
-  const pick = (v, def = "") => (typeof (Array.isArray(v) ? v[0] : v) === "string" ? (Array.isArray(v) ? v[0] : v) : def);
-  const position = pick(req.query.position, "junior");
-  const skill = pick(req.query.skill);
-  const city = pick(req.query.city);
+  res.vary("Accept");
+  const position = pickFirstQueryParam(req.query.position, "junior");
+  const skill = pickFirstQueryParam(req.query.skill);
+  const city = pickFirstQueryParam(req.query.city);
   const { value: parsedSalary, error: salaryError } = parseSalaryInput(req.query.salary);
 
   const stats = await salaryService.getSalaryStats({
@@ -53,9 +109,6 @@ async function renderSalaryBenchmark(req, res) {
     ? salaryService.evaluateSalaryRank(parsedSalary, stats)
     : null;
 
-  // Lấy danh sách kỹ năng phổ biến để gợi ý
-  const popularSkills = await Skill.find({}).limit(12).lean();
-
   // Bảng lộ trình lương theo cấp bậc, nhân hệ số kỹ năng/khu vực đang chọn (QA-P02)
   const roundHalfMillion = (v) => Math.round(v / 500000) * 500000;
   const levelRows = Object.entries(salaryService.SALARY_BENCHMARKS.positions).map(([key, b]) => ({
@@ -66,6 +119,15 @@ async function renderSalaryBenchmark(req, res) {
     max: roundHalfMillion(b.max * (stats.multiplier || 1)),
   }));
 
+  if (wantsMarkdown(req)) {
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    return res.send(buildSalaryBenchmarkMarkdown({ stats, evaluation, levelRows }));
+  }
+
+  // Lấy danh sách kỹ năng phổ biến để gợi ý
+  const popularSkills = await Skill.find({}).limit(12).lean();
+
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.render("pages/salary-benchmark", {
     title: "Tra Cứu & So Sánh Mức Lương IT 2026 | VN.ITJobs",
     stats,
@@ -88,10 +150,9 @@ async function renderSalaryBenchmark(req, res) {
  * API tính toán mức lương (trả về JSON)
  */
 async function getSalaryApi(req, res) {
-  const pick = (v, def = "") => (typeof (Array.isArray(v) ? v[0] : v) === "string" ? (Array.isArray(v) ? v[0] : v) : def);
-  const position = pick(req.query.position, "junior");
-  const skill = pick(req.query.skill);
-  const city = pick(req.query.city);
+  const position = pickFirstQueryParam(req.query.position, "junior");
+  const skill = pickFirstQueryParam(req.query.skill);
+  const city = pickFirstQueryParam(req.query.city);
   const { value: parsedSalary, error: salaryError } = parseSalaryInput(req.query.salary);
 
   if (salaryError) {

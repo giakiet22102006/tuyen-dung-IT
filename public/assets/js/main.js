@@ -150,6 +150,7 @@
 
     mobileMenuBtn.addEventListener("click", () => {
       const isHidden = mobileNav.classList.toggle("hidden");
+      mobileMenuBtn.setAttribute("aria-expanded", String(!isHidden));
       const icon = mobileMenuBtn.querySelector("i");
       if (icon) {
         icon.className = isHidden ? "fa-solid fa-bars" : "fa-solid fa-xmark";

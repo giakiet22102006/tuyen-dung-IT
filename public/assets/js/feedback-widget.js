@@ -249,7 +249,7 @@
     const companyMatch = pathname.match(/^\/companies\/([^/?#]+)/);
     const params = new URLSearchParams(window.location.search || "");
     const query = {};
-    ["keyword", "city", "position", "workingForm", "benefit", "skill"].forEach((k) => {
+    ["keyword", "city", "position", "workingForm", "benefit", "skill", "salaryRange", "sort"].forEach((k) => {
       const val = params.get(k);
       if (val) query[k] = val;
     });
@@ -370,6 +370,12 @@
       const text = (msgText || "").trim();
       if (!text) return;
 
+      // Snapshot history TRƯỚC khi đẩy tin nhắn mới để không gửi trùng 2 turn role="user" liên tiếp
+      const compactHistory = chatHistory.slice(-6).map((h) => ({
+        role: h.role,
+        text: String(h.text || "").slice(0, 900),
+      }));
+
       renderMessage("user", text);
       appendHistory("user", text);
       if (chatInput) {
@@ -381,10 +387,6 @@
       appendTypingBubble(chatMessages, scrollToBottom);
 
       try {
-        const compactHistory = chatHistory.slice(-6).map((h) => ({
-          role: h.role,
-          text: String(h.text || "").slice(0, 900),
-        }));
         const data = await window.itjFetchJson("/api/chat-assistant", {
           method: "POST",
           body: JSON.stringify({ message: text, history: compactHistory, pageContext: getCurrentPageContext() }),
@@ -426,6 +428,23 @@
     const inputType = $id("fbType");
     const ratingBlock = $id("ratingBlock");
     const submitText = $id("fbSubmitText");
+    const titleInput = $id("fbTitle");
+    const contentInput = $id("fbContent");
+
+    function updateFeedbackPlaceholders(isRating) {
+      if (titleInput) {
+        const nextTitlePh = isRating
+          ? titleInput.getAttribute("data-rating-placeholder") || "VD: Giao diện dễ dùng, công cụ AI rất hữu ích..."
+          : titleInput.getAttribute("data-bug-placeholder") || "VD: Lỗi tải file CV, không bấm được nút lọc...";
+        titleInput.setAttribute("placeholder", nextTitlePh);
+      }
+      if (contentInput) {
+        const nextContentPh = isRating
+          ? contentInput.getAttribute("data-rating-placeholder") || "Chia sẻ cảm nhận và góp ý của bạn để VN.ITJobs ngày càng hoàn thiện hơn..."
+          : contentInput.getAttribute("data-bug-placeholder") || "Mô tả chi tiết sự cố bạn gặp phải và các bước tái hiện...";
+        contentInput.setAttribute("placeholder", nextContentPh);
+      }
+    }
 
     function activateTab(tabName) {
       [tabChat, tabBug, tabRating].forEach((t) => {
@@ -447,6 +466,7 @@
       if (inputType) inputType.value = tabName;
       if (ratingBlock) ratingBlock.classList.toggle("hidden", !isRating);
       if (submitText) submitText.textContent = isRating ? "Gửi Đánh Giá Website" : "Gửi Báo Cáo Sự Cố";
+      updateFeedbackPlaceholders(isRating);
     }
 
     if (tabChat) tabChat.addEventListener("click", () => activateTab("chat"));

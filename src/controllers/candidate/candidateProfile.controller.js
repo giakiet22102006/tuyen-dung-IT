@@ -13,6 +13,7 @@ const { CITIES, POSITIONS } = require("../../config/constants");
 const { safeUrl } = require("../../utils/securityHelpers");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
+const { runBackgroundTask } = require("../../utils/serverlessTask");
 
 const VALID_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const safeStr = (val, maxLen = 500) => (typeof val === "string" ? val.trim().slice(0, maxLen) : "");
@@ -46,12 +47,17 @@ function buildItProfilePayload(body, existingCity) {
   const workList = safeParseArray(body.workExperience)
     .filter((w) => w && typeof w === "object" && (w.company || w.position || w.description))
     .slice(0, 20)
-    .map((w) => ({
-      company: safeStr(w.company, 150),
-      position: safeStr(w.position, 150),
-      duration: safeStr(w.duration, 100),
-      description: safeStr(w.description, 2000),
-    }));
+    .map((w) => {
+      const isCurrent = w.isCurrent === true || w.isCurrent === "true" || w.isCurrent === "on";
+      return {
+        company: safeStr(w.company, 150),
+        position: safeStr(w.position, 150),
+        startDate: safeStr(w.startDate, 30),
+        endDate: isCurrent ? "" : safeStr(w.endDate, 30),
+        isCurrent,
+        description: safeStr(w.description, 2000),
+      };
+    });
 
   const projectList = safeParseArray(body.projects)
     .filter((p) => p && typeof p === "object" && (p.name || p.role || p.techStack || p.description))
@@ -122,7 +128,11 @@ async function applyUploadedAvatar(req, candidate) {
     const uploaded = await uploadAvatar(req.file);
     if (uploaded) {
       if (candidate.avatar && candidate.avatar.key) {
-        deleteFile(candidate.avatar.key, "avatars");
+        const oldAvatarKey = candidate.avatar.key;
+        await runBackgroundTask(
+          () => deleteFile(oldAvatarKey, "avatars"),
+          "delete_old_candidate_avatar"
+        );
       }
       candidate.avatar = uploaded;
     }
@@ -256,7 +266,7 @@ const postUploadDefaultCv = async (req, res) => {
     await candidate.save();
 
     if (oldKey && oldKey !== uploaded.key) {
-      deleteCV(oldKey);
+      await runBackgroundTask(() => deleteCV(oldKey), "delete_old_default_cv");
     }
 
     req.flash("success", "Đã cập nhật CV PDF mặc định thành công!");
@@ -280,7 +290,8 @@ const postDeleteDefaultCv = async (req, res) => {
   }
 
   if (candidate.defaultCv && candidate.defaultCv.key) {
-    deleteCV(candidate.defaultCv.key);
+    const oldCvKey = candidate.defaultCv.key;
+    await runBackgroundTask(() => deleteCV(oldCvKey), "delete_default_cv");
   }
 
   candidate.defaultCv = {

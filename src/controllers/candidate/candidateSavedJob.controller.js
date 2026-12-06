@@ -1,5 +1,7 @@
 // src/controllers/candidate/candidateSavedJob.controller.js
 const { SavedJob, Job } = require("../../models");
+const { JOB_MODERATION } = require("../../config/constants");
+const { buildPublicActiveJobFilter } = require("../../services/job/jobSearch.helper");
 const paginate = require("../../utils/pagination");
 const logger = require("../../utils/logger");
 
@@ -8,11 +10,7 @@ const toggleSaveJob = async (req, res) => {
     const { jobId } = req.params;
     const candidateId = req.user._id;
 
-    const job = await Job.findOne({ _id: jobId, deletedAt: null });
-    if (!job) {
-      return res.status(404).json({ success: false, message: "Công việc không tồn tại hoặc đã bị xóa." });
-    }
-
+    // Luôn cho phép bỏ lưu bookmark đã tồn tại kể cả khi tin đã hết hạn/tạm ẩn/bị xóa
     const existing = await SavedJob.findOne({ candidateId, jobId });
     if (existing) {
       await SavedJob.findByIdAndDelete(existing._id);
@@ -20,6 +18,16 @@ const toggleSaveJob = async (req, res) => {
         success: true,
         saved: false,
         message: "Đã bỏ lưu việc làm khỏi danh sách yêu thích.",
+      });
+    }
+
+    const job = await Job.findOne({ _id: jobId, ...buildPublicActiveJobFilter() })
+      .select("_id")
+      .lean();
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Công việc không tồn tại hoặc đã ngừng tuyển dụng.",
       });
     }
 
@@ -56,17 +64,29 @@ const renderSavedJobs = async (req, res) => {
         path: "employerId",
         select: "companyName slug logo city",
       },
-      select: "title slug salaryMin salaryMax position workingForm skills benefits city moderation employerActive deletedAt createdAt",
+      select: "title slug salaryMin salaryMax position workingForm skills benefits city moderation employerActive isDraft deadline deletedAt createdAt",
     })
     .lean();
 
-  // Lọc ra các công việc hợp lệ
-  const savedJobs = savedList.map((item) => ({
-    _id: item._id,
-    savedAt: item.createdAt,
-    job: item.jobId,
-    isAvailable: item.jobId && !item.jobId.deletedAt && item.jobId.employerActive && item.jobId.moderation === "visible",
-  }));
+  const now = new Date();
+  // Lọc trạng thái còn hiệu lực đồng nhất với buildPublicActiveJobFilter (loại nháp & hết hạn)
+  const savedJobs = savedList.map((item) => {
+    const j = item.jobId;
+    const isAvailable = Boolean(
+      j &&
+      !j.deletedAt &&
+      j.isDraft !== true &&
+      j.employerActive &&
+      j.moderation === JOB_MODERATION.VISIBLE &&
+      (!j.deadline || new Date(j.deadline) >= now)
+    );
+    return {
+      _id: item._id,
+      savedAt: item.createdAt,
+      job: j,
+      isAvailable,
+    };
+  });
 
   res.render("pages/saved-jobs", {
     title: "Việc làm đã lưu (Ứng viên) - VN.ITJobs",

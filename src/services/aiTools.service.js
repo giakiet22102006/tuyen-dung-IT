@@ -4,13 +4,19 @@ const { Type } = require("@google/genai");
 const {
   getTotalPublicJobsCount,
   getTopEmployers,
-  searchJobs,
   getCompanyDetails,
   getJobDetails,
 } = require("./job.service");
+const {
+  PUBLIC_JOB_CARD_FIELDS,
+  parseSearchParams,
+  buildBaseJobFilter,
+  applyKeywordFilter,
+  resolveJobSort,
+} = require("./job/jobSearch.helper");
 const { getSalaryStats } = require("./salary.service");
 const formatSalary = require("../utils/formatSalary");
-const { Employer } = require("../models");
+const { Employer, Job } = require("../models");
 const { EMPLOYER_STATUS } = require("../config/constants");
 const env = require("../config/env");
 const { escapeRegex } = require("../utils/securityHelpers");
@@ -56,6 +62,16 @@ const TOOLS_MANIFEST = [
           type: "string",
           enum: ["macbook", "salary13", "hybrid", "insurance", "paid_ot", "training", "annual_leave"],
           description: "Đãi ngộ IT",
+        },
+        salaryRange: {
+          type: "string",
+          enum: ["under_1000", "1000_2000", "2000_3000", "over_3000", "negotiable"],
+          description: "Khoảng mức lương (USD/tháng hoặc thương lượng)",
+        },
+        sort: {
+          type: "string",
+          enum: ["newest", "salary_desc", "popular"],
+          description: "Tiêu chí sắp xếp kết quả",
         },
         limit: {
           type: "number",
@@ -234,6 +250,33 @@ async function resolveEmployerByNameOrSlug(queryStr) {
   return emp;
 }
 
+async function executeBoundedJobSearch(queryObj, limit, employerDoc = null) {
+  const params = parseSearchParams(queryObj);
+  const baseFilter = buildBaseJobFilter(params);
+  if (employerDoc) {
+    baseFilter.employerId = employerDoc._id;
+  }
+
+  const filter = { ...baseFilter, $and: [...baseFilter.$and] };
+  await applyKeywordFilter(filter, params.keyword);
+  const sortSpec = resolveJobSort(params.sort);
+
+  const [totalItems, rawJobs] = await Promise.all([
+    Job.countDocuments(filter),
+    Job.find(filter)
+      .sort(sortSpec)
+      .limit(limit)
+      .populate("employerId", "companyName slug logo")
+      .select(PUBLIC_JOB_CARD_FIELDS)
+      .lean(),
+  ]);
+
+  return {
+    totalItems,
+    jobs: (rawJobs || []).map(formatJobSummary),
+  };
+}
+
 async function handleSearchJobs(safeArgs) {
   const limit = clampLimit(safeArgs.limit, 9, 1, 20);
   const keyword = boundString(safeArgs.keyword, 200);
@@ -244,35 +287,31 @@ async function handleSearchJobs(safeArgs) {
     position: boundString(safeArgs.position, 120),
     workingForm: boundString(safeArgs.workingForm, 120),
     benefit: boundString(safeArgs.benefit, 120),
+    salaryRange: boundString(safeArgs.salaryRange, 40),
+    sort: boundString(safeArgs.sort, 40),
   };
 
-  let resolvedCompanySlug = "";
+  let resolvedEmployer = null;
   if (company) {
-    const emp = await resolveEmployerByNameOrSlug(company);
-    if (!emp) return { totalItems: 0, jobs: [] };
-    resolvedCompanySlug = emp.slug;
+    resolvedEmployer = await resolveEmployerByNameOrSlug(company);
+    if (!resolvedEmployer) return { totalItems: 0, jobs: [] };
   }
 
-  const searchResult = await searchJobs({
-    keyword,
-    ...filters,
-    company: resolvedCompanySlug,
-  });
+  const primaryResult = await executeBoundedJobSearch(
+    { keyword, ...filters },
+    limit,
+    resolvedEmployer
+  );
 
-  let jobsList = (searchResult.jobs || []).slice(0, limit).map(formatJobSummary);
-  let totalItems = searchResult.pagination?.totalItems || jobsList.length;
-
-  // Nếu keyword là tên công ty (vd "CGV") mà searchText của Job không chứa companyName
-  if (jobsList.length === 0 && keyword && !resolvedCompanySlug) {
+  // Nếu keyword là tên công ty (vd "CGV") mà kết quả theo từ khóa rỗng
+  if (primaryResult.jobs.length === 0 && keyword && !resolvedEmployer) {
     const matchedEmp = await resolveEmployerByNameOrSlug(keyword);
     if (matchedEmp) {
-      const empSearch = await searchJobs({ ...filters, company: matchedEmp.slug });
-      jobsList = (empSearch.jobs || []).slice(0, limit).map(formatJobSummary);
-      totalItems = empSearch.pagination?.totalItems || jobsList.length;
+      return executeBoundedJobSearch(filters, limit, matchedEmp);
     }
   }
 
-  return { totalItems, jobs: jobsList };
+  return primaryResult;
 }
 
 function formatCompanySnapshot(emp) {
@@ -397,9 +436,8 @@ async function handleGetPlatformInfo() {
       "workingForm (office, remote, flexible)",
       "benefit (macbook, salary13, hybrid, insurance, paid_ot, training, annual_leave)",
       "skill (slug kỹ năng)",
-    ],
-    unsupportedFilters: [
-      "Không có bộ lọc theo khoảng lương (salaryMin/salaryMax) trên trang /search; tra cứu lương ở /salary.",
+      "salaryRange (under_1000, 1000_2000, 2000_3000, over_3000, negotiable)",
+      "sort (newest, salary_desc, popular)",
     ],
     links: {
       website: SITE_BASE_URL,

@@ -21,6 +21,10 @@ div(class="bg-[#000065] py-[28px] sm:py-[40px]")
                 input(type="hidden" name="position" value=locals.selectedPosition)
             if locals.selectedWorkingForm
                 input(type="hidden" name="workingForm" value=locals.selectedWorkingForm)
+            if locals.selectedSalaryRange
+                input(type="hidden" name="salaryRange" value=locals.selectedSalaryRange)
+            if locals.selectedSort && locals.selectedSort !== 'newest'
+                input(type="hidden" name="sort" value=locals.selectedSort)
             div(class="relative w-full")
                 select(name="city" aria-label="Chọn thành phố" class="w-full h-[48px] sm:h-[52px] rounded-[6px] bg-white font-[500] text-[15px] sm:text-[16px] px-[14px] py-0 leading-[48px] sm:leading-[52px] text-[#121212] border border-transparent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]")
                     option(value="") Tất cả thành phố

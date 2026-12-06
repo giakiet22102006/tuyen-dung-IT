@@ -86,8 +86,6 @@ function buildSearchFilterCondition(search) {
  * Lấy danh sách bài viết kèm bộ lọc, tìm kiếm và phân trang
  */
 async function getArticles({ category = "", audience = "", search = "", page = 1, limit = 6 }) {
-  await ensureSeedArticles();
-
   const filter = { isPublished: true };
   const andConditions = [];
 
@@ -122,17 +120,26 @@ async function getArticles({ category = "", audience = "", search = "", page = 1
 }
 
 /**
- * Lấy chi tiết bài viết theo Slug và tăng lượt xem
+ * Lấy chi tiết bài viết theo Slug và tăng lượt xem (không tăng views khi Admin xem trước bản nháp)
  */
-async function getArticleBySlug(slug) {
-  await ensureSeedArticles();
+async function getArticleBySlug(slug, { allowUnpublished = false } = {}) {
   if (typeof slug !== "string" || !slug.trim()) return null;
+  const cleanSlug = slug.trim();
 
-  const article = await Article.findOneAndUpdate(
-    { slug: slug.trim(), isPublished: true },
-    { $inc: { views: 1 } },
-    { new: true }
-  ).lean();
+  let article = null;
+  if (allowUnpublished) {
+    article = await Article.findOne({ slug: cleanSlug }).lean();
+    if (article && article.isPublished) {
+      await Article.updateOne({ _id: article._id }, { $inc: { views: 1 } });
+      article.views = (article.views || 0) + 1;
+    }
+  } else {
+    article = await Article.findOneAndUpdate(
+      { slug: cleanSlug, isPublished: true },
+      { $inc: { views: 1 } },
+      { new: true }
+    ).lean();
+  }
 
   if (article) {
     article.content = sanitizeArticleHtml(article.content);
@@ -168,8 +175,6 @@ async function getRelatedArticles(category, excludeId, limit = 3) {
  * Lấy danh sách bài viết cho trang Quản trị Admin
  */
 async function getAdminArticles({ search = "", category = "", audience = "", isPublished = "", page = 1, limit = 10 }) {
-  await ensureSeedArticles();
-
   const filter = {};
   const andConditions = [];
 

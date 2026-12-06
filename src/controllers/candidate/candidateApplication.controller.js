@@ -91,7 +91,8 @@ const postWithdrawApplication = async (req, res) => {
   }
 
   if (deleted.cv && deleted.cv.key) {
-    deleteCV(deleted.cv.key);
+    const cvKey = deleted.cv.key;
+    await runBackgroundTask(() => deleteCV(cvKey), "delete_withdrawn_application_cv");
   }
 
   req.flash("success", "Đã rút hồ sơ ứng tuyển thành công. Bạn có thể nộp lại CV mới nếu cần.");
