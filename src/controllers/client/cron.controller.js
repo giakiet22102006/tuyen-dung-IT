@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const env = require("../../config/env");
 const jobAlertService = require("../../services/jobAlert.service");
 
-const ALLOWED_FREQUENCIES = new Set(["daily", "weekly"]);
+const ALLOWED_FREQUENCIES = new Set(["daily", "weekly", "all"]);
 
 /**
  * Constant-time comparison for Bearer token vs CRON_SECRET.
@@ -50,15 +50,20 @@ exports.triggerJobAlertsCron = async (req, res) => {
   if (!ALLOWED_FREQUENCIES.has(frequency)) {
     return res.status(400).json({
       success: false,
-      error: "Invalid frequency. Allowed values: daily, weekly.",
+      error: "Invalid frequency. Allowed values: daily, weekly, all.",
     });
   }
 
   const summary = await jobAlertService.runScheduledJobAlerts(frequency);
-  return res.status(200).json({
+  const payload = {
     success: true,
     frequency,
     matchedAlerts: summary.matchedAlerts,
     emailsSent: summary.emailsSent,
-  });
+  };
+  if (frequency === "all") {
+    payload.daily = summary.daily;
+    payload.weekly = summary.weekly;
+  }
+  return res.status(200).json(payload);
 };

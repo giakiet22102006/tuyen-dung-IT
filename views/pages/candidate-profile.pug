@@ -70,7 +70,7 @@ block main
                                 a(href="/candidate/profile/default-cv/pdf" target="_blank" rel="noopener noreferrer" class="px-[12px] py-[8px] rounded-[6px] border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-[13px] font-[600] inline-flex items-center gap-[6px] transition-colors")
                                     <i class="fa-regular fa-eye"></i>
                                     span Xem PDF
-                                form(action="/candidate/profile/default-cv/delete" method="POST" class="inline")
+                                form(action="/candidate/profile/default-cv/delete" method="POST" class="inline" data-confirm="Bạn có chắc chắn muốn xóa CV PDF mặc định này không?")
                                     input(type="hidden" name="_csrf" value=csrfToken)
                                     button(type="submit" class="px-[12px] py-[8px] rounded-[6px] border border-red-200 bg-white hover:bg-red-50 text-red-600 text-[13px] font-[600] inline-flex items-center gap-[6px] cursor-pointer transition-colors")
                                         <i class="fa-regular fa-trash-can"></i>

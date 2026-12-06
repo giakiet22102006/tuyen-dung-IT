@@ -73,7 +73,10 @@ block main
                 div(class="mt-[14px] pt-[12px] border-t border-gray-100 flex items-center gap-[8px] flex-wrap")
                     span(class="text-[12px] text-gray-500 font-[500]") Gợi ý tìm nhanh:
                     each sk in ['Golang', 'Rust', 'Python', 'ReactJS', 'NodeJS', 'DevOps', 'Flutter', 'Java']
-                        a(href=`/salary?position=${encodeURIComponent(query.position || 'junior')}&skill=${encodeURIComponent(sk.toLowerCase())}&city=${encodeURIComponent(query.city || '')}` class="text-[12px] bg-gray-100 hover:bg-blue-50 hover:text-[#0088FF] text-gray-700 px-[10px] py-[3px] rounded-full transition") #{sk}
+                        - const quickParams = [`position=${encodeURIComponent(query.position || 'junior')}`, `skill=${encodeURIComponent(sk.toLowerCase())}`]
+                        - if (query.city) quickParams.push(`city=${encodeURIComponent(query.city)}`)
+                        - if (query.salary) quickParams.push(`salary=${encodeURIComponent(query.salary)}`)
+                        a(href=`/salary?${quickParams.join('&')}` class="text-[12px] bg-gray-100 hover:bg-blue-50 hover:text-[#0088FF] text-gray-700 px-[10px] py-[3px] rounded-full transition") #{sk}
 
             //- Kết quả Tra cứu Lương
             div(class="grid grid-cols-1 lg:grid-cols-3 gap-[24px] mb-[30px]")
@@ -85,7 +88,8 @@ block main
                                 | Thang Lương Vị Trí #{stats.position}
                             p(class="text-[13px] text-gray-500 mt-[2px]")
                                 | Công nghệ: <span class="font-[600] text-[#0088FF]">#{stats.skill}</span> • Khu vực: <span class="font-[600] text-[#0088FF]">#{stats.city}</span>
-                        span(class="bg-blue-50 text-[#0088FF] font-[600] text-[12px] px-[10px] py-[4px] rounded-[6px]") Thị Trường 2026
+                        span(class=`font-[600] text-[12px] px-[10px] py-[4px] rounded-[6px] ${stats.dataSource === 'database' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-[#0088FF]'}`)
+                            | #{stats.dataSource === 'database' ? `Dữ liệu thực tế (${stats.matchedJobCount || 0} tin)` : 'Ước tính thị trường 2026'}
 
                     //- 3 Thẻ số liệu
                     div(class="grid grid-cols-3 gap-[12px] text-center mb-[24px]")
@@ -171,6 +175,10 @@ block main
                             input(type="hidden" name="position" value=(query.position || 'junior'))
                             input(type="hidden" name="keyword" value=(query.skill || ''))
                             input(type="hidden" name="city" value=(query.city || ''))
+                            select(name="frequency" aria-label="Tần suất nhận thông báo" class="w-full bg-white text-gray-800 rounded-[8px] py-[10px] px-[12px] text-[13px] focus:outline-none cursor-pointer")
+                                option(value="instant") Gửi ngay khi có tin mới
+                                option(value="daily") Tổng hợp hàng ngày
+                                option(value="weekly") Tổng hợp hàng tuần
                             input(type="email" name="email" value=(currentUser ? currentUser.email : '') required placeholder="Nhập email của bạn..." class="w-full bg-white text-gray-800 rounded-[8px] py-[10px] px-[12px] text-[13px] focus:outline-none")
                             button(type="submit" class="w-full bg-[#EA1E30] hover:bg-[#c41424] text-white font-[700] text-[13px] py-[10px] px-[14px] rounded-[8px] transition cursor-pointer flex items-center justify-center gap-[6px]")
                                 i(class="fa-solid fa-paper-plane")

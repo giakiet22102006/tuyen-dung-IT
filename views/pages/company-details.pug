@@ -20,7 +20,7 @@ block main
                             | #{company.companyName ? company.companyName.charAt(0).toUpperCase() : "IT"}
                     div(class="flex-1 min-w-0")
                         div(class="flex flex-wrap items-center gap-[10px] mb-[6px] sm:mb-[10px]")
-                            div(class="font-[700] text-[22px] sm:text-[28px] text-[#121212]") #{company.companyName}
+                            h1(class="font-[700] text-[22px] sm:text-[28px] text-[#121212]") #{company.companyName}
                             if avgRating
                                 div(class="inline-flex items-center gap-[6px] bg-amber-50 border border-amber-200 px-[10px] py-[3px] rounded-full")
                                     span(class="text-amber-500 text-[13px]") <i class="fa-solid fa-star"></i>
@@ -36,14 +36,6 @@ block main
                             div(class="inline-flex items-center gap-1.5")
                                 i(class="fa-solid fa-location-dot text-[14px] text-[#0088FF]")
                                 span #{company.address || labels.getCityLabel(company.city)}
-                            if company.email
-                                a(href="mailto:" + company.email class="inline-flex items-center gap-1.5 hover:text-[#0088FF] transition-colors")
-                                    i(class="fa-solid fa-envelope text-[14px] text-[#0088FF]")
-                                    span #{company.email}
-                            if company.phone
-                                a(href="tel:" + company.phone class="inline-flex items-center gap-1.5 hover:text-[#0088FF] transition-colors")
-                                    i(class="fa-solid fa-phone text-[14px] text-[#0088FF]")
-                                    span #{company.phone}
                             - const safeWebsite = safeUrl(company.website)
                             if safeWebsite
                                 a(href=safeWebsite target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 hover:text-[#0088FF] transition-colors")
@@ -130,7 +122,7 @@ block main
 
             //- Công việc
             div(class="mt-[30px]")
-                h1(class="font-[700] text-[28px] text-[#121212] mb-[20px]") Công ty có #{jobs ? jobs.length : 0} việc làm
+                h2(class="font-[700] text-[24px] sm:text-[28px] text-[#121212] mb-[20px]") Công ty có #{jobs ? jobs.length : 0} việc làm
                 div(class="grid lg:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-[20px]") 
                     if jobs && jobs.length > 0
                         each job in jobs

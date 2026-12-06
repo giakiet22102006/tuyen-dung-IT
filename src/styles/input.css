@@ -299,3 +299,24 @@
   border: 1px solid #E2E8F0;
 }
 
+/* Desktop header dropdown positioning: keep hover bridge scoped to parent item so it never overlaps adjacent nav items */
+header nav.menu > ul > li {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+header nav.menu > ul > li > ul {
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 240px;
+  width: max-content;
+  max-width: 280px;
+}
+
+header nav.menu > ul > li > ul::before {
+  top: -8px;
+  left: 0;
+  width: 110px;
+  height: 8px;
+}
+

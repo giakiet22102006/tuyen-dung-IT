@@ -36,11 +36,14 @@ async function reactivateOwnedAlert(alert, candidateId) {
   const isVerifiedOwner =
     Boolean(candidateId) &&
     (!alert.candidateId || String(alert.candidateId) === String(candidateId));
-  if (!isVerifiedOwner) return;
+  if (!isVerifiedOwner) {
+    return { reactivated: false, blockedUnverified: !alert.isActive };
+  }
 
   // Chỉ chủ sở hữu đã xác thực mới được kích hoạt lại alert đã hủy (isActive: false) hoặc gắn candidateId
+  const wasInactive = !alert.isActive;
   let needsSave = false;
-  if (!alert.isActive) {
+  if (wasInactive) {
     alert.isActive = true;
     needsSave = true;
   }
@@ -51,6 +54,7 @@ async function reactivateOwnedAlert(alert, candidateId) {
   if (needsSave) {
     await alert.save();
   }
+  return { reactivated: wasInactive, blockedUnverified: false };
 }
 
 async function createAlertWithRaceFallback(payload) {
@@ -79,7 +83,16 @@ async function subscribeJobAlert(input) {
   const existing = await JobAlert.findOne({ email, keyword, city, position });
 
   if (existing) {
-    await reactivateOwnedAlert(existing, candidateId);
+    const reactivateStatus = await reactivateOwnedAlert(existing, candidateId);
+    if (reactivateStatus.blockedUnverified) {
+      return {
+        ok: false,
+        statusCode: 409,
+        code: "LOGIN_REQUIRED_TO_REACTIVATE",
+        message:
+          "Email này đã hủy đăng ký tiêu chí này trước đó. Vui lòng đăng nhập bằng tài khoản ứng viên để kích hoạt lại.",
+      };
+    }
     return { ok: true, alert: existing };
   }
 

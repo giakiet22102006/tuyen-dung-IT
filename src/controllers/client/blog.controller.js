@@ -1,9 +1,7 @@
 // src/controllers/client/blog.controller.js
 const blogService = require("../../services/blog.service");
-const { Job, Article } = require("../../models");
-const { JOB_MODERATION } = require("../../config/constants");
-const { sanitizeArticleHtml } = require("../../utils/sanitizeHtml");
-const { safeUrl } = require("../../utils/securityHelpers");
+const { Job } = require("../../models");
+const { buildPublicActiveJobFilter } = require("../../services/job/jobSearch.helper");
 
 // Query param lặp (?a=1&a=2) => mảng; luôn lấy chuỗi đầu tiên để tránh crash khi .trim()/regex
 const firstString = (v) => {
@@ -49,34 +47,22 @@ async function renderBlogList(req, res) {
  */
 async function renderBlogDetails(req, res) {
   const { slug } = req.params;
-  let article = await blogService.getArticleBySlug(slug);
-  let isDraftPreview = false;
-
-  // Admin được xem trước bản nháp (chưa xuất bản) mà không tăng lượt xem (QA-M08/M15)
-  if (!article && req.admin && typeof slug === "string" && slug.trim()) {
-    article = await Article.findOne({ slug: slug.trim() }).lean();
-    if (article) {
-      isDraftPreview = true;
-      article.content = sanitizeArticleHtml(article.content);
-      article.sourceUrl = safeUrl(article.sourceUrl);
-    }
-  }
+  const isAdmin = Boolean(req.admin);
+  // Admin được xem trước bản nháp (kể cả qua ?preview=1 từ Admin CMS) mà không tăng lượt xem
+  const article = await blogService.getArticleBySlug(slug, { allowUnpublished: isAdmin });
 
   if (!article) {
     req.flash("error", "Bài viết không tồn tại hoặc đã ngừng xuất bản.");
     return res.redirect("/blog");
   }
 
+  const isDraftPreview = Boolean(isAdmin && !article.isPublished);
+
   // Lấy các bài viết liên quan
   const relatedArticles = await blogService.getRelatedArticles(article.category, article._id, 3);
 
-  // Lấy 3 việc làm nổi bật để gợi ý ở sidebar
-  const featuredJobs = await Job.find({
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    isDraft: { $ne: true },
-    deletedAt: null,
-  })
+  // Lấy 3 việc làm nổi bật đang mở công khai (loại tin nháp/hết hạn) để gợi ý ở sidebar
+  const featuredJobs = await Job.find(buildPublicActiveJobFilter())
     .sort({ createdAt: -1 })
     .limit(3)
     .populate("employerId", "companyName logo")

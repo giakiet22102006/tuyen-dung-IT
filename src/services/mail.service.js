@@ -11,6 +11,7 @@ const {
   buildInterviewInvitationEmailHtml,
   buildRejectionEmailHtml,
   buildJobAlertEmailHtml,
+  buildJobAlertDigestEmailHtml,
   buildSecurityAlertEmailHtml,
   buildAdmin2faOtpEmailHtml,
 } = require("./mail/emailTemplates");
@@ -345,6 +346,77 @@ async function sendJobAlertEmail({ toEmail, alert, job, companyName }) {
 }
 
 /**
+ * Gửi email tổng hợp nhiều việc làm mới phù hợp (Job Alert Digest cho daily/weekly)
+ */
+async function sendJobAlertDigestEmail({ toEmail, alert, jobs = [], frequency = "daily" }) {
+  const mailTransporter = getTransporter();
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const appUrl = safeUrl(env.APP_URL) || env.APP_URL;
+  const cleanAppUrl = String(appUrl || "").replace(/\/+$/, "");
+  const unsubUrl = `${cleanAppUrl}/job-alerts/unsubscribe/${encodeURIComponent(alert?.unsubscribeToken || "")}`;
+
+  const formattedJobs = (Array.isArray(jobs) ? jobs : []).map((job) => {
+    const companyName =
+      (job.employerId && typeof job.employerId === "object" && job.employerId.companyName) ||
+      job.companyName ||
+      "Công ty IT";
+    return {
+      title: job.title || "Việc làm IT mới",
+      companyName,
+      salaryDisplay: formatSalary(job.salaryMin, job.salaryMax),
+      cityDisplay: job.city ? getCityLabel(job.city) : "Toàn quốc",
+      positionDisplay: job.position ? getPositionLabel(job.position) : "Tất cả cấp bậc",
+      jobUrl: `${cleanAppUrl}/jobs/${encodeURIComponent(job.slug || "")}`,
+    };
+  });
+
+  const freqLabel = frequency === "weekly" ? "Hàng tuần" : "Hàng ngày";
+  const keywordPart = alert && alert.keyword ? `: ${alert.keyword}` : "";
+  const subject = sanitizeSingleLine(
+    `[VN.ITJobs] Tổng hợp ${formattedJobs.length} việc làm IT mới (${freqLabel})${keywordPart}`,
+    200
+  );
+  const htmlContent = buildJobAlertDigestEmailHtml({
+    jobs: formattedJobs,
+    frequency,
+    alert,
+    unsubUrl,
+  });
+
+  if (mailTransporter) {
+    try {
+      const info = await mailTransporter.sendMail({
+        from: env.SMTP_FROM,
+        to: safeToEmail,
+        subject,
+        html: htmlContent,
+      });
+      logMailEvent(
+        { toEmail: safeToEmail, frequency, jobsCount: formattedJobs.length, messageId: info.messageId },
+        "Đã gửi Job Alert Digest"
+      );
+      return { success: true, messageId: info.messageId };
+    } catch (err) {
+      logger.error({ err: err.message, toEmail: safeToEmail, frequency }, "Lỗi gửi Job Alert Digest");
+      return { success: false, error: err.message };
+    }
+  }
+
+  logMailEvent(
+    {
+      simulated: true,
+      type: "job_alert_digest",
+      frequency,
+      toEmail: safeToEmail,
+      jobsCount: formattedJobs.length,
+      subject,
+    },
+    "[MÔ PHỎNG JOB ALERT DIGEST EMAIL]"
+  );
+  return { success: true, simulated: true };
+}
+
+/**
  * Gửi email cảnh báo bảo mật khi tài khoản đăng nhập trên thiết bị mới
  */
 async function sendSecurityAlertEmail({ toEmail, fullName, userType, ip, userAgent, loginTime }) {
@@ -437,6 +509,7 @@ module.exports = {
   sendInterviewInvitationEmail,
   sendRejectionEmail,
   sendJobAlertEmail,
+  sendJobAlertDigestEmail,
   sendSecurityAlertEmail,
   sendAdmin2faOtpEmail,
 };

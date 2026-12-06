@@ -1,6 +1,7 @@
 // src/controllers/candidate/candidateCompanyFollow.controller.js
 const { CompanyFollow, Employer, Job } = require("../../models");
-const { JOB_MODERATION, EMPLOYER_STATUS } = require("../../config/constants");
+const { EMPLOYER_STATUS } = require("../../config/constants");
+const { buildPublicActiveJobFilter } = require("../../services/job/jobSearch.helper");
 const { isValidObjectId } = require("../../utils/securityHelpers");
 const logger = require("../../utils/logger");
 
@@ -77,9 +78,7 @@ async function renderFollowedCompanies(req, res) {
     {
       $match: {
         employerId: { $in: companyIds },
-        employerActive: true,
-        moderation: JOB_MODERATION.VISIBLE,
-        deletedAt: null,
+        ...buildPublicActiveJobFilter(),
       },
     },
     { $group: { _id: "$employerId", count: { $sum: 1 } } },

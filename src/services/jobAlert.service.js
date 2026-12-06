@@ -1,6 +1,6 @@
 // src/services/jobAlert.service.js
 const { JobAlert, Employer, Job } = require("../models");
-const { JOB_MODERATION } = require("../config/constants");
+const { buildPublicActiveJobFilter } = require("./job/jobSearch.helper");
 const mailService = require("./mail.service");
 const logger = require("../utils/logger");
 
@@ -11,6 +11,7 @@ const FREQUENCY_COOLDOWN_MS = {
 };
 
 const MAX_ALERTS_PER_RUN = 50;
+const MAX_DIGEST_JOBS_PER_ALERT = 10;
 const SCHEDULED_ALERT_CONCURRENCY = 5;
 const SCHEDULED_ALERT_TIME_BUDGET_MS = 38000;
 
@@ -80,9 +81,11 @@ async function notifyMatchingSubscribers(job, employer = null) {
     const jobCity = job.city || "";
     const jobPosition = job.position || "";
 
-    // Đẩy bộ lọc isActive, city, position xuống MongoDB (tận dụng compound index) thay vì full-scan vào RAM
+    // Đẩy bộ lọc isActive, frequency: "instant", city, position xuống MongoDB (tận dụng compound index)
+    // Đảm bảo chỉ subscriber chọn "instant" nhận email ngay khi đăng tin — không spam daily/weekly
     const query = {
       isActive: true,
+      frequency: "instant",
       city: { $in: Array.from(new Set(["", jobCity])) },
       position: { $in: Array.from(new Set(["", jobPosition])) },
     };
@@ -142,16 +145,13 @@ async function notifyMatchingSubscribers(job, employer = null) {
 
 async function sendScheduledAlertBatch(batch, frequency, sentAt) {
   const results = await Promise.all(
-    batch.map(async ({ alert, job }) => {
-      const companyName =
-        (job.employerId && typeof job.employerId === "object" && job.employerId.companyName) ||
-        "Công ty IT";
+    batch.map(async ({ alert, jobs }) => {
       try {
-        const result = await mailService.sendJobAlertEmail({
+        const result = await mailService.sendJobAlertDigestEmail({
           toEmail: alert.email,
           alert,
-          job,
-          companyName,
+          jobs,
+          frequency,
         });
         if (result?.success !== false) {
           return {
@@ -170,54 +170,20 @@ async function sendScheduledAlertBatch(batch, frequency, sentAt) {
   return results.filter(Boolean);
 }
 
-/**
- * Chạy cron gửi Job Alert theo lịch (daily / weekly):
- * - Lấy các job đã duyệt & đang hiển thị trong 24h (daily) hoặc 7d (weekly)
- * - Truy vấn các alert đủ điều kiện (isActive, frequency, cooldown lastSentAt) tận dụng compound index
- * - Gửi song song theo batch (concurrency 5) trong time budget < 40s và cập nhật lastSentAt qua bulkWrite
- */
-async function runScheduledJobAlerts(frequency = "daily") {
-  if (frequency !== "daily" && frequency !== "weekly") {
-    throw new Error(`Invalid scheduled job alert frequency: ${frequency}`);
-  }
-
-  const windowStart = new Date(Date.now() - FREQUENCY_COOLDOWN_MS[frequency]);
-
-  const recentJobs = await Job.find({
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    isDraft: { $ne: true },
-    deletedAt: null,
-    createdAt: { $gte: windowStart },
-  })
-    .populate("employerId", "companyName")
-    .sort({ createdAt: -1 })
-    .limit(500)
-    .lean();
-
-  if (!recentJobs || recentJobs.length === 0) {
-    return { frequency, matchedAlerts: 0, emailsSent: 0 };
-  }
-
-  const eligibleAlerts = await JobAlert.find({
-    isActive: true,
-    frequency,
-    $or: [{ lastSentAt: null }, { lastSentAt: { $lte: windowStart } }],
-  })
-    .limit(500)
-    .lean();
-
-  if (!eligibleAlerts || eligibleAlerts.length === 0) {
-    return { frequency, matchedAlerts: 0, emailsSent: 0 };
-  }
-
+function collectMatchedAlertDigests(eligibleAlerts, recentJobs) {
   const matchedPairs = [];
   for (const alert of eligibleAlerts) {
-    const matchedJob = recentJobs.find((job) => doesJobMatchAlert(job, alert));
-    if (matchedJob) matchedPairs.push({ alert, job: matchedJob });
+    const matchedJobs = recentJobs
+      .filter((job) => doesJobMatchAlert(job, alert))
+      .slice(0, MAX_DIGEST_JOBS_PER_ALERT);
+    if (matchedJobs.length > 0) {
+      matchedPairs.push({ alert, jobs: matchedJobs });
+    }
   }
+  return matchedPairs;
+}
 
-  const targets = matchedPairs.slice(0, MAX_ALERTS_PER_RUN);
+async function dispatchScheduledDigests(targets, frequency) {
   const sentAt = new Date();
   const bulkOps = [];
   const deadlineMs = Date.now() + SCHEDULED_ALERT_TIME_BUDGET_MS;
@@ -241,11 +207,68 @@ async function runScheduledJobAlerts(frequency = "daily") {
   if (bulkOps.length > 0) {
     await JobAlert.bulkWrite(bulkOps);
   }
+  return bulkOps.length;
+}
+
+/**
+ * Chạy cron gửi Job Alert theo lịch (daily / weekly / all):
+ * - Lấy các job đang mở công khai (buildPublicActiveJobFilter) trong 24h (daily) hoặc 7d (weekly)
+ * - Gom tối đa 10 job khớp cho mỗi alert và gửi 1 email digest qua sendJobAlertDigestEmail
+ * - Hỗ trợ frequency === "all" để 1 Vercel Cron chạy lần lượt daily + weekly
+ */
+async function runScheduledJobAlerts(frequency = "daily") {
+  if (frequency === "all") {
+    const daily = await runScheduledJobAlerts("daily");
+    const weekly = await runScheduledJobAlerts("weekly");
+    return {
+      frequency: "all",
+      daily,
+      weekly,
+      matchedAlerts: (daily.matchedAlerts || 0) + (weekly.matchedAlerts || 0),
+      emailsSent: (daily.emailsSent || 0) + (weekly.emailsSent || 0),
+    };
+  }
+
+  if (frequency !== "daily" && frequency !== "weekly") {
+    throw new Error(`Invalid scheduled job alert frequency: ${frequency}`);
+  }
+
+  const windowStart = new Date(Date.now() - FREQUENCY_COOLDOWN_MS[frequency]);
+  const jobFilter = buildPublicActiveJobFilter();
+  jobFilter.createdAt = { $gte: windowStart };
+
+  const recentJobs = await Job.find(jobFilter)
+    .populate("employerId", "companyName")
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .lean();
+
+  if (!recentJobs?.length) {
+    return { frequency, matchedAlerts: 0, emailsSent: 0 };
+  }
+
+  const eligibleAlerts = await JobAlert.find({
+    isActive: true,
+    frequency,
+    $or: [{ lastSentAt: null }, { lastSentAt: { $lte: windowStart } }],
+  })
+    .limit(500)
+    .lean();
+
+  if (!eligibleAlerts?.length) {
+    return { frequency, matchedAlerts: 0, emailsSent: 0 };
+  }
+
+  const matchedPairs = collectMatchedAlertDigests(eligibleAlerts, recentJobs);
+  const emailsSent = await dispatchScheduledDigests(
+    matchedPairs.slice(0, MAX_ALERTS_PER_RUN),
+    frequency
+  );
 
   return {
     frequency,
     matchedAlerts: matchedPairs.length,
-    emailsSent: bulkOps.length,
+    emailsSent,
   };
 }
 
