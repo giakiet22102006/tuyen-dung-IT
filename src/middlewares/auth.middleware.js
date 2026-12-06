@@ -272,28 +272,6 @@ function requireEmployerAdmin(req, res, next) {
 }
 
 /**
- * Bắt buộc tài khoản Chủ sở hữu công ty (Employer Owner — không phải teamMember phụ)
- */
-function requireEmployerOwner(req, res, next) {
-  if (!req.user || req.role !== "employer") {
-    return requireEmployer(req, res, next);
-  }
-  if (req.user.currentMember) {
-    if (isApiRequest(req)) {
-      return res.status(403).json({
-        success: false,
-        message: "Chỉ tài khoản Chủ công ty mới có quyền thực hiện thao tác này.",
-      });
-    }
-    if (req.flash) {
-      req.flash("error", "Chỉ tài khoản Chủ công ty mới có quyền thực hiện thao tác này.");
-    }
-    return res.redirect("/employer/team");
-  }
-  next();
-}
-
-/**
  * Bắt buộc công ty đã được duyệt (status === "active") trước khi đăng/sửa tin, dùng AI tạo JD hoặc săn ứng viên
  */
 function requireActiveEmployer(req, res, next) {
@@ -431,7 +409,6 @@ module.exports = {
   requireCandidate,
   requireEmployer,
   requireEmployerAdmin,
-  requireEmployerOwner,
   requireActiveEmployer,
   requireAdmin,
   requireSuperAdmin,

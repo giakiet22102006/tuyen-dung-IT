@@ -150,7 +150,7 @@
       `  <h4 class="font-bold text-gray-900 text-base mb-3 leading-snug">${esc(item.question)}</h4>`,
       '  <details class="group bg-gray-50 rounded-lg p-3 border border-gray-200/80 cursor-pointer">',
       '    <summary class="flex items-center justify-between font-semibold text-xs text-[#0088FF] select-none">',
-      '      <span class="flex items-center gap-1.5"><i class="fa-solid fa-sparkles"></i> Gợi ý trả lời & Ý chính từ AI</span>',
+      '      <span class="flex items-center gap-1.5"><i class="fa-solid fa-wand-magic-sparkles"></i> Gợi ý trả lời & Ý chính từ AI</span>',
       '      <i class="fa-solid fa-chevron-down group-open:rotate-180 transition-transform"></i>',
       "    </summary>",
       '    <div class="mt-3 pt-3 border-t border-gray-200 text-sm text-gray-700 leading-relaxed">',
@@ -260,6 +260,11 @@
   // =========================================================================
   // 1. Candidate: AI CV Match & Gap Analysis
   // =========================================================================
+  function getCvMaxMb() {
+    const raw = Number(document.body && document.body.dataset ? document.body.dataset.cvMaxMb : 0);
+    return Number.isFinite(raw) && raw > 0 ? raw : 4;
+  }
+
   function validatePdfUpload(file, fileInputEl) {
     if (!file) return false;
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
@@ -267,8 +272,9 @@
       if (fileInputEl) fileInputEl.value = "";
       return false;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast("Kích thước file PDF không được vượt quá 5MB.", "error");
+    const maxMb = getCvMaxMb();
+    if (file.size > maxMb * 1024 * 1024) {
+      toast(`Kích thước file PDF không được vượt quá ${maxMb}MB.`, "error");
       if (fileInputEl) fileInputEl.value = "";
       return false;
     }
@@ -653,9 +659,16 @@
   function handleGlobalEscape(e) {
     if (e.key !== "Escape") return;
     const openModals = document.querySelectorAll(
-      "#modalAiCvMatch.flex, #modalAiInterview.flex, #modalAiMarketInsights.flex, .fixed.inset-0.z-50.flex"
+      "#modalAiCvMatch.flex, #modalAiInterview.flex, #modalAiMarketInsights.flex, .fixed.inset-0.z-50.flex, [data-modal-flex].flex"
     );
-    openModals.forEach((m) => closeFlexModal(m, m.id === "modalAiMarketInsights"));
+    openModals.forEach((m) => {
+      const isAiModal = m.id && m.id.startsWith("modalAi");
+      if (!isAiModal && !m.hasAttribute("data-modal-flex")) {
+        m.classList.add("hidden");
+        return;
+      }
+      closeFlexModal(m, m.id === "modalAiMarketInsights");
+    });
     document.body.style.overflow = "";
   }
 

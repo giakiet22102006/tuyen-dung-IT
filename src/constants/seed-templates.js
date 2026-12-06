@@ -107,6 +107,72 @@ function getNormalizedSalary(position, salaryMin, salaryMax, seedIndex = 0) {
   return { changed: true, salaryMin: newMin, salaryMax: newMax };
 }
 
+const DEMO_CGV_REPLACEMENT_CONTACT = Object.freeze({
+  devEmails: ["kietgiyuu2006@gmail.com"],
+  devPhones: ["0334122103"],
+  demoEmail: "hr.demo@cgv-careers.example",
+  demoPhone: "028-3822-0000",
+});
+
+const TITLE_POSITION_RULES = [
+  { pattern: /\b(intern|thực tập)\b/i, position: "intern" },
+  { pattern: /\bfresher\b/i, position: "fresher" },
+  { pattern: /\bjunior\b/i, position: "junior" },
+  { pattern: /\b(middle|mid-level)\b/i, position: "middle" },
+  { pattern: /\b(senior|principal|staff)\b/i, position: "senior" },
+  { pattern: /\b(lead|manager|architect|head|director)\b/i, position: "manager" },
+];
+
+/**
+ * Suy luận cấp bậc đúng từ tiêu đề tin tuyển dụng nếu tiêu đề nêu rõ cấp bậc (VD: "Senior Backend" -> "senior").
+ */
+function inferPositionFromTitle(title) {
+  if (!title) return null;
+  const text = String(title);
+  for (const rule of TITLE_POSITION_RULES) {
+    if (rule.pattern.test(text)) {
+      return rule.position;
+    }
+  }
+  return null;
+}
+
+function extractSkillName(skill) {
+  if (typeof skill === "string") return skill;
+  if (skill && typeof skill.name === "string") return skill.name;
+  return "";
+}
+
+/**
+ * Chuẩn hóa mô tả JD mẫu bị lệch kỹ năng hoặc dính chữ (VD: "NodeJS JavaScript" trên tin React/Next, "CI/CD PostgreSQL").
+ */
+function sanitizeSeededJobDescription(description, jobTitle, skills = []) {
+  if (!description || typeof description !== "string") return description || "";
+  const skillNames = (Array.isArray(skills) ? skills : []).map(extractSkillName).filter(Boolean);
+  const formattedSkills = skillNames.join(", ");
+
+  let next = description;
+
+  if (formattedSkills) {
+    next = next.replace(
+      /(Yêu cầu thành thạo các kỹ năng:\s*)([^.<]+)(\.)/i,
+      (_match, prefix, _oldList, suffix) => `${prefix}${formattedSkills}${suffix}`
+    );
+  }
+
+  // Sửa lỗi dính chữ phổ biến trong JD mẫu ("CI/CD PostgreSQL" -> "CI/CD, PostgreSQL")
+  next = next.replace(/\bCI\/CD\s+PostgreSQL\b/g, "CI/CD, PostgreSQL");
+
+  // Sửa trường hợp JD React/Next bị dính text mẫu "NodeJS JavaScript" dù không tuyển NodeJS
+  const lowerTitle = String(jobTitle || "").toLowerCase();
+  const hasNodeSkill = skillNames.some((s) => s.toLowerCase().includes("node"));
+  if ((lowerTitle.includes("react") || lowerTitle.includes("next") || lowerTitle.includes("frontend")) && !hasNodeSkill && formattedSkills) {
+    next = next.replace(/\bNodeJS\s+JavaScript\b/gi, formattedSkills);
+  }
+
+  return next;
+}
+
 /**
  * Return true if an employer's logo URL is a shared demo placeholder that does not belong to that company.
  */
@@ -114,6 +180,7 @@ function isDemoLogoMismatch(logoUrl, companyName) {
   if (!logoUrl) return false;
   const lowerUrl = String(logoUrl).toLowerCase();
   if (lowerUrl.includes("/assets/images/demo/demo4.png")) return true;
+  if (lowerUrl.includes("/assets/images/demo/demo123.png")) return true;
   if (
     lowerUrl.includes("/assets/images/demo/image1.png") &&
     (!companyName || !String(companyName).toLowerCase().includes("lg"))
@@ -127,8 +194,11 @@ module.exports = {
   JOB_TEMPLATES,
   SALARY_RANGES_BY_POSITION,
   SALARY_BOUNDS_BY_POSITION,
+  DEMO_CGV_REPLACEMENT_CONTACT,
   findJobTemplateByTitle,
   inferSkillsForJobTitle,
+  inferPositionFromTitle,
+  sanitizeSeededJobDescription,
   getNormalizedSalary,
   isDemoLogoMismatch,
 };

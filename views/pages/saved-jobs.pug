@@ -22,7 +22,7 @@ block main
                             - var job = item.job
                             if job
                                 div(class="card-item p-[16px] sm:p-[20px] hover:shadow-md transition-shadow relative flex flex-col justify-between" id=`saved-job-card-${item._id}`)
-                                    img(src="/assets/images/bg-card.png" class="inner-bg")
+                                    img(src="/assets/images/bg-card.png" alt="" class="inner-bg")
                                     
                                     //- Nút bỏ lưu nhanh (hỗ trợ cả form submit & AJAX)
                                     form(action="/candidate/saved-jobs/" + item._id + "/remove" method="POST" class="form-remove-saved absolute top-[14px] right-[14px] z-10" data-saved-id=item._id)
@@ -32,13 +32,10 @@ block main
 
                                     div
                                         - const empName = job.employerId ? job.employerId.companyName : ""
-                                        - const empLogoUrl = (job.employerId && job.employerId.logo && job.employerId.logo.url) ? job.employerId.logo.url : ""
-                                        - const isDemo4 = empLogoUrl.includes('/assets/images/demo/demo4.png')
-                                        - const isLgMismatch = empLogoUrl.includes('/assets/images/demo/image1.png') && (!empName || !empName.toLowerCase().includes('lg'))
-                                        - const hasValidLogo = empLogoUrl && !isDemo4 && !isLgMismatch
+                                        - const empLogoUrl = typeof resolveCompanyLogoUrl === 'function' ? resolveCompanyLogoUrl(job.employerId) : ((job.employerId && job.employerId.logo && job.employerId.logo.url) ? job.employerId.logo.url : "")
                                         div(class="inner-img w-[80px] h-[80px] sm:w-[96px] sm:h-[96px] mx-auto mb-[12px] border border-[#E2E8F0] rounded-[8px] flex items-center justify-center overflow-hidden bg-white")
-                                            if hasValidLogo
-                                                img(src=empLogoUrl alt=(empName || "Company Logo") class="w-full h-full object-contain p-[6px]")
+                                            if empLogoUrl
+                                                img(src=empLogoUrl alt=(empName || "Logo công ty") class="w-full h-full object-contain p-[6px]")
                                             else
                                                 div(class="w-full h-full flex items-center justify-center bg-[#EFF6FF] text-[#000065] font-[600] text-[24px] sm:text-[28px]")
                                                     | #{empName ? empName.charAt(0).toUpperCase() : "IT"}

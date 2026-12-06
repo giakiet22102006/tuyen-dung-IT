@@ -1,14 +1,11 @@
 mixin companyCard(company)
-    - const compLogoUrl = (company.logo && company.logo.url) ? company.logo.url : ""
-    - const isDemo4 = compLogoUrl.includes('/assets/images/demo/demo4.png')
-    - const isLgMismatch = compLogoUrl.includes('/assets/images/demo/image1.png') && (!company.companyName || !company.companyName.toLowerCase().includes('lg'))
-    - const hasValidLogo = compLogoUrl && !isDemo4 && !isLgMismatch
+    - const compLogoUrl = typeof resolveCompanyLogoUrl === 'function' ? resolveCompanyLogoUrl(company) : ((company.logo && company.logo.url) ? company.logo.url : "")
     div(class="card-item hover:border-[#0088FF] transition-colors overflow-hidden")
         a(href="/companies/" + company.slug class="inner-box block") 
             div(class="pt-[24px] sm:pt-[28px] pb-[16px] sm:pb-[20px] px-[12px] sm:px-[16px]")
                 div(class="inner-img w-[100px] sm:w-[132px] border border-[#E2E8F0] flex items-center justify-center overflow-hidden" style="box-shadow: none;")
-                    if hasValidLogo
-                        img(src=compLogoUrl alt="")
+                    if compLogoUrl
+                        img(src=compLogoUrl alt=(company.companyName || "Logo công ty"))
                     else
                         div(class="w-full h-full flex items-center justify-center bg-[#EFF6FF] text-[#000065] font-[600] text-[28px] sm:text-[32px]")
                             | #{company.companyName ? company.companyName.charAt(0).toUpperCase() : "IT"}

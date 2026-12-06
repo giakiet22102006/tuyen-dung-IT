@@ -17,6 +17,7 @@ const {
 const { doubleCsrfProtection } = require("../middlewares/csrf.middleware");
 const {
   loginRateLimiter,
+  changePasswordRateLimiter,
   otpRateLimiter,
   otpSendRateLimiter,
   otpVerifyRateLimiter,
@@ -65,7 +66,7 @@ router.post("/reset-password", requireGuest, verifyOtpLimiter, doubleCsrfProtect
 router.post("/logout", bypassCsrfIfLoggedOut("employer", "/employer/login"), doubleCsrfProtection, asyncHandler(employerAuth.postLogout));
 
 router.get("/change-password", requireEmployer, employerAuth.renderChangePassword);
-router.post("/change-password", requireEmployer, loginRateLimiter, doubleCsrfProtection, asyncHandler(employerAuth.postChangePassword));
+router.post("/change-password", requireEmployer, changePasswordRateLimiter, doubleCsrfProtection, asyncHandler(employerAuth.postChangePassword));
 
 // Hồ sơ công ty (Chuyên viên recruiter chỉ được xem, không được sửa)
 router.get("/company-profile", requireEmployer, asyncHandler(employerJob.renderCompanyProfile));
@@ -89,7 +90,6 @@ router.post("/cvs/bulk-status", requireEmployer, employerActionRateLimiter, doub
 router.get("/cvs/export.csv", requireEmployerAdmin, pdfExportRateLimiter, asyncHandler(employerCv.exportCvsCsv));
 router.get("/cvs/:id", requireEmployer, asyncHandler(employerCv.renderCvDetails));
 router.post("/cvs/:id/status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postCvStatus));
-router.post("/cvs/:id/invite", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postSendInterviewInvite));
 router.post("/cvs/:id/ai-draft-invite", requireEmployer, requireActiveEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftInterviewInvite));
 router.post("/cvs/:id/ai-draft-rejection", requireEmployer, requireActiveEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftRejection));
 router.post("/cvs/:id/notes", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postAddInternalNote));

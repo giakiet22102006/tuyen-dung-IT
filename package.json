@@ -12,6 +12,10 @@
     "url": "https://github.com/giakiet22102006/tuyen-dung-IT/issues"
   },
   "main": "src/server.js",
+  "files": [
+    "bin/",
+    "README.md"
+  ],
   "bin": {
     "vn-itjobs": "./bin/cli.js",
     "vnitjobs": "./bin/cli.js"
@@ -25,7 +29,6 @@
     "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/assets/css/tailwind.css --watch",
     "seed": "node src/scripts/seed.js",
     "db:sync-seed": "node src/scripts/sync-seed-data.js",
-    "export:sql": "node src/scripts/export-sql.js",
     "create-admin": "node src/scripts/create-admin.js",
     "benchmark": "node src/scripts/benchmark.js",
     "generate:og": "node src/scripts/generate-og-image.js",

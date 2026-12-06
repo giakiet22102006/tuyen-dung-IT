@@ -5,11 +5,11 @@ VN.ITJobs (https://tuyen-dung-it.vercel.app) is Vietnam's leading IT job recruit
 
 ## Platform Capabilities
 - Active IT & software engineering job vacancies across Vietnam, updated continuously via Employer Portal & ATS.
-- Search and filter by 6 standardized tech levels (Intern, Fresher, Junior, Middle, Senior, Manager).
+- Search and filter on `/search` by keyword, company, 6 standardized tech levels (Intern, Fresher, Junior, Middle, Senior, Manager), working form (`office`, `remote`, `flexible`), benefits, salary range (`salaryRange`: `under_1000`, `1000_2000`, `2000_3000`, `over_3000`, `negotiable`), and sort order (`newest`, `salary_desc`, `popular`).
 - Major tech hubs: Hanoi (Keangnam Landmark, Cau Giay), Ho Chi Minh City (District 1, Tan Binh, District 7), Da Nang, and 100% Remote positions.
-- In-depth salary benchmarking with skill and city multipliers.
+- In-depth salary benchmarking with skill and city multipliers (VND/month; job listings quote USD, reference conversion 25,500 VND/USD).
 - AI Resume and CV match analysis powered by Google Gemini AI.
-- Company profiles with verified reviews, tech stack tags, and employee ratings.
+- Company profiles with reviews, tech stack tags, and employee ratings.
 
 ## Model Context Protocol (MCP) Server
 Endpoint: `https://tuyen-dung-it.vercel.app/mcp`

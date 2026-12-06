@@ -54,27 +54,30 @@ block main
                     li #[strong Chính sách Sunset / Deprecation (RFC 8594):] Bất kỳ API nào có kế hoạch ngừng hỗ trợ sẽ được gắn tiêu đề <code>Deprecation: @&lt;timestamp&gt;</code> và <code>Sunset: &lt;HTTP-date&gt;</code> tối thiểu #[strong 180 ngày] trước ngày ngừng hoạt động thực tế.
 
             section
-                h2(class="font-[700] text-[22px] sm:text-[26px] text-[#121212] mb-[14px]") 4. Tiêu chuẩn Giới hạn tần suất (Rate Limiting RFC Headers)
+                h2(class="font-[700] text-[22px] sm:text-[26px] text-[#121212] mb-[14px]") 4. Tiêu chuẩn Giới hạn tần suất (Rate Limiting RFC Draft-7 Headers)
                 p(class="mb-[10px]")
-                    | Tất cả các yêu cầu REST API và MCP đều tự động trả về các tiêu đề chuẩn RFC (draft-7) giúp AI Agent tự điều tiết tốc độ gọi:
+                    | Tất cả các yêu cầu REST API và MCP đều tự động trả về các tiêu đề chuẩn IETF draft-7 (kèm tiêu đề tương thích legacy) giúp AI Agent tự điều tiết tốc độ gọi:
                 ul(class="list-disc pl-[24px] space-y-[6px] text-[15px]")
-                    li <code>RateLimit-Limit</code>: Số lượng yêu cầu tối đa cho phép trong khung thời gian (120 req/min).
-                    li <code>RateLimit-Remaining</code>: Số lượng yêu cầu còn lại trong khung thời gian hiện tại.
-                    li <code>RateLimit-Reset</code>: Số giây còn lại cho đến khi hạn mức được làm mới.
+                    li <code>RateLimit</code>: Trạng thái hạn mức hiện tại theo chuẩn draft-7 (ví dụ: <code>limit=120, remaining=119, reset=60</code>).
+                    li <code>RateLimit-Policy</code>: Chính sách hạn mức của khung cửa sổ (ví dụ: <code>120;w=60</code> — 120 req/phút).
+                    li <code>X-RateLimit-Limit</code> / <code>X-RateLimit-Remaining</code>: Tiêu đề tương thích ngược cho các client cũ.
                     li <code>Retry-After</code>: Trả về khi gặp mã lỗi 429 Too Many Requests để agent biết chính xác thời gian cần tạm dừng.
 
-            section
-                h2(class="font-[700] text-[22px] sm:text-[26px] text-[#121212] mb-[14px]") 5. Định dạng mã lỗi chuẩn hóa (RFC 9457 Problem Details)
+            section(id="errors")
+                h2(class="font-[700] text-[22px] sm:text-[26px] text-[#121212] mb-[14px]") 5. Cấu trúc Mã Lỗi API (Error Responses &amp; RFC 9457)
                 p(class="mb-[10px]")
-                    | Các phản hồi lỗi 4xx và 5xx đều tuân thủ cấu trúc đối tượng có kiểu máy đọc được <code>application/problem+json</code>:
+                    | Hệ thống sử dụng cấu trúc JSON nhất quán cho các phản hồi lỗi 4xx/5xx và áp dụng RFC 9457 Problem Details cho phản hồi vượt ngưỡng tốc độ (429):
+                ul(class="list-disc pl-[24px] space-y-[6px] text-[15px] mb-[12px]")
+                    li #[strong 400 Bad Request / 401 Unauthorized / 403 Forbidden (CSRF/RBAC) / 404 Not Found / 500 Internal Error:] Trả về <code>application/json</code> dạng <code>{ "success": false, "message": "..." }</code> (các endpoint POST như <code>/api/feedback</code> yêu cầu header <code>x-csrf-token</code> kèm CSRF cookie).
+                    li #[strong 429 Too Many Requests (Rate Limit):] Trả về đối tượng RFC 9457 Problem Details trỏ <code>type</code> về <code>#{appUrl}/docs#errors</code> kèm <code>Retry-After</code>:
                 div(class="p-[16px] bg-[#1E293B] text-[#93C5FD] font-mono text-[13px] rounded-[8px] overflow-x-auto")
                     | {<br>
-                    | &nbsp;&nbsp;"type": "#{appUrl}/docs/errors#bad-request",<br>
-                    | &nbsp;&nbsp;"title": "Bad Request",<br>
-                    | &nbsp;&nbsp;"status": 400,<br>
-                    | &nbsp;&nbsp;"detail": "Tham số tìm kiếm không hợp lệ.",<br>
-                    | &nbsp;&nbsp;"code": "INVALID_PARAMS",<br>
-                    | &nbsp;&nbsp;"timestamp": "2026-10-28T07:30:00Z"<br>
+                    | &nbsp;&nbsp;"type": "#{appUrl}/docs#errors",<br>
+                    | &nbsp;&nbsp;"title": "Too Many Requests",<br>
+                    | &nbsp;&nbsp;"status": 429,<br>
+                    | &nbsp;&nbsp;"detail": "Bạn đã vượt quá hạn mức yêu cầu API (Rate limit exceeded). Vui lòng thử lại sau.",<br>
+                    | &nbsp;&nbsp;"code": "RATE_LIMITED",<br>
+                    | &nbsp;&nbsp;"retryAfterSeconds": 60<br>
                     | }
 
             section

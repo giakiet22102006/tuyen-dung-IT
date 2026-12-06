@@ -29,7 +29,7 @@
       ]
     },
     {
-      "source": "/(employer/cvs/.*/pdf|employer/candidates/.*/pdf|candidate/applied-jobs/.*/pdf|candidate/it-profile/pdf)",
+      "source": "/(employer/cvs/.*/pdf|employer/candidates/.*/pdf|candidate/applied-jobs/.*/pdf|candidate/it-profile/pdf|candidate/profile/default-cv/pdf)",
       "headers": [
         {
           "key": "X-Frame-Options",
@@ -76,7 +76,7 @@
   ],
   "crons": [
     {
-      "path": "/api/cron/job-alerts?frequency=daily",
+      "path": "/api/cron/job-alerts?frequency=all",
       "schedule": "0 1 * * *"
     }
   ],

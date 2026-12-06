@@ -24,9 +24,38 @@
     if (!modalEl) return;
 
     modalEl.classList.toggle("hidden", !isOpen);
-    if (trigger.hasAttribute("data-modal-flex")) {
+    if (trigger.hasAttribute("data-modal-flex") || modalEl.hasAttribute("data-modal-flex")) {
       modalEl.classList.toggle("flex", isOpen);
     }
+  }
+
+  function handleDisableOnSubmit(e, form) {
+    if (form.dataset.submitting === "true") {
+      e.preventDefault();
+      return;
+    }
+    form.dataset.submitting = "true";
+
+    const submitter = e.submitter;
+    if (submitter && submitter.name) {
+      let hidden = form.querySelector('input[type="hidden"][data-submitter-mirror="true"]');
+      if (!hidden) {
+        hidden = document.createElement("input");
+        hidden.type = "hidden";
+        hidden.setAttribute("data-submitter-mirror", "true");
+        form.appendChild(hidden);
+      }
+      hidden.name = submitter.name;
+      hidden.value = submitter.value || "";
+    }
+
+    const submitButtons = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+    window.setTimeout(() => {
+      submitButtons.forEach((btn) => {
+        btn.disabled = true;
+        btn.classList.add("opacity-60", "cursor-not-allowed");
+      });
+    }, 0);
   }
 
   // 1. Click delegation: confirm buttons, modal open/close, named actions
@@ -66,14 +95,7 @@
     }
 
     if (!form.hasAttribute("data-disable-on-submit")) return;
-    const btn = form.querySelector('button[type="submit"]');
-    if (!btn) return;
-    if (btn.disabled) {
-      e.preventDefault();
-      return;
-    }
-    btn.disabled = true;
-    btn.classList.add("opacity-60", "cursor-not-allowed");
+    handleDisableOnSubmit(e, form);
   });
 
   // 3. Change delegation: auto-submit selects

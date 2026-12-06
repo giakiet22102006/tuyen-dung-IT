@@ -60,8 +60,21 @@ const captureException = (err, context = {}) => {
   }
 };
 
+const flushSentry = async (timeoutMs = 2000) => {
+  if (!sentryInitialized || typeof Sentry.flush !== "function") {
+    return true;
+  }
+  try {
+    return await Sentry.flush(timeoutMs);
+  } catch (err) {
+    logger.warn({ err }, "Failed to flush Sentry events");
+    return false;
+  }
+};
+
 module.exports = {
   initSentry,
   captureException,
+  flushSentry,
   isSentryEnabled,
 };

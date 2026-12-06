@@ -8,7 +8,9 @@ const {
   Skill,
   Application,
   AuditLog,
+  Article,
 } = require("../models");
+const { ensureSeedArticles } = require("../services/blog.service");
 const {
   POSITIONS,
   WORKING_FORMS,
@@ -381,6 +383,7 @@ async function seedData() {
   const candidates = await seedCandidates(defaultPassword);
   const totalJobs = await seedJobs(employers, skills);
   const totalApps = await seedApplications(candidates);
+  await ensureSeedArticles();
 
   console.log("\n==========================================");
   console.log("🎉 TẤT CẢ DỮ LIỆU ĐÃ ĐƯỢC SEED THÀNH CÔNG!");
@@ -389,6 +392,7 @@ async function seedData() {
   console.log(`- Ứng viên (Candidates): ${await Candidate.countDocuments()}`);
   console.log(`- Việc làm (Jobs): ${totalJobs}`);
   console.log(`- Đơn nộp CV (Applications): ${totalApps}`);
+  console.log(`- Bài viết Cẩm nang IT (Articles): ${await Article.countDocuments()}`);
   console.log("==========================================\n");
 
   await closeDB();

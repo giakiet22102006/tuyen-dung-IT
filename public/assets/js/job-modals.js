@@ -31,8 +31,9 @@
         if (cvInput) cvInput.value = "";
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        showToast("Kích thước file PDF không được vượt quá 5MB.", "error");
+      const maxMb = Number(document.body && document.body.dataset ? document.body.dataset.cvMaxMb : 0) || 4;
+      if (file.size > maxMb * 1024 * 1024) {
+        showToast(`Kích thước file PDF không được vượt quá ${maxMb}MB.`, "error");
         if (cvInput) cvInput.value = "";
         return;
       }

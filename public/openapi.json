@@ -16,12 +16,8 @@
   },
   "servers": [
     {
-      "url": "https://tuyen-dung-it.vercel.app/api/v1",
-      "description": "Production v1 API Server"
-    },
-    {
       "url": "https://tuyen-dung-it.vercel.app",
-      "description": "Production Root Server"
+      "description": "Production Server (supports both /api/* and versioned /api/v1/* aliases)"
     }
   ],
   "paths": {
@@ -209,7 +205,18 @@
       "post": {
         "summary": "Submit User Feedback or Bug Report",
         "operationId": "submitFeedback",
-        "description": "Allows candidates and recruiters to submit feedback, report platform bugs, or contact support.",
+        "description": "Allows candidates and recruiters to submit feedback, report platform bugs, or contact support. Protected by Double-Submit Cookie CSRF protection: clients must supply a valid CSRF cookie and matching `x-csrf-token` header (or `_csrf` body field).",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": true,
+            "description": "Double-Submit CSRF token obtained from meta[name='csrf-token'] paired with the session CSRF cookie.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -233,6 +240,9 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
+          },
+          "403": {
+            "description": "Forbidden - Missing or invalid CSRF token (`x-csrf-token` header or CSRF cookie)"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitError"
@@ -340,7 +350,7 @@
             "type": "string",
             "format": "uri",
             "description": "A URI reference identifying the problem type",
-            "example": "https://tuyen-dung-it.vercel.app/docs/errors#bad-request"
+            "example": "https://tuyen-dung-it.vercel.app/docs#errors"
           },
           "title": {
             "type": "string",
@@ -816,25 +826,31 @@
         }
       },
       "RateLimitError": {
-        "description": "Too Many Requests - Rate limit exceeded (RFC standard headers returned)",
+        "description": "Too Many Requests - Rate limit exceeded (RFC draft-7 RateLimit & RateLimit-Policy headers returned)",
         "headers": {
-          "RateLimit-Limit": {
+          "RateLimit": {
             "schema": {
-              "type": "integer"
+              "type": "string"
             },
-            "description": "Maximum allowed requests in window"
+            "description": "IETF draft-7 combined rate limit status (e.g. limit=120, remaining=119, reset=60)"
           },
-          "RateLimit-Remaining": {
+          "RateLimit-Policy": {
             "schema": {
-              "type": "integer"
+              "type": "string"
             },
-            "description": "Remaining requests in current window"
+            "description": "IETF draft-7 rate limit quota policy (e.g. 120;w=60)"
           },
-          "RateLimit-Reset": {
+          "X-RateLimit-Limit": {
             "schema": {
               "type": "integer"
             },
-            "description": "Seconds until window resets"
+            "description": "Legacy compatibility header: maximum allowed requests in window"
+          },
+          "X-RateLimit-Remaining": {
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Legacy compatibility header: remaining requests in current window"
           },
           "Retry-After": {
             "schema": {

@@ -122,7 +122,7 @@ html(lang="vi")
               ]
             }
         block title 
-    body(class="min-h-screen flex flex-col bg-white text-[#121212]")
+    body(class="min-h-screen flex flex-col bg-white text-[#121212]" data-cv-max-mb=(uploadLimits ? uploadLimits.CV_MAX_MB : 4))
         //- Header
         include ../partials/header.pug
         //- End Header

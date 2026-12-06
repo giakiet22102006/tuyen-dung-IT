@@ -45,14 +45,15 @@ Agents and AI workflows have multiple native integration options:
 3. **OpenAPI 3.1 & Versioned REST API (/api/v1/)**:
    - Specification: `https://tuyen-dung-it.vercel.app/openapi.json`
    - Deprecation / Sunset Policy: Compliant with RFC 8594 (180-day deprecation notice).
-   - Typed Errors: RFC 9457 Problem Details (`application/problem+json`).
-   - Standard Rate Limiting: RFC draft-7 headers (`RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, `Retry-After`).
+   - Error Format: Standard JSON `{ success: false, message }` for REST errors and RFC 9457 Problem Details (`docs#errors`) for `429` rate-limit responses.
+   - Standard Rate Limiting: IETF draft-7 headers (`RateLimit`, `RateLimit-Policy`, `Retry-After`) plus legacy `X-RateLimit-*` headers.
+   - Web Job Search (`/search`): Supports `keyword`, `city`, `skill`, `position`, `workingForm`, `benefit`, `salaryRange` (`under_1000`, `1000_2000`, `2000_3000`, `over_3000`, `negotiable`), and `sort` (`newest`, `salary_desc`, `popular`).
    - Autocomplete & Suggestions: `GET /api/v1/search/suggestions?q={query}`
    - VN.ITJobs Salary Benchmarking: `GET /api/v1/salary/calculate?position={pos}&skill={skill}&city={city}&salary={vnd_per_month}` -> `{ success, stats: { salaryMin, salaryMedian, salaryMax }, evaluation }` (VND/month; negative salary returns 400; job listings use USD)
-   - Feedback & Report: `POST /api/v1/feedback` (`type`: bug | rating | suggestion | contact)
+   - Feedback & Report: `POST /api/v1/feedback` (`type`: bug | rating | suggestion | contact; requires CSRF cookie + `x-csrf-token` header)
 
 4. **Markdown Content Negotiation (acceptmarkdown.com)**:
-   - Request any public page (`/`, `/about`, `/contact`, `/privacy`, `/docs`, `/salary`) with header:
+   - Request supported public pages (`/`, `/about`, `/contact`, `/privacy`, `/docs`, `/salary`) with header:
      `Accept: text/markdown`
    - The server responds with `Content-Type: text/markdown; charset=utf-8` and `Vary: Accept`, returning clean Markdown suitable for direct LLM context.
 

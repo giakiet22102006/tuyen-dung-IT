@@ -33,7 +33,9 @@ Hệ thống thiết lập các chỉ mục phức hợp phủ đúng hướng l
 - `{ employerId: 1, deletedAt: 1, createdAt: -1 }`: Dành cho trang quản lý việc làm phía nhà tuyển dụng.
 - `{ "skills.slug": 1, employerActive: 1, moderation: 1, deletedAt: 1, createdAt: -1 }`: Chỉ mục đa khóa (multikey index) tối ưu tìm kiếm theo công nghệ.
 - `{ employerActive: 1, moderation: 1, deletedAt: 1, employerId: 1 }`: Tối ưu đếm và lọc việc làm công khai theo nhà tuyển dụng.
-- `{ searchText: "text" }`: Text index (`src/models/job.model.js`) hỗ trợ tìm kiếm toàn văn theo từ khóa; kết hợp `$regex` trên `searchText` khi cần khớp chuỗi con tiếng Việt không dấu.
+- `{ employerActive: 1, moderation: 1, isDraft: 1, deletedAt: 1, createdAt: -1 }`: Tối ưu loại trừ tin nháp (`isDraft`) trên danh sách công khai.
+- `{ employerActive: 1, moderation: 1, deletedAt: 1, salaryMax: -1, createdAt: -1 }`, `{ employerActive: 1, moderation: 1, deletedAt: 1, viewsCount: -1, createdAt: -1 }`, `{ employerActive: 1, moderation: 1, deletedAt: 1, deadline: 1, createdAt: -1 }`: Bộ ESR compound index cho sắp xếp theo lương, lượt xem và lọc hạn nộp hồ sơ (`deadline`).
+- `{ deletedAt: 1, createdAt: -1 }`: Phục vụ danh sách quản trị Admin. *(Lưu ý: tìm kiếm từ khóa tiếng Việt không dấu dùng `$regex` trên trường `searchText` sau bước pre-filter bằng Compound Index — không dùng MongoDB text index).*
 
 ### 2.2. Collection `applications`
 - `{ jobId: 1, candidateId: 1 }` (Unique): Ngăn chặn triệt để việc nộp trùng hồ sơ ở cấp độ database.
@@ -67,9 +69,9 @@ Tại các màn hình danh sách, hệ thống không thực hiện truy vấn l
 ### 4.1. In-Memory Cache (`node-cache`) theo tầng TTL thực tế
 | Bộ nhớ đệm | File định nghĩa | TTL thực tế | Mục đích & Cơ chế xóa cache |
 | :--- | :--- | :---: | :--- |
-| **`menuCache`** | `src/services/menu.service.js` | **1800 giây (30 phút)** | Lưu Top kỹ năng, Top nhà tuyển dụng, danh sách thành phố cho Header/Navigation. Xóa chủ động qua `clearMenuCache()` khi dữ liệu thay đổi. |
-| **`statsCache`** | `src/services/job.service.js` | **600 giây (10 phút)** | Lưu số liệu thống kê tổng quan trang chủ. Xóa chủ động qua `clearStatsCache()`. |
-| **`searchCache`** | `src/services/job.service.js` | **30 giây** | Bounded short-TTL cache cho các truy vấn `/search` công khai nhằm hấp thụ burst traffic trên MongoDB Atlas free/shared tier. |
+| **`menuCache`** | `src/services/menu.service.js` | **60s (Vercel) / 1800s (Standalone)** | Lưu Top kỹ năng, Top nhà tuyển dụng, danh sách thành phố cho Header/Navigation. Rút ngắn xuống 60s trên Vercel Serverless để giảm lệch giữa các instance; xóa chủ động qua `clearMenuCache()`. |
+| **`statsCache`** | `src/services/job.service.js` | **60s (Vercel) / 600s (Standalone)** | Lưu số liệu thống kê tổng quan & Top nhà tuyển dụng. Rút ngắn xuống 60s trên Vercel; xóa chủ động qua `clearStatsCache()`. |
+| **`searchCache`** | `src/services/job.service.js` | **15s (Vercel) / 30s (Standalone)** | Bounded short-TTL cache (`maxKeys: 200`) cho các truy vấn `/search` công khai nhằm hấp thụ burst traffic trên MongoDB Atlas free/shared tier. |
 | **`Setting` cache** | `src/models/setting.model.js` | **60 giây** | Cache cấu hình trang `/about` và Footer (tránh query `Setting.getSettings()` trên mỗi request qua `locals.middleware.js`). |
 
 ### 4.2. Distributed Rate Limiting (Upstash Redis REST)
@@ -84,6 +86,6 @@ Tại các màn hình danh sách, hệ thống không thực hiện truy vấn l
 - **Xử lý Ảnh qua Sharp:**
   - Logo công ty được chuẩn hóa kích thước tối đa **220x220 px** (`LOGO_MAX_DIMENSION = 220`, WebP quality 82) và tự động downscale nếu phục hồi ảnh cũ quá khổ từ `StoredFile`.
   - Avatar ứng viên và ảnh môi trường làm việc được chuyển đổi sang định dạng **WebP** qua `sharp` (ảnh công việc giới hạn chiều rộng **1280px**, giữ tỷ lệ).
-- **Giới hạn Upload 4MB cho Vercel Serverless:** Toàn bộ endpoint upload CV/ảnh áp trần **4MB** để nằm an toàn dưới ngưỡng payload 4.5MB của Vercel Serverless Functions, tránh lỗi `413 FUNCTION_PAYLOAD_TOO_LARGE`.
-- **Stream CV Riêng tư:** File PDF CV được trả về với header `Cache-Control: private, no-store` và `X-Content-Type-Options: nosniff` để ngăn cache trung gian/trình duyệt lưu vết dữ liệu nhạy cảm.
+- **Giới hạn Upload 4MB đồng bộ 1 nguồn (`UPLOAD_LIMITS`):** `src/config/constants.js` định nghĩa tập trung `CV_MAX_MB: 4`, `AVATAR_MAX_MB: 2`, `LOGO_MAX_MB: 2`, `JOB_IMAGE_MAX_MB: 1` (tối đa 4 ảnh) và dùng chung giữa `upload.middleware.js`, `locals.middleware.js` và client JS để nằm an toàn dưới ngưỡng payload 4.5MB của Vercel Serverless Functions.
+- **Stream CV Riêng tư:** File PDF CV được trả về qua `setPdfInlineHeaders()` với `Cache-Control: private, max-age=300`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'` và `X-Content-Type-Options: nosniff` (gồm cả `/candidate/profile/default-cv/pdf` trong `vercel.json`).
 - **CSS Compile:** Tailwind CSS v4 CLI biên dịch ở chế độ `--minify` tạo ra file `public/assets/css/tailwind.css` dung lượng **108.5 KB** (111,109 bytes trước nén Gzip/Brotli).

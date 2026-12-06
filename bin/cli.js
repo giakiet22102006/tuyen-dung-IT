@@ -176,7 +176,7 @@ async function handleCompanies() {
     console.log(`\n🏢 Top nhà tuyển dụng công nghệ hàng đầu:\n`);
     (resultObj?.companies || []).forEach((c, i) => {
       console.log(`${i + 1}. ${c.name} (${c.openJobsCount} việc làm mở)`);
-      console.log(`   Địa chỉ: ${c.address || c.city}`);
+      console.log(`   Khu vực: ${c.city || "Toàn quốc"}`);
       console.log(`   Trang công ty: ${c.url}\n`);
     });
   } catch (err) {

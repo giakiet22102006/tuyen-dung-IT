@@ -8,7 +8,7 @@ const helmet = require("helmet");
 const hpp = require("hpp");
 const env = require("./config/env");
 const { logger, redactUrlSecrets } = require("./utils/logger");
-const { initSentry, captureException } = require("./utils/sentry");
+const { initSentry, captureException, isSentryEnabled, flushSentry } = require("./utils/sentry");
 
 const requestContextMiddleware = require("./middlewares/requestContext.middleware");
 const flashMiddleware = require("./middlewares/flash.middleware");
@@ -344,16 +344,24 @@ Please refer to the following available resources:
   });
 });
 
+function isJsonErrorRequest(req) {
+  return Boolean(req.xhr || req.headers.accept?.includes("json") || req.path.startsWith("/api"));
+}
+
+function handleCsrfError(req, res) {
+  if (isJsonErrorRequest(req)) {
+    return res.status(403).json({ success: false, message: "Mã bảo mật (CSRF) không hợp lệ hoặc đã hết hạn." });
+  }
+  if (req.flash) {
+    req.flash("error", "Phiên làm việc đã hết hạn hoặc mã bảo mật (CSRF) không hợp lệ. Vui lòng thử lại.");
+  }
+  return res.redirect(getSafeBackRedirect(req, "/"));
+}
+
 // Error handler (CSRF & server errors)
-app.use((err, req, res, _next) => {
+app.use(async (err, req, res, _next) => {
   if (err.code === "EBADCSRFTOKEN" || err.message?.includes("csrf")) {
-    if (req.xhr || req.headers.accept?.includes("json") || req.path.startsWith("/api")) {
-      return res.status(403).json({ success: false, message: "Mã bảo mật (CSRF) không hợp lệ hoặc đã hết hạn." });
-    }
-    if (req.flash) {
-      req.flash("error", "Phiên làm việc đã hết hạn hoặc mã bảo mật (CSRF) không hợp lệ. Vui lòng thử lại.");
-    }
-    return res.redirect(getSafeBackRedirect(req, "/"));
+    return handleCsrfError(req, res);
   }
 
   logger.error(
@@ -361,7 +369,10 @@ app.use((err, req, res, _next) => {
     "Unhandled server error"
   );
   captureException(err, { reqId: req.id, path: req.path });
-  if (req.xhr || req.headers.accept?.includes("json") || req.path.startsWith("/api")) {
+  if (process.env.VERCEL && isSentryEnabled()) {
+    await flushSentry(2000);
+  }
+  if (isJsonErrorRequest(req)) {
     const message =
       env.NODE_ENV === "production"
         ? "Đã xảy ra lỗi máy chủ nội bộ."
