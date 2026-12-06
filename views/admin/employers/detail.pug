@@ -67,9 +67,8 @@ block main
         //- Thông tin công ty Card
         div(class="bg-white p-[24px] rounded-[10px] border border-[#E5E7EB] shadow-xs")
             div(class="flex flex-col sm:flex-row items-start sm:items-center gap-[20px] pb-[20px] border-b border-[#E5E7EB]")
-                - const empLogoUrl = (employer.logo && employer.logo.url) ? employer.logo.url : ""
-                - const hasValidLogo = empLogoUrl && !empLogoUrl.includes("/assets/images/demo/demo4.png")
-                if hasValidLogo
+                - const empLogoUrl = typeof resolveCompanyLogoUrl === 'function' ? resolveCompanyLogoUrl(employer) : ((employer.logo && employer.logo.url) ? employer.logo.url : "")
+                if empLogoUrl
                     img(src=empLogoUrl alt=employer.companyName class="w-[80px] h-[80px] object-contain rounded-[8px] border border-[#E5E7EB] p-[4px]")
                 else
                     div(class="w-[80px] h-[80px] rounded-[8px] border border-[#E5E7EB] bg-[#EFF6FF] text-[#000065] flex items-center justify-center font-[700] text-[28px] shrink-0" aria-label=employer.companyName)

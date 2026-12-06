@@ -217,18 +217,24 @@ describe("Audit P0/P1 Backend Core Fixes", () => {
       jest.spyOn(auditService, "logAdminAction").mockResolvedValue({});
 
       const actor = { adminId: "admin-1", ip: "127.0.0.1" };
+      const expectedFilter = {
+        employerId: "emp-draft-1",
+        deletedAt: null,
+        isDraft: { $ne: true },
+        pausedByEmployer: { $ne: true },
+        $or: [
+          { deadline: null },
+          { deadline: { $exists: false } },
+          { deadline: { $gte: expect.any(Date) } },
+        ],
+      };
+
       await adminEmployerService.approveEmployer("emp-draft-1", actor);
-      expect(updateManySpy).toHaveBeenCalledWith(
-        { employerId: "emp-draft-1", deletedAt: null, isDraft: { $ne: true } },
-        { employerActive: true }
-      );
+      expect(updateManySpy).toHaveBeenCalledWith(expectedFilter, { $set: { employerActive: true } });
 
       updateManySpy.mockClear();
       await adminEmployerService.unbanEmployer("emp-draft-1", actor);
-      expect(updateManySpy).toHaveBeenCalledWith(
-        { employerId: "emp-draft-1", deletedAt: null, isDraft: { $ne: true } },
-        { employerActive: true }
-      );
+      expect(updateManySpy).toHaveBeenCalledWith(expectedFilter, { $set: { employerActive: true } });
     });
   });
 

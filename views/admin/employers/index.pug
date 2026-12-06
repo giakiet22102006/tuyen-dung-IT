@@ -84,9 +84,8 @@ block main
                                         input(type="checkbox" name="ids" value=emp._id class="item-checkbox w-[16px] h-[16px] rounded cursor-pointer")
                                     td(class="py-[12px] px-[10px] 2xl:px-[14px]")
                                         div(class="flex items-center gap-[10px] min-w-0 max-w-[195px] 2xl:max-w-[250px]")
-                                            - const empLogoUrl = (emp.logo && emp.logo.url) ? emp.logo.url : ""
-                                            - const hasValidLogo = empLogoUrl && !empLogoUrl.includes("/assets/images/demo/demo4.png")
-                                            if hasValidLogo
+                                            - const empLogoUrl = typeof resolveCompanyLogoUrl === 'function' ? resolveCompanyLogoUrl(emp) : ((emp.logo && emp.logo.url) ? emp.logo.url : "")
+                                            if empLogoUrl
                                                 img(src=empLogoUrl alt=emp.companyName class="w-[32px] h-[32px] object-contain rounded border border-[#E5E7EB] p-[2px] shrink-0")
                                             else
                                                 div(class="w-[32px] h-[32px] rounded border border-[#E5E7EB] bg-[#EFF6FF] text-[#000065] flex items-center justify-center font-[700] text-[13px] shrink-0" aria-label=emp.companyName)
