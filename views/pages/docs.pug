@@ -69,7 +69,7 @@ block main
                     | Các phản hồi lỗi 4xx và 5xx đều tuân thủ cấu trúc đối tượng có kiểu máy đọc được <code>application/problem+json</code>:
                 div(class="p-[16px] bg-[#1E293B] text-[#93C5FD] font-mono text-[13px] rounded-[8px] overflow-x-auto")
                     | {<br>
-                    | &nbsp;&nbsp;"type": "https://tuyen-dung-it.vercel.app/docs/errors#bad-request",<br>
+                    | &nbsp;&nbsp;"type": "#{appUrl}/docs/errors#bad-request",<br>
                     | &nbsp;&nbsp;"title": "Bad Request",<br>
                     | &nbsp;&nbsp;"status": 400,<br>
                     | &nbsp;&nbsp;"detail": "Tham số tìm kiếm không hợp lệ.",<br>
@@ -82,7 +82,7 @@ block main
                 p(class="mb-[12px]")
                     | Máy chủ MCP của VN.ITJobs hỗ trợ chuẩn giao thức #[strong Streamable HTTP] (JSON-RPC 2.0 qua HTTP POST và Server-Sent Events) tại địa chỉ:
                 div(class="p-[16px] bg-[#1E293B] text-[#93C5FD] font-mono text-[14px] rounded-[8px] overflow-x-auto")
-                    | POST https://tuyen-dung-it.vercel.app/mcp
+                    | POST #{appUrl}/mcp
                 p(class="mt-[12px] mb-[8px] font-[700] text-gray-900") Danh sách công cụ (Tools) khả dụng cho AI Agent:
                 ul(class="list-disc pl-[24px] space-y-[6px] text-[15px]")
                     li <code>search_jobs</code>: Tìm kiếm việc làm IT theo từ khóa, kỹ năng công nghệ, địa điểm và cấp bậc.
@@ -99,6 +99,6 @@ block main
                     | Toàn bộ trang web công khai của VN.ITJobs (Trang chủ <code>/</code>, <code>/about</code>, <code>/contact</code>, <code>/privacy</code>, <code>/docs</code>) đều hỗ trợ cơ chế thương lượng nội dung Markdown.
                 p(class="mb-[8px]") Khi client gửi tiêu đề:
                 div(class="p-[16px] bg-[#1E293B] text-[#93C5FD] font-mono text-[14px] rounded-[8px] overflow-x-auto")
-                    | curl -sS -L -i -H "Accept: text/markdown" https://tuyen-dung-it.vercel.app/
+                    | curl -sS -L -i -H "Accept: text/markdown" #{appUrl}/
                 p(class="mt-[12px]")
                     | Máy chủ phản hồi định dạng <code>Content-Type: text/markdown; charset=utf-8</code> kèm tiêu đề <code>Vary: Accept</code>, cho phép AI Agent đọc nội dung tinh gọn mà không tốn token phân tích cú pháp mã HTML.

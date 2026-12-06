@@ -38,25 +38,28 @@
     const chipButtons = document.querySelectorAll("#rejectReasonChips .chip-reason");
     let currentAppId = "";
 
+    function readRejectData(btn) {
+      return {
+        id: btn.getAttribute("data-id") || "",
+        name: btn.getAttribute("data-name") || "Ứng viên",
+        email: btn.getAttribute("data-email") || "",
+        job: btn.getAttribute("data-job") || "",
+        reason: btn.getAttribute("data-reason") || "Chưa đáp ứng đủ số năm kinh nghiệm theo yêu cầu",
+        note: btn.getAttribute("data-note") || "",
+      };
+    }
+
     function openModal(btn) {
-      currentAppId = btn.getAttribute("data-id") || "";
-      const name = btn.getAttribute("data-name") || "Ứng viên";
-      const email = btn.getAttribute("data-email") || "";
-      const job = btn.getAttribute("data-job") || "";
-      const reason =
-        btn.getAttribute("data-reason") || "Chưa đáp ứng đủ số năm kinh nghiệm theo yêu cầu";
-      const note = btn.getAttribute("data-note") || "";
+      const d = readRejectData(btn);
+      currentAppId = d.id;
+      const emailPart = d.email ? " (" + d.email + ")" : "";
+      const jobPart = d.job ? " - " + d.job : "";
 
       if (form) form.action = "/employer/cvs/" + encodeURIComponent(currentAppId) + "/status";
-      if (info) {
-        info.textContent = "Ứng viên: " + name + (email ? " (" + email + ")" : "") + (job ? " - " + job : "");
-      }
-      if (emailNotice) {
-        emailNotice.textContent =
-          "Gửi email thông báo kết quả & lý do từ chối đến ứng viên" + (email ? " (" + email + ")" : "");
-      }
-      if (reasonInput) reasonInput.value = reason;
-      if (noteTextarea) noteTextarea.value = note;
+      if (info) info.textContent = "Ứng viên: " + d.name + emailPart + jobPart;
+      if (emailNotice) emailNotice.textContent = "Gửi email thông báo kết quả & lý do từ chối đến ứng viên" + emailPart;
+      if (reasonInput) reasonInput.value = d.reason;
+      if (noteTextarea) noteTextarea.value = d.note;
 
       if (modal) {
         modal.classList.remove("hidden");

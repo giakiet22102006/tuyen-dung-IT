@@ -1,6 +1,8 @@
 // src/services/mail/emailTemplates.js
+const env = require("../../config/env");
 const { escapeHtml } = require("../../utils/securityHelpers");
 
+const APP_BASE_URL = String(env.APP_URL || "").replace(/\/+$/, "");
 const DEFAULT_FOOTER_HTML = "© 2026 VN.ITJobs. Mọi quyền được bảo lưu.";
 
 /**
@@ -228,7 +230,7 @@ function buildRejectionEmailHtml({ jobTitle, candidateName, companyName, reason,
     </p>
 
     <div style="text-align: center; margin: 24px 0 10px;">
-      <a href="https://tuyen-dung-it.vercel.app/search" style="display: inline-block; background-color: #0088FF; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px;">
+      <a href="${escapeHtml(APP_BASE_URL)}/search" style="display: inline-block; background-color: #0088FF; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px;">
         🔍 Khám Phá Các Cơ Hội IT Khác
       </a>
     </div>

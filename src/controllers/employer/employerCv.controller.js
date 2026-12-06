@@ -3,7 +3,7 @@
 const cvList = require("./employerCvList.controller");
 const cvActions = require("./employerCvActions.controller");
 const pipeline = require("./employerPipeline.controller");
-const cvHelpers = require("./employerCvHelpers");
+const cvHelpers = require("../../utils/employerCvHelpers");
 
 module.exports = {
   renderManageCv: cvList.renderManageCv,

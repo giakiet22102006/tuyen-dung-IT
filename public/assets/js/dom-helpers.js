@@ -67,13 +67,7 @@
     return "";
   };
 
-  /**
-   * Fetch JSON safely: attaches CSRF token, checks res.ok and JSON content-type before parsing.
-   * @param {string} url
-   * @param {RequestInit} [options]
-   * @returns {Promise<any>}
-   */
-  window.itjFetchJson = async function (url, options = {}) {
+  function buildFetchHeaders(options) {
     const method = (options.method || "GET").toUpperCase();
     const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
     const headers = Object.assign(
@@ -94,7 +88,29 @@
         headers["x-csrf-token"] = csrf;
       }
     }
+    return headers;
+  }
 
+  function createFetchError(res, isJson, data) {
+    const fallbackMsg = isJson
+      ? `Yêu cầu thất bại (HTTP ${res.status}).`
+      : "Phản hồi từ máy chủ không hợp lệ.";
+    const err = new Error((data && data.message) || fallbackMsg);
+    err.status = res.status;
+    err.redirected = res.redirected;
+    err.isJson = isJson;
+    err.data = data;
+    return err;
+  }
+
+  /**
+   * Fetch JSON safely: attaches CSRF token, checks res.ok and JSON content-type before parsing.
+   * @param {string} url
+   * @param {RequestInit} [options]
+   * @returns {Promise<any>}
+   */
+  window.itjFetchJson = async function (url, options = {}) {
+    const headers = buildFetchHeaders(options);
     const res = await fetch(url, {
       credentials: "same-origin",
       ...options,
@@ -114,15 +130,7 @@
     }
 
     if (!res.ok || !isJson) {
-      const err = new Error(
-        (data && data.message) ||
-          (!isJson ? "Phản hồi từ máy chủ không hợp lệ." : `Yêu cầu thất bại (HTTP ${res.status}).`)
-      );
-      err.status = res.status;
-      err.redirected = res.redirected;
-      err.isJson = isJson;
-      err.data = data;
-      throw err;
+      throw createFetchError(res, isJson, data);
     }
 
     return data;

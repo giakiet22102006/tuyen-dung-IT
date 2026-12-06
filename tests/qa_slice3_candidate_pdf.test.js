@@ -19,6 +19,7 @@ const { hashPassword, comparePassword } = require("../src/services/auth.service"
 const { generateItProfilePdf, toAscii } = require("../src/services/pdfGenerator.service");
 const { notifyMatchingSubscribers, isAlertEligibleByFrequency } = require("../src/services/jobAlert.service");
 const mailService = require("../src/services/mail.service");
+const logger = require("../src/utils/logger");
 const googleAuthService = require("../src/services/googleAuth.service");
 const { saveCvBuffer, getCVPath } = require("../src/services/storage.service");
 
@@ -467,7 +468,7 @@ describe("Slice 3 QA Remediation: Candidate Flows, Unicode PDF, Withdraw, Auth &
 
   describe("4. QA-M11: Job Alert Weekly Frequency & Salary Formatting", () => {
     test("sendJobAlertEmail hiển thị mức lương USD chuẩn thay vì 0 - 0 Triệu VNĐ", async () => {
-      const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+      const logSpy = jest.spyOn(logger, "info").mockImplementation(() => {});
       try {
         await mailService.sendJobAlertEmail({
           toEmail: "dev@test.com",
@@ -483,7 +484,7 @@ describe("Slice 3 QA Remediation: Candidate Flows, Unicode PDF, Withdraw, Auth &
           companyName: "VN Tech",
         });
 
-        const joinedLogs = logSpy.mock.calls.map((args) => args.join(" ")).join("\n");
+        const joinedLogs = JSON.stringify(logSpy.mock.calls);
         expect(joinedLogs).not.toContain("Triệu VNĐ");
         expect(joinedLogs).toContain("1.500$ - 2.800$");
       } finally {
@@ -516,7 +517,7 @@ describe("Slice 3 QA Remediation: Candidate Flows, Unicode PDF, Withdraw, Auth &
       expect(isAlertEligibleByFrequency(weeklyFresh)).toBe(true);
       expect(isAlertEligibleByFrequency(weeklyRecent)).toBe(false);
 
-      const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+      const logSpy = jest.spyOn(logger, "info").mockImplementation(() => {});
       try {
         await notifyMatchingSubscribers(
           {

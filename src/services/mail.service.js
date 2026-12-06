@@ -21,10 +21,6 @@ function sanitizeEmailHeader(addr) {
 
 function logMailEvent(meta, message) {
   logger.info(meta, message);
-  const isTest = process.env.NODE_ENV === "test" || env.NODE_ENV === "test";
-  if (isTest && console.log && console.log._isMockFunction) {
-    console.log(message, JSON.stringify(meta));
-  }
 }
 
 let transporter = null;
@@ -139,6 +135,22 @@ async function sendRegistrationOtpEmail(toEmail, otpCode, userType = "candidate"
   }
 }
 
+function attachInterviewCalendar(mailOptions, icsContent) {
+  if (!icsContent) return;
+  mailOptions.attachments = [
+    {
+      filename: "interview-invitation.ics",
+      content: icsContent,
+      contentType: "text/calendar; charset=utf-8; method=REQUEST",
+    },
+  ];
+  mailOptions.icalEvent = {
+    filename: "interview-invitation.ics",
+    method: "REQUEST",
+    content: icsContent,
+  };
+}
+
 /**
  * Gửi email thư mời phỏng vấn trực tiếp từ Nhà tuyển dụng tới Ứng viên
  */
@@ -173,44 +185,7 @@ async function sendInterviewInvitationEmail({
     content,
   });
 
-  if (mailTransporter) {
-    try {
-      const mailOptions = {
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        replyTo: safeReplyTo || undefined,
-        subject: safeSubject,
-        text: `Chào ${candidateName}, Công ty ${companyName} mời bạn tham gia phỏng vấn vị trí ${jobTitle}. Thời gian: ${interviewDate || "Thỏa thuận"}. Địa điểm: ${location || "Trao đổi qua email"}. Chi tiết: ${content}`,
-        html: htmlContent,
-      };
-
-      if (icsContent) {
-        mailOptions.attachments = [
-          {
-            filename: "interview-invitation.ics",
-            content: icsContent,
-            contentType: "text/calendar; charset=utf-8; method=REQUEST",
-          },
-        ];
-        mailOptions.icalEvent = {
-          filename: "interview-invitation.ics",
-          method: "REQUEST",
-          content: icsContent,
-        };
-      }
-
-      const info = await mailTransporter.sendMail(mailOptions);
-      logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi thư mời phỏng vấn");
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err, toEmail: safeToEmail }, "Lỗi gửi email thư mời phỏng vấn");
-      throw new Error(
-        env.NODE_ENV === "production"
-          ? "Không thể gửi email thư mời phỏng vấn lúc này. Vui lòng thử lại sau."
-          : "Không thể gửi email thư mời phỏng vấn lúc này: " + err.message
-      );
-    }
-  } else {
+  if (!mailTransporter) {
     logMailEvent(
       {
         simulated: true,
@@ -225,6 +200,29 @@ async function sendInterviewInvitationEmail({
       "[MÔ PHỎNG EMAIL THƯ MỜI PHỎNG VẤN]"
     );
     return { success: true, simulated: true };
+  }
+
+  try {
+    const mailOptions = {
+      from: env.SMTP_FROM,
+      to: safeToEmail,
+      replyTo: safeReplyTo || undefined,
+      subject: safeSubject,
+      text: `Chào ${candidateName}, Công ty ${companyName} mời bạn tham gia phỏng vấn vị trí ${jobTitle}. Thời gian: ${interviewDate || "Thỏa thuận"}. Địa điểm: ${location || "Trao đổi qua email"}. Chi tiết: ${content}`,
+      html: htmlContent,
+    };
+    attachInterviewCalendar(mailOptions, icsContent);
+
+    const info = await mailTransporter.sendMail(mailOptions);
+    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi thư mời phỏng vấn");
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    logger.error({ err, toEmail: safeToEmail }, "Lỗi gửi email thư mời phỏng vấn");
+    throw new Error(
+      env.NODE_ENV === "production"
+        ? "Không thể gửi email thư mời phỏng vấn lúc này. Vui lòng thử lại sau."
+        : "Không thể gửi email thư mời phỏng vấn lúc này: " + err.message
+    );
   }
 }
 
@@ -301,7 +299,7 @@ async function sendJobAlertEmail({ toEmail, alert, job, companyName }) {
   const cityDisplay = job.city ? getCityLabel(job.city) : "Toàn quốc";
   const positionDisplay = job.position ? getPositionLabel(job.position) : "Tất cả cấp bậc";
 
-  const appUrl = safeUrl(env.APP_URL) || "https://tuyen-dung-it.vercel.app";
+  const appUrl = safeUrl(env.APP_URL) || env.APP_URL;
   const cleanAppUrl = appUrl.replace(/\/+$/, "");
   const jobUrl = `${cleanAppUrl}/jobs/${encodeURIComponent(job.slug || "")}`;
   const unsubUrl = `${cleanAppUrl}/job-alerts/unsubscribe/${encodeURIComponent(alert.unsubscribeToken || "")}`;

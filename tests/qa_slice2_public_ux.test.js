@@ -7,9 +7,9 @@ const pug = require("pug");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 const mongoose = require("mongoose");
 const app = require("../src/app");
-const { Candidate, Employer, Job, Application, Review, Feedback, Article, Skill } = require("../src/models");
-const { EMPLOYER_STATUS, CANDIDATE_STATUS, JOB_MODERATION } = require("../src/config/constants");
-const { hashPassword } = require("../src/services/auth.service");
+const { Candidate, Employer, Admin, Job, Application, Review, Feedback, Article, Skill } = require("../src/models");
+const { EMPLOYER_STATUS, CANDIDATE_STATUS, ADMIN_ROLES, ADMIN_STATUS, JOB_MODERATION } = require("../src/config/constants");
+const { hashPassword, signAdminToken } = require("../src/services/auth.service");
 const { searchJobs, pickFirstString, normalizeFilterArray } = require("../src/services/job.service");
 const { getCompanyMapData } = require("../src/utils/googleMaps");
 const { parseSalaryInput } = require("../src/controllers/client/salary.controller");
@@ -80,6 +80,21 @@ async function loginEmployer(email = "slice2.hr@test.com") {
     .type("form")
     .send({ email, password: "Password123", _csrf: init.csrfToken });
   return { employer: emp, cookies: mergeCookies(init.cookies, loginRes.headers["set-cookie"] || []) };
+}
+
+async function loginAdmin(email = "slice2.admin@test.com") {
+  let admin = await Admin.findOne({ email });
+  if (!admin) {
+    admin = await Admin.create({
+      fullName: "Slice2 Super Admin",
+      email,
+      password: await hashPassword("AdminPass123"),
+      role: ADMIN_ROLES.SUPERADMIN,
+      status: ADMIN_STATUS.ACTIVE,
+    });
+  }
+  const token = signAdminToken(admin);
+  return { admin, cookies: [`itj_admin_token=${token}`] };
 }
 
 beforeAll(async () => {
@@ -445,8 +460,7 @@ describe("QA-M08 / QA-M15: Gated blog & draft preview", () => {
   });
 
   test("admin xem trước được bài nháp", async () => {
-    const login = await request(app).get("/_dev/login-admin");
-    const cookies = login.headers["set-cookie"] || [];
+    const { cookies } = await loginAdmin();
     const res = await request(app).get("/blog/bai-nhap-bi-mat").set("Cookie", cookies);
     expect(res.status).toBe(200);
     expect(res.text).toContain("Bài nháp bí mật");
@@ -625,10 +639,10 @@ describe("QA-B06 / QA-M02 / QA-B11 / QA-m09 / QA-P04: Client JS", () => {
   });
 
   test("follow công ty gửi headers & xử lý 401/403", () => {
-    const view = read("views/pages/company-details.pug");
-    expect(view).toContain("'Accept': 'application/json'");
-    expect(view).toContain("'X-Requested-With': 'XMLHttpRequest'");
-    expect(view).toContain("res.status === 401 || res.status === 403");
+    const companyJs = read("public/assets/js/company-details.js");
+    expect(companyJs).toContain('Accept: "application/json"');
+    expect(companyJs).toContain('"X-Requested-With": "XMLHttpRequest"');
+    expect(companyJs).toContain("res.status === 401 || res.status === 403");
   });
 
   test("modalAiInterview: mọi nhánh đóng đều reset body overflow", () => {

@@ -4,7 +4,7 @@ html(lang="vi")
         meta(charset="UTF-8")
         meta(name="viewport", content="width=device-width, initial-scale=1.0")
         meta(name="csrf-token", content=csrfToken)
-        - const siteUrl = "https://tuyen-dung-it.vercel.app"
+        - const siteUrl = appUrl || ""
         - const pageUrl = canonicalUrl || (siteUrl + (currentPath === "/" ? "" : (currentPath || "")))
         - const pageTitle = title || "VN.ITJobs - Tuyển dụng IT & Việc làm Developer Việt Nam"
         - const pageDesc = metaDescription || "Nền tảng tuyển dụng IT hàng đầu Việt Nam: việc làm lập trình viên Hà Nội, TP.HCM, Đà Nẵng, Remote & AI khớp CV."
@@ -51,8 +51,8 @@ html(lang="vi")
               "@graph": [
                 {
                   "@type": "WebSite",
-                  "@id": "https://tuyen-dung-it.vercel.app/#website",
-                  "url": "https://tuyen-dung-it.vercel.app",
+                  "@id": "#{siteUrl}/#website",
+                  "url": "#{siteUrl}",
                   "name": "VN.ITJobs",
                   "alternateName": ["VN ITJobs", "VN.ITJobs Tuyển dụng IT", "VN.ITJobs Developer Platform"],
                   "description": "Nền tảng tuyển dụng IT và Việc làm Developer hàng đầu Việt Nam",
@@ -61,23 +61,23 @@ html(lang="vi")
                     "@type": "SearchAction",
                     "target": {
                       "@type": "EntryPoint",
-                      "urlTemplate": "https://tuyen-dung-it.vercel.app/search?keyword={search_term_string}"
+                      "urlTemplate": "#{siteUrl}/search?keyword={search_term_string}"
                     },
                     "query-input": "required name=search_term_string"
                   }
                 },
                 {
                   "@type": ["Organization", "EmploymentAgency"],
-                  "@id": "https://tuyen-dung-it.vercel.app/#organization",
+                  "@id": "#{siteUrl}/#organization",
                   "name": "VN.ITJobs",
                   "legalName": "Công ty Cổ phần Công nghệ VN.ITJobs Việt Nam",
                   "alternateName": "Công ty Cổ phần Công nghệ VN.ITJobs Việt Nam",
-                  "url": "https://tuyen-dung-it.vercel.app",
+                  "url": "#{siteUrl}",
                   "logo": {
                     "@type": "ImageObject",
-                    "url": "https://tuyen-dung-it.vercel.app/assets/images/favicon.svg"
+                    "url": "#{siteUrl}/assets/images/favicon.svg"
                   },
-                  "image": "https://tuyen-dung-it.vercel.app/assets/images/og-image.png",
+                  "image": "#{siteUrl}/assets/images/og-image.png",
                   "description": "Nền tảng tuyển dụng IT và kết nối nhân tài công nghệ hàng đầu Việt Nam, hỗ trợ tìm kiếm việc làm lập trình viên, tra cứu lương IT và AI Matchmaking.",
                   "address": {
                     "@type": "PostalAddress",
@@ -104,11 +104,11 @@ html(lang="vi")
                 },
                 {
                   "@type": "SoftwareApplication",
-                  "@id": "https://tuyen-dung-it.vercel.app/#software",
+                  "@id": "#{siteUrl}/#software",
                   "name": "VN.ITJobs",
                   "applicationCategory": "BusinessApplication",
                   "operatingSystem": "Web",
-                  "url": "https://tuyen-dung-it.vercel.app",
+                  "url": "#{siteUrl}",
                   "description": "Nền tảng tìm kiếm việc làm lập trình viên, phân tích CV bằng AI và tra cứu lương công nghệ thông tin tại Việt Nam.",
                   "offers": {
                     "@type": "Offer",
@@ -116,7 +116,7 @@ html(lang="vi")
                     "priceCurrency": "VND"
                   },
                   "author": {
-                    "@id": "https://tuyen-dung-it.vercel.app/#organization"
+                    "@id": "#{siteUrl}/#organization"
                   }
                 }
               ]

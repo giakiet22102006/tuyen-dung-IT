@@ -16,20 +16,21 @@ test.describe("Employer Login -> ATS Applications -> View & Update Status", () =
       page.click('form[action="/employer/login"] button[type="submit"]'),
     ]);
 
-    // 2. Open ATS Applications page
-    await page.goto("/employer/cvs");
-    await expect(page.locator("body")).toContainText("Nguyen Van Candidate");
-    await expect(page.locator("body")).toContainText("Senior Node.js Backend Engineer");
+    // 2. Open ATS Applications page (filtered to pre-seeded application so spec runs 100% standalone)
+    await page.goto("/employer/cvs?keyword=Tran+Thi+Seeded");
+    await expect(page.locator("body")).toContainText("Tran Thi Seeded");
+    await expect(page.locator("body")).toContainText("Lead DevOps Engineer");
 
     // 3. View CV detail page
     const viewLink = page.locator('a[href^="/employer/cvs/"]:not([href*="export.csv"]):not([download])').first();
     await expect(viewLink).toBeVisible();
     await viewLink.click();
     await expect(page).toHaveURL(/\/employer\/cvs\/[a-f0-9]{24}$/i);
-    await expect(page.locator("body")).toContainText("Nguyen Van Candidate");
+    await expect(page.locator("body")).toContainText("Tran Thi Seeded");
+    await expect(page.locator("body")).toContainText("Lead DevOps Engineer");
 
     // 4. Return to ATS list and approve application
-    await page.goto("/employer/cvs");
+    await page.goto("/employer/cvs?keyword=Tran+Thi+Seeded");
     const approveForm = page.locator('form[action$="/status"]').filter({ has: page.locator('input[value="approved"]') }).first();
     await expect(approveForm).toBeVisible();
     await Promise.all([

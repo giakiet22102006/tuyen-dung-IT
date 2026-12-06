@@ -9,6 +9,7 @@ describe("Security Regressions: Mail Fail-Closed & Employer AI Rate Limiting", (
   describe("mail.service.js fail-closed in production when SMTP is missing", () => {
     const loadProdMailService = () => {
       let mailService;
+      let logger;
       jest.isolateModules(() => {
         jest.doMock("../src/config/env", () => ({
           NODE_ENV: "production",
@@ -18,50 +19,51 @@ describe("Security Regressions: Mail Fail-Closed & Employer AI Rate Limiting", (
           SMTP_PASS: "",
           SMTP_FROM: "VN.ITJobs <noreply@vnitjobs.vn>",
         }));
+        logger = require("../src/utils/logger");
         mailService = require("../src/services/mail.service");
       });
-      return mailService;
+      return { mailService, logger };
     };
 
     test("sendOtpEmail throws and never logs plaintext OTP in production", async () => {
-      const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
-      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
-      const mailService = loadProdMailService();
+      const { mailService, logger } = loadProdMailService();
+      const infoSpy = jest.spyOn(logger, "info").mockImplementation(() => {});
+      const warnSpy = jest.spyOn(logger, "warn").mockImplementation(() => {});
       const secretOtp = "849201";
 
       await expect(mailService.sendOtpEmail("user@example.com", secretOtp)).rejects.toThrow();
 
-      const allLogs = [...logSpy.mock.calls, ...warnSpy.mock.calls].flat().join(" ");
+      const allLogs = JSON.stringify([...infoSpy.mock.calls, ...warnSpy.mock.calls]);
       expect(allLogs).not.toContain(secretOtp);
     });
 
     test("sendRegistrationOtpEmail throws and never logs plaintext activation code in production", async () => {
-      const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
-      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
-      const mailService = loadProdMailService();
+      const { mailService, logger } = loadProdMailService();
+      const infoSpy = jest.spyOn(logger, "info").mockImplementation(() => {});
+      const warnSpy = jest.spyOn(logger, "warn").mockImplementation(() => {});
       const secretCode = "731946";
 
       await expect(mailService.sendRegistrationOtpEmail("user@example.com", secretCode)).rejects.toThrow();
 
-      const allLogs = [...logSpy.mock.calls, ...warnSpy.mock.calls].flat().join(" ");
+      const allLogs = JSON.stringify([...infoSpy.mock.calls, ...warnSpy.mock.calls]);
       expect(allLogs).not.toContain(secretCode);
     });
 
     test("sendAdmin2faOtpEmail throws and never logs plaintext 2FA code in production", async () => {
-      const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
-      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
-      const mailService = loadProdMailService();
+      const { mailService, logger } = loadProdMailService();
+      const infoSpy = jest.spyOn(logger, "info").mockImplementation(() => {});
+      const warnSpy = jest.spyOn(logger, "warn").mockImplementation(() => {});
       const secret2fa = "592837";
 
       await expect(mailService.sendAdmin2faOtpEmail("admin@example.com", secret2fa)).rejects.toThrow();
 
-      const allLogs = [...logSpy.mock.calls, ...warnSpy.mock.calls].flat().join(" ");
+      const allLogs = JSON.stringify([...infoSpy.mock.calls, ...warnSpy.mock.calls]);
       expect(allLogs).not.toContain(secret2fa);
     });
 
     test("keeps simulation behavior when NODE_ENV is not production", async () => {
-      jest.spyOn(console, "log").mockImplementation(() => {});
       let mailService;
+      let logger;
       jest.isolateModules(() => {
         jest.doMock("../src/config/env", () => ({
           NODE_ENV: "test",
@@ -71,11 +73,14 @@ describe("Security Regressions: Mail Fail-Closed & Employer AI Rate Limiting", (
           SMTP_PASS: "",
           SMTP_FROM: "VN.ITJobs <noreply@vnitjobs.vn>",
         }));
+        logger = require("../src/utils/logger");
         mailService = require("../src/services/mail.service");
       });
+      const infoSpy = jest.spyOn(logger, "info").mockImplementation(() => {});
 
       const res = await mailService.sendOtpEmail("dev@example.com", "123456");
       expect(res).toEqual({ success: true, simulated: true });
+      expect(infoSpy).toHaveBeenCalled();
     });
   });
 

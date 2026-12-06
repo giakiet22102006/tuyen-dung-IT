@@ -463,7 +463,7 @@
         "X-Requested-With": "XMLHttpRequest",
         "x-csrf-token": csrfToken,
       },
-    }).catch(() => {});
+    }).catch(() => undefined);
   }
 
   function updateNotifBadge(notifBadge, unreadCount) {
@@ -502,7 +502,7 @@
         .then((d) => {
           if (d && d.success) updateNotifBadge(notifBadge, d.unreadCount);
         })
-        .catch(() => {});
+        .catch(() => undefined);
     }, 60000);
   }
 

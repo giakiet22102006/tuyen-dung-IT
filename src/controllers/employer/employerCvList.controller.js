@@ -4,7 +4,7 @@ const { APPLICATION_STATUS, APPLICATION_STATUS_LABELS } = require("../../config/
 const { getCVPath, deleteCV, ensureCVBuffer, setPdfInlineHeaders } = require("../../services/storage.service");
 const paginate = require("../../utils/pagination");
 const { escapeRegex, htmlToPlainText, isValidObjectId, wantsJson } = require("../../utils/securityHelpers");
-const { getActorIdentity, toVietnamParts, formatVietnamDateTime, buildInterviewIcs } = require("./employerCvHelpers");
+const { getActorIdentity, toVietnamParts, formatVietnamDateTime, buildInterviewIcs } = require("../../utils/employerCvHelpers");
 
 const MAX_CSV_EXPORT_ROWS = 2000;
 

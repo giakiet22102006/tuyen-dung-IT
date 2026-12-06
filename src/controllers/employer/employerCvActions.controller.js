@@ -3,7 +3,7 @@ const { Application } = require("../../models");
 const { draftInterviewInvitation, draftRejectionLetter } = require("../../services/ai.service");
 const env = require("../../config/env");
 const { getSafeBackRedirect, wantsJson } = require("../../utils/securityHelpers");
-const { getActorIdentity } = require("./employerCvHelpers");
+const { getActorIdentity } = require("../../utils/employerCvHelpers");
 const {
   isValidApplicationStatus,
   parseBulkApplicationIds,

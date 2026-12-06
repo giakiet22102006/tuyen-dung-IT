@@ -133,8 +133,9 @@ app.get("/health", async (req, res) => {
   if (process.env.VERCEL && !shuttingDown && mongoose.connection.readyState !== 1) {
     try {
       await connectDB();
-    } catch {
+    } catch (err) {
       // Giữ nguyên readyState hiện tại để trả về 503 degraded JSON sạch
+      logger.debug({ err }, "Health probe connectDB failed");
     }
   }
 
@@ -142,7 +143,12 @@ app.get("/health", async (req, res) => {
   const dbLabel = DB_READY_STATES[dbState] || "unknown";
   const isReady = !shuttingDown && dbState === 1;
 
-  const status = shuttingDown ? "shutting_down" : isReady ? "ok" : "degraded";
+  let status = "degraded";
+  if (shuttingDown) {
+    status = "shutting_down";
+  } else if (isReady) {
+    status = "ok";
+  }
   return res.status(isReady ? 200 : 503).json({
     status,
     uptime: Math.floor(process.uptime()),
@@ -239,7 +245,11 @@ app.get("/uploads/:subfolder/:key", async (req, res, next) => {
     res.setHeader("Content-Type", stored.contentType || "image/webp");
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     return res.send(stored.buffer);
-  } catch {
+  } catch (err) {
+    logger.warn(
+      { err, subfolder: req.params.subfolder, key: req.params.key },
+      "Failed to restore uploaded file from StoredFile"
+    );
     return next();
   }
 });

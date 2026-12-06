@@ -108,13 +108,41 @@
     ];
   }
 
+  function renderCandidateProfileModal(els, c) {
+    els.profileName.textContent = c.fullName || "Ứng viên";
+    els.profileTitle.textContent = [c.title, c.level ? c.level.toUpperCase() : "", `${c.yearsOfExperience || 0} năm kinh nghiệm`]
+      .filter(Boolean)
+      .join(" • ");
+    els.profilePdf.href = c.pdfUrl;
+    els.profileBody.textContent = "";
+
+    els.profileBody.appendChild(buildContactBlock(c));
+    if (c.bio) {
+      els.profileBody.appendChild(createEl("p", "italic bg-gray-50 p-[10px] rounded-[8px] whitespace-pre-line", c.bio));
+    }
+    if (c.skills && c.skills.length) {
+      const skills = createEl("div", "flex flex-wrap gap-[6px]");
+      c.skills.forEach((s) =>
+        skills.appendChild(
+          createEl("span", "bg-blue-50 text-[#0066CC] border border-blue-100 text-[12px] font-[600] px-[8px] py-[2px] rounded-[6px]", s)
+        )
+      );
+      els.profileBody.appendChild(skills);
+    }
+    buildDetailSections(c).forEach((node) => {
+      if (node) els.profileBody.appendChild(node);
+    });
+  }
+
   function initTalentPool() {
     const inviteModal = document.getElementById("inviteCandidateModal");
     const profileModal = document.getElementById("candidateProfileModal");
-    const profileBody = document.getElementById("profileModalBody");
-    const profileName = document.getElementById("profileModalName");
-    const profileTitle = document.getElementById("profileModalTitle");
-    const profilePdf = document.getElementById("profileModalPdf");
+    const profileEls = {
+      profileBody: document.getElementById("profileModalBody"),
+      profileName: document.getElementById("profileModalName"),
+      profileTitle: document.getElementById("profileModalTitle"),
+      profilePdf: document.getElementById("profileModalPdf"),
+    };
 
     function openInviteModal(candidateId, candidateName) {
       const form = document.getElementById("inviteCandidateForm");
@@ -125,37 +153,11 @@
       showModal(inviteModal);
     }
 
-    function renderProfile(c) {
-      profileName.textContent = c.fullName || "Ứng viên";
-      profileTitle.textContent = [c.title, c.level ? c.level.toUpperCase() : "", `${c.yearsOfExperience || 0} năm kinh nghiệm`]
-        .filter(Boolean)
-        .join(" • ");
-      profilePdf.href = c.pdfUrl;
-      profileBody.textContent = "";
-
-      profileBody.appendChild(buildContactBlock(c));
-      if (c.bio) {
-        profileBody.appendChild(createEl("p", "italic bg-gray-50 p-[10px] rounded-[8px] whitespace-pre-line", c.bio));
-      }
-      if (c.skills && c.skills.length) {
-        const skills = createEl("div", "flex flex-wrap gap-[6px]");
-        c.skills.forEach((s) =>
-          skills.appendChild(
-            createEl("span", "bg-blue-50 text-[#0066CC] border border-blue-100 text-[12px] font-[600] px-[8px] py-[2px] rounded-[6px]", s)
-          )
-        );
-        profileBody.appendChild(skills);
-      }
-      buildDetailSections(c).forEach((node) => {
-        if (node) profileBody.appendChild(node);
-      });
-    }
-
     async function openProfile(candidateId) {
-      profileName.textContent = "Hồ sơ ứng viên";
-      profileTitle.textContent = "";
-      profileBody.textContent = "Đang tải hồ sơ...";
-      profilePdf.href = `/employer/candidates/${encodeURIComponent(candidateId)}/pdf`;
+      profileEls.profileName.textContent = "Hồ sơ ứng viên";
+      profileEls.profileTitle.textContent = "";
+      profileEls.profileBody.textContent = "Đang tải hồ sơ...";
+      profileEls.profilePdf.href = `/employer/candidates/${encodeURIComponent(candidateId)}/pdf`;
       showModal(profileModal);
       try {
         const res = await fetch(`/employer/candidates/${encodeURIComponent(candidateId)}`, {
@@ -163,12 +165,12 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
-          profileBody.textContent = data.message || "Không tải được hồ sơ ứng viên.";
+          profileEls.profileBody.textContent = data.message || "Không tải được hồ sơ ứng viên.";
           return;
         }
-        renderProfile(data.candidate);
+        renderCandidateProfileModal(profileEls, data.candidate);
       } catch {
-        profileBody.textContent = "Lỗi kết nối máy chủ, vui lòng thử lại.";
+        profileEls.profileBody.textContent = "Lỗi kết nối máy chủ, vui lòng thử lại.";
       }
     }
 

@@ -7,6 +7,7 @@ const labels = require("../utils/labels");
 const { safeUrl, safeJsonForScript } = require("../utils/securityHelpers");
 const env = require("../config/env");
 const { SavedJob, Setting } = require("../models");
+const notificationService = require("../services/notification.service");
 const logger = require("../utils/logger");
 
 function sanitizeLocalUser(user) {
@@ -55,18 +56,23 @@ function shouldSkipLocalsMiddleware(req) {
   return false;
 }
 
-async function localsMiddleware(req, res, next) {
-  if (shouldSkipLocalsMiddleware(req)) {
-    return next();
-  }
+function isNonHtmlDataPath(p) {
+  return (
+    p.endsWith("/pdf") ||
+    p.endsWith("/export.csv") ||
+    p.endsWith("/interview.ics") ||
+    p.includes("/pdf/")
+  );
+}
 
+function setBaseLocals(req, res) {
   res.locals.currentUser = sanitizeLocalUser(req.user);
   res.locals.role = req.role || null;
   res.locals.currentAdmin = sanitizeLocalUser(req.admin);
   res.locals.adminPath = env.ADMIN_PATH || "admin";
   res.locals.currentPath = req.path;
+  res.locals.appUrl = String(env.APP_URL || "").replace(/\/+$/, "");
 
-  // Helpers
   res.locals.formatSalary = formatSalary;
   res.locals.formatJobDescription = formatJobDescription;
   res.locals.labels = labels;
@@ -81,23 +87,15 @@ async function localsMiddleware(req, res, next) {
     return new Date(date).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
   };
 
-  // CSRF token
   try {
     res.locals.csrfToken = generateToken(req, res);
   } catch (err) {
     logger.error({ err }, "Lỗi generateToken");
     res.locals.csrfToken = "";
   }
+}
 
-  // Bỏ qua các truy vấn view-only trên request non-GET (POST/PUT/DELETE) để giảm latency
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    res.locals.savedJobIds = new Set();
-    res.locals.unreadNotificationCount = 0;
-    res.locals.menuData = { skills: [], topEmployers: [], cities: [] };
-    res.locals.siteSetting = {};
-    return next();
-  }
-
+async function loadViewOnlyLocals(req) {
   const isCandidate = req.role === "candidate" && req.user && req.user._id;
   const hasNotificationUser = req.user && req.user._id && (req.role === "candidate" || req.role === "employer");
 
@@ -107,23 +105,52 @@ async function localsMiddleware(req, res, next) {
           .select("jobId")
           .lean()
           .then((docs) => new Set(docs.map((s) => s.jobId.toString())))
-          .catch(() => new Set())
+          .catch((err) => {
+            logger.warn({ err, candidateId: req.user._id }, "Failed to load savedJobIds in localsMiddleware");
+            return new Set();
+          })
       : Promise.resolve(new Set()),
     hasNotificationUser
-      ? require("../services/notification.service")
+      ? notificationService
           .getUnreadCount(req.user._id, req.role)
-          .catch(() => 0)
+          .catch((err) => {
+            logger.warn({ err, userId: req.user._id, role: req.role }, "Failed to load unreadNotificationCount in localsMiddleware");
+            return 0;
+          })
       : Promise.resolve(0),
-    getMenuData().catch(() => ({ skills: [], topEmployers: [], cities: [] })),
+    getMenuData().catch((err) => {
+      logger.debug({ err }, "Failed to load menuData in localsMiddleware");
+      return { skills: [], topEmployers: [], cities: [] };
+    }),
     Setting.getSettings()
       .then((s) => s.about || {})
-      .catch(() => ({})),
+      .catch((err) => {
+        logger.debug({ err }, "Failed to load siteSetting in localsMiddleware");
+        return {};
+      }),
   ]);
 
-  res.locals.savedJobIds = savedJobIds;
-  res.locals.unreadNotificationCount = unreadNotificationCount;
-  res.locals.menuData = menuData;
-  res.locals.siteSetting = siteSetting;
+  return { savedJobIds, unreadNotificationCount, menuData, siteSetting };
+}
+
+async function localsMiddleware(req, res, next) {
+  if (shouldSkipLocalsMiddleware(req)) {
+    return next();
+  }
+
+  setBaseLocals(req, res);
+
+  // Bỏ qua các truy vấn view-only trên request non-GET (POST/PUT/DELETE) hoặc endpoint trả binary/CSV để giảm latency
+  if ((req.method !== "GET" && req.method !== "HEAD") || isNonHtmlDataPath(req.path || "")) {
+    res.locals.savedJobIds = new Set();
+    res.locals.unreadNotificationCount = 0;
+    res.locals.menuData = { skills: [], topEmployers: [], cities: [] };
+    res.locals.siteSetting = {};
+    return next();
+  }
+
+  const viewLocals = await loadViewOnlyLocals(req);
+  Object.assign(res.locals, viewLocals);
 
   next();
 }

@@ -297,6 +297,40 @@
     });
   }
 
+  function appendTypingBubble(chatMessages, scrollToBottom) {
+    if (!chatMessages) return;
+    const indicator = document.createElement("div");
+    indicator.id = "chatTypingBubble";
+    indicator.className = "flex justify-start items-start gap-[8px]";
+    indicator.innerHTML = buildTypingIndicatorHtml();
+    chatMessages.appendChild(indicator);
+    scrollToBottom();
+  }
+
+  function removeTypingBubble() {
+    const ind = $id("chatTypingBubble");
+    if (ind) ind.remove();
+  }
+
+  function formatChatErrorMessage(err) {
+    return err && err.status && err.message
+      ? "⚠️ " + err.message
+      : "⚠️ Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại!";
+  }
+
+  function bindChatControls(chatInput, sendUserMessage) {
+    const formChat = $id("formChatAssistant");
+    if (formChat) {
+      formChat.addEventListener("submit", (e) => {
+        e.preventDefault();
+        sendUserMessage(chatInput ? chatInput.value : "");
+      });
+    }
+    document.querySelectorAll(".quick-chip-btn").forEach((chip) => {
+      chip.addEventListener("click", () => sendUserMessage(chip.textContent.trim()));
+    });
+  }
+
   function createChatController() {
     const chatMessages = $id("chatMessages");
     const chatInput = $id("chatInputMessage");
@@ -344,14 +378,7 @@
       }
 
       setSendingState(true);
-      if (chatMessages) {
-        const indicator = document.createElement("div");
-        indicator.id = "chatTypingBubble";
-        indicator.className = "flex justify-start items-start gap-[8px]";
-        indicator.innerHTML = buildTypingIndicatorHtml();
-        chatMessages.appendChild(indicator);
-        scrollToBottom();
-      }
+      appendTypingBubble(chatMessages, scrollToBottom);
 
       try {
         const compactHistory = chatHistory.slice(-6).map((h) => ({
@@ -362,8 +389,7 @@
           method: "POST",
           body: JSON.stringify({ message: text, history: compactHistory, pageContext: getCurrentPageContext() }),
         });
-        const ind = $id("chatTypingBubble");
-        if (ind) ind.remove();
+        removeTypingBubble();
 
         if (data.success && data.reply) {
           renderMessage("assistant", data.reply);
@@ -372,13 +398,8 @@
         }
         renderMessage("assistant", data.message || "Rất tiếc, hiện tại hệ thống đang bận. Bạn vui lòng thử lại sau giây lát nhé!");
       } catch (err) {
-        const ind = $id("chatTypingBubble");
-        if (ind) ind.remove();
-        const userMsg =
-          err && err.status && err.message
-            ? "⚠️ " + err.message
-            : "⚠️ Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại!";
-        renderMessage("assistant", userMsg);
+        removeTypingBubble();
+        renderMessage("assistant", formatChatErrorMessage(err));
       } finally {
         setSendingState(false);
       }
@@ -391,16 +412,7 @@
       chatHistory.push({ role: "assistant", text: GREETING_TEXT });
     }
 
-    const formChat = $id("formChatAssistant");
-    if (formChat) {
-      formChat.addEventListener("submit", (e) => {
-        e.preventDefault();
-        sendUserMessage(chatInput ? chatInput.value : "");
-      });
-    }
-    document.querySelectorAll(".quick-chip-btn").forEach((chip) => {
-      chip.addEventListener("click", () => sendUserMessage(chip.textContent.trim()));
-    });
+    bindChatControls(chatInput, sendUserMessage);
 
     return { scrollToBottom };
   }

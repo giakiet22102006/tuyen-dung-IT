@@ -2,6 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const PDFDocument = require("pdfkit");
+const env = require("../config/env");
 const { getCityLabel, getPositionLabel } = require("../utils/labels");
 
 const REGULAR_FONT_PATH = path.join(__dirname, "../assets/fonts/Roboto-Regular.ttf");
@@ -228,11 +229,14 @@ function renderEducationAndCerts(ctx, profile) {
 
 function renderFooter(ctx) {
   const { doc, txt, fontRegular, ensureSpace } = ctx;
+  const appHost = String(env.APP_URL || "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
   doc.moveDown(1);
   ensureSpace(24);
   doc.fillColor("#9CA3AF").fontSize(8).font(fontRegular);
   doc.text(
-    txt("Hồ sơ được tạo tự động từ VN.ITJobs Profile Builder (tuyen-dung-it.vercel.app)"),
+    txt(`Hồ sơ được tạo tự động từ VN.ITJobs Profile Builder (${appHost})`),
     40,
     doc.y,
     { align: "center", width: 515 }

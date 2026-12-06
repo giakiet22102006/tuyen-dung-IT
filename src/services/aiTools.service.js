@@ -12,9 +12,10 @@ const { getSalaryStats } = require("./salary.service");
 const formatSalary = require("../utils/formatSalary");
 const { Employer } = require("../models");
 const { EMPLOYER_STATUS } = require("../config/constants");
+const env = require("../config/env");
 const { escapeRegex } = require("../utils/securityHelpers");
 
-const SITE_BASE_URL = "https://tuyen-dung-it.vercel.app";
+const SITE_BASE_URL = String(env.APP_URL || "").replace(/\/+$/, "");
 
 const TOOLS_MANIFEST = [
   {

@@ -122,7 +122,8 @@
   function renderModVerdict(modalBody, data) {
     if (!modalBody) return;
     const isSafe = Boolean(data && data.isSafe);
-    const score = typeof data.score === "number" ? data.score : isSafe ? 95 : 30;
+    const defaultScore = isSafe ? 95 : 30;
+    const score = typeof data.score === "number" ? data.score : defaultScore;
     const flags = Array.isArray(data.flags) ? data.flags : [];
     const assessment = (data && data.assessment) || "Không có nhận xét chi tiết.";
 

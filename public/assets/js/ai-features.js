@@ -571,6 +571,10 @@
   // =========================================================================
   // 5. Admin: AI Market Insights Report (GLOBAL)
   // =========================================================================
+  function toggleHiddenEl(el, shouldHide) {
+    if (el) el.classList.toggle("hidden", shouldHide);
+  }
+
   window.openAiMarketInsights = async function () {
     const modal = $id("modalAiMarketInsights");
     if (!modal) {
@@ -583,16 +587,15 @@
     const content = $id("aiMarketContent");
     const loading = $id("aiMarketLoading");
 
-    if (content && content.dataset.loaded === "true") return;
-    if (window.__aiMarketInsightsLoading) return;
+    if ((content && content.dataset.loaded === "true") || window.__aiMarketInsightsLoading) return;
     window.__aiMarketInsightsLoading = true;
 
-    if (loading) loading.classList.remove("hidden");
-    if (content) content.classList.add("hidden");
+    toggleHiddenEl(loading, false);
+    toggleHiddenEl(content, true);
 
     try {
       const data = await fetchJson("/api/ai/market-insights");
-      if (loading) loading.classList.add("hidden");
+      toggleHiddenEl(loading, true);
 
       if (!data.success) {
         toast(data.message || "Không thể tải báo cáo thị trường lúc này.", "error");
@@ -602,9 +605,9 @@
 
       if (content) content.dataset.loaded = "true";
       renderMarketInsights(data.data);
-      if (content) content.classList.remove("hidden");
+      toggleHiddenEl(content, false);
     } catch (err) {
-      if (loading) loading.classList.add("hidden");
+      toggleHiddenEl(loading, true);
       toast("Lỗi kết nối khi tải báo cáo thị trường AI: " + ((err && err.message) || ""), "error");
       closeFlexModal(modal, true);
     } finally {

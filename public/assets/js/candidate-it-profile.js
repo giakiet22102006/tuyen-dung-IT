@@ -172,84 +172,86 @@
     return { sync };
   }
 
+  const PROFILE_SECTION_CONFIGS = [
+    {
+      containerId: "workListContainer",
+      inputId: "workExperienceJson",
+      addBtnId: "btnAddWork",
+      cardSelector: ".work-card",
+      deleteSelector: ".btn-del-work",
+      cardClass: "work-card p-[14px] bg-gray-50 border border-gray-200 rounded-[8px] space-y-[10px] relative",
+      emptyClass: "text-[13px] text-gray-400 italic py-[10px]",
+      emptyMessage: "Chưa có thông tin kinh nghiệm làm việc. Bấm '+ Thêm kinh nghiệm' để bổ sung.",
+      buildCardHtml: buildWorkCardHtml,
+      createEmptyItem: () => ({ company: "", position: "", startDate: "", endDate: "", isCurrent: false, description: "" }),
+      readCard: (card) => ({
+        company: card.querySelector(".inp-work-company").value.trim(),
+        position: card.querySelector(".inp-work-pos").value.trim(),
+        startDate: card.querySelector(".inp-work-start").value.trim(),
+        endDate: card.querySelector(".inp-work-end").value.trim(),
+        isCurrent: card.querySelector(".inp-work-curr").checked,
+        description: card.querySelector(".inp-work-desc").value.trim(),
+      }),
+    },
+    {
+      containerId: "projectListContainer",
+      inputId: "projectsJson",
+      addBtnId: "btnAddProject",
+      cardSelector: ".project-card",
+      deleteSelector: ".btn-del-project",
+      cardClass: "project-card p-[14px] bg-gray-50 border border-gray-200 rounded-[8px] space-y-[10px] relative",
+      emptyClass: "text-[13px] text-gray-400 italic py-[10px]",
+      emptyMessage: "Chưa có dự án nào. Bấm '+ Thêm dự án' để khoe các sản phẩm bạn đã làm.",
+      buildCardHtml: buildProjectCardHtml,
+      createEmptyItem: () => ({ name: "", role: "", techStack: "", link: "", description: "" }),
+      readCard: (card) => ({
+        name: card.querySelector(".inp-proj-name").value.trim(),
+        role: card.querySelector(".inp-proj-role").value.trim(),
+        techStack: card.querySelector(".inp-proj-stack").value.trim(),
+        link: card.querySelector(".inp-proj-link").value.trim(),
+        description: card.querySelector(".inp-proj-desc").value.trim(),
+      }),
+    },
+    {
+      containerId: "eduListContainer",
+      inputId: "educationJson",
+      addBtnId: "btnAddEdu",
+      cardSelector: ".edu-card",
+      deleteSelector: ".btn-del-edu",
+      cardClass: "edu-card p-[12px] bg-gray-50 border border-gray-200 rounded-[8px] flex items-center justify-between gap-[10px]",
+      emptyClass: "text-[13px] text-gray-400 italic py-[10px]",
+      emptyMessage: "Chưa có thông tin học vấn. Bấm '+ Thêm học vấn' để bổ sung.",
+      buildCardHtml: buildEduCardHtml,
+      createEmptyItem: () => ({ school: "", major: "", gradYear: "" }),
+      readCard: (card) => ({
+        school: card.querySelector(".inp-edu-school").value.trim(),
+        major: card.querySelector(".inp-edu-major").value.trim(),
+        gradYear: card.querySelector(".inp-edu-year").value.trim(),
+      }),
+    },
+    {
+      containerId: "certificatesList",
+      inputId: "certificatesJson",
+      addBtnId: "btnAddCert",
+      cardSelector: ".cert-card",
+      deleteSelector: ".btn-del-cert",
+      cardClass: "cert-card p-[12px] bg-amber-50/40 border border-amber-200/70 rounded-[8px] flex items-center justify-between gap-[10px]",
+      emptyClass: "text-[13px] text-gray-400 italic py-[8px]",
+      emptyMessage: "Chưa có chứng chỉ nào. Bấm '+ Thêm chứng chỉ' để bổ sung (AWS, IELTS, CKA, TOEIC...).",
+      buildCardHtml: buildCertCardHtml,
+      createEmptyItem: () => ({ name: "", organization: "", year: "" }),
+      readCard: (card) => ({
+        name: card.querySelector(".inp-cert-name").value.trim(),
+        organization: card.querySelector(".inp-cert-org").value.trim(),
+        year: card.querySelector(".inp-cert-year").value.trim(),
+      }),
+    },
+  ];
+
   function initCandidateItProfile() {
     initOpenToWorkToggle();
 
-    const sections = [
-      createListSectionController({
-        containerId: "workListContainer",
-        inputId: "workExperienceJson",
-        addBtnId: "btnAddWork",
-        cardSelector: ".work-card",
-        deleteSelector: ".btn-del-work",
-        cardClass: "work-card p-[14px] bg-gray-50 border border-gray-200 rounded-[8px] space-y-[10px] relative",
-        emptyClass: "text-[13px] text-gray-400 italic py-[10px]",
-        emptyMessage: "Chưa có thông tin kinh nghiệm làm việc. Bấm '+ Thêm kinh nghiệm' để bổ sung.",
-        buildCardHtml: buildWorkCardHtml,
-        createEmptyItem: () => ({ company: "", position: "", startDate: "", endDate: "", isCurrent: false, description: "" }),
-        readCard: (card) => ({
-          company: card.querySelector(".inp-work-company").value.trim(),
-          position: card.querySelector(".inp-work-pos").value.trim(),
-          startDate: card.querySelector(".inp-work-start").value.trim(),
-          endDate: card.querySelector(".inp-work-end").value.trim(),
-          isCurrent: card.querySelector(".inp-work-curr").checked,
-          description: card.querySelector(".inp-work-desc").value.trim(),
-        }),
-      }),
-      createListSectionController({
-        containerId: "projectListContainer",
-        inputId: "projectsJson",
-        addBtnId: "btnAddProject",
-        cardSelector: ".project-card",
-        deleteSelector: ".btn-del-project",
-        cardClass: "project-card p-[14px] bg-gray-50 border border-gray-200 rounded-[8px] space-y-[10px] relative",
-        emptyClass: "text-[13px] text-gray-400 italic py-[10px]",
-        emptyMessage: "Chưa có dự án nào. Bấm '+ Thêm dự án' để khoe các sản phẩm bạn đã làm.",
-        buildCardHtml: buildProjectCardHtml,
-        createEmptyItem: () => ({ name: "", role: "", techStack: "", link: "", description: "" }),
-        readCard: (card) => ({
-          name: card.querySelector(".inp-proj-name").value.trim(),
-          role: card.querySelector(".inp-proj-role").value.trim(),
-          techStack: card.querySelector(".inp-proj-stack").value.trim(),
-          link: card.querySelector(".inp-proj-link").value.trim(),
-          description: card.querySelector(".inp-proj-desc").value.trim(),
-        }),
-      }),
-      createListSectionController({
-        containerId: "eduListContainer",
-        inputId: "educationJson",
-        addBtnId: "btnAddEdu",
-        cardSelector: ".edu-card",
-        deleteSelector: ".btn-del-edu",
-        cardClass: "edu-card p-[12px] bg-gray-50 border border-gray-200 rounded-[8px] flex items-center justify-between gap-[10px]",
-        emptyClass: "text-[13px] text-gray-400 italic py-[10px]",
-        emptyMessage: "Chưa có thông tin học vấn. Bấm '+ Thêm học vấn' để bổ sung.",
-        buildCardHtml: buildEduCardHtml,
-        createEmptyItem: () => ({ school: "", major: "", gradYear: "" }),
-        readCard: (card) => ({
-          school: card.querySelector(".inp-edu-school").value.trim(),
-          major: card.querySelector(".inp-edu-major").value.trim(),
-          gradYear: card.querySelector(".inp-edu-year").value.trim(),
-        }),
-      }),
-      createListSectionController({
-        containerId: "certificatesList",
-        inputId: "certificatesJson",
-        addBtnId: "btnAddCert",
-        cardSelector: ".cert-card",
-        deleteSelector: ".btn-del-cert",
-        cardClass: "cert-card p-[12px] bg-amber-50/40 border border-amber-200/70 rounded-[8px] flex items-center justify-between gap-[10px]",
-        emptyClass: "text-[13px] text-gray-400 italic py-[8px]",
-        emptyMessage: "Chưa có chứng chỉ nào. Bấm '+ Thêm chứng chỉ' để bổ sung (AWS, IELTS, CKA, TOEIC...).",
-        buildCardHtml: buildCertCardHtml,
-        createEmptyItem: () => ({ name: "", organization: "", year: "" }),
-        readCard: (card) => ({
-          name: card.querySelector(".inp-cert-name").value.trim(),
-          organization: card.querySelector(".inp-cert-org").value.trim(),
-          year: card.querySelector(".inp-cert-year").value.trim(),
-        }),
-      }),
-    ];
+    const sections = PROFILE_SECTION_CONFIGS.map(createListSectionController);
 
     const formItProfile = $id("formItProfile");
     if (formItProfile) {

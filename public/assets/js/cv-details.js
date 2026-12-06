@@ -120,6 +120,30 @@
     });
   }
 
+  function buildAiInviteDraftPayload() {
+    const schedLocationType = $id("schedLocationType");
+    const schedDateInput = $id("schedDateInput");
+    const schedTimeInput = $id("schedTimeInput");
+    const schedMeetingLink = $id("schedMeetingLink");
+    const schedLocationAddress = $id("schedLocationAddress");
+    const schedNotesInput = $id("schedNotesInput");
+
+    const isOnline = !schedLocationType || schedLocationType.value === "online";
+    const formattedDate = [schedTimeInput ? schedTimeInput.value : "", schedDateInput ? schedDateInput.value : ""]
+      .filter(Boolean)
+      .join(" ngày ");
+    const locationVal = isOnline
+      ? (schedMeetingLink && schedMeetingLink.value.trim()) || "Phỏng vấn trực tuyến (Online Meeting)"
+      : (schedLocationAddress && schedLocationAddress.value.trim()) || "Trực tiếp tại văn phòng công ty";
+
+    return {
+      interviewType: isOnline ? "Phỏng vấn trực tuyến (Online)" : "Phỏng vấn trực tiếp tại văn phòng",
+      interviewDate: formattedDate,
+      location: locationVal,
+      notes: schedNotesInput ? schedNotesInput.value : "",
+    };
+  }
+
   function initAiInviteDraft(applicationId) {
     const btnAiDraft = $id("btnAiDraftInvite");
     const aiSpin = $id("aiDraftSpin");
@@ -131,30 +155,10 @@
       btnAiDraft.disabled = true;
       if (aiSpin) aiSpin.classList.remove("hidden");
 
-      const schedLocationType = $id("schedLocationType");
-      const schedDateInput = $id("schedDateInput");
-      const schedTimeInput = $id("schedTimeInput");
-      const schedMeetingLink = $id("schedMeetingLink");
-      const schedLocationAddress = $id("schedLocationAddress");
-      const schedNotesInput = $id("schedNotesInput");
-
-      const isOnline = !schedLocationType || schedLocationType.value === "online";
-      const formattedDate = [schedTimeInput ? schedTimeInput.value : "", schedDateInput ? schedDateInput.value : ""]
-        .filter(Boolean)
-        .join(" ngày ");
-      const locationVal = isOnline
-        ? (schedMeetingLink && schedMeetingLink.value.trim()) || "Phỏng vấn trực tuyến (Online Meeting)"
-        : (schedLocationAddress && schedLocationAddress.value.trim()) || "Trực tiếp tại văn phòng công ty";
-
       try {
         const data = await window.itjFetchJson(`/employer/cvs/${encodeURIComponent(applicationId)}/ai-draft-invite`, {
           method: "POST",
-          body: JSON.stringify({
-            interviewType: isOnline ? "Phỏng vấn trực tuyến (Online)" : "Phỏng vấn trực tiếp tại văn phòng",
-            interviewDate: formattedDate,
-            location: locationVal,
-            notes: schedNotesInput ? schedNotesInput.value : "",
-          }),
+          body: JSON.stringify(buildAiInviteDraftPayload()),
         });
         if (data.success) {
           if (data.subject && inputSubject) inputSubject.value = data.subject;

@@ -1,6 +1,6 @@
-// src/controllers/employer/employerCvHelpers.js
-const { generateIcsEvent } = require("../../utils/calendar");
-const { safeUrl } = require("../../utils/securityHelpers");
+// src/utils/employerCvHelpers.js
+const { generateIcsEvent } = require("./calendar");
+const { safeUrl } = require("./securityHelpers");
 
 const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -65,6 +65,13 @@ function formatVietnamDateTime(dateValue) {
   return new Date(dateValue).toLocaleString("vi-VN", { timeZone: VN_TIMEZONE });
 }
 
+function resolveInterviewLocation(isOnline, cleanMeetingLink, locationAddress) {
+  if (isOnline) {
+    return cleanMeetingLink ? `Google Meet / Zoom: ${cleanMeetingLink}` : "Online Meeting";
+  }
+  return locationAddress || "Văn phòng công ty";
+}
+
 /**
  * Sinh nội dung iCalendar (.ics) cho lịch phỏng vấn đã lưu (dùng chung cho email & nút tải trực tiếp)
  */
@@ -73,9 +80,7 @@ function buildInterviewIcs(application, actor) {
   const jobTitle = application.jobId && application.jobId.title ? application.jobId.title : "Vị trí tuyển dụng";
   const isOnline = schedule.locationType === "online";
   const cleanMeetingLink = isOnline ? safeUrl(schedule.meetingLink) : "";
-  const finalLocation = isOnline
-    ? (cleanMeetingLink ? `Google Meet / Zoom: ${cleanMeetingLink}` : "Online Meeting")
-    : (schedule.locationAddress || "Văn phòng công ty");
+  const finalLocation = resolveInterviewLocation(isOnline, cleanMeetingLink, schedule.locationAddress);
 
   return generateIcsEvent({
     title: `Phỏng vấn vị trí ${jobTitle} - ${actor.companyName}`,

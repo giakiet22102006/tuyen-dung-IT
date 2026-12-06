@@ -7,28 +7,79 @@ const DEFAULT_PORT = Number(process.env.E2E_PORT || 3100);
 let mongod = null;
 let httpServer = null;
 
-async function seedFixtures() {
-  const { Employer, Job, Candidate, Admin, Application } = require("../src/models");
-  const {
-    EMPLOYER_STATUS,
-    CANDIDATE_STATUS,
-    ADMIN_ROLES,
-    ADMIN_STATUS,
-    JOB_MODERATION,
-  } = require("../src/config/constants");
+async function seedEmployerAtsFixture({ employer, candidateHash }) {
+  const { Job, Candidate, Application, StoredFile } = require("../src/models");
+  const { CANDIDATE_STATUS, JOB_MODERATION, APPLICATION_STATUS } = require("../src/config/constants");
 
-  // Clean existing collections if any
-  await Promise.all([
-    Application.deleteMany({}),
-    Job.deleteMany({}),
-    Employer.deleteMany({}),
-    Candidate.deleteMany({}),
-    Admin.deleteMany({}),
-  ]);
+  const seededJob = await Job.create({
+    employerId: employer._id,
+    title: "Lead DevOps Engineer",
+    slug: "lead-devops-engineer",
+    salaryMin: 2500,
+    salaryMax: 4200,
+    position: "senior",
+    workingForm: "remote",
+    skills: [
+      { name: "Docker", slug: "docker" },
+      { name: "Kubernetes", slug: "kubernetes" },
+    ],
+    benefits: ["Thưởng tháng 13", "MacBook Pro"],
+    description: "<p>Xây dựng hạ tầng CI/CD, Kubernetes và Observability trên AWS/GCP.</p>",
+    city: "ho-chi-minh",
+    address: "Quận 1, TP. Hồ Chí Minh",
+    employerActive: true,
+    moderation: JOB_MODERATION.VISIBLE,
+    deletedAt: null,
+  });
 
-  const employerHash = await bcrypt.hash("EmployerPass123!", 10);
-  const candidateHash = await bcrypt.hash("CandidatePass123!", 10);
-  const adminHash = await bcrypt.hash("AdminPass123!", 10);
+  const seededCandidate = await Candidate.create({
+    fullName: "Tran Thi Seeded",
+    email: "seeded.candidate@vnitjobs.test",
+    password: candidateHash,
+    phone: "0912345678",
+    status: CANDIDATE_STATUS.ACTIVE,
+    isEmailVerified: true,
+    itProfile: {
+      title: "Lead DevOps & SRE Engineer",
+      level: "senior",
+      yearsOfExperience: 6,
+      skills: ["Docker", "Kubernetes", "Terraform", "AWS"],
+      openToWork: true,
+      preferredCity: "ho-chi-minh",
+    },
+  });
+
+  const minimalPdf = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF");
+  await StoredFile.create({
+    key: "seeded-devops-cv.pdf",
+    folder: "cv",
+    contentType: "application/pdf",
+    size: minimalPdf.length,
+    data: minimalPdf,
+  });
+
+  const seededApplication = await Application.create({
+    jobId: seededJob._id,
+    employerId: employer._id,
+    candidateId: seededCandidate._id,
+    fullName: seededCandidate.fullName,
+    email: seededCandidate.email,
+    phone: seededCandidate.phone,
+    cv: {
+      key: "seeded-devops-cv.pdf",
+      originalName: "Tran-Thi-Seeded-CV.pdf",
+      size: minimalPdf.length,
+    },
+    coverLetter: "Ứng tuyển vị trí Lead DevOps Engineer với 6 năm kinh nghiệm Kubernetes & CI/CD.",
+    status: APPLICATION_STATUS.PENDING,
+  });
+
+  return { seededJob, seededCandidate, seededApplication };
+}
+
+async function seedPrimaryAccounts({ employerHash, candidateHash, adminHash }) {
+  const { Employer, Candidate, Admin } = require("../src/models");
+  const { EMPLOYER_STATUS, CANDIDATE_STATUS, ADMIN_ROLES, ADMIN_STATUS } = require("../src/config/constants");
 
   const employer = await Employer.create({
     companyName: "TechCorp Vietnam",
@@ -46,27 +97,6 @@ async function seedFixtures() {
     status: EMPLOYER_STATUS.ACTIVE,
     isEmailVerified: true,
     approvedAt: new Date(),
-  });
-
-  const job = await Job.create({
-    employerId: employer._id,
-    title: "Senior Node.js Backend Engineer",
-    slug: "senior-nodejs-backend-engineer",
-    salaryMin: 2000,
-    salaryMax: 3500,
-    position: "senior",
-    workingForm: "flexible",
-    skills: [
-      { name: "NodeJS", slug: "nodejs" },
-      { name: "TypeScript", slug: "typescript" },
-    ],
-    benefits: ["Thưởng tháng 13", "Bảo hiểm sức khỏe cao cấp"],
-    description: "<p>Thiết kế và vận hành hệ thống microservices hiệu năng cao với Node.js và MongoDB.</p>",
-    city: "ha-noi",
-    address: "Cầu Giấy, Hà Nội",
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
   });
 
   const candidate = await Candidate.create({
@@ -94,7 +124,61 @@ async function seedFixtures() {
     status: ADMIN_STATUS.ACTIVE,
   });
 
-  return { employer, job, candidate, admin };
+  return { employer, candidate, admin };
+}
+
+async function seedFixtures() {
+  const { Employer, Job, Candidate, Admin, Application, StoredFile } = require("../src/models");
+  const { JOB_MODERATION } = require("../src/config/constants");
+
+  await Promise.all([
+    Application.deleteMany({}),
+    StoredFile.deleteMany({}),
+    Job.deleteMany({}),
+    Employer.deleteMany({}),
+    Candidate.deleteMany({}),
+    Admin.deleteMany({}),
+  ]);
+
+  const [employerHash, candidateHash, adminHash] = await Promise.all([
+    bcrypt.hash("EmployerPass123!", 10),
+    bcrypt.hash("CandidatePass123!", 10),
+    bcrypt.hash("AdminPass123!", 10),
+  ]);
+
+  const { employer, candidate, admin } = await seedPrimaryAccounts({
+    employerHash,
+    candidateHash,
+    adminHash,
+  });
+
+  const job = await Job.create({
+    employerId: employer._id,
+    title: "Senior Node.js Backend Engineer",
+    slug: "senior-nodejs-backend-engineer",
+    salaryMin: 2000,
+    salaryMax: 3500,
+    position: "senior",
+    workingForm: "flexible",
+    skills: [
+      { name: "NodeJS", slug: "nodejs" },
+      { name: "TypeScript", slug: "typescript" },
+    ],
+    benefits: ["Thưởng tháng 13", "Bảo hiểm sức khỏe cao cấp"],
+    description: "<p>Thiết kế và vận hành hệ thống microservices hiệu năng cao với Node.js và MongoDB.</p>",
+    city: "ha-noi",
+    address: "Cầu Giấy, Hà Nội",
+    employerActive: true,
+    moderation: JOB_MODERATION.VISIBLE,
+    deletedAt: null,
+  });
+
+  const { seededJob, seededCandidate, seededApplication } = await seedEmployerAtsFixture({
+    employer,
+    candidateHash,
+  });
+
+  return { employer, job, seededJob, candidate, seededCandidate, seededApplication, admin };
 }
 
 async function startTestServer({ port = DEFAULT_PORT } = {}) {
@@ -158,10 +242,10 @@ if (require.main === module) {
 
   startTestServer()
     .then(({ port }) => {
-      console.log(`[e2e-test-server] Listening on http://127.0.0.1:${port}`);
+      process.stdout.write(`[e2e-test-server] Listening on http://127.0.0.1:${port}\n`);
     })
     .catch((err) => {
-      console.error("[e2e-test-server] Failed to start:", err);
+      process.stderr.write(`[e2e-test-server] Failed to start: ${err && err.stack ? err.stack : err}\n`);
       process.exit(1);
     });
 }
