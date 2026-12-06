@@ -97,8 +97,6 @@ block main
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[11px] font-[600] bg-emerald-50 text-emerald-700 border border-emerald-200") Đã duyệt
                                         else
                                             span(class="inline-block whitespace-nowrap px-[10px] py-[3px] rounded-full text-[11px] font-[600] bg-amber-50 text-amber-700 border border-amber-300") Đang ẩn
-                                        if rev.toxicityScore > 0
-                                            div(class="text-[11px] text-amber-700 mt-[4px]") Mức nghi vấn: #{rev.toxicityScore}%
                                     td(class="py-[14px] px-[16px] text-right whitespace-nowrap")
                                         div(class="inline-flex items-center gap-[6px]")
                                             form(action=`/${adminPath}/reviews/${rev._id}/toggle` method="POST" class="inline")

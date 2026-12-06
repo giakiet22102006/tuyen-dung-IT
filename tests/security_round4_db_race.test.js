@@ -417,7 +417,8 @@ describe("Round 4 Security Remediation — M3, M4, M5, L6, L7", () => {
         }),
         unauthRes
       );
-      expect(unauthRes.statusCode).toBe(200);
+      expect(unauthRes.statusCode).toBe(409);
+      expect(unauthRes.jsonPayload.code).toBe("LOGIN_REQUIRED_TO_REACTIVATE");
       expect(unauthRes.jsonPayload.alertId).toBeUndefined();
 
       let reloaded = await JobAlert.findById(alert._id).lean();

@@ -7,6 +7,9 @@ const mockCandidate = {
   findByIdAndDelete: jest.fn(),
   updateMany: jest.fn(),
 };
+const mockEmployer = {
+  updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+};
 const mockApplication = {
   aggregate: jest.fn(),
   find: jest.fn(),
@@ -28,6 +31,7 @@ const mockStorageService = {
 
 jest.mock("../src/models", () => ({
   Candidate: mockCandidate,
+  Employer: mockEmployer,
   Application: mockApplication,
   AuditLog: mockAuditLog,
   SavedJob: mockSavedJob,
@@ -285,6 +289,7 @@ describe("adminCandidate.controller unit tests", () => {
     mockReview.deleteMany.mockResolvedValue({});
     mockJobAlert.deleteMany.mockResolvedValue({});
     mockNotification.deleteMany.mockResolvedValue({});
+    mockEmployer.updateMany.mockResolvedValue({ modifiedCount: 0 });
     mockOtp.deleteMany.mockResolvedValue({});
     mockCandidate.findByIdAndDelete.mockResolvedValue({});
 
@@ -293,6 +298,10 @@ describe("adminCandidate.controller unit tests", () => {
     await controller.postHardDelete(reqOk, resOk);
     expect(mockStorageService.deleteFile).toHaveBeenCalledWith("av.png", "avatars");
     expect(mockStorageService.deleteCV).toHaveBeenCalledWith("cv1.pdf");
+    expect(mockEmployer.updateMany).toHaveBeenCalledWith(
+      { savedCandidateIds: VALID_ID },
+      { $pull: { savedCandidateIds: VALID_ID } }
+    );
     expect(mockCandidate.findByIdAndDelete).toHaveBeenCalledWith(VALID_ID);
     expect(resOk.redirect).toHaveBeenCalled();
   });
