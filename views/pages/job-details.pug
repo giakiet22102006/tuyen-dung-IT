@@ -68,9 +68,7 @@ block main
                                 <i class="fa-solid fa-comments"></i>
                                 span Luyện Phỏng Vấn Với AI
 
-                        - const jobCompName = (company ? company.companyName : (job.employerId ? job.employerId.companyName : "")) || ""
-                        - const isLgCompany = jobCompName.toLowerCase().includes("lg")
-                        - const displayJobImages = (job.images || []).filter(imgItem => isLgCompany || !/\/assets\/images\/demo\/demo[123]\.png/.test(imgItem.url || ""))
+                        - const displayJobImages = typeof resolveJobImages === "function" ? resolveJobImages(job, company) : (job.images || [])
                         if displayJobImages.length > 0
                             div(class="grid grid-cols-3 gap-[10px] sm:gap-[16px] mt-[20px]") 
                                 each imgItem, idx in displayJobImages.slice(0, 3)
@@ -143,10 +141,8 @@ block main
                 div(class="") 
                     //- Thông tin công ty
                     if company
-                        - const compLogoUrl = (company.logo && company.logo.url) ? company.logo.url : ""
-                        - const isLgMismatch = compLogoUrl.includes('/assets/images/demo/image1.png') && (!company.companyName || !company.companyName.toLowerCase().includes('lg'))
-                        - const isDemo4 = compLogoUrl.includes('/assets/images/demo/demo4.png')
-                        - const hasValidLogo = compLogoUrl && !isLgMismatch && !isDemo4
+                        - const compLogoUrl = typeof resolveCompanyLogoUrl === "function" ? resolveCompanyLogoUrl(company) : ((company && company.logo && company.logo.url) ? company.logo.url : "")
+                        - const hasValidLogo = Boolean(compLogoUrl)
                         div(class="p-[20px] border border-[#E2E8F0] rounded-[8px] bg-white")
                             div(class="flex gap-[12px] mb-[20px]")
                                 if hasValidLogo

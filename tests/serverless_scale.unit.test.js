@@ -289,6 +289,7 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
 
       expect(findSpy).toHaveBeenCalledWith({
         isActive: true,
+        frequency: "instant",
         city: { $in: ["", "ho-chi-minh"] },
         position: { $in: ["", "senior"] },
       });

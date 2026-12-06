@@ -11,9 +11,8 @@ block main
             //- Thông tin công ty
             div(class="p-[16px] sm:p-[20px] border border-[#DEDEDE] rounded-[8px] bg-white")
                 div(class="flex flex-col sm:flex-row items-start sm:items-center gap-[16px] mb-[20px]")
-                    - const compLogoUrl = (company.logo && company.logo.url) ? company.logo.url : ""
-                    - const isDemo4 = compLogoUrl.includes('/assets/images/demo/demo4.png')
-                    if compLogoUrl && !isDemo4
+                    - const compLogoUrl = typeof resolveCompanyLogoUrl === "function" ? resolveCompanyLogoUrl(company) : ((company && company.logo && company.logo.url) ? company.logo.url : "")
+                    if compLogoUrl
                         img(src=compLogoUrl alt=company.companyName class="w-[80px] h-[80px] sm:w-[100px] sm:h-[100px] object-contain rounded-[4px] border border-[#DEDEDE] p-[4px]")
                     else
                         div(class="w-[80px] h-[80px] sm:w-[100px] sm:h-[100px] rounded-[6px] border border-[#E2E8F0] bg-[#EFF6FF] text-[#000065] flex items-center justify-center font-[700] text-[28px] sm:text-[34px] shrink-0")

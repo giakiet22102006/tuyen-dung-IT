@@ -4,19 +4,13 @@ const { Type } = require("@google/genai");
 const {
   getTotalPublicJobsCount,
   getTopEmployers,
+  searchJobs,
   getCompanyDetails,
   getJobDetails,
 } = require("./job.service");
-const {
-  PUBLIC_JOB_CARD_FIELDS,
-  parseSearchParams,
-  buildBaseJobFilter,
-  applyKeywordFilter,
-  resolveJobSort,
-} = require("./job/jobSearch.helper");
 const { getSalaryStats } = require("./salary.service");
 const formatSalary = require("../utils/formatSalary");
-const { Employer, Job } = require("../models");
+const { Employer } = require("../models");
 const { EMPLOYER_STATUS } = require("../config/constants");
 const env = require("../config/env");
 const { escapeRegex } = require("../utils/securityHelpers");
@@ -250,30 +244,30 @@ async function resolveEmployerByNameOrSlug(queryStr) {
   return emp;
 }
 
-async function executeBoundedJobSearch(queryObj, limit, employerDoc = null) {
-  const params = parseSearchParams(queryObj);
-  const baseFilter = buildBaseJobFilter(params);
-  if (employerDoc) {
-    baseFilter.employerId = employerDoc._id;
+async function runPaginatedJobSearch(queryObj, limit) {
+  const firstPage = await searchJobs(queryObj);
+  const collected = [...(firstPage?.jobs || [])];
+  const totalItems = firstPage?.pagination?.totalItems || collected.length;
+  const pageSize = collected.length;
+
+  // Khi limit > JOBS_PER_PAGE (9) và còn thêm trang, gom thêm các trang kế tiếp (tối đa 20 job)
+  if (limit > pageSize && pageSize > 0 && totalItems > collected.length) {
+    const neededPages = Math.min(Math.ceil(Math.min(limit, totalItems) / pageSize), 3);
+    const extraQueries = [];
+    for (let page = 2; page <= neededPages; page += 1) {
+      extraQueries.push(searchJobs({ ...queryObj, page }));
+    }
+    const extraResults = await Promise.all(extraQueries);
+    for (const res of extraResults) {
+      if (res && Array.isArray(res.jobs)) {
+        collected.push(...res.jobs);
+      }
+    }
   }
-
-  const filter = { ...baseFilter, $and: [...baseFilter.$and] };
-  await applyKeywordFilter(filter, params.keyword);
-  const sortSpec = resolveJobSort(params.sort);
-
-  const [totalItems, rawJobs] = await Promise.all([
-    Job.countDocuments(filter),
-    Job.find(filter)
-      .sort(sortSpec)
-      .limit(limit)
-      .populate("employerId", "companyName slug logo")
-      .select(PUBLIC_JOB_CARD_FIELDS)
-      .lean(),
-  ]);
 
   return {
     totalItems,
-    jobs: (rawJobs || []).map(formatJobSummary),
+    jobs: collected.slice(0, limit).map(formatJobSummary),
   };
 }
 
@@ -287,27 +281,29 @@ async function handleSearchJobs(safeArgs) {
     position: boundString(safeArgs.position, 120),
     workingForm: boundString(safeArgs.workingForm, 120),
     benefit: boundString(safeArgs.benefit, 120),
-    salaryRange: boundString(safeArgs.salaryRange, 40),
-    sort: boundString(safeArgs.sort, 40),
   };
+  const salaryRange = boundString(safeArgs.salaryRange, 40);
+  const sort = boundString(safeArgs.sort, 40);
+  if (salaryRange) filters.salaryRange = salaryRange;
+  if (sort) filters.sort = sort;
 
-  let resolvedEmployer = null;
+  let resolvedCompanySlug = "";
   if (company) {
-    resolvedEmployer = await resolveEmployerByNameOrSlug(company);
-    if (!resolvedEmployer) return { totalItems: 0, jobs: [] };
+    const emp = await resolveEmployerByNameOrSlug(company);
+    if (!emp) return { totalItems: 0, jobs: [] };
+    resolvedCompanySlug = emp.slug;
   }
 
-  const primaryResult = await executeBoundedJobSearch(
-    { keyword, ...filters },
-    limit,
-    resolvedEmployer
+  const primaryResult = await runPaginatedJobSearch(
+    { keyword, ...filters, company: resolvedCompanySlug },
+    limit
   );
 
   // Nếu keyword là tên công ty (vd "CGV") mà kết quả theo từ khóa rỗng
-  if (primaryResult.jobs.length === 0 && keyword && !resolvedEmployer) {
+  if (primaryResult.jobs.length === 0 && keyword && !resolvedCompanySlug) {
     const matchedEmp = await resolveEmployerByNameOrSlug(keyword);
     if (matchedEmp) {
-      return executeBoundedJobSearch(filters, limit, matchedEmp);
+      return runPaginatedJobSearch({ ...filters, company: matchedEmp.slug }, limit);
     }
   }
 

@@ -67,7 +67,8 @@ block main
                         article(class="bg-white rounded-[12px] overflow-hidden shadow-xs border border-gray-200/80 hover:shadow-md transition flex flex-col justify-between group")
                             div
                                 //- Thumbnail & Badges
-                                - const safeCardThumb = (art.thumbnail && !art.thumbnail.includes("/assets/images/demo/demo4.png")) ? art.thumbnail : "/assets/images/demo/demo2.png"
+                                - const resolvedCardThumb = typeof resolveCompanyLogoUrl === "function" ? resolveCompanyLogoUrl({ logo: { url: art.thumbnail } }) : (art.thumbnail || "")
+                                - const safeCardThumb = resolvedCardThumb || "/assets/images/demo/demo2.png"
                                 a(href=`/blog/${art.slug}` class="block aspect-[16/9] overflow-hidden relative bg-gray-100")
                                     img(src=safeCardThumb alt=art.title class="w-full h-full object-cover group-hover:scale-105 transition duration-300")
                                     div(class="absolute top-[10px] left-[10px] flex flex-wrap gap-[6px]")

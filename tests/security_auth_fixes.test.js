@@ -144,8 +144,9 @@ describe("Security Auth, Session & Access Control Fixes", () => {
           position: "senior",
         });
 
-      expect(hijackRes.status).toBe(200);
-      expect(hijackRes.body.success).toBe(true);
+      expect(hijackRes.status).toBe(409);
+      expect(hijackRes.body.success).toBe(false);
+      expect(hijackRes.body.code).toBe("LOGIN_REQUIRED_TO_REACTIVATE");
       expect(hijackRes.body.alertId).toBeUndefined();
 
       // Victim's alert must remain untouched (still owned by victim and still inactive)
