@@ -15,7 +15,7 @@ html(lang="vi")
         block title
             title #{title || "Quản trị viên - VN.ITJobs"}
         link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous" referrerpolicy="no-referrer")
-        link(rel="stylesheet" href="/assets/css/tailwind.css?v=2.18")
+        link(rel="stylesheet" href=`/assets/css/tailwind.css?v=${assetVersion || '1'}`)
         style.
             .admin-stat-card {
                 padding: 22px 24px !important;
@@ -187,9 +187,9 @@ html(lang="vi")
                                 span Khuyến Nghị Chiến Lược Cho Quản Trị Viên & Doanh Nghiệp
                             p(id="aiMarketAdvice" class="text-[14px] text-amber-950 leading-relaxed")
 
-        script(src="/assets/js/dom-helpers.js?v=1.0")
-        script(src="/assets/js/ui-actions.js?v=1.0")
-        script(src="/assets/js/ai-features.js?v=3.3")
+        script(src=`/assets/js/dom-helpers.js?v=${assetVersion || '1'}`)
+        script(src=`/assets/js/ui-actions.js?v=${assetVersion || '1'}`)
+        script(src=`/assets/js/ai-features.js?v=${assetVersion || '1'}`)
         script(nonce=cspNonce).
             const toggleBtn = document.getElementById('sidebarToggleBtn');
             const closeBtn = document.getElementById('sidebarCloseBtn');

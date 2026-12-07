@@ -175,4 +175,4 @@ block main
                 button(type="button" id="btnConfirmPipelineReject" class="px-[16px] py-[8px] rounded-[6px] bg-red-600 hover:bg-red-700 text-white text-[13px] font-[600] cursor-pointer") Xác nhận từ chối
 
     //- Script xử lý kéo thả Drag & Drop & Quick Select (có xác nhận khi Từ chối + rollback DOM khi hủy/lỗi)
-    script(src="/assets/js/employer-pipeline.js?v=1.0" defer)
+    script(src=`/assets/js/employer-pipeline.js?v=${assetVersion || '1'}` defer)

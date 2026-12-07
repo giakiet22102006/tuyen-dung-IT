@@ -12,6 +12,18 @@ const { SavedJob, Setting } = require("../models");
 const notificationService = require("../services/notification.service");
 const logger = require("../utils/logger");
 
+// Cache-busting version tied to each Vercel commit/deployment so immutable
+// /assets/(css|js)/* responses automatically invalidate on every deploy.
+const rawBuildId =
+  process.env.VERCEL_GIT_COMMIT_SHA ||
+  process.env.VERCEL_DEPLOYMENT_ID ||
+  process.env.GIT_COMMIT_SHA ||
+  process.env.ASSET_VERSION ||
+  "";
+const ASSET_VERSION = rawBuildId
+  ? String(rawBuildId).replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 12)
+  : "20261207";
+
 function sanitizeLocalUser(user) {
   if (!user || typeof user !== "object") return null;
   const plain = typeof user.toObject === "function" ? user.toObject() : { ...user };
@@ -75,6 +87,7 @@ function setBaseLocals(req, res) {
   res.locals.adminPath = env.ADMIN_PATH || "admin";
   res.locals.currentPath = req.path;
   res.locals.appUrl = String(env.APP_URL || "").replace(/\/+$/, "");
+  res.locals.assetVersion = ASSET_VERSION;
 
   res.locals.formatSalary = formatSalary;
   res.locals.formatJobDescription = formatJobDescription;
