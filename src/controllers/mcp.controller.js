@@ -201,25 +201,48 @@ const getMcp = (req, res) => {
 };
 
 /**
- * Controller cho /.well-known/mcp và /.well-known/mcp.json
+ * Controller cho /.well-known/mcp/server-card.json (SEP-1649), /.well-known/mcp.json và /.well-known/mcp
  */
 const getMcpManifest = (req, res) => {
+  const baseUrl = String(env.APP_URL || "https://tuyen-dung-it.vercel.app").replace(/\/+$/, "");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+
   return res.json({
+    $schema: "https://static.modelcontextprotocol.io/schemas/2025-12-11/server-card.schema.json",
+    protocolVersion: PROTOCOL_VERSION,
     mcpVersion: PROTOCOL_VERSION,
     name: SERVER_INFO.name,
     version: SERVER_INFO.version,
     description: SERVER_INFO.description,
+    serverInfo: {
+      name: SERVER_INFO.name,
+      title: "VN.ITJobs MCP Server",
+      version: SERVER_INFO.version,
+      description: SERVER_INFO.description,
+    },
     transport: {
-      type: "http",
-      url: `${env.APP_URL}/mcp`,
+      type: "streamable-http",
+      url: `${baseUrl}/mcp`,
       endpoint: "/mcp",
+    },
+    endpoints: {
+      streamableHttp: `${baseUrl}/mcp`,
+      sse: `${baseUrl}/mcp`,
+    },
+    authentication: {
+      required: false,
     },
     capabilities: {
       tools: {
         listChanged: false,
       },
     },
+    tools: TOOLS_MANIFEST.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+    })),
   });
 };
 

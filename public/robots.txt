@@ -3,5 +3,7 @@ Allow: /
 Disallow: /admin/
 Disallow: /candidate/
 Disallow: /employer/
+Content-Signal: ai-train=no, search=yes, ai-input=yes
 
 Sitemap: https://tuyen-dung-it.vercel.app/sitemap.xml
+Agentmap: https://tuyen-dung-it.vercel.app/.well-known/ai-catalog.json

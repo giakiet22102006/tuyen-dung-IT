@@ -6,7 +6,7 @@ div(class="bg-[#000065] py-[28px] sm:py-[40px]")
                 | #{totalPublicJobs} cơ hội việc làm IT đang tuyển dụng tại Hà Nội, TP.HCM, Đà Nẵng và Remote. Tích hợp AI Matching so khớp CV, tra cứu lương thị trường và kết nối trực tiếp với nhà tuyển dụng công nghệ.
             else
                 | Cơ hội việc làm IT tại Hà Nội, TP.HCM, Đà Nẵng và Remote. Tích hợp AI Matching so khớp CV, tra cứu lương thị trường và kết nối trực tiếp với nhà tuyển dụng công nghệ.
-        form(action="/search" method="GET" class="grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)_180px] gap-[10px] sm:gap-[12px] relative" id="headerSearchForm")
+        form(action="/search" method="GET" class="grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)_180px] gap-[10px] sm:gap-[12px] relative" id="headerSearchForm" toolname="search_it_jobs" tooldescription="Search active IT jobs in Vietnam on VN.ITJobs by city and keyword.")
             //- Giữ lại bộ lọc đang áp dụng khi tìm lại từ thanh search (QA-M05)
             if locals.selectedSkills && locals.selectedSkills.length
                 each sk in locals.selectedSkills
@@ -26,7 +26,7 @@ div(class="bg-[#000065] py-[28px] sm:py-[40px]")
             if locals.selectedSort && locals.selectedSort !== 'newest'
                 input(type="hidden" name="sort" value=locals.selectedSort)
             div(class="relative w-full")
-                select(name="city" aria-label="Chọn thành phố" class="w-full h-[48px] sm:h-[52px] rounded-[6px] bg-white font-[500] text-[15px] sm:text-[16px] px-[14px] py-0 leading-[48px] sm:leading-[52px] text-[#121212] border border-transparent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]")
+                select(name="city" aria-label="Chọn thành phố" toolparamdescription="City slug filter: ha-noi, ho-chi-minh, da-nang, khac, or empty for all cities." class="w-full h-[48px] sm:h-[52px] rounded-[6px] bg-white font-[500] text-[15px] sm:text-[16px] px-[14px] py-0 leading-[48px] sm:leading-[52px] text-[#121212] border border-transparent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]")
                     option(value="") Tất cả thành phố
                     if cities && cities.length > 0
                         each c in cities
@@ -38,7 +38,7 @@ div(class="bg-[#000065] py-[28px] sm:py-[40px]")
                         option(value="khac" selected=(selectedCity === 'khac')) Khác
 
             div(class="w-full min-w-0 relative")
-                input(type="text" name="keyword" id="searchKeywordInput" value=(keyword || "") placeholder="Tìm việc IT (React, Node...)" aria-label="Tìm kiếm việc làm IT theo từ khóa" autocomplete="off" class="w-full h-[48px] sm:h-[52px] rounded-[6px] bg-white font-[500] text-[15px] sm:text-[16px] px-[16px] text-[#121212] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]")
+                input(type="text" name="keyword" id="searchKeywordInput" value=(keyword || "") placeholder="Tìm việc IT (React, Node...)" aria-label="Tìm kiếm việc làm IT theo từ khóa" toolparamdescription="Job title, tech skill, or company keyword (e.g., ReactJS, Node.js, Golang, AI Engineer)." autocomplete="off" class="w-full h-[48px] sm:h-[52px] rounded-[6px] bg-white font-[500] text-[15px] sm:text-[16px] px-[16px] text-[#121212] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]")
                 div(id="searchSuggestionsDropdown" class="hidden absolute left-0 right-0 top-[52px] sm:top-[56px] bg-white rounded-[6px] shadow-lg border border-gray-200 z-50 overflow-hidden text-left")
 
             button(type="submit" class="w-full h-[48px] sm:h-[52px] bg-[#0066CC] hover:bg-[#0055AA] transition-colors font-[600] text-[15px] sm:text-[16px] text-white flex justify-center items-center gap-[8px] rounded-[6px] cursor-pointer")

@@ -422,4 +422,161 @@ describe("Agent Readiness & Ora Audit Compliance Tests", () => {
       expect(outputHelp).toContain("mcp");
     });
   });
+
+  describe("14. Cloudflare isitagentready.com Compliance (Link, Content-Signal, Catalogs, MCP Card, Skills, WebMCP, Agent Search)", () => {
+    test("GET / includes RFC 8288 Link discovery headers", async () => {
+      const res = await request(app).get("/");
+      expect(res.status).toBe(200);
+      expect(res.headers.link).toBeDefined();
+      expect(res.headers.link).toContain('</.well-known/api-catalog>; rel="api-catalog"');
+      expect(res.headers.link).toContain('</openapi.json>; rel="service-desc"');
+      expect(res.headers.link).toContain('</docs>; rel="service-doc"');
+      expect(res.headers.link).toContain('</.well-known/mcp/server-card.json>; rel="describedby"');
+      expect(res.headers.link).toContain('</.well-known/ai-catalog.json>; rel="ai-catalog"');
+    });
+
+    test("GET /robots.txt includes Content-Signal and Agentmap directives", async () => {
+      const res = await request(app).get("/robots.txt");
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("Content-Signal: ai-train=no, search=yes, ai-input=yes");
+      expect(res.text).toContain("Agentmap: https://tuyen-dung-it.vercel.app/.well-known/ai-catalog.json");
+    });
+
+    test("GET /.well-known/api-catalog returns RFC 9727 linkset+json", async () => {
+      const res = await request(app)
+        .get("/.well-known/api-catalog")
+        .set("Accept", "application/linkset+json, application/json");
+
+      expect(res.status).toBe(200);
+      expect(res.headers["content-type"]).toContain("application/linkset+json");
+      expect(res.headers["access-control-allow-origin"]).toBe("*");
+      const body = JSON.parse(res.text);
+      expect(Array.isArray(body.linkset)).toBe(true);
+      expect(body.linkset.length).toBeGreaterThanOrEqual(2);
+      expect(body.linkset[0]["service-desc"][0].href).toContain("/openapi.json");
+    });
+
+    test("GET /.well-known/mcp/server-card.json and /.well-known/mcp.json expose SEP-1649 serverInfo", async () => {
+      for (const endpoint of ["/.well-known/mcp/server-card.json", "/.well-known/mcp.json"]) {
+        const res = await request(app).get(endpoint);
+        expect(res.status).toBe(200);
+        expect(res.headers["content-type"]).toContain("application/json");
+        expect(res.headers["access-control-allow-origin"]).toBe("*");
+        expect(res.body.serverInfo).toBeDefined();
+        expect(res.body.serverInfo.name).toBe("vn-itjobs-mcp");
+        expect(res.body.serverInfo.version).toBe("1.0.0");
+        expect(res.body.protocolVersion).toBe("2024-11-05");
+        expect(res.body.transport.endpoint).toBe("/mcp");
+        expect(Array.isArray(res.body.tools)).toBe(true);
+        expect(res.body.tools.length).toBeGreaterThanOrEqual(5);
+      }
+    });
+
+    test("GET /.well-known/agent-skills/index.json lists skills with valid verifiable SHA-256 digests", async () => {
+      const crypto = require("crypto");
+      const res = await request(app).get("/.well-known/agent-skills/index.json");
+      expect(res.status).toBe(200);
+      expect(res.headers["content-type"]).toContain("application/json");
+      expect(res.body.$schema).toContain("agentskills.io");
+      expect(Array.isArray(res.body.skills)).toBe(true);
+      expect(res.body.skills.length).toBeGreaterThanOrEqual(2);
+
+      for (const skill of res.body.skills) {
+        expect(skill.name).toBeTruthy();
+        expect(skill.type).toBe("skill-md");
+        expect(skill.digest).toMatch(/^sha256:[a-f0-9]{64}$/);
+        const skillPath = new URL(skill.url).pathname;
+        const mdRes = await request(app).get(skillPath);
+        expect(mdRes.status).toBe(200);
+        expect(mdRes.headers["content-type"]).toContain("text/markdown");
+        const computed = `sha256:${crypto.createHash("sha256").update(Buffer.from(mdRes.text, "utf8")).digest("hex")}`;
+        expect(computed).toBe(skill.digest);
+      }
+
+      const missingRes = await request(app).get("/.well-known/agent-skills/nonexistent/SKILL.md");
+      expect(missingRes.status).toBe(404);
+    });
+
+    test("GET /.well-known/ai-catalog.json and homepage <head> satisfy ARD discovery", async () => {
+      const res = await request(app).get("/.well-known/ai-catalog.json");
+      expect(res.status).toBe(200);
+      expect(res.headers["content-type"]).toContain("application/json");
+      expect(res.headers["access-control-allow-origin"]).toBe("*");
+      expect(res.body.specVersion).toBe("1.0");
+      expect(Array.isArray(res.body.entries)).toBe(true);
+      for (const entry of res.body.entries) {
+        expect(entry.identifier).toMatch(/^urn:air:/);
+        expect(entry.displayName).toBeTruthy();
+        expect(entry.type).toBeTruthy();
+        expect(entry.url).toMatch(/^https?:\/\//);
+      }
+
+      const homeRes = await request(app).get("/").set("Accept", "text/html");
+      expect(homeRes.text).toContain('rel="ai-catalog"');
+      expect(homeRes.text).toContain("/.well-known/ai-catalog.json");
+    });
+
+    test("Homepage includes WebMCP declarative form attributes and webmcp.js registration script", async () => {
+      const homeRes = await request(app).get("/").set("Accept", "text/html");
+      expect(homeRes.status).toBe(200);
+      expect(homeRes.text).toContain('toolname="search_it_jobs"');
+      expect(homeRes.text).toContain("tooldescription=");
+      expect(homeRes.text).toContain("toolparamdescription=");
+      expect(homeRes.text).toContain("/assets/js/webmcp.js");
+
+      const scriptRes = await request(app).get("/assets/js/webmcp.js");
+      expect(scriptRes.status).toBe(200);
+      expect(scriptRes.text).toContain("modelContext");
+      expect(scriptRes.text).toContain("registerTool");
+    });
+
+    test("Search for Agents: HTML meta tags, Markdown front-matter, and /.well-known/search work end-to-end", async () => {
+      const homeHtml = await request(app).get("/").set("Accept", "text/html");
+      expect(homeHtml.text).toContain('name="agent:endpoint"');
+      expect(homeHtml.text).toContain("/.well-known/search");
+      expect(homeHtml.text).toContain('name="agent:method"');
+      expect(homeHtml.text).toContain('name="agent:instructions"');
+      expect(homeHtml.text).toContain('name="agent:documentation"');
+
+      const homeMd = await request(app).get("/").set("Accept", "text/markdown");
+      expect(homeMd.status).toBe(200);
+      expect(homeMd.text).toContain("---\n");
+      expect(homeMd.text).toContain("agent:\n");
+      expect(homeMd.text).toContain("endpoint:");
+
+      // Active job matching query is returned; draft/expired jobs must stay hidden
+      const emp = await Employer.findOne({ slug: "cong-ty-test-ai-ready" });
+      await Job.create({
+        employerId: emp._id,
+        title: "Hidden Draft Golang Secret Job",
+        slug: "hidden-draft-golang-secret-job",
+        position: "senior",
+        workingForm: "remote",
+        city: "ha-noi",
+        employerActive: true,
+        isDraft: true,
+        moderation: JOB_MODERATION.VISIBLE,
+      });
+
+      const searchMd = await request(app)
+        .get("/.well-known/search?q=Golang")
+        .set("Accept", "text/markdown");
+
+      expect(searchMd.status).toBe(200);
+      expect(searchMd.headers["content-type"]).toContain("text/markdown");
+      expect(searchMd.headers["accept-query"]).toBeDefined();
+      expect(searchMd.headers["vary"]).toContain("Accept");
+      expect(searchMd.text).toContain("# Search results for: Golang");
+      expect(searchMd.text).toContain("Senior Golang Cloud Engineer");
+      expect(searchMd.text).not.toContain("Hidden Draft Golang Secret Job");
+
+      const searchJson = await request(app)
+        .get("/.well-known/search?q=Golang")
+        .set("Accept", "application/json");
+      expect(searchJson.status).toBe(200);
+      expect(searchJson.headers["content-type"]).toContain("application/json");
+      expect(searchJson.body.total).toBeGreaterThanOrEqual(1);
+      expect(searchJson.body.results[0].title).toBe("Senior Golang Cloud Engineer");
+    });
+  });
 });

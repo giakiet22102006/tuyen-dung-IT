@@ -76,13 +76,24 @@ function buildResolvedAboutStats(about, liveStats) {
 }
 
 function buildIndexMarkdown(baseUrl, totalPublicJobs, topEmployers) {
+  const cleanBaseUrl = String(baseUrl || "https://tuyen-dung-it.vercel.app").replace(/\/+$/, "");
   const employersList = topEmployers
-    .map((e) => `- [${e.companyName}](${baseUrl}/companies/${e.slug}) (${e.jobCount || 0} việc làm mở)`)
+    .map((e) => `- [${e.companyName}](${cleanBaseUrl}/companies/${e.slug}) (${e.jobCount || 0} việc làm mở)`)
     .join("\n");
 
-  return `# VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam
+  return `---
+title: VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam
+url: ${cleanBaseUrl}/
+agent:
+  endpoint: ${cleanBaseUrl}/.well-known/search
+  method: GET
+  instructions: Query active IT jobs in Vietnam with GET /.well-known/search?q={query} and Accept: text/markdown
+  documentation: ${cleanBaseUrl}/llms.txt
+---
 
-> VN.ITJobs (${baseUrl}) là nền tảng tuyển dụng công nghệ thông tin chuyên biệt tại Việt Nam. Nền tảng kết nối trực tiếp lập trình viên với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, tra cứu lương IT và đánh giá môi trường làm việc minh bạch.
+# VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam
+
+> VN.ITJobs (${cleanBaseUrl}) là nền tảng tuyển dụng công nghệ thông tin chuyên biệt tại Việt Nam. Nền tảng kết nối trực tiếp lập trình viên với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, tra cứu lương IT và đánh giá môi trường làm việc minh bạch.
 
 Hiện có **${totalPublicJobs}** việc làm IT đang mở tại Hà Nội, TP. Hồ Chí Minh, Đà Nẵng và Remote.
 
@@ -98,13 +109,17 @@ ${employersList || "- FPT Software, Techcombank, MoMo, VNG, Viettel"}
 - **Quản lý dự án & QA/QC**: Automation Test, Manual Test, Scrum Master, Product Owner.
 
 ## Dành cho AI Agents & Nhà phát triển
-- **Model Context Protocol (MCP) Server**: [${baseUrl}/mcp](${baseUrl}/mcp)
-- **MCP Manifest**: [${baseUrl}/.well-known/mcp](${baseUrl}/.well-known/mcp)
-- **Developer Documentation & Portal**: [${baseUrl}/docs](${baseUrl}/docs)
-- **OpenAPI 3.1 Spec**: [${baseUrl}/openapi.json](${baseUrl}/openapi.json)
-- **Agent Instructions (when to use)**: [${baseUrl}/.well-known/agent-instructions.md](${baseUrl}/.well-known/agent-instructions.md)
-- **LLM Context File**: [${baseUrl}/llms.txt](${baseUrl}/llms.txt)
-- **Sitemap**: [${baseUrl}/sitemap.xml](${baseUrl}/sitemap.xml)
+- **Search for Agents**: [${cleanBaseUrl}/.well-known/search](${cleanBaseUrl}/.well-known/search)
+- **Model Context Protocol (MCP) Server**: [${cleanBaseUrl}/mcp](${cleanBaseUrl}/mcp)
+- **MCP Server Card (SEP-1649)**: [${cleanBaseUrl}/.well-known/mcp/server-card.json](${cleanBaseUrl}/.well-known/mcp/server-card.json)
+- **API Catalog (RFC 9727)**: [${cleanBaseUrl}/.well-known/api-catalog](${cleanBaseUrl}/.well-known/api-catalog)
+- **AI Resource Catalog (ARD)**: [${cleanBaseUrl}/.well-known/ai-catalog.json](${cleanBaseUrl}/.well-known/ai-catalog.json)
+- **Agent Skills Index**: [${cleanBaseUrl}/.well-known/agent-skills/index.json](${cleanBaseUrl}/.well-known/agent-skills/index.json)
+- **Developer Documentation & Portal**: [${cleanBaseUrl}/docs](${cleanBaseUrl}/docs)
+- **OpenAPI 3.1 Spec**: [${cleanBaseUrl}/openapi.json](${cleanBaseUrl}/openapi.json)
+- **Agent Instructions (when to use)**: [${cleanBaseUrl}/.well-known/agent-instructions.md](${cleanBaseUrl}/.well-known/agent-instructions.md)
+- **LLM Context File**: [${cleanBaseUrl}/llms.txt](${cleanBaseUrl}/llms.txt)
+- **Sitemap**: [${cleanBaseUrl}/sitemap.xml](${cleanBaseUrl}/sitemap.xml)
 
 ## Điều hướng chính
 - [Tìm kiếm việc làm IT](/search)

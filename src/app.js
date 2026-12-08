@@ -159,9 +159,35 @@ app.get("/health", async (req, res) => {
   });
 });
 
+// RFC 8288 Link discovery headers cho AI Agents trên các public GET/HEAD responses
+const AGENT_DISCOVERY_LINK_HEADER = [
+  '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"',
+  '</openapi.json>; rel="service-desc"; type="application/openapi+json"',
+  '</docs>; rel="service-doc"; type="text/html"',
+  '</.well-known/mcp/server-card.json>; rel="describedby"; type="application/json"',
+  '</.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/json"',
+  '</.well-known/agent-skills/index.json>; rel="agent-skills"; type="application/json"',
+].join(", ");
+
+app.use((req, res, next) => {
+  if (
+    (req.method === "GET" || req.method === "HEAD") &&
+    !req.path.startsWith("/assets") &&
+    !req.path.startsWith("/uploads")
+  ) {
+    res.setHeader("Link", AGENT_DISCOVERY_LINK_HEADER);
+  }
+  next();
+});
+
 // Database connection middleware (cho serverless & standard)
 app.use(async (req, res, next) => {
-  // Bỏ qua tài nguyên tĩnh & tệp định danh máy đọc
+  // Bỏ qua tài nguyên tĩnh & tệp định danh máy đọc (ngoại trừ endpoint cần query MongoDB)
+  const isStaticWellKnown =
+    req.path.startsWith("/.well-known/") &&
+    req.path !== "/.well-known/search" &&
+    !(req.method === "POST" && req.path === "/.well-known/mcp");
+
   if (
     req.path.startsWith("/assets") ||
     req.path.startsWith("/uploads") ||
@@ -170,7 +196,7 @@ app.use(async (req, res, next) => {
     req.path === "/llms.txt" ||
     req.path === "/llms-full.txt" ||
     req.path === "/openapi.json" ||
-    req.path.startsWith("/.well-known/")
+    isStaticWellKnown
   ) {
     return next();
   }
@@ -210,6 +236,7 @@ app.use(async (req, res, next) => {
 // Body parsing, NoSQL operator sanitization & HTTP Parameter Pollution (HPP) protection
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use("/.well-known/search", express.text({ type: "text/plain", limit: "64kb" }));
 app.use(noSqlSanitizeMiddleware);
 app.use(hpp({ whitelist: ["skill", "city", "position", "workingForm", "benefit", "benefits", "ids"] }));
 app.use(cookieParser(env.COOKIE_SECRET));
@@ -275,6 +302,12 @@ app.use("/api", (req, res, next) => {
 app.use("/mcp", apiRateLimiter);
 app.use("/.well-known/mcp", apiRateLimiter);
 app.use("/.well-known/mcp.json", apiRateLimiter);
+app.use("/.well-known/api-catalog", apiRateLimiter);
+app.use("/.well-known/ai-catalog.json", apiRateLimiter);
+app.use("/.well-known/ard.json", apiRateLimiter);
+app.use("/.well-known/agent-skills", apiRateLimiter);
+app.use("/.well-known/skills", apiRateLimiter);
+app.use("/.well-known/search", apiRateLimiter);
 
 // Mount routes
 app.use("/", clientRoutes);

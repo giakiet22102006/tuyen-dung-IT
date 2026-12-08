@@ -12,6 +12,7 @@ const blogController = require("../controllers/client/blog.controller");
 const notificationController = require("../controllers/client/notification.controller");
 const sitemapController = require("../controllers/sitemap.controller");
 const mcpController = require("../controllers/mcp.controller");
+const agentDiscoveryController = require("../controllers/agentDiscovery.controller");
 const asyncHandler = require("../utils/asyncHandler");
 const {
   requireCandidate,
@@ -68,9 +69,32 @@ router.get("/openapi.json", (req, res) => {
   res.sendFile(path.join(__dirname, "../../public/openapi.json"));
 });
 
+// Agent Readiness Discovery (RFC 9727 API Catalog, ARD AI Catalog, Agent Skills, Search for Agents)
+router.get("/.well-known/api-catalog", agentDiscoveryController.getApiCatalog);
+router.get("/.well-known/ai-catalog.json", agentDiscoveryController.getAiCatalog);
+router.get("/.well-known/ard.json", agentDiscoveryController.getAiCatalog);
+router.get("/.well-known/agent-skills/index.json", agentDiscoveryController.getAgentSkillsIndex);
+router.get("/.well-known/skills/index.json", agentDiscoveryController.getAgentSkillsIndex);
+router.get(
+  "/.well-known/agent-skills/:skillName/SKILL.md",
+  agentDiscoveryController.getAgentSkillMarkdown
+);
+router.get(
+  "/.well-known/skills/:skillName/SKILL.md",
+  agentDiscoveryController.getAgentSkillMarkdown
+);
+router.all("/.well-known/search", (req, res, next) => {
+  if (!["GET", "HEAD", "POST", "QUERY"].includes(req.method)) {
+    res.setHeader("Allow", "GET, HEAD, POST, QUERY");
+    return res.status(405).type("text/plain").send("Method Not Allowed");
+  }
+  return asyncHandler(agentDiscoveryController.handleAgentSearch)(req, res, next);
+});
+
 // Model Context Protocol (MCP) endpoints
 router.get("/.well-known/mcp", mcpController.getMcpManifest);
 router.get("/.well-known/mcp.json", mcpController.getMcpManifest);
+router.get("/.well-known/mcp/server-card.json", mcpController.getMcpManifest);
 router.post("/.well-known/mcp", asyncHandler(mcpController.postMcp));
 
 router.get("/mcp", mcpController.getMcp);
