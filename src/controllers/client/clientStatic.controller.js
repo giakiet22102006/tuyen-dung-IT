@@ -76,7 +76,7 @@ function buildResolvedAboutStats(about, liveStats) {
 }
 
 function buildIndexMarkdown(baseUrl, totalPublicJobs, topEmployers) {
-  const cleanBaseUrl = String(baseUrl || "https://tuyen-dung-it.vercel.app").replace(/\/+$/, "");
+  const cleanBaseUrl = String(baseUrl || "https://vnitjobs.me").replace(/\/+$/, "");
   const employersList = topEmployers
     .map((e) => `- [${e.companyName}](${cleanBaseUrl}/companies/${e.slug}) (${e.jobCount || 0} việc làm mở)`)
     .join("\n");

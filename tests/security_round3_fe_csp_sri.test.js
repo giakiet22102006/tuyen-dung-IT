@@ -35,9 +35,9 @@ describe("Round 3 Security Fixes: M6 — Chat Widget Markdown Attribute Breakout
   });
 
   test("renders valid external/internal markdown links and inline formatting safely", () => {
-    const external = formatInlineMarkdown("Xem [VN.ITJobs](https://tuyen-dung-it.vercel.app/jobs) ngay");
+    const external = formatInlineMarkdown("Xem [VN.ITJobs](https://vnitjobs.me/jobs) ngay");
     expect(external).toContain(
-      '<a href="https://tuyen-dung-it.vercel.app/jobs" target="_blank" rel="noopener noreferrer" class="text-[#0066CC] hover:underline font-[600]">VN.ITJobs</a>'
+      '<a href="https://vnitjobs.me/jobs" target="_blank" rel="noopener noreferrer" class="text-[#0066CC] hover:underline font-[600]">VN.ITJobs</a>'
     );
 
     const internal = formatInlineMarkdown("Mở [Tìm việc](/search?keyword=nodejs&amp;city=hcm)");

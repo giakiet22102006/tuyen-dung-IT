@@ -563,8 +563,8 @@ describe("Red-Team Security Hardening Regression Suite", () => {
 
     test("getSafeBackRedirect chặn Referer ngoài domain và trang search không 500 khi page âm", async () => {
       const fakeReq = {
-        headers: { referer: "https://evil.com/phishing", host: "tuyen-dung-it.vercel.app" },
-        get: (h) => (h.toLowerCase() === "host" ? "tuyen-dung-it.vercel.app" : ""),
+        headers: { referer: "https://evil.com/phishing", host: "vnitjobs.me" },
+        get: (h) => (h.toLowerCase() === "host" ? "vnitjobs.me" : ""),
       };
       expect(getSafeBackRedirect(fakeReq, "/employer/cvs")).toBe("/employer/cvs");
 

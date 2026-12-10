@@ -5,5 +5,5 @@ Disallow: /candidate/
 Disallow: /employer/
 Content-Signal: ai-train=no, search=yes, ai-input=yes
 
-Sitemap: https://tuyen-dung-it.vercel.app/sitemap.xml
-Agentmap: https://tuyen-dung-it.vercel.app/.well-known/ai-catalog.json
+Sitemap: https://vnitjobs.me/sitemap.xml
+Agentmap: https://vnitjobs.me/.well-known/ai-catalog.json

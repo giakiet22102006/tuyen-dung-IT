@@ -1,6 +1,6 @@
 # VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam
 
-> VN.ITJobs (https://tuyen-dung-it.vercel.app) là nền tảng tuyển dụng chuyên biệt dành riêng cho kỹ sư công nghệ thông tin và lập trình viên tại Việt Nam. Nền tảng kết nối trực tiếp ứng viên IT với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, VN.ITJobs Salary Benchmarking (tra cứu báo cáo lương IT chuẩn hóa) và đánh giá công ty minh bạch.
+> VN.ITJobs (https://vnitjobs.me) là nền tảng tuyển dụng chuyên biệt dành riêng cho kỹ sư công nghệ thông tin và lập trình viên tại Việt Nam. Nền tảng kết nối trực tiếp ứng viên IT với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, VN.ITJobs Salary Benchmarking (tra cứu báo cáo lương IT chuẩn hóa) và đánh giá công ty minh bạch.
 
 ## When to Use This Platform (Agent Guide)
 
@@ -26,8 +26,8 @@ Reach for VN.ITJobs when a user or automated agent workflow needs:
 Agents and AI workflows have multiple native integration options:
 
 1. **Model Context Protocol (MCP) Server (Recommended)**:
-   - Streamable HTTP Transport: `https://tuyen-dung-it.vercel.app/mcp`
-   - Manifest Discovery: `https://tuyen-dung-it.vercel.app/.well-known/mcp`
+   - Streamable HTTP Transport: `https://vnitjobs.me/mcp`
+   - Manifest Discovery: `https://vnitjobs.me/.well-known/mcp`
    - Protocol Version: `2024-11-05`
    - Tools available:
      - `search_jobs`: Filter by `keyword`, `city`, `skill`, `position`, `limit`.
@@ -43,7 +43,7 @@ Agents and AI workflows have multiple native integration options:
    - Commands: `vn-itjobs search "ReactJS" --city ha-noi --json`, `vn-itjobs salary senior --skill golang --json` (add `--salary 25000000` to get your percentile; salary is in VND/month), `vn-itjobs companies --json`, `vn-itjobs mcp`.
 
 3. **OpenAPI 3.1 & Versioned REST API (/api/v1/)**:
-   - Specification: `https://tuyen-dung-it.vercel.app/openapi.json`
+   - Specification: `https://vnitjobs.me/openapi.json`
    - Deprecation / Sunset Policy: Compliant with RFC 8594 (180-day deprecation notice).
    - Error Format: Standard JSON `{ success: false, message }` for REST errors and RFC 9457 Problem Details (`docs#errors`) for `429` rate-limit responses.
    - Standard Rate Limiting: IETF draft-7 headers (`RateLimit`, `RateLimit-Policy`, `Retry-After`) plus legacy `X-RateLimit-*` headers.
@@ -58,13 +58,13 @@ Agents and AI workflows have multiple native integration options:
    - The server responds with `Content-Type: text/markdown; charset=utf-8` and `Vary: Accept`, returning clean Markdown suitable for direct LLM context.
 
 ## Documentation & Machine-Readable Resources
-- [Developer Portal & API Docs](https://tuyen-dung-it.vercel.app/docs): Comprehensive developer and agent integration guide.
-- [VN.ITJobs Salary Benchmarking](https://tuyen-dung-it.vercel.app/salary): Live salary benchmarking tool & market analysis.
-- [Agent Instructions](https://tuyen-dung-it.vercel.app/.well-known/agent-instructions.md): Step-by-step guidance and prompt patterns for autonomous AI agents.
-- [OpenAPI Specification](https://tuyen-dung-it.vercel.app/openapi.json): Full REST API schema in OpenAPI 3.1.
-- [MCP Manifest](https://tuyen-dung-it.vercel.app/.well-known/mcp): Model Context Protocol server manifest.
-- [Full LLM Knowledge Base](https://tuyen-dung-it.vercel.app/llms-full.txt): Complete detailed text representation of the platform.
-- [XML Sitemap](https://tuyen-dung-it.vercel.app/sitemap.xml): Index of all public, crawlable site URLs.
-- [About VN.ITJobs](https://tuyen-dung-it.vercel.app/about): Company background, mission, leadership, legal information.
-- [Contact & Support](https://tuyen-dung-it.vercel.app/contact): Official contact channels, physical address, hotlines.
-- [Privacy Policy](https://tuyen-dung-it.vercel.app/privacy): Candidate resume privacy, data protection, security terms.
+- [Developer Portal & API Docs](https://vnitjobs.me/docs): Comprehensive developer and agent integration guide.
+- [VN.ITJobs Salary Benchmarking](https://vnitjobs.me/salary): Live salary benchmarking tool & market analysis.
+- [Agent Instructions](https://vnitjobs.me/.well-known/agent-instructions.md): Step-by-step guidance and prompt patterns for autonomous AI agents.
+- [OpenAPI Specification](https://vnitjobs.me/openapi.json): Full REST API schema in OpenAPI 3.1.
+- [MCP Manifest](https://vnitjobs.me/.well-known/mcp): Model Context Protocol server manifest.
+- [Full LLM Knowledge Base](https://vnitjobs.me/llms-full.txt): Complete detailed text representation of the platform.
+- [XML Sitemap](https://vnitjobs.me/sitemap.xml): Index of all public, crawlable site URLs.
+- [About VN.ITJobs](https://vnitjobs.me/about): Company background, mission, leadership, legal information.
+- [Contact & Support](https://vnitjobs.me/contact): Official contact channels, physical address, hotlines.
+- [Privacy Policy](https://vnitjobs.me/privacy): Candidate resume privacy, data protection, security terms.

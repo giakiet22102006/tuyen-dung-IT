@@ -219,7 +219,7 @@ jobs:
         env:
           # Prefer explicit production domain alias (vars.APP_URL or public prod URL).
           # Unique deployment URLs from `vercel deploy` can be gated by Vercel Authentication.
-          HEALTH_BASE_URL: ${{ vars.APP_URL || 'https://tuyen-dung-it.vercel.app' }}
+          HEALTH_BASE_URL: ${{ vars.APP_URL || 'https://vnitjobs.me' }}
         run: |
           BASE_URL="${HEALTH_BASE_URL%/}"
           for i in $(seq 1 5); do

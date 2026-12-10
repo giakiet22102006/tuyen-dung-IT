@@ -1,7 +1,7 @@
 # VN.ITJobs - Comprehensive Agent & LLM Knowledge Base
 
 ## Overview
-VN.ITJobs (https://tuyen-dung-it.vercel.app) is Vietnam's leading IT job recruitment portal, purpose-built for software engineers, tech professionals, and technology recruiters.
+VN.ITJobs (https://vnitjobs.me) is Vietnam's leading IT job recruitment portal, purpose-built for software engineers, tech professionals, and technology recruiters.
 
 ## Platform Capabilities
 - Active IT & software engineering job vacancies across Vietnam, updated continuously via Employer Portal & ATS.
@@ -12,8 +12,8 @@ VN.ITJobs (https://tuyen-dung-it.vercel.app) is Vietnam's leading IT job recruit
 - Company profiles with reviews, tech stack tags, and employee ratings.
 
 ## Model Context Protocol (MCP) Server
-Endpoint: `https://tuyen-dung-it.vercel.app/mcp`
-Manifest: `https://tuyen-dung-it.vercel.app/.well-known/mcp`
+Endpoint: `https://vnitjobs.me/mcp`
+Manifest: `https://vnitjobs.me/.well-known/mcp`
 
 ### Tool: `search_jobs`
 Input Schema:

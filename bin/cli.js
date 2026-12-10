@@ -5,7 +5,7 @@
  * salary benchmarks, companies, and Model Context Protocol (MCP) status.
  */
 
-const BASE_URL = process.env.VN_ITJOBS_API_URL || "https://tuyen-dung-it.vercel.app";
+const BASE_URL = process.env.VN_ITJOBS_API_URL || "https://vnitjobs.me";
 const VERSION = "1.0.0";
 const REQUEST_TIMEOUT_MS = Number(process.env.VN_ITJOBS_CLI_TIMEOUT_MS) || 15000;
 

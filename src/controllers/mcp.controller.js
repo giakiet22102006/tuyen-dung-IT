@@ -204,7 +204,7 @@ const getMcp = (req, res) => {
  * Controller cho /.well-known/mcp/server-card.json (SEP-1649), /.well-known/mcp.json và /.well-known/mcp
  */
 const getMcpManifest = (req, res) => {
-  const baseUrl = String(env.APP_URL || "https://tuyen-dung-it.vercel.app").replace(/\/+$/, "");
+  const baseUrl = String(env.APP_URL || "https://vnitjobs.me").replace(/\/+$/, "");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "public, max-age=3600");

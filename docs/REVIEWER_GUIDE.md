@@ -2,7 +2,7 @@
 
 Tài liệu này giúp người review nắm nhanh **cách khởi chạy cục bộ trong 1 phút**, **toàn bộ 4 phân luồng người dùng**, **điểm nhấn kiến trúc/bảo mật**, và **kịch bản test gợi ý trong 10 phút**:
 
-- **Website Production:** `https://tuyen-dung-it.vercel.app`
+- **Website Production:** `https://vnitjobs.me`
 - **Tài liệu kỹ thuật liên quan:** [README](../README.md) · [Architecture Decisions (ADR)](./DECISIONS.md) · [Performance & Benchmark](./PERFORMANCE.md) · [Technical Specifications](./SPECIFICATIONS.md) · `/openapi.json` · `/llms.txt`
 - **Khởi chạy nhanh Local (Docker Compose):**
   ```bash

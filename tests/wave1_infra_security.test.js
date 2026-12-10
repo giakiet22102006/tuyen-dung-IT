@@ -329,7 +329,7 @@ describe("Wave 1+2 Infra, Security, Storage, Middleware & Docs Regressions", () 
       const openapiPath = path.join(__dirname, "../public/openapi.json");
       const spec = JSON.parse(fs.readFileSync(openapiPath, "utf8"));
 
-      expect(spec.servers[0].url).toBe("https://tuyen-dung-it.vercel.app");
+      expect(spec.servers[0].url).toBe("https://vnitjobs.me");
       for (const p of Object.keys(spec.paths)) {
         const joined = `${spec.servers[0].url}${p}`;
         expect(joined).not.toContain("/api/v1/api/");

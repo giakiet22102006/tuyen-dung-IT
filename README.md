@@ -1,6 +1,6 @@
 # VN.ITJobs — Nền Tảng Tuyển Dụng IT, ATS & Cổng Quản Trị Chuyên Biệt
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-tuyen--dung--it.vercel.app-0f172a?style=flat&logo=vercel)](https://tuyen-dung-it.vercel.app/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-vnitjobs.me-0f172a?style=flat&logo=vercel)](https://vnitjobs.me/)
 [![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-4.21-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![TailwindCSS v4](https://img.shields.io/badge/TailwindCSS-v4.1-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
@@ -10,7 +10,7 @@
 [![Code Style](https://img.shields.io/badge/Code%20Style-ESLint%20%7C%20Prettier-6366f1)](#5-các-lệnh-thực-thi-hệ-thống)
 [![License: MIT](https://img.shields.io/badge/License-MIT-eab308)](LICENSE)
 
-> **Live Demo:** [https://tuyen-dung-it.vercel.app/](https://tuyen-dung-it.vercel.app/) · **API Spec:** `/openapi.json` · **Agent Context:** `/llms.txt`
+> **Live Demo:** [https://vnitjobs.me/](https://vnitjobs.me/) · **API Spec:** `/openapi.json` · **Agent Context:** `/llms.txt`
 
 > [!IMPORTANT]
 > **For Technical Reviewers:** Bắt đầu tại **[`docs/REVIEWER_GUIDE.md`](./docs/REVIEWER_GUIDE.md)** để xem sơ đồ 4 phân luồng người dùng, kịch bản review nhanh trong 10 phút, và các điểm kiểm chứng bảo mật/kiến trúc trọng tâm (kèm ADRs tại [`docs/DECISIONS.md`](./docs/DECISIONS.md) và benchmark tại [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).

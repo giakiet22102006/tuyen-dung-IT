@@ -7,7 +7,7 @@
     "contact": {
       "name": "VN.ITJobs Engineering & AI Integrations",
       "email": "contact@vn-itjobs.com",
-      "url": "https://tuyen-dung-it.vercel.app/docs"
+      "url": "https://vnitjobs.me/docs"
     },
     "license": {
       "name": "MIT",
@@ -16,7 +16,7 @@
   },
   "servers": [
     {
-      "url": "https://tuyen-dung-it.vercel.app",
+      "url": "https://vnitjobs.me",
       "description": "Production Server (supports both /api/* and versioned /api/v1/* aliases)"
     }
   ],
@@ -350,7 +350,7 @@
             "type": "string",
             "format": "uri",
             "description": "A URI reference identifying the problem type",
-            "example": "https://tuyen-dung-it.vercel.app/docs#errors"
+            "example": "https://vnitjobs.me/docs#errors"
           },
           "title": {
             "type": "string",
@@ -775,7 +775,7 @@
               },
               "url": {
                 "type": "string",
-                "example": "https://tuyen-dung-it.vercel.app/mcp"
+                "example": "https://vnitjobs.me/mcp"
               },
               "endpoint": {
                 "type": "string",

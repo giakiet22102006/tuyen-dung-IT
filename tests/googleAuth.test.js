@@ -39,15 +39,15 @@ describe("Tích hợp Đăng nhập Google (Google OAuth 2.0)", () => {
   test("googleAuthService.getCallbackUrl calculates proper dynamic callback", () => {
     const reqMock = {
       protocol: "https",
-      get: (h) => (h === "host" ? "tuyen-dung-it.vercel.app" : ""),
+      get: (h) => (h === "host" ? "vnitjobs.me" : ""),
       headers: {},
     };
 
     const candidateCb = googleAuthService.getCallbackUrl("candidate", reqMock);
-    expect(candidateCb).toBe("https://tuyen-dung-it.vercel.app/candidate/auth/google/callback");
+    expect(candidateCb).toBe("https://vnitjobs.me/candidate/auth/google/callback");
 
     const employerCb = googleAuthService.getCallbackUrl("employer", reqMock);
-    expect(employerCb).toBe("https://tuyen-dung-it.vercel.app/employer/auth/google/callback");
+    expect(employerCb).toBe("https://vnitjobs.me/employer/auth/google/callback");
   });
 
   test("Google Auth Callback with missing code redirects to login with error", async () => {

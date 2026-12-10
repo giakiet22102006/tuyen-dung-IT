@@ -51,7 +51,7 @@ const envSchema = z
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     GOOGLE_CALLBACK_URL: z.string().optional(),
-    APP_URL: z.string().url().default("https://tuyen-dung-it.vercel.app"),
+    APP_URL: z.string().url().default("https://vnitjobs.me"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
     SENTRY_DSN: z.string().optional(),
     UPSTASH_REDIS_REST_URL: z.string().optional(),

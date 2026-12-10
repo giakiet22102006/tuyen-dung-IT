@@ -12,14 +12,14 @@ const DEFAULT_SEARCH_LIMIT = 10;
 const MAX_SEARCH_LIMIT = 20;
 
 function getBaseUrl() {
-  return String(env.APP_URL || "https://tuyen-dung-it.vercel.app").replace(/\/+$/, "");
+  return String(env.APP_URL || "https://vnitjobs.me").replace(/\/+$/, "");
 }
 
 function getHostname(baseUrl) {
   try {
     return new URL(baseUrl).hostname;
   } catch {
-    return "tuyen-dung-it.vercel.app";
+    return "vnitjobs.me";
   }
 }
 

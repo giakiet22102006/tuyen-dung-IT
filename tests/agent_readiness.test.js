@@ -216,7 +216,7 @@ describe("Agent Readiness & Ora Audit Compliance Tests", () => {
       expect(res.status).toBe(200);
       expect(res.headers["content-type"]).toContain("application/xml");
       expect(res.text).toContain("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-      expect(res.text).toContain("<loc>https://tuyen-dung-it.vercel.app/</loc>");
+      expect(res.text).toContain("<loc>https://vnitjobs.me/</loc>");
       expect(res.text).toContain("<lastmod>");
       expect(res.text).toContain("<priority>1.0</priority>");
     });
@@ -224,7 +224,7 @@ describe("Agent Readiness & Ora Audit Compliance Tests", () => {
     test("GET /robots.txt points to sitemap.xml", async () => {
       const res = await request(app).get("/robots.txt");
       expect(res.status).toBe(200);
-      expect(res.text).toContain("Sitemap: https://tuyen-dung-it.vercel.app/sitemap.xml");
+      expect(res.text).toContain("Sitemap: https://vnitjobs.me/sitemap.xml");
     });
   });
 
@@ -281,10 +281,10 @@ describe("Agent Readiness & Ora Audit Compliance Tests", () => {
       expect(res.text).toMatch(/<html[^>]*lang=["']vi["']/);
 
       // 2. <link rel="canonical">
-      expect(res.text).toMatch(/<link[^>]*rel=["']canonical["'][^>]*href=["']https:\/\/tuyen-dung-it\.vercel\.app["']/);
+      expect(res.text).toMatch(/<link[^>]*rel=["']canonical["'][^>]*href=["']https:\/\/vnitjobs\.me["']/);
 
       // 3. <meta property="og:image">
-      expect(res.text).toMatch(/<meta[^>]*property=["']og:image["'][^>]*content=["']https:\/\/tuyen-dung-it\.vercel\.app\/assets\/images\/og-image\.png(\?v=\d+)?["']/);
+      expect(res.text).toMatch(/<meta[^>]*property=["']og:image["'][^>]*content=["']https:\/\/vnitjobs\.me\/assets\/images\/og-image\.png(\?v=\d+)?["']/);
 
       // 4. <meta property="og:type">
       expect(res.text).toMatch(/<meta[^>]*property=["']og:type["'][^>]*content=["']website["']/);
@@ -439,7 +439,7 @@ describe("Agent Readiness & Ora Audit Compliance Tests", () => {
       const res = await request(app).get("/robots.txt");
       expect(res.status).toBe(200);
       expect(res.text).toContain("Content-Signal: ai-train=no, search=yes, ai-input=yes");
-      expect(res.text).toContain("Agentmap: https://tuyen-dung-it.vercel.app/.well-known/ai-catalog.json");
+      expect(res.text).toContain("Agentmap: https://vnitjobs.me/.well-known/ai-catalog.json");
     });
 
     test("GET /.well-known/api-catalog returns RFC 9727 linkset+json", async () => {
