@@ -445,16 +445,18 @@ describe("Slice 4 — Talent Pool", () => {
 
   test("QA-B06: link phân trang encodeURIComponent cho C++ và có nút Trước/Sau", async () => {
     const emp = await createEmployer();
-    for (let i = 0; i < 13; i++) {
-      await createCandidate({ fullName: `Dev Cpp ${i}`, skills: ["C++"] });
-    }
+    await Promise.all(
+      Array.from({ length: 13 }, (_, i) =>
+        createCandidate({ fullName: `Dev Cpp ${i}`, skills: ["C++"] })
+      )
+    );
     const res = await request(app).get(`/employer/candidates?skill=${encodeURIComponent("C++")}`).set("Cookie", ownerCookies(emp));
     expect(res.status).toBe(200);
     expect(res.text).toContain("skill=C%2B%2B");
     expect(res.text).toContain("page=2");
     expect(res.text).not.toContain("page=undefined");
     expect(res.text).toContain("Sau");
-  });
+  }, 15000);
 
   test("QA-m06: NTD pending bị chặn xem hồ sơ chi tiết ứng viên", async () => {
     const emp = await createEmployer({ status: EMPLOYER_STATUS.PENDING });

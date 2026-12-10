@@ -149,10 +149,9 @@ const candidateSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Tự động cập nhật searchText trước khi lưu
-candidateSchema.pre("save", function (next) {
+// Tự động cập nhật searchText trước khi lưu (Mongoose 9 bỏ callback next)
+candidateSchema.pre("save", function () {
   this.searchText = normalizeVi(`${this.fullName} ${this.email} ${this.phone || ""}`);
-  next();
 });
 
 // Indexes bắt buộc

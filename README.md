@@ -4,9 +4,9 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-4.21-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![TailwindCSS v4](https://img.shields.io/badge/TailwindCSS-v4.1-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![MongoDB & Mongoose](https://img.shields.io/badge/Mongoose-8.13-47a248?logo=mongodb&logoColor=white)](https://mongoosejs.com/)
+[![MongoDB & Mongoose](https://img.shields.io/badge/Mongoose-9.13-47a248?logo=mongodb&logoColor=white)](https://mongoosejs.com/)
 [![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ed?logo=docker&logoColor=white)](./Dockerfile)
-[![Tests](https://img.shields.io/badge/Tests-649%20Jest%20(56%20Suites)%20%2B%205%20E2E-16a34a)](#6-kiểm-thử-tự-động--hiệu-năng)
+[![Tests](https://img.shields.io/badge/Tests-733%20Jest%20(64%20Suites)%20%2B%205%20E2E-16a34a)](#6-kiểm-thử-tự-động--hiệu-năng)
 [![Code Style](https://img.shields.io/badge/Code%20Style-ESLint%20%7C%20Prettier-6366f1)](#5-các-lệnh-thực-thi-hệ-thống)
 [![License: MIT](https://img.shields.io/badge/License-MIT-eab308)](LICENSE)
 

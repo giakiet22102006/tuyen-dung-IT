@@ -165,7 +165,11 @@ describe("Security & Middleware Hardening Audit Suite", () => {
     });
 
     test("checkFileType kiểm tra đúng magic bytes nhị phân và chặn SVG/HTML giả mạo đuôi ảnh", async () => {
-      const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+      // Valid minimal 1x1 PNG (passes both magic-bytes check and real ESM file-type parser)
+      const pngMagic = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64"
+      );
       const svgBuffer = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>');
 
       expect(await checkFileType(pngMagic)).toBeTruthy();

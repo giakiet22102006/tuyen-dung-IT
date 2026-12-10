@@ -150,10 +150,9 @@ const employerSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Tự động cập nhật searchText trước khi lưu
-employerSchema.pre("save", function (next) {
+// Tự động cập nhật searchText trước khi lưu (Mongoose 9 bỏ callback next)
+employerSchema.pre("save", function () {
   this.searchText = normalizeVi(`${this.companyName} ${this.email} ${this.phone || ""} ${this.address || ""}`);
-  next();
 });
 
 // Indexes bắt buộc
