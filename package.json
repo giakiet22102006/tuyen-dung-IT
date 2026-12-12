@@ -23,7 +23,8 @@
   "type": "commonjs",
   "scripts": {
     "build": "npm run build:css",
-    "dev": "nodemon src/server.js",
+    "dev": "node src/scripts/vnitjobs-show.js --splash && nodemon src/server.js",
+    "vnitjobs": "node src/scripts/vnitjobs-show.js",
     "start": "node src/server.js",
     "build:css": "tailwindcss -i ./src/styles/input.css -o ./public/assets/css/tailwind.css --minify",
     "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/assets/css/tailwind.css --watch",
