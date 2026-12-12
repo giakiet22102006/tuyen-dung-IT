@@ -17,6 +17,13 @@
 
 **VN.ITJobs** là nền tảng tuyển dụng công nghệ thông tin full-stack kết hợp hệ thống quản trị ứng viên (**ATS**) và trợ lý **AI (Google Gemini)**, xây dựng theo kiến trúc **Server-Side Rendering (SSR)** với **Express.js**, **Pug**, **Tailwind CSS v4** và **MongoDB/Mongoose**. Hệ thống bao phủ trọn vẹn 4 phân hệ (**Public**, **Candidate**, **Employer ATS**, **Admin CMS**) — tập trung thực chiến vào **Bảo mật đa tầng**, **Hiệu năng truy vấn có kiểm chứng (`IXSCAN`)** và **Khả năng vận hành Production (Docker + CI/CD)**.
 
+<div align="center">
+  <br>
+  <img src="./docs/screenshots/00-terminal-show.png" width="800" alt="Màn chào trong terminal VN.ITJobs: logo neon và đường chân trời IT">
+  <br>
+  <sub>Màn chào hiện mỗi lần chạy <code>npm run dev</code> · Chạy full-screen với <code>npm run vnitjobs</code></sub>
+</div>
+
 ---
 
 ## 1. Giao Diện Thực Tế (UI Showcase)
@@ -130,7 +137,8 @@ npm run dev           # Môi trường phát triển (nodemon)
 
 | Câu lệnh | Mô tả tác vụ |
 | :--- | :--- |
-| `npm run dev` | Chạy server phát triển với `nodemon` tại cổng `3000` |
+| `npm run dev` | Chạy màn chào terminal 4 giây rồi khởi động server `nodemon` tại cổng `3000` |
+| `npm run vnitjobs` | Mở màn trình diễn terminal tương tác 8 hiệu ứng (`m` mở menu, `←/→` đổi cảnh, `q` thoát) |
 | `npm start` | Khởi động server chế độ production |
 | `npm run build:css` | Biên dịch & nén Tailwind CSS v4 ra `public/assets/css/tailwind.css` |
 | `npm run seed` | Nạp dữ liệu mẫu tiêu chuẩn tiếng Việt (`-- --big` nạp 10.000 việc làm) |
@@ -141,6 +149,18 @@ npm run dev           # Môi trường phát triển (nodemon)
 | `npm run test:e2e` | Chạy **4 Playwright E2E specs (5 runs)** (Desktop + Mobile Chrome) |
 | `npm run lint` | Kiểm tra chất lượng mã nguồn với ESLint (0 errors) |
 | `npm run format` | Định dạng mã nguồn tự động với Prettier |
+
+### Màn Chào Trong Terminal
+
+`npm run dev` chạy hoạt cảnh 4 giây (0 dependency, thuần ANSI TrueColor) rồi giữ lại banner neon **VN.ITJOBS** phía trên log server. Bấm phím bất kỳ để bỏ qua (tự ẩn khi chạy CI / non-TTY).
+
+```bash
+npm run vnitjobs               # bản đầy đủ: m mở menu hiệu ứng, ←/→ đổi cảnh, q thoát
+npm run vnitjobs -- lua        # mở thẳng một hiệu ứng bất kỳ
+npm run vnitjobs -- --list     # xem toàn bộ danh sách hiệu ứng
+```
+
+Tên hiệu ứng hỗ trợ: `mang`, `matrix`, `radar`, `sao`, `lua`, `"cuc quang"`, `ham`, `"phao hoa"`, `auto`.
 
 ---
 
@@ -175,7 +195,7 @@ vn-itjobs/
 │   ├── routes/                # 5 bộ router phân hệ (client, candidate, employer, admin, ai)
 │   ├── services/              # Nghiệp vụ lõi (ai/, job/, mail/, storage/, ...)
 │   ├── validators/            # Zod schemas & validate.middleware.js
-│   └── scripts/               # Seed, Benchmark, Create-admin, Generate OG Image
+│   └── scripts/               # Seed, Benchmark, Create-admin, Generate OG Image, Terminal Show
 ├── tests/                     # 64 Jest test suites (733 test cases)
 ├── views/                     # Pug SSR layouts, pages, admin, partials & mixins
 ├── Dockerfile                 # Multi-stage production container (non-root)
