@@ -1,9 +1,27 @@
 // src/services/pdfGenerator.service.js
 const fs = require("fs");
 const path = require("path");
-const PDFDocument = require("pdfkit");
 const env = require("../config/env");
 const { getCityLabel, getPositionLabel, getWorkingFormLabel } = require("../utils/labels");
+
+let pdfDocumentPromise = null;
+
+/**
+ * Lazy-load PDFKit qua ESM dynamic import để tương thích đồng thời với:
+ * - pdfkit@0.21+ (kéo fontkit v3 pure ESM, không thể require() trong Jest 29 CJS VM)
+ * - Node 22+ & Vercel Serverless (specifier tĩnh "pdfkit" giúp NFT trace đủ dependency)
+ */
+function loadPdfDocument() {
+  if (!pdfDocumentPromise) {
+    pdfDocumentPromise = import("pdfkit")
+      .then((mod) => mod.default || mod.PDFDocument || mod)
+      .catch((err) => {
+        pdfDocumentPromise = null;
+        throw err;
+      });
+  }
+  return pdfDocumentPromise;
+}
 
 const NOTICE_PERIOD_LABELS = {
   immediate: "Có thể nhận việc ngay",
@@ -285,7 +303,8 @@ function renderFooter(ctx) {
  * @param {string} jobTitle - Tên công việc ứng tuyển (tùy chọn)
  * @returns {Promise<Buffer>}
  */
-function generateItProfilePdf(candidate, jobTitle = "") {
+async function generateItProfilePdf(candidate, jobTitle = "") {
+  const PDFDocument = await module.exports.loadPdfDocument();
   return new Promise((resolve, reject) => {
     try {
       const useUnicode = hasUnicodeFonts();
@@ -293,7 +312,7 @@ function generateItProfilePdf(candidate, jobTitle = "") {
       const safeJobTitle = capText(jobTitle, 200);
 
       // compress: false để giữ bảng XRef cổ điển tương thích tốt với cả trình duyệt lẫn pdf-parse (AI Screening).
-      // Truyền trực tiếp font TrueType khi có sẵn để pdfkit@0.20.2 không nạp mặc định '#standard-fonts/Helvetica'
+      // Truyền trực tiếp font TrueType khi có sẵn để pdfkit không nạp mặc định '#standard-fonts/Helvetica'
       // qua dynamic createRequire (tránh lỗi HTTP 500 do bundler bỏ sót trên Vercel Serverless).
       const docOptions = {
         size: "A4",
@@ -335,6 +354,7 @@ function generateItProfilePdf(candidate, jobTitle = "") {
 
 module.exports = {
   generateItProfilePdf,
+  loadPdfDocument,
   toAscii,
   capText,
 };

@@ -160,7 +160,8 @@ describe("Hệ thống Trí Tuệ Nhân Tạo (VN.ITJobs AI Suite)", () => {
   });
 
   test("Regression: extractTextFromPdf trích xuất được text từ PDF nhỏ sinh bởi PDFKit (pooled Buffer byteOffset > 0)", async () => {
-    const PDFDocument = require("pdfkit");
+    const { loadPdfDocument } = require("../src/services/pdfGenerator.service");
+    const PDFDocument = await loadPdfDocument();
     const pdfBuffer = await new Promise((resolve, reject) => {
       const doc = new PDFDocument();
       const chunks = [];
