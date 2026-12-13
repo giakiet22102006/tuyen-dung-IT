@@ -8,7 +8,7 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
 const { Employer, Job, Application, Skill } = require("../src/models");
 const { EMPLOYER_STATUS } = require("../src/config/constants");
 const { hashPassword } = require("../src/services/auth.service");
-const { generateItProfilePdf } = require("../src/services/pdfGenerator.service");
+const pdfGeneratorService = require("../src/services/pdfGenerator.service");
 const fuzzySearchService = require("../src/services/fuzzySearch.service");
 const adminEmployerService = require("../src/services/adminEmployer.service");
 const storageService = require("../src/services/storage.service");
@@ -47,33 +47,13 @@ beforeEach(async () => {
 describe("Live QA Fixes — P0 PDF Serverless, P1 Backend/UI, P2 Polish", () => {
   test("[P0-1] generateItProfilePdf passes Roboto-Regular.ttf to PDFDocument and outputs valid PDF without Helvetica", async () => {
     const capturedOptions = [];
-    jest.isolateModules(() => {
-      const RealPDFDocument = require("pdfkit");
-      jest.doMock("pdfkit", () => {
-        return function SpyPDFDocument(opts) {
-          capturedOptions.push(opts);
-          return new RealPDFDocument(opts);
-        };
-      });
-      const isolatedPdfService = require("../src/services/pdfGenerator.service");
-      return isolatedPdfService.generateItProfilePdf(
-        {
-          fullName: "Nguyễn Gia Kiệt",
-          email: "kiet@example.com",
-          phone: "0901234567",
-          itProfile: {
-            title: "Senior Backend Engineer",
-            level: "senior",
-            yearsOfExperience: 5,
-            skills: ["NodeJS", "MongoDB", "Docker"],
-            bio: "Kỹ sư hệ thống backend tối ưu hiệu năng.",
-          },
-        },
-        "Senior Backend Engineer"
-      );
+    const RealPDFDocument = await pdfGeneratorService.loadPdfDocument();
+    jest.spyOn(pdfGeneratorService, "loadPdfDocument").mockResolvedValue(function SpyPDFDocument(opts) {
+      capturedOptions.push(opts);
+      return new RealPDFDocument(opts);
     });
 
-    const buf = await generateItProfilePdf(
+    const buf = await pdfGeneratorService.generateItProfilePdf(
       {
         fullName: "Nguyễn Gia Kiệt",
         email: "kiet@example.com",
@@ -83,6 +63,7 @@ describe("Live QA Fixes — P0 PDF Serverless, P1 Backend/UI, P2 Polish", () => 
           level: "senior",
           yearsOfExperience: 5,
           skills: ["NodeJS", "MongoDB", "Docker"],
+          bio: "Kỹ sư hệ thống backend tối ưu hiệu năng.",
         },
       },
       "Senior Backend Engineer"
