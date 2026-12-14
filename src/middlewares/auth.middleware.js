@@ -53,6 +53,68 @@ function getSafeReturnUrl(req) {
   return encodeURIComponent(isSafeRedirect(candidateUrl) ? candidateUrl : "/");
 }
 
+function markUserSessionConflict(req, res) {
+  clearCookieCleanly(req, res, "itj_token");
+  req.sessionTerminatedByNewLogin = true;
+  res.cookie("itj_session_conflict", "1", getConflictCookieOptions());
+}
+
+async function resolveAuthenticatedCandidate(req, res, payload) {
+  const user = await Candidate.findOne({ _id: payload.id, deletedAt: null })
+    .select("-password")
+    .lean();
+
+  if (!user || user.status === CANDIDATE_STATUS.BANNED) {
+    clearCookieCleanly(req, res, "itj_token");
+    return null;
+  }
+
+  // Phát hiện xung đột phiên: tokenVersion không khớp do vừa đăng nhập ở máy khác
+  if (user.tokenVersion !== payload.tv) {
+    markUserSessionConflict(req, res);
+    return null;
+  }
+  return user;
+}
+
+function attachEmployerTeamMember(req, res, user, payload) {
+  if (typeof payload.memberId !== "string" || !mongoose.Types.ObjectId.isValid(payload.memberId)) {
+    clearCookieCleanly(req, res, "itj_token");
+    return false;
+  }
+  const member = (user.teamMembers || []).find(
+    (m) => m._id && m._id.toString() === payload.memberId
+  );
+  if (!member || (member.tokenVersion || 0) !== payload.tv) {
+    markUserSessionConflict(req, res);
+    return false;
+  }
+  user.currentMember = member;
+  return true;
+}
+
+async function resolveAuthenticatedEmployer(req, res, payload) {
+  const user = await Employer.findOne({ _id: payload.id, deletedAt: null })
+    .select("-password -teamMembers.password")
+    .lean();
+
+  if (!user || user.status === EMPLOYER_STATUS.BANNED) {
+    clearCookieCleanly(req, res, "itj_token");
+    return null;
+  }
+
+  if (payload.memberId) {
+    return attachEmployerTeamMember(req, res, user, payload) ? user : null;
+  }
+
+  // Phát hiện xung đột phiên: tokenVersion không khớp do vừa đăng nhập ở máy khác
+  if (user.tokenVersion !== payload.tv) {
+    markUserSessionConflict(req, res);
+    return null;
+  }
+  return user;
+}
+
 /**
  * Middleware phân giải phiên đăng nhập từ cookie `itj_token` (Ứng viên / Nhà tuyển dụng)
  * Kiểm tra ngay lập tức ObjectId, role hợp lệ, status, deletedAt và tokenVersion trong DB
@@ -65,71 +127,22 @@ async function authenticateUser(req, res, next) {
   if (!token) return next();
 
   const payload = verifyUserToken(token);
-  if (
-    !payload ||
-    !payload.id ||
-    !mongoose.Types.ObjectId.isValid(payload.id) ||
-    !["candidate", "employer"].includes(payload.role)
-  ) {
+  const hasValidPayload =
+    payload &&
+    payload.id &&
+    mongoose.Types.ObjectId.isValid(payload.id) &&
+    (payload.role === "candidate" || payload.role === "employer");
+
+  if (!hasValidPayload) {
     clearCookieCleanly(req, res, "itj_token");
     return next();
   }
 
   try {
-    let user = null;
-    if (payload.role === "candidate") {
-      user = await Candidate.findOne({ _id: payload.id, deletedAt: null })
-        .select("-password")
-        .lean();
-
-      if (!user || user.status === CANDIDATE_STATUS.BANNED) {
-        clearCookieCleanly(req, res, "itj_token");
-        return next();
-      }
-
-      // Phát hiện xung đột phiên: tokenVersion không khớp do vừa đăng nhập ở máy khác
-      if (user.tokenVersion !== payload.tv) {
-        clearCookieCleanly(req, res, "itj_token");
-        req.sessionTerminatedByNewLogin = true;
-        res.cookie("itj_session_conflict", "1", getConflictCookieOptions());
-        return next();
-      }
-    } else if (payload.role === "employer") {
-      user = await Employer.findOne({ _id: payload.id, deletedAt: null })
-        .select("-password -teamMembers.password")
-        .lean();
-
-      if (!user || user.status === EMPLOYER_STATUS.BANNED) {
-        clearCookieCleanly(req, res, "itj_token");
-        return next();
-      }
-
-      if (payload.memberId) {
-        if (typeof payload.memberId !== "string" || !mongoose.Types.ObjectId.isValid(payload.memberId)) {
-          clearCookieCleanly(req, res, "itj_token");
-          return next();
-        }
-        // Phiên đăng nhập riêng của Chuyên viên tuyển dụng
-        const member = (user.teamMembers || []).find(
-          (m) => m._id && m._id.toString() === payload.memberId
-        );
-        if (!member || (member.tokenVersion || 0) !== payload.tv) {
-          clearCookieCleanly(req, res, "itj_token");
-          req.sessionTerminatedByNewLogin = true;
-          res.cookie("itj_session_conflict", "1", getConflictCookieOptions());
-          return next();
-        }
-        user.currentMember = member;
-      } else {
-        // Phát hiện xung đột phiên: tokenVersion không khớp do vừa đăng nhập ở máy khác
-        if (user.tokenVersion !== payload.tv) {
-          clearCookieCleanly(req, res, "itj_token");
-          req.sessionTerminatedByNewLogin = true;
-          res.cookie("itj_session_conflict", "1", getConflictCookieOptions());
-          return next();
-        }
-      }
-    }
+    const user =
+      payload.role === "candidate"
+        ? await resolveAuthenticatedCandidate(req, res, payload)
+        : await resolveAuthenticatedEmployer(req, res, payload);
 
     if (user) {
       req.user = user;

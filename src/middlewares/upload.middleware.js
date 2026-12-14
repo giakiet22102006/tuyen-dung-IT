@@ -75,6 +75,37 @@ function resolveFormFallbackUrl(req) {
   return isSafeRedirect(rawUrl) ? rawUrl : "/";
 }
 
+function respondUploadRejection(req, res, { statusCode, code, message }) {
+  req.file = undefined;
+  req.files = undefined;
+  if (isApiUploadRequest(req)) {
+    return res.status(statusCode).json({ success: false, code, message });
+  }
+  if (req.flash) {
+    req.flash("error", message);
+  }
+  return res.redirect(resolveFormFallbackUrl(req));
+}
+
+function collectUploadedFiles(req) {
+  const files = [];
+  if (req.file) files.push(req.file);
+  if (Array.isArray(req.files)) files.push(...req.files);
+  return files;
+}
+
+async function verifyUploadedMagicBytes(files, kind) {
+  for (const f of files) {
+    if (!f || !Buffer.isBuffer(f.buffer)) continue;
+    const ok =
+      kind === "pdf"
+        ? await checkPdf(f.buffer)
+        : Boolean(await checkFileType(f.buffer, ["image/jpeg", "image/png", "image/webp"]));
+    if (!ok) return false;
+  }
+  return true;
+}
+
 /**
  * Bọc Multer middleware bằng 2 lớp kiểm soát:
  * 1. Pre-buffer stream filter (extension + MIME + giới hạn kích thước/số file/số field)
@@ -84,50 +115,21 @@ function wrapSafeUpload(multerInstance, { kind, maxMb, invalidMagicMessage }) {
   return (req, res, next) => {
     multerInstance(req, res, async (err) => {
       if (err) {
-        req.file = undefined;
-        req.files = undefined;
-        const statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-        const message = formatUploadErrorMessage(err, maxMb);
-        if (isApiUploadRequest(req)) {
-          return res.status(statusCode).json({
-            success: false,
-            code: err.code || "INVALID_UPLOAD",
-            message,
-          });
-        }
-        if (req.flash) {
-          req.flash("error", message);
-        }
-        return res.redirect(resolveFormFallbackUrl(req));
+        return respondUploadRejection(req, res, {
+          statusCode: err.code === "LIMIT_FILE_SIZE" ? 413 : 400,
+          code: err.code || "INVALID_UPLOAD",
+          message: formatUploadErrorMessage(err, maxMb),
+        });
       }
 
       try {
-        const uploadedFiles = [];
-        if (req.file) uploadedFiles.push(req.file);
-        if (Array.isArray(req.files)) uploadedFiles.push(...req.files);
-
-        for (const f of uploadedFiles) {
-          if (!f || !Buffer.isBuffer(f.buffer)) continue;
-          const ok =
-            kind === "pdf"
-              ? await checkPdf(f.buffer)
-              : Boolean(await checkFileType(f.buffer, ["image/jpeg", "image/png", "image/webp"]));
-
-          if (!ok) {
-            req.file = undefined;
-            req.files = undefined;
-            if (isApiUploadRequest(req)) {
-              return res.status(400).json({
-                success: false,
-                code: "INVALID_MAGIC_BYTES",
-                message: invalidMagicMessage,
-              });
-            }
-            if (req.flash) {
-              req.flash("error", invalidMagicMessage);
-            }
-            return res.redirect(resolveFormFallbackUrl(req));
-          }
+        const isMagicValid = await verifyUploadedMagicBytes(collectUploadedFiles(req), kind);
+        if (!isMagicValid) {
+          return respondUploadRejection(req, res, {
+            statusCode: 400,
+            code: "INVALID_MAGIC_BYTES",
+            message: invalidMagicMessage,
+          });
         }
 
         if (req.body && typeof req.body === "object") {

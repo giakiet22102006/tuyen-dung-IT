@@ -10,7 +10,7 @@ Full-stack IT Job Board & Applicant Tracking System xây dựng với **Express.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-vnitjobs.me-0088FF?style=for-the-badge&logo=vercel&logoColor=white)](https://vnitjobs.me/)
 [![CI](https://img.shields.io/github/actions/workflow/status/giakiet22102006/tuyen-dung-IT/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/giakiet22102006/tuyen-dung-IT/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-738_Jest_%2B_5_E2E-16a34a?style=for-the-badge&logo=jest&logoColor=white)](#7-kiểm-thử-tự-động--hiệu-năng)
+[![Tests](https://img.shields.io/badge/Tests-747_Jest_%2B_5_E2E-16a34a?style=for-the-badge&logo=jest&logoColor=white)](#7-kiểm-thử-tự-động--hiệu-năng)
 
 ![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4.21-000000?style=flat-square&logo=express&logoColor=white)
@@ -87,7 +87,7 @@ flowchart TB
 
 | Phân hệ | Tính năng nổi bật |
 | :--- | :--- |
-| **Công khai (Public)** | Tìm kiếm việc làm đa chiều (tiếng Việt không dấu/fuzzy, kỹ năng, đãi ngộ IT), trang công ty & review, **Salary Benchmark**, **Blog IT**, SEO (`sitemap.xml`, `robots.txt`, OpenGraph) và AI Agent Discovery (`/openapi.json`, `/llms.txt`, MCP). |
+| **Công khai (Public)** | Tìm kiếm việc làm đa chiều (tiếng Việt không dấu/fuzzy, kỹ năng, đãi ngộ IT), trang công ty & review, **Salary Benchmark**, **Blog IT**, SEO (`sitemap.xml`, `robots.txt`, OpenGraph; *bản demo `vnitjobs.me` cố ý đặt `X-Robots-Tag: noindex, nofollow` để tránh index dữ liệu mẫu*) và AI Agent Discovery (`/openapi.json`, `/llms.txt`, MCP). |
 | **Ứng viên (Candidate)** | Đăng ký OTP / **Google OAuth 2.0**, quản lý hồ sơ IT, **tạo & xuất CV PDF Unicode tiếng Việt** (`pdfkit`), nộp CV PDF riêng tư (giới hạn **4MB**), theo dõi & rút đơn (`pending`), lưu việc, theo dõi công ty và **Job Alert** (`instant`/`daily`/`weekly`). |
 | **Nhà tuyển dụng (Employer ATS)** | Quy trình duyệt tài khoản trước khi đăng tin, quản lý JD (nháp/công khai), **ATS duyệt CV inline** (`Cache-Control: private, no-store`, rating, ghi chú, chuyển trạng thái), **đặt lịch phỏng vấn kèm file `.ics`**, **Team RBAC**, **Talent Pool** và **Analytics**. |
 | **Quản trị (Admin CMS)** | Cổng tách biệt (`ADMIN_PATH`, cookie `itj_admin_token` & `ADMIN_JWT_SECRET` riêng), bảo vệ **2FA/OTP**, duyệt/khóa NTD, kiểm duyệt tin & đánh giá, quản lý Blog/Feedback, cấu hình động (TTL 60s) và **Audit Logs** (TTL 365 ngày). |
@@ -98,7 +98,7 @@ flowchart TB
 ## 4. Điểm Nhấn Kỹ Thuật & Bảo Mật
 
 - **Xác thực & Thu hồi phiên tức thời:** Cookie `HttpOnly` tách riêng User (`itj_token`) và Admin (`itj_admin_token`), kết hợp **`tokenVersion`** để vô hiệu hóa mọi phiên ngay lập tức khi đổi mật khẩu hoặc khóa tài khoản.
-- **Phòng thủ đa tầng (Defense-in-Depth):** `csrf-csrf` (Double Submit Cookie), Rate Limiting đa lớp (IPv6 `/64` + Upstash Redis atomic `PEXPIRE NX`, giới hạn theo cặp `IP + Email`), kiểm tra **Magic Bytes nhị phân** khi upload (chặn PDF polyglot/JS độc hại, nén ảnh sang WebP qua `sharp`, trần **4MB**), XSS (`sanitize-html`), NoSQL Sanitize, `hpp`, Pino URL secret redaction và `helmet` CSP + SRI. *(Xem thêm [`SECURITY.md`](./SECURITY.md))*
+- **Phòng thủ đa tầng (Defense-in-Depth):** `csrf-csrf` (Double Submit Cookie), Rate Limiting đa lớp (IPv6 `/64` + Upstash Redis atomic `PEXPIRE NX`, giới hạn theo cặp `IP + Email`), kiểm tra **Magic Bytes nhị phân** khi upload (chặn PDF polyglot/JS độc hại, nén ảnh sang WebP qua `sharp`, trần **4MB**), **AI Security** (che PII trên CV trước khi gửi Gemini, cách ly `<untrusted_data>`, chuẩn hóa zero-width chống bypass guardrail & output secret/PII scrubber), XSS (`sanitize-html`), NoSQL Sanitize, `hpp`, Pino URL secret redaction và `helmet` CSP + SRI. *(Xem thêm [`SECURITY.md`](./SECURITY.md))*
 - **Tối ưu Database (Zero-COLLSCAN cho luồng cốt lõi):** Compound Index theo quy tắc **ESR**, Multikey Index cho `skills.slug`, TTL Index cho `AuditLog`/`Otp` và Aggregation (`$group`) khử N+1 query.
 - **Production-Ready DevOps:** `Dockerfile` multi-stage 3 tầng (non-root `node`, `HEALTHCHECK`, `SIGTERM` graceful shutdown) và GitHub Actions CI chạy trên **Node 22.x**.
 
@@ -167,7 +167,7 @@ npm run dev           # Splash terminal 4s -> banner neon -> nodemon
 | `npm run seed` | Nạp dữ liệu mẫu tiêu chuẩn tiếng Việt (`-- --big` nạp 10.000 việc làm) |
 | `npm run benchmark` | Đo hiệu năng truy vấn với `explain("executionStats")` trên 10.000 bản ghi |
 | `npm run create-admin` | Tạo tài khoản Superadmin qua CLI tương tác |
-| `npm test` | Chạy toàn bộ **65 test suites / 738 test cases** (Jest + Supertest) |
+| `npm test` | Chạy toàn bộ **66 test suites / 747 test cases** (Jest + Supertest) |
 | `npm run test:coverage` | Chạy Jest kèm coverage gate |
 | `npm run test:e2e` | Chạy **4 Playwright E2E specs (5 runs)** (Desktop + Mobile Chrome) |
 | `npm run lint` | Kiểm tra chất lượng mã nguồn với ESLint (0 errors) |
@@ -189,7 +189,7 @@ Tên hiệu ứng hỗ trợ: `mang`, `matrix`, `radar`, `sao`, `lua`, `"cuc qua
 
 ## 7. Kiểm Thử Tự Động & Hiệu Năng
 
-- **Automated Testing:** **738 Jest test cases trên 65 test suites** + **4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — bao phủ unit, integration, RBAC, phiên đăng nhập đồng thời, bảo mật red-team (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`) và hồi quy QA 4 phân hệ.
+- **Automated Testing:** **747 Jest test cases trên 66 test suites** + **4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — bao phủ unit, integration, RBAC, phiên đăng nhập đồng thời, bảo mật red-team (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`, `tests/ai_security_hardening.unit.test.js`) và hồi quy QA 4 phân hệ.
 - **Database Benchmark (10.000 việc làm):** Các truy vấn lọc đa chiều, lọc kỹ năng, quản lý tin NTD và quản lý CV ứng viên đều dùng **`IXSCAN` (không `COLLSCAN`)** với độ trễ **1–5 ms** cho các truy vấn lọc cốt lõi (chi tiết tại [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).
 - **CI/CD Pipeline:** Tự động chạy `npm audit`, build CSS, ESLint warning ratchet gate, Jest coverage gate trên **Node 22.x**, 4 Playwright E2E specs, build Docker image, kiểm tra `/healthz` + `/health`, xác minh container thoát sạch mã `0` khi nhận `SIGTERM`, và post-deploy health check ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
@@ -220,7 +220,7 @@ vn-itjobs/
 │   ├── services/              # Nghiệp vụ lõi (ai/, job/, mail/, storage/, ...)
 │   ├── validators/            # Zod schemas & validate.middleware.js
 │   └── scripts/               # Seed, Benchmark, Create-admin, Generate OG Image, Terminal Show
-├── tests/                     # 65 Jest test suites (738 test cases)
+├── tests/                     # 66 Jest test suites (747 test cases)
 ├── views/                     # Pug SSR layouts, pages, admin, partials & mixins
 ├── SECURITY.md                # Chính sách bảo mật & quy trình báo cáo lỗ hổng
 ├── Dockerfile                 # Multi-stage production container (non-root)

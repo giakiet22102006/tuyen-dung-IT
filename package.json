@@ -39,7 +39,7 @@
     "test:coverage": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --coverage",
     "test:e2e": "playwright test",
     "lint": "eslint .",
-    "lint:ci": "eslint . --max-warnings 45",
+    "lint:ci": "eslint . --max-warnings 15",
     "format": "prettier --write ."
   },
   "engines": {

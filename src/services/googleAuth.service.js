@@ -38,44 +38,46 @@ function createOAuthState(role, next = "/", res = null) {
   return Buffer.from(JSON.stringify({ role, next: safeNext, nonce })).toString("base64url");
 }
 
+function timingSafeStringEqual(expected, actual) {
+  if (typeof expected !== "string" || typeof actual !== "string") return false;
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(actual, "utf8");
+  return expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+function clearOAuthStateCookie(res) {
+  if (!res || typeof res.clearCookie !== "function") return;
+  res.clearCookie(OAUTH_STATE_COOKIE, {
+    httpOnly: true,
+    secure: isSecureCookie(),
+    sameSite: "lax",
+    path: "/",
+  });
+}
+
+function isNonEmptyString(val) {
+  return typeof val === "string" && val.length > 0;
+}
+
 /**
  * Xác thực state trả về từ Google callback khớp với cookie nonce của phiên hiện tại (timing-safe)
  */
 function verifyOAuthState(rawState, expectedRole, req, res = null, defaultNext = "/") {
   const cookieNonce = req?.cookies?.[OAUTH_STATE_COOKIE];
+  clearOAuthStateCookie(res);
 
-  if (res && typeof res.clearCookie === "function") {
-    res.clearCookie(OAUTH_STATE_COOKIE, {
-      httpOnly: true,
-      secure: isSecureCookie(),
-      sameSite: "lax",
-      path: "/",
-    });
-  }
-
-  if (
-    !rawState ||
-    typeof rawState !== "string" ||
-    !cookieNonce ||
-    typeof cookieNonce !== "string"
-  ) {
+  if (!isNonEmptyString(rawState) || !isNonEmptyString(cookieNonce)) {
     return { valid: false, next: defaultNext };
   }
 
   try {
     const decoded = JSON.parse(Buffer.from(rawState, "base64url").toString("utf8"));
-    if (
-      !decoded ||
-      decoded.role !== expectedRole ||
-      typeof decoded.nonce !== "string" ||
-      decoded.nonce.length !== cookieNonce.length
-    ) {
-      return { valid: false, next: defaultNext };
-    }
+    const isMatched =
+      Boolean(decoded) &&
+      decoded.role === expectedRole &&
+      timingSafeStringEqual(cookieNonce, decoded.nonce);
 
-    const expectedBuf = Buffer.from(cookieNonce, "utf8");
-    const actualBuf = Buffer.from(decoded.nonce, "utf8");
-    if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+    if (!isMatched) {
       return { valid: false, next: defaultNext };
     }
 

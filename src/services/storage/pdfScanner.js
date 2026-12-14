@@ -215,6 +215,21 @@ function inspectPdfObjStreams(buffer, objStreams) {
   return true;
 }
 
+const PDF_HEADER_MAGIC = Buffer.from("%PDF-", "ascii");
+
+function hasValidPdfEnvelope(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 16) return false;
+  if (!buffer.subarray(0, PDF_HEADER_MAGIC.length).equals(PDF_HEADER_MAGIC)) return false;
+
+  // Kiểm tra marker %%EOF ở phần cuối tài liệu (quét 2KB cuối để tránh đọc thừa file 5MB)
+  const tailOffset = Math.max(0, buffer.length - 2048);
+  if (!buffer.toString("latin1", tailOffset).includes("%%EOF")) return false;
+
+  // Chặn HTML/SVG/Script polyglot ở phần đầu file
+  const headText = buffer.toString("latin1", 0, Math.min(buffer.length, 1024));
+  return !/<(?:script|html|svg|iframe|object|embed)\b/i.test(headText);
+}
+
 /**
  * Kiểm tra nghiêm ngặt file PDF:
  * 1. Header chuẩn `%PDF-` (chặn polyglot chỉ gắn 4 byte `%PDF<html>`)
@@ -223,28 +238,7 @@ function inspectPdfObjStreams(buffer, objStreams) {
  * 4. Quét comment-aware O(N), giải nén kiểm tra `/ObjStm` (giới hạn 2MB chống zip-bomb), và chặn PDF mã hóa `/Encrypt`
  */
 async function checkPdf(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 16) return false;
-
-  // Bắt buộc bắt đầu bằng "%PDF-" (0x25 0x50 0x44 0x46 0x2D)
-  const isPdfHeader =
-    buffer[0] === 0x25 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x44 &&
-    buffer[3] === 0x46 &&
-    buffer[4] === 0x2d;
-  if (!isPdfHeader) return false;
-
-  // Kiểm tra marker %%EOF ở phần cuối tài liệu (quét 2KB cuối để tránh đọc thừa file 5MB)
-  const tailOffset = Math.max(0, buffer.length - 2048);
-  if (!buffer.toString("latin1", tailOffset).includes("%%EOF")) {
-    return false;
-  }
-
-  // Chặn HTML/SVG/Script polyglot ở phần đầu file
-  const headText = buffer.toString("latin1", 0, Math.min(buffer.length, 1024));
-  if (/<(?:script|html|svg|iframe|object|embed)\b/i.test(headText)) {
-    return false;
-  }
+  if (!hasValidPdfEnvelope(buffer)) return false;
 
   // Quét O(N) comment-aware toàn bộ cấu trúc PDF (loại bỏ stream nhị phân & URL, giải mã #XX)
   const { structuralText: rawStructural, objStreams } = scanPdfStructure(buffer.toString("latin1"));

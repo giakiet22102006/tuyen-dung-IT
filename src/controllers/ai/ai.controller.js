@@ -347,12 +347,28 @@ const postScreenCv = async (req, res) => {
   }
 };
 
+async function resolveJobDataForModeration({ jobId, title, description, salaryMin, salaryMax }) {
+  if (jobId && jobId !== "custom" && isValidObjectId(jobId)) {
+    const dbJob = await Job.findById(jobId).populate("employerId", "companyName slug city").lean();
+    if (dbJob) return dbJob;
+  }
+  if (title || description) {
+    return {
+      title: title ? title.slice(0, 300) : "",
+      description: description ? description.slice(0, 10000) : "",
+      salaryMin,
+      salaryMax,
+    };
+  }
+  return null;
+}
+
 /**
  * 5. AI Job Scam & Policy Moderation (Admin)
  */
 const postModerateJob = async (req, res) => {
   try {
-    const rawJobId = (req.params && req.params.jobId) || (req.body && req.body.jobId);
+    const rawJobId = req.params?.jobId || req.body?.jobId;
     const parsed = parseWithSchema(aiModerateJobSchema, {
       ...(req.body || {}),
       jobId: rawJobId,
@@ -361,21 +377,7 @@ const postModerateJob = async (req, res) => {
       return res.status(400).json({ success: false, message: parsed.firstError });
     }
 
-    const { jobId, title, description, salaryMin, salaryMax } = parsed.data;
-    let jobData = null;
-
-    if (jobId && jobId !== "custom" && isValidObjectId(jobId)) {
-      jobData = await Job.findById(jobId).populate("employerId", "companyName slug city").lean();
-    }
-    if (!jobData && (title || description)) {
-      jobData = {
-        title: title ? title.slice(0, 300) : "",
-        description: description ? description.slice(0, 10000) : "",
-        salaryMin,
-        salaryMax,
-      };
-    }
-
+    const jobData = await resolveJobDataForModeration(parsed.data);
     if (!jobData) {
       return res.status(404).json({ success: false, message: "Không tìm thấy thông tin tin tuyển dụng." });
     }

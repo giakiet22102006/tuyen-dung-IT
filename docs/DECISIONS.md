@@ -16,6 +16,7 @@ Sử dụng mô hình **Express.js + Pug Template Engine (SSR)** kết hợp **T
   - Kiến trúc hợp nhất (monolith sạch): không phải duy trì hai repo/pipeline riêng giữa Frontend SPA và Backend REST API, giảm độ trễ mạng client-server.
   - Dễ kiểm soát bảo mật cookie `HttpOnly` và CSRF Double-Submit cho toàn bộ form nghiệp vụ.
 - **Đánh đổi:** Các màn hình tương tác giàu trạng thái (như Kanban Pipeline hoặc AI Chat widget) cần bổ sung JavaScript thuần phía client thay vì state reactive tự động của React/Vue.
+- **Lưu ý môi trường Portfolio Demo (`noindex`):** Trên bản triển khai demo công khai (`vnitjobs.me`), `vercel.json` cố ý đặt header `X-Robots-Tag: noindex, nofollow` để tránh Google lập chỉ mục dữ liệu seed mẫu trong khi vẫn giữ đầy đủ `sitemap.xml`, `robots.txt` và thẻ OpenGraph sẵn sàng bật lại khi chạy production thực tế.
 
 ---
 
@@ -32,6 +33,7 @@ JWT thông thường mang nhược điểm cố hữu là stateless: một khi �
 - Khi người dùng đổi mật khẩu hoặc bị Quản trị viên khóa tài khoản:
   `user.tokenVersion += 1; await user.save();`
   Toàn bộ các phiên đăng nhập cũ trên mọi thiết bị lập tức bị vô hiệu hóa mà không cần hạ tầng Redis Blacklist phức tạp.
+- **Đánh đổi so với Access Token ngắn + Refresh Token Rotation:** Vì ứng dụng chạy SSR Pug, mỗi request authenticated đằng nào cũng cần đọc hồ sơ tài khoản (`.lean()`) để render `res.locals` và kiểm tra trạng thái khóa/xóa mềm — do đó kiểm tra `tokenVersion` đi kèm trong **0 extra DB query** và loại bỏ độ phức tạp của bảng refresh-token family. Đánh đổi là phiên xác thực không hoàn toàn stateless 100% và thu hồi ở mức toàn tài khoản (single-session / kick-all) thay vì thu hồi chọn lọc từng thiết bị.
 
 ---
 
@@ -68,7 +70,7 @@ File CV chứa thông tin nhạy cảm (PII: họ tên, số điện thoại, l�
   - `Content-Disposition: inline`
   - `X-Frame-Options: SAMEORIGIN`
   - `Content-Security-Policy: frame-ancestors 'self'`
-  - `Cache-Control: private, max-age=300`
+  - `Cache-Control: private, no-store`
   - `X-Content-Type-Options: nosniff`
 - **Giới hạn Upload 4MB đồng bộ (`UPLOAD_LIMITS`):** Hằng số tập trung trong `src/config/constants.js` áp trần CV tối đa **4MB** đồng bộ từ Multer tới UI/Client JS, nằm an toàn dưới giới hạn 4.5MB của Vercel Serverless Functions, tránh lỗi `413 Payload Too Large`.
 - **Trade-off Cloudinary Private Raw vs `StoredFile` (MongoDB) / S3-R2:**
@@ -129,3 +131,20 @@ Người dùng Việt Nam thường gõ không dấu hoặc gõ một phần t�
 ### Quyết định
 - Ở runtime (`development` / `production`), `src/config/db.js` kết nối trực tiếp tới `env.MONGODB_URI` (MongoDB cục bộ, container `mongo:7.0` trong Docker Compose có root auth, hoặc MongoDB Atlas) với connection pool tối ưu cho Atlas M0 Serverless (`maxPoolSize: 5`, `minPoolSize: 0`, `bufferCommands: false`) — không tự động fallback sang In-Memory DB khi chạy ứng dụng.
 - Thư viện `mongodb-memory-server` chỉ được sử dụng riêng trong bộ kiểm thử tự động (`npm test` / Jest) để mỗi test suite chạy độc lập, sạch dữ liệu mà không ảnh hưởng đến cơ sở dữ liệu thật.
+
+---
+
+## 11. Bảo mật Tầng AI (PII Redaction, Prompt Isolation & Output Scrubber)
+
+### Bối cảnh & Quyết định
+Các tính năng AI (Chatbot có tool-calling, So khớp & Sàng lọc CV, Sinh JD, Soạn thư phỏng vấn/từ chối, Biên tập bài viết) đều tiếp xúc trực tiếp với dữ liệu do người dùng nhập hoặc tải lên (CV PDF, tên ứng viên, mô tả JD, bài viết ngoài) — vốn có nguy cơ **Indirect Prompt Injection** và **rò rỉ PII** sang nhà cung cấp LLM bên ngoài.
+- **Che PII trước khi gửi LLM (`redactCvPii`):** Trước khi đưa văn bản CV vào prompt gửi Google Gemini (`cvMatcher.js`, `applicantScreening.js`), `src/services/ai/aiSecurity.js` tự động che email, SĐT, số CCCD/CMND/hộ chiếu, ngày sinh có nhãn, địa chỉ nhà riêng và token URL (giữ nguyên kỹ năng IT, kinh nghiệm và mốc thời gian làm việc).
+- **Cách ly ranh giới & Chặn điểm ảo tất định:** Toàn bộ dữ liệu người dùng/bên thứ ba được bọc trong thẻ `<untrusted_data>` / `<untrusted_page_context>` / `<untrusted_article_content>` (gỡ thẻ đóng/mở và ký tự ẩn zero-width) kèm trần điểm tất định (`matchScore`) khi CV không có kỹ năng IT hoặc không khớp kỹ năng JD.
+- **Guardrail 2 đầu cho Chatbot:** Chuẩn hóa chuỗi (`NFKC` + xóa ký tự zero-width `\u200B-\u200F`, `\uFEFF`) trước khi kiểm tra prompt injection / PII harvesting, và chạy `scrubAiOutput()` ở đầu ra để che secret/key/URI/PII nếu LLM bị đánh lừa.
+
+---
+
+## 12. Trade-off Vận hành trên Vercel Serverless (Email SMTP & MCP Transport)
+
+- **Gửi Email đồng bộ (`await` SMTP) vs Transactional Outbox / Queue:** Trên Vercel Serverless không có tiến trình nền dài hạn (daemon worker) và lambda sẽ bị đóng băng ngay khi trả HTTP response; do đó các luồng gửi OTP, thư mời phỏng vấn và Job Alert đều `await` trực tiếp kèm timeout/log lỗi có kiểm soát để tránh mất side-effect giữa chừng. Khi mở rộng sang VPS/Kubernetes hoặc traffic lớn, lộ trình nâng cấp là tách sang Transactional Outbox + Queue worker (Redis/RabbitMQ).
+- **MCP Server (`/mcp`) — Streamable HTTP là transport chính:** `POST /mcp` (stateless JSON-RPC 2.0, có giới hạn batch `MAX_BATCH_SIZE = 10`) là giao thức chính tương thích 100% Serverless đa instance; `GET /mcp` SSE (`SSE_TIMEOUT_MS = 25s`, đếm concurrency trong RAM cục bộ) chỉ đóng vai trò compatibility shim ngắn hạn.
