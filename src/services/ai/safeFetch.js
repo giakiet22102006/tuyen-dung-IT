@@ -6,21 +6,20 @@ const net = require("net");
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB strict cap to prevent OOM DoS
 
+const PRIVATE_IPV4_RANGES = [
+  (a) => a === 0 || a === 10 || a === 127 || a >= 224,
+  (a, b) => a === 100 && b >= 64 && b <= 127, // 100.64.0.0/10 (CGNAT)
+  (a, b) => a === 169 && b === 254, // 169.254.0.0/16 (Link-local & Cloud Metadata)
+  (a, b) => a === 172 && b >= 16 && b <= 31, // 172.16.0.0/12
+  (a, b) => a === 192 && b === 168, // 192.168.0.0/16
+  (a, b, c) => a === 192 && b === 0 && (c === 0 || c === 2),
+  (a, b) => a === 198 && (b === 18 || b === 19), // Benchmark
+];
+
 function isPrivateOrReservedIpv4(addr) {
   if (!net.isIPv4(addr)) return true;
-  const parts = addr.split(".").map(Number);
-  const [a, b] = parts;
-  if (a === 0) return true; // 0.0.0.0/8
-  if (a === 10) return true; // 10.0.0.0/8 (RFC 1918)
-  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
-  if (a === 127) return true; // 127.0.0.0/8 (Loopback)
-  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (Link-local & Cloud Metadata)
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16
-  if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
-  if (a === 198 && (b === 18 || b === 19)) return true; // Benchmark
-  if (a >= 224) return true; // Multicast & Reserved
-  return false;
+  const [a, b, c] = addr.split(".").map(Number);
+  return PRIVATE_IPV4_RANGES.some((check) => check(a, b, c));
 }
 
 /**
@@ -119,6 +118,15 @@ function isPrivateOrReservedIp(ip) {
   return h ? isReservedIpv6Range(h) : true;
 }
 
+const BLOCKED_EXACT_HOSTS = new Set(["localhost", "metadata.google.internal", "metadata"]);
+const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".internal"];
+
+function isBlockedHostname(host) {
+  if (!host) return true;
+  if (BLOCKED_EXACT_HOSTS.has(host)) return true;
+  return BLOCKED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
 function isSafeExternalUrl(urlStr) {
   try {
     const parsed = new URL(urlStr);
@@ -126,25 +134,10 @@ function isSafeExternalUrl(urlStr) {
     if (parsed.username || parsed.password) return false;
     if (parsed.port && parsed.port !== "80" && parsed.port !== "443") return false;
     const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    if (
-      !host ||
-      host === "localhost" ||
-      host.endsWith(".localhost") ||
-      host.endsWith(".local") ||
-      host.endsWith(".internal") ||
-      host === "metadata.google.internal" ||
-      host === "metadata"
-    ) {
-      return false;
-    }
-    if (net.isIP(host)) {
-      return !isPrivateOrReservedIp(host);
-    }
+    if (isBlockedHostname(host)) return false;
+    if (net.isIP(host)) return !isPrivateOrReservedIp(host);
     // Chặn IP viết dạng số thập phân / bát phân / hex (vd http://2130706433 hoặc http://0x7f000001)
-    if (/^(0x[0-9a-f]+|0[0-7]+|\d+)$/i.test(host)) {
-      return false;
-    }
-    return true;
+    return !/^(0x[0-9a-f]+|0[0-7]+|\d+)$/i.test(host);
   } catch {
     return false;
   }
@@ -227,28 +220,87 @@ function createFetchCompatibleHeaders(rawHeaders) {
   };
 }
 
+function buildPinnedRequestOptions(parsed, pinned, headers) {
+  const isHttps = parsed.protocol === "https:";
+  const rawHost = parsed.hostname.replace(/^\[|\]$/g, "");
+  const requestOptions = {
+    protocol: parsed.protocol,
+    hostname: parsed.hostname,
+    port: parsed.port || (isHttps ? 443 : 80),
+    path: `${parsed.pathname}${parsed.search}`,
+    method: "GET",
+    headers: buildRequestHeaders(headers, parsed.host),
+    lookup: createPinnedLookup(pinned),
+  };
+  if (isHttps && !net.isIP(rawHost)) {
+    requestOptions.servername = parsed.hostname;
+  }
+  return requestOptions;
+}
+
+function attachPinnedResponseHandlers(res, { maxBytes, currentUrl, isSettled, finishSuccess, finishError }) {
+  const status = res.statusCode || 0;
+  const responseHeaders = createFetchCompatibleHeaders(res.headers);
+
+  // Redirect 3xx: không đọc body, trả về ngay để caller tự xác thực hop kế tiếp
+  if (status >= 300 && status < 400) {
+    res.resume();
+    return finishSuccess({
+      ok: false,
+      status,
+      headers: responseHeaders,
+      text: async () => "",
+      url: currentUrl,
+    });
+  }
+
+  const contentLengthHeader = responseHeaders.get("content-length");
+  if (contentLengthHeader !== null) {
+    const declaredLength = parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      return finishError(
+        new Error(`Kích thước phản hồi (${declaredLength} bytes) vượt quá giới hạn cho phép (${maxBytes} bytes).`)
+      );
+    }
+  }
+
+  const chunks = [];
+  let totalBytes = 0;
+
+  res.on("data", (chunk) => {
+    if (isSettled()) return;
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > maxBytes) {
+      return finishError(
+        new Error(`Kích thước phản hồi vượt quá giới hạn cho phép (${maxBytes} bytes).`)
+      );
+    }
+    chunks.push(buf);
+  });
+
+  res.on("end", () => {
+    const bodyString = Buffer.concat(chunks).toString("utf8");
+    finishSuccess({
+      ok: status >= 200 && status < 300,
+      status,
+      headers: responseHeaders,
+      text: async () => bodyString,
+      url: currentUrl,
+    });
+  });
+
+  res.on("error", (err) => finishError(err));
+  return undefined;
+}
+
 /**
  * Thực hiện một hop HTTP/HTTPS với IP đã ghim cứng, giới hạn byte phản hồi (maxBytes) và timeout.
  */
 function requestPinnedHop(parsed, pinned, { timeoutMs, headers, maxBytes, currentUrl }) {
   return new Promise((resolve, reject) => {
-    const isHttps = parsed.protocol === "https:";
-    const transport = isHttps ? https : http;
-    const rawHost = parsed.hostname.replace(/^\[|\]$/g, "");
-    const reqHeaders = buildRequestHeaders(headers, parsed.host);
-
-    const requestOptions = {
-      protocol: parsed.protocol,
-      hostname: parsed.hostname,
-      port: parsed.port || (isHttps ? 443 : 80),
-      path: `${parsed.pathname}${parsed.search}`,
-      method: "GET",
-      headers: reqHeaders,
-      lookup: createPinnedLookup(pinned),
-    };
-    if (isHttps && !net.isIP(rawHost)) {
-      requestOptions.servername = parsed.hostname;
-    }
+    const transport = parsed.protocol === "https:" ? https : http;
+    const requestOptions = buildPinnedRequestOptions(parsed, pinned, headers);
 
     let settled = false;
     let activeRes = null;
@@ -271,68 +323,18 @@ function requestPinnedHop(parsed, pinned, { timeoutMs, headers, maxBytes, curren
 
     const req = transport.request(requestOptions, (res) => {
       activeRes = res;
-      const status = res.statusCode || 0;
-      const responseHeaders = createFetchCompatibleHeaders(res.headers);
-
-      // Redirect 3xx: không đọc body, trả về ngay để caller tự xác thực hop kế tiếp
-      if (status >= 300 && status < 400) {
-        res.resume();
-        return finishSuccess({
-          ok: false,
-          status,
-          headers: responseHeaders,
-          text: async () => "",
-          url: currentUrl,
-        });
-      }
-
-      const contentLengthHeader = responseHeaders.get("content-length");
-      if (contentLengthHeader !== null) {
-        const declaredLength = parseInt(contentLengthHeader, 10);
-        if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-          return finishError(
-            new Error(`Kích thước phản hồi (${declaredLength} bytes) vượt quá giới hạn cho phép (${maxBytes} bytes).`)
-          );
-        }
-      }
-
-      const chunks = [];
-      let totalBytes = 0;
-
-      res.on("data", (chunk) => {
-        if (settled) return;
-        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        totalBytes += buf.length;
-        if (totalBytes > maxBytes) {
-          return finishError(
-            new Error(`Kích thước phản hồi vượt quá giới hạn cho phép (${maxBytes} bytes).`)
-          );
-        }
-        chunks.push(buf);
+      attachPinnedResponseHandlers(res, {
+        maxBytes,
+        currentUrl,
+        isSettled: () => settled,
+        finishSuccess,
+        finishError,
       });
-
-      res.on("end", () => {
-        const bodyString = Buffer.concat(chunks).toString("utf8");
-        finishSuccess({
-          ok: status >= 200 && status < 300,
-          status,
-          headers: responseHeaders,
-          text: async () => bodyString,
-          url: currentUrl,
-        });
-      });
-
-      res.on("error", (err) => finishError(err));
     });
 
-    const overallTimer = setTimeout(() => {
-      finishError(new Error(`Yêu cầu tới ${parsed.hostname} quá thời gian chờ (${timeoutMs}ms).`));
-    }, timeoutMs);
-
-    req.setTimeout(timeoutMs, () => {
-      finishError(new Error(`Yêu cầu tới ${parsed.hostname} quá thời gian chờ (${timeoutMs}ms).`));
-    });
-
+    const timeoutMsg = `Yêu cầu tới ${parsed.hostname} quá thời gian chờ (${timeoutMs}ms).`;
+    const overallTimer = setTimeout(() => finishError(new Error(timeoutMsg)), timeoutMs);
+    req.setTimeout(timeoutMs, () => finishError(new Error(timeoutMsg)));
     req.on("error", (err) => finishError(err));
     req.end();
   });

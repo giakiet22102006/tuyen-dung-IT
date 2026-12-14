@@ -1,8 +1,86 @@
 // src/services/ai/cvMatcher.js
 const { callGemini, parseJsonFromLlm } = require("./aiClient");
+const { stripUntrustedTag, redactCvPii } = require("./aiSecurity");
 
-function stripUntrustedDataCloseTag(value) {
-  return String(value || "").replace(/<\/untrusted_data\s*>/gi, "");
+const NON_IT_DOMAINS = [
+  {
+    name: "Kế toán / Kiểm toán / Thuế",
+    keywords: ["kế toán", "kiểm toán", "thuế", "thu chi", "hóa đơn", "sổ sách", "báo cáo tài chính", "kế toán viên", "nghiệp vụ kế toán"],
+  },
+  {
+    name: "Tài chính / Ngân hàng",
+    keywords: ["tài chính", "ngân hàng", "tín dụng", "cho vay", "thẩm định giá", "chứng khoán"],
+  },
+  {
+    name: "Hành chính / Nhân sự / Văn thư",
+    keywords: ["hành chính nhân sự", "văn thư", "c&b", "bảo hiểm xã hội", "chấm công"],
+  },
+  {
+    name: "Y tế / Dược phẩm",
+    keywords: ["bác sĩ", "dược sĩ", "điều dưỡng", "y tá", "bệnh viện", "phòng khám"],
+  },
+  {
+    name: "Xây dựng / Cơ khí chế tạo",
+    keywords: ["kỹ sư xây dựng", "thi công công trình", "kết cấu thép", "trắc địa"],
+  },
+  {
+    name: "Du lịch / Khách sạn / Nhà hàng",
+    keywords: ["pha chế", "phục vụ", "lễ tân khách sạn", "hướng dẫn viên du lịch", "đầu bếp"],
+  },
+];
+
+const IT_TECH_KEYWORDS = [
+  "react", "reactjs", "javascript", "js", "typescript", "ts", "html", "css", "node", "nodejs",
+  "express", "nest", "nestjs", "python", "django", "flask", "fastapi", "java", "spring", "springboot",
+  "c#", ".net", "asp.net", "c++", "golang", "go", "php", "laravel", "sql", "mysql", "mongodb",
+  "postgresql", "redis", "docker", "kubernetes", "aws", "gcp", "azure", "git", "github", "gitlab",
+  "restful", "api", "graphql", "microservices", "frontend", "backend", "fullstack", "devops",
+  "ci/cd", "vue", "vuejs", "angular", "nextjs", "nuxt", "flutter", "react native", "swift", "kotlin",
+  "android", "ios", "qa", "qc", "tester", "automation test", "selenium",
+];
+
+function detectNonItDomain(lowerText) {
+  for (const domain of NON_IT_DOMAINS) {
+    const hits = domain.keywords.filter((kw) => lowerText.includes(kw));
+    if (hits.length >= 2) return domain.name;
+  }
+  return null;
+}
+
+function classifyJobSkills(lowerText, jobSkills) {
+  const matchedJobSkills = [];
+  const missingJobSkills = [];
+  for (const sk of jobSkills) {
+    const sName = (sk.name || "").toLowerCase();
+    const sSlug = (sk.slug || "").toLowerCase();
+    if ((sName && lowerText.includes(sName)) || (sSlug && lowerText.includes(sSlug))) {
+      matchedJobSkills.push(sk.name);
+    } else {
+      missingJobSkills.push(sk.name);
+    }
+  }
+  return { matchedJobSkills, missingJobSkills };
+}
+
+function findGeneralItSkills(lowerText) {
+  return IT_TECH_KEYWORDS.filter((kw) => {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i");
+    return regex.test(lowerText);
+  });
+}
+
+function computeSuitabilityScore({ isCompletelyUnrelated, hasZeroSkills, matchedCount, jobSkillCount, generalItCount }) {
+  if (isCompletelyUnrelated) return { calculatedScore: 5, recommendation: "reject" };
+  if (hasZeroSkills) return { calculatedScore: 10, recommendation: "reject" };
+  if (matchedCount === 0) {
+    return { calculatedScore: Math.min(30, 15 + generalItCount * 3), recommendation: "reject" };
+  }
+  const ratio = jobSkillCount > 0 ? matchedCount / jobSkillCount : 0.6;
+  const calculatedScore = Math.min(95, Math.max(35, Math.round(ratio * 65 + generalItCount * 3 + 15)));
+  if (calculatedScore >= 75) return { calculatedScore, recommendation: "hire_interview" };
+  if (calculatedScore >= 50) return { calculatedScore, recommendation: "consider" };
+  return { calculatedScore, recommendation: "reject" };
 }
 
 function resolveMissingSkills(missingJobSkills, jobSkills, isCompletelyUnrelated, hasZeroSkills) {
@@ -26,111 +104,32 @@ function analyzeCvSuitability(cvText, job) {
   const text = (cvText || "").toLowerCase();
   const jobSkills = job && Array.isArray(job.skills) ? job.skills : [];
 
-  // 1. Nhận diện các ngành nghề ngoài CNTT
-  const nonItDomains = [
-    {
-      name: "Kế toán / Kiểm toán / Thuế",
-      keywords: ["kế toán", "kiểm toán", "thuế", "thu chi", "hóa đơn", "sổ sách", "báo cáo tài chính", "kế toán viên", "nghiệp vụ kế toán"],
-    },
-    {
-      name: "Tài chính / Ngân hàng",
-      keywords: ["tài chính", "ngân hàng", "tín dụng", "cho vay", "thẩm định giá", "chứng khoán"],
-    },
-    {
-      name: "Hành chính / Nhân sự / Văn thư",
-      keywords: ["hành chính nhân sự", "văn thư", "c&b", "bảo hiểm xã hội", "chấm công"],
-    },
-    {
-      name: "Y tế / Dược phẩm",
-      keywords: ["bác sĩ", "dược sĩ", "điều dưỡng", "y tá", "bệnh viện", "phòng khám"],
-    },
-    {
-      name: "Xây dựng / Cơ khí chế tạo",
-      keywords: ["kỹ sư xây dựng", "thi công công trình", "kết cấu thép", "trắc địa"],
-    },
-    {
-      name: "Du lịch / Khách sạn / Nhà hàng",
-      keywords: ["pha chế", "phục vụ", "lễ tân khách sạn", "hướng dẫn viên du lịch", "đầu bếp"],
-    },
-  ];
+  const detectedNonItDomain = detectNonItDomain(text);
+  const { matchedJobSkills, missingJobSkills } = classifyJobSkills(text, jobSkills);
+  const generalItSkillsInCv = findGeneralItSkills(text);
 
-  let detectedNonItDomain = null;
-  for (const domain of nonItDomains) {
-    const hits = domain.keywords.filter((kw) => text.includes(kw));
-    if (hits.length >= 2) {
-      detectedNonItDomain = domain.name;
-      break;
-    }
-  }
-
-  // 2. Danh mục kỹ năng & từ khóa công nghệ thông tin
-  const itTechKeywords = [
-    "react", "reactjs", "javascript", "js", "typescript", "ts", "html", "css", "node", "nodejs",
-    "express", "nest", "nestjs", "python", "django", "flask", "fastapi", "java", "spring", "springboot",
-    "c#", ".net", "asp.net", "c++", "golang", "go", "php", "laravel", "sql", "mysql", "mongodb",
-    "postgresql", "redis", "docker", "kubernetes", "aws", "gcp", "azure", "git", "github", "gitlab",
-    "restful", "api", "graphql", "microservices", "frontend", "backend", "fullstack", "devops",
-    "ci/cd", "vue", "vuejs", "angular", "nextjs", "nuxt", "flutter", "react native", "swift", "kotlin",
-    "android", "ios", "qa", "qc", "tester", "automation test", "selenium",
-  ];
-
-  const matchedJobSkills = [];
-  const missingJobSkills = [];
-  jobSkills.forEach((sk) => {
-    const sName = (sk.name || "").toLowerCase();
-    const sSlug = (sk.slug || "").toLowerCase();
-    if ((sName && text.includes(sName)) || (sSlug && text.includes(sSlug))) {
-      matchedJobSkills.push(sk.name);
-    } else {
-      missingJobSkills.push(sk.name);
-    }
-  });
-
-  // Tìm các kỹ năng IT chung xuất hiện trong CV
-  const generalItSkillsInCv = itTechKeywords.filter((kw) => {
-    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i");
-    return regex.test(text);
-  });
-
-  const isCompletelyUnrelated = Boolean(detectedNonItDomain && generalItSkillsInCv.length === 0 && matchedJobSkills.length === 0);
-  const hasZeroSkills = matchedJobSkills.length === 0 && generalItSkillsInCv.length === 0;
-
-  let calculatedScore = 0;
-  let recommendation = "reject";
-
-  if (isCompletelyUnrelated) {
-    calculatedScore = 5;
-    recommendation = "reject";
-  } else if (hasZeroSkills) {
-    calculatedScore = 10;
-    recommendation = "reject";
-  } else if (matchedJobSkills.length === 0) {
-    calculatedScore = Math.min(30, 15 + generalItSkillsInCv.length * 3);
-    recommendation = "reject";
-  } else {
-    const ratio = jobSkills.length > 0 ? (matchedJobSkills.length / jobSkills.length) : 0.6;
-    calculatedScore = Math.min(95, Math.max(35, Math.round(ratio * 65 + generalItSkillsInCv.length * 3 + 15)));
-    if (calculatedScore >= 75) recommendation = "hire_interview";
-    else if (calculatedScore >= 50) recommendation = "consider";
-    else recommendation = "reject";
-  }
-
-  const resolvedMissingSkills = resolveMissingSkills(
-    missingJobSkills,
-    jobSkills,
-    isCompletelyUnrelated,
-    hasZeroSkills
+  const isCompletelyUnrelated = Boolean(
+    detectedNonItDomain && generalItSkillsInCv.length === 0 && matchedJobSkills.length === 0
   );
+  const hasZeroSkills = matchedJobSkills.length === 0 && generalItSkillsInCv.length === 0;
+  const { calculatedScore, recommendation } = computeSuitabilityScore({
+    isCompletelyUnrelated,
+    hasZeroSkills,
+    matchedCount: matchedJobSkills.length,
+    jobSkillCount: jobSkills.length,
+    generalItCount: generalItSkillsInCv.length,
+  });
 
   return {
     calculatedScore,
     recommendation,
     detectedNonItDomain,
     matchedJobSkills,
-    missingJobSkills: resolvedMissingSkills,
+    missingJobSkills: resolveMissingSkills(missingJobSkills, jobSkills, isCompletelyUnrelated, hasZeroSkills),
     generalItSkillsInCv,
     isCompletelyUnrelated,
+    hasZeroSkills,
+    jobSkillsCount: jobSkills.length,
   };
 }
 
@@ -138,11 +137,12 @@ function buildCvMatchPrompt(cvText, job) {
   const jobSkills = (job.skills || []).map((s) => s.name).join(", ");
   const jobDesc = job.description ? job.description.replace(/<[^>]*>/g, " ") : "";
 
-  const safeJobTitle = stripUntrustedDataCloseTag(job.title);
-  const safeJobPosition = stripUntrustedDataCloseTag(job.position || "Không xác định");
-  const safeJobSkills = stripUntrustedDataCloseTag(jobSkills);
-  const safeJobDesc = stripUntrustedDataCloseTag(jobDesc.slice(0, 1500));
-  const safeCvText = stripUntrustedDataCloseTag(String(cvText || "").slice(0, 3000));
+  const safeJobTitle = stripUntrustedTag(job.title, "untrusted_data");
+  const safeJobPosition = stripUntrustedTag(job.position || "Không xác định", "untrusted_data");
+  const safeJobSkills = stripUntrustedTag(jobSkills, "untrusted_data");
+  const safeJobDesc = stripUntrustedTag(jobDesc.slice(0, 1500), "untrusted_data");
+  // Che PII nhạy cảm (email, SĐT, CCCD, ngày sinh, địa chỉ nhà) trước khi gửi CV ra LLM bên ngoài
+  const safeCvText = stripUntrustedTag(redactCvPii(String(cvText || "").slice(0, 3000)), "untrusted_data");
 
   return `
 Bạn là chuyên gia tuyển dụng nhân sự CNTT (IT Technical Recruiter).
@@ -197,12 +197,18 @@ async function matchCvWithJob(cvText, job) {
   );
   const parsed = parseJsonFromLlm(raw);
   if (parsed && typeof parsed.matchScore === "number") {
-    // Guard-rail: Ngăn chặn LLM chấm điểm ảo khi ứng viên trái ngành hoàn toàn
+    // Guard-rail tất định: ngăn chặn LLM chấm điểm ảo (kể cả khi CV chứa Indirect Prompt Injection)
     if (suitability.isCompletelyUnrelated) {
       parsed.matchScore = Math.min(parsed.matchScore, 10);
       parsed.matchedSkills = suitability.matchedJobSkills;
       parsed.missingSkills = suitability.missingJobSkills;
       parsed.summary = `Hồ sơ của bạn thuộc chuyên môn ${suitability.detectedNonItDomain}, hoàn toàn không có kỹ năng lập trình hay kinh nghiệm CNTT đáp ứng vị trí ${jobTitle} (Độ phù hợp: ${parsed.matchScore}%).`;
+    } else if (suitability.hasZeroSkills) {
+      parsed.matchScore = Math.min(parsed.matchScore, 15);
+      parsed.matchedSkills = [];
+      parsed.missingSkills = suitability.missingJobSkills;
+    } else if (suitability.jobSkillsCount > 0 && suitability.matchedJobSkills.length === 0) {
+      parsed.matchScore = Math.min(parsed.matchScore, 45);
     }
     parsed.advice = normalizeAdviceList(parsed);
     delete parsed.improvements;

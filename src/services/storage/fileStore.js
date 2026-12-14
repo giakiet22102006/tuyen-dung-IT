@@ -390,7 +390,7 @@ function setPdfInlineHeaders(res, filename = "CV.pdf") {
     "Content-Security-Policy",
     "default-src 'self'; script-src 'none'; base-uri 'none'; frame-ancestors 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'self' blob:"
   );
-  res.setHeader("Cache-Control", "private, max-age=300");
+  res.setHeader("Cache-Control", "private, no-store");
 }
 
 /**
