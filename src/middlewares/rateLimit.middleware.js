@@ -272,15 +272,21 @@ const WINDOW_15_MIN = 15 * 60 * 1000;
 const WINDOW_10_MIN = 10 * 60 * 1000;
 const WINDOW_1_MIN = 60 * 1000;
 
-function createLimiterBuilder({ isTest, useUpstash }) {
+function resolveUpstashConfig() {
+  const url = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || "";
+  const token = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || "";
+  return { url, token, enabled: Boolean(url && token) };
+}
+
+function createLimiterBuilder({ isTest, upstash }) {
   // Mỗi limiter gắn một instance UpstashRateLimitStore riêng với prefix riêng để tránh trùng key
   // và tuân thủ ràng buộc express-rate-limit v8 (không dùng chung 1 store instance).
   const buildStoreOption = (name) =>
-    useUpstash
+    upstash.enabled
       ? {
           store: new UpstashRateLimitStore({
-            url: env.UPSTASH_REDIS_REST_URL,
-            token: env.UPSTASH_REDIS_REST_TOKEN,
+            url: upstash.url,
+            token: upstash.token,
             prefix: `rl:${name}:`,
           }),
         }
@@ -488,16 +494,18 @@ function createRateLimiters(options = {}) {
   const enforceInTest = Boolean(options.enforceLimits);
   const isTest = process.env.NODE_ENV === "test" && !enforceInTest;
   const maxCfg = options.maxOverrides || {};
-  const useUpstash = Boolean(
-    env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN && !isTest
-  );
-  if (!useUpstash && !isTest && env.NODE_ENV === "production" && !warnedMissingUpstashInProd) {
+  const resolvedUpstash = resolveUpstashConfig();
+  const upstash = {
+    ...resolvedUpstash,
+    enabled: resolvedUpstash.enabled && !isTest,
+  };
+  if (!upstash.enabled && !isTest && env.NODE_ENV === "production" && !warnedMissingUpstashInProd) {
     warnedMissingUpstashInProd = true;
     logger.warn(
-      "[RateLimit] UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN not configured in production; falling back to per-instance MemoryStore."
+      "[RateLimit] UPSTASH_REDIS_REST_URL/TOKEN (or Vercel KV_REST_API_URL/TOKEN) not configured in production; falling back to per-instance MemoryStore."
     );
   }
-  const buildLimiter = createLimiterBuilder({ isTest, useUpstash });
+  const buildLimiter = createLimiterBuilder({ isTest, upstash });
 
   return {
     ...createAuthLimiters(buildLimiter, maxCfg),

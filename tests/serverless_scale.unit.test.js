@@ -15,12 +15,16 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
   const originalFetch = global.fetch;
   const originalUpstashUrl = env.UPSTASH_REDIS_REST_URL;
   const originalUpstashToken = env.UPSTASH_REDIS_REST_TOKEN;
+  const originalKvUrl = env.KV_REST_API_URL;
+  const originalKvToken = env.KV_REST_API_TOKEN;
   const originalCronSecret = env.CRON_SECRET;
 
   afterEach(() => {
     global.fetch = originalFetch;
     env.UPSTASH_REDIS_REST_URL = originalUpstashUrl;
     env.UPSTASH_REDIS_REST_TOKEN = originalUpstashToken;
+    env.KV_REST_API_URL = originalKvUrl;
+    env.KV_REST_API_TOKEN = originalKvToken;
     env.CRON_SECRET = originalCronSecret;
     jest.restoreAllMocks();
   });
@@ -206,6 +210,32 @@ describe("Serverless Scale: Upstash Rate Limit Store, Optimized Job Alerts & Cro
       expect(fetchMock).toHaveBeenCalled();
       expect(fetchMock.mock.calls[0][0]).toBe("https://mock-upstash.upstash.io/pipeline");
       expect(fetchMock.mock.calls[0][1].body).toContain("rl:api:");
+    });
+
+    test("createRateLimiters supports Vercel Marketplace KV_REST_API_URL/TOKEN fallback", async () => {
+      env.UPSTASH_REDIS_REST_URL = undefined;
+      env.UPSTASH_REDIS_REST_TOKEN = undefined;
+      env.KV_REST_API_URL = "https://vercel-kv-upstash.upstash.io";
+      env.KV_REST_API_TOKEN = "kv-mock-token";
+
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => [{ result: 1 }, { result: 1 }, { result: 60000 }] });
+      global.fetch = fetchMock;
+
+      const { apiRateLimiter } = createRateLimiters({
+        enforceLimits: true,
+        maxOverrides: { apiPerIp: 5 },
+      });
+
+      const miniApp = express();
+      miniApp.get("/ping-kv", apiRateLimiter, (_req, res) => res.json({ ok: true }));
+
+      const res = await request(miniApp).get("/ping-kv");
+      expect(res.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalled();
+      expect(fetchMock.mock.calls[0][0]).toBe("https://vercel-kv-upstash.upstash.io/pipeline");
+      expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer kv-mock-token");
     });
   });
 

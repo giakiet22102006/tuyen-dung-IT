@@ -131,7 +131,7 @@ function scrubAiOutput(rawOutput) {
     .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, "[REDACTED_URI]")
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_TOKEN]")
     .replace(
-      /\b(?:JWT_SECRET|ADMIN_JWT_SECRET|COOKIE_SECRET|GEMINI_API_KEY|UPSTASH_REDIS_REST_TOKEN|SMTP_PASS|MONGO_ROOT_PASSWORD)\s*[:=]\s*\S+/gi,
+      /\b(?:JWT_SECRET|ADMIN_JWT_SECRET|COOKIE_SECRET|GEMINI_API_KEY|UPSTASH_REDIS_REST_TOKEN|KV_REST_API_TOKEN|KV_REST_API_READ_ONLY_TOKEN|SMTP_PASS|MONGO_ROOT_PASSWORD)\s*[:=]\s*\S+/gi,
       "[REDACTED_ENV]"
     )
     // 2. Email cá nhân (giữ lại email hỗ trợ chính thức của nền tảng VN.ITJobs)
