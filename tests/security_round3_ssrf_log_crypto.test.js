@@ -401,7 +401,7 @@ describe("Round 3 Security Fixes — SSRF, Logging, Crypto, PDF, Multer, OTP & A
 
     test("admin services generate >= 96-bit CSPRNG temp passwords with letters and digits", () => {
       const empSrc = fs.readFileSync(
-        path.join(__dirname, "../src/services/adminEmployer.service.js"),
+        path.join(__dirname, "../src/services/adminEmployer/adminEmployerCommon.helper.js"),
         "utf8"
       );
       const candSrc = fs.readFileSync(

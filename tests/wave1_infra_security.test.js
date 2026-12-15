@@ -234,15 +234,17 @@ describe("Wave 1+2 Infra, Security, Storage, Middleware & Docs Regressions", () 
 
     test("default.pug exposes data-cv-max-mb and client JS reads cvMaxMb without hardcoded 5MB", () => {
       const defaultPug = fs.readFileSync(path.join(__dirname, "../views/layouts/default.pug"), "utf8");
+      const domHelpersJs = fs.readFileSync(path.join(__dirname, "../public/assets/js/dom-helpers.js"), "utf8");
       const aiJs = fs.readFileSync(path.join(__dirname, "../public/assets/js/ai-features.js"), "utf8");
       const modalsJs = fs.readFileSync(path.join(__dirname, "../public/assets/js/job-modals.js"), "utf8");
       const uiActionsJs = fs.readFileSync(path.join(__dirname, "../public/assets/js/ui-actions.js"), "utf8");
 
       expect(defaultPug).toContain("data-cv-max-mb");
-      expect(aiJs).toContain("cvMaxMb");
+      expect(domHelpersJs).toContain("cvMaxMb");
+      expect(aiJs).toContain("itjBindPdfDropzone");
       expect(aiJs).not.toContain("5 * 1024 * 1024");
       expect(aiJs).not.toContain("fa-sparkles");
-      expect(modalsJs).toContain("cvMaxMb");
+      expect(modalsJs).toContain("itjBindPdfDropzone");
       expect(modalsJs).not.toContain("5 * 1024 * 1024");
       expect(uiActionsJs).toContain("data-submitter-mirror");
       expect(uiActionsJs).toContain("modalEl.hasAttribute(\"data-modal-flex\")");

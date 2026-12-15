@@ -439,7 +439,7 @@ describe("Slice 1 QA Remediation Suite (Admin, Rate Limits, Password Reset & CMS
       });
 
     expect(okLogin.status).toBe(200);
-    expect(okLogin.text).toContain(`window.history.replaceState(null, "", "/${adminPath}/verify-2fa")`);
+    expect(okLogin.text).toContain(`data-replace-state-url="/${adminPath}/verify-2fa"`);
 
     // 3. Đặt lại mật khẩu cho Candidate chưa xác thực email -> tự động gán isEmailVerified = true & render replaceState khi gõ mật khẩu yếu
     const unverifiedCand = await Candidate.create({
