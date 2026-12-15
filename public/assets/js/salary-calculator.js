@@ -108,17 +108,14 @@
       showError(errorBox, "");
       try {
         const params = buildGrossNetParams(directionInput);
-        const res = await fetch(`/api/salary/gross-net?${params.toString()}`, {
-          headers: { Accept: "application/json" },
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          showError(errorBox, data.message || "Không thể tính lương. Vui lòng kiểm tra lại dữ liệu.");
+        const data = await window.itjFetchJson(`/api/salary/gross-net?${params.toString()}`);
+        if (!data || !data.success) {
+          showError(errorBox, (data && data.message) || "Không thể tính lương. Vui lòng kiểm tra lại dữ liệu.");
           return;
         }
         renderResult(data.result);
-      } catch {
-        showError(errorBox, "Lỗi kết nối máy chủ khi tính lương Gross/Net.");
+      } catch (err) {
+        showError(errorBox, (err && err.message) || "Lỗi kết nối máy chủ khi tính lương Gross/Net.");
       }
     });
   }

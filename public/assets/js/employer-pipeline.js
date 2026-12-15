@@ -92,27 +92,20 @@
     });
   }
 
-  async function sendStatusUpdate(appId, status, extra, csrfToken) {
+  async function sendStatusUpdate(appId, status, extra) {
     try {
-      const res = await fetch(`/employer/cvs/${appId}/status`, {
+      const data = await window.itjFetchJson(`/employer/cvs/${encodeURIComponent(appId)}/status`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-          "x-csrf-token": csrfToken,
-        },
         body: JSON.stringify(Object.assign({ status }, extra || {})),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        notify(data.message || "Lỗi cập nhật trạng thái, đã hoàn tác thao tác.", "error");
+      if (!data || !data.success) {
+        notify((data && data.message) || "Lỗi cập nhật trạng thái, đã hoàn tác thao tác.", "error");
         return false;
       }
       notify(data.message || `Đã chuyển sang vòng: ${STATUS_LABELS[status] || status}`, "success");
       return true;
-    } catch {
-      notify("Mất kết nối máy chủ, đã hoàn tác thao tác.", "error");
+    } catch (err) {
+      notify((err && err.message) || "Mất kết nối máy chủ, đã hoàn tác thao tác.", "error");
       return false;
     }
   }
@@ -126,7 +119,7 @@
     );
   }
 
-  async function moveCard(card, targetStatus, csrfToken) {
+  async function moveCard(card, targetStatus) {
     const snap = snapshotCard(card);
     if (snap.status === "hired" || isCardLocked(card)) {
       notify("Hồ sơ đã ở trạng thái Đã tuyển nên không thể chuyển sang vòng khác.", "warning");
@@ -152,12 +145,11 @@
     if (sel) sel.value = targetStatus;
     updateCounters();
 
-    const ok = await sendStatusUpdate(card.getAttribute("data-id"), targetStatus, extra, csrfToken);
+    const ok = await sendStatusUpdate(card.getAttribute("data-id"), targetStatus, extra);
     if (!ok) rollbackCard(card, snap);
   }
 
   function initEmployerPipeline() {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content");
     let draggedCard = null;
 
     document.querySelectorAll(".kanban-card").forEach((card) => {
@@ -189,7 +181,7 @@
         col.classList.remove("ring-2", "ring-[#0088FF]", "bg-blue-50/50");
         if (!draggedCard) return;
         const card = draggedCard;
-        await moveCard(card, col.getAttribute("data-status"), csrfToken);
+        await moveCard(card, col.getAttribute("data-status"));
       });
     });
 
@@ -202,7 +194,7 @@
         const targetStatus = e.target.value;
         if (!card) return;
         sel.value = card.closest(".kanban-col")?.getAttribute("data-status") || sel.dataset.prev || "pending";
-        await moveCard(card, targetStatus, csrfToken);
+        await moveCard(card, targetStatus);
       });
     });
   }

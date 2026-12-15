@@ -42,12 +42,6 @@
     }
   }
 
-  function formatAiFileSize(bytes) {
-    if (bytes < 1024) return bytes + " B";
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-  }
-
   function getScoreColorClass(score) {
     if (score >= 80) return "text-emerald-600";
     if (score >= 60) return "text-blue-600";
@@ -260,66 +254,18 @@
   // =========================================================================
   // 1. Candidate: AI CV Match & Gap Analysis
   // =========================================================================
-  function getCvMaxMb() {
-    const raw = Number(document.body && document.body.dataset ? document.body.dataset.cvMaxMb : 0);
-    return Number.isFinite(raw) && raw > 0 ? raw : 4;
-  }
-
-  function validatePdfUpload(file, fileInputEl) {
-    if (!file) return false;
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      toast("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.", "warning");
-      if (fileInputEl) fileInputEl.value = "";
-      return false;
-    }
-    const maxMb = getCvMaxMb();
-    if (file.size > maxMb * 1024 * 1024) {
-      toast(`Kích thước file PDF không được vượt quá ${maxMb}MB.`, "error");
-      if (fileInputEl) fileInputEl.value = "";
-      return false;
-    }
-    return true;
-  }
-
   function bindAiCvDropzone() {
-    const dropzone = $id("dropzoneAiCvMatch");
-    const fileInputEl = $id("aiCvFileInput");
-    const dropzonePrompt = $id("aiDropzonePrompt");
-    const filePreview = $id("aiCvFilePreview");
-    const fileNameSpan = $id("aiCvFileName");
-    const fileSizeSpan = $id("aiCvFileSize");
-
-    function handleAiCvFile(file) {
-      if (!validatePdfUpload(file, fileInputEl)) return;
-      if (dropzonePrompt) dropzonePrompt.classList.add("hidden");
-      if (filePreview) filePreview.classList.remove("hidden");
-      if (fileNameSpan) fileNameSpan.textContent = file.name;
-      if (fileSizeSpan) fileSizeSpan.textContent = formatAiFileSize(file.size);
-    }
-
-    if (fileInputEl) {
-      fileInputEl.addEventListener("change", (e) => {
-        if (e.target.files && e.target.files[0]) handleAiCvFile(e.target.files[0]);
+    if (typeof window.itjBindPdfDropzone === "function") {
+      window.itjBindPdfDropzone({
+        dropzoneId: "dropzoneAiCvMatch",
+        inputId: "aiCvFileInput",
+        promptId: "aiDropzonePrompt",
+        previewId: "aiCvFilePreview",
+        fileNameId: "aiCvFileName",
+        fileSizeId: "aiCvFileSize",
+        dragClasses: ["border-emerald-500", "bg-emerald-50/60"],
       });
     }
-
-    if (!dropzone) return;
-
-    dropzone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      dropzone.classList.add("border-emerald-500", "bg-emerald-50/60");
-    });
-    dropzone.addEventListener("dragleave", () => {
-      dropzone.classList.remove("border-emerald-500", "bg-emerald-50/60");
-    });
-    dropzone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      dropzone.classList.remove("border-emerald-500", "bg-emerald-50/60");
-      const droppedFile = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (!droppedFile) return;
-      if (fileInputEl) fileInputEl.files = e.dataTransfer.files;
-      handleAiCvFile(droppedFile);
-    });
   }
 
   function getSelectedCvSource(form) {
@@ -459,12 +405,6 @@
     if (openBtn.dataset.boundAi === "true") return;
     openBtn.dataset.boundAi = "true";
 
-    function closeInterviewModal() {
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      document.body.style.overflow = '';
-    }
-
     openBtn.addEventListener("click", async () => {
       openFlexModal(modal, false);
       if (container && container.dataset.loaded !== "true") {
@@ -473,17 +413,11 @@
     });
 
     if (closeBtn) {
-      closeBtn.addEventListener('click', closeInterviewModal);
+      closeBtn.addEventListener("click", () => closeFlexModal(modal, false));
     }
 
     modal.addEventListener("click", (e) => {
-      if (e.target === modal) closeInterviewModal();
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-        closeInterviewModal();
-      }
+      if (e.target === modal) closeFlexModal(modal, false);
     });
   };
 
@@ -689,6 +623,31 @@
       btnOpenMarket.addEventListener("click", () => window.openAiMarketInsights());
     }
   }
+
+  // =========================================================================
+  // 6. Admin: Shared AI Job Moderation Request & Verdict Normalization
+  // =========================================================================
+  window.itjRequestJobModeration = async function (jobId) {
+    const json = await fetchJson("/api/ai/moderate-job/" + encodeURIComponent(jobId), {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    if (!json || !json.success || !json.data) {
+      throw new Error((json && json.message) || "Không thể kiểm duyệt tin tuyển dụng lúc này.");
+    }
+    return json.data;
+  };
+
+  window.itjNormalizeModerationVerdict = function (data) {
+    const isSafe = Boolean(data && data.isSafe);
+    const defaultScore = isSafe ? 95 : 30;
+    return {
+      isSafe,
+      score: data && typeof data.score === "number" ? data.score : defaultScore,
+      flags: data && Array.isArray(data.flags) ? data.flags : [],
+      assessment: (data && data.assessment) || "Không có nhận xét chi tiết.",
+    };
+  };
 
   function handleGlobalEscape(e) {
     if (e.key !== "Escape") return;

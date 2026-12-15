@@ -40,6 +40,10 @@
     }
   }
 
+  function isAuthFetchError(err) {
+    return Boolean(err && (err.status === 401 || err.status === 403 || err.redirected || err.isJson === false));
+  }
+
   function initFollowButton() {
     const followBtn = document.getElementById("followCompanyBtn");
     if (!followBtn) return;
@@ -51,33 +55,23 @@
       }
 
       const companyId = followBtn.getAttribute("data-id");
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content");
 
       try {
         followBtn.disabled = true;
-        const res = await fetch(`/companies/${companyId}/follow`, {
+        const data = await window.itjFetchJson(`/companies/${encodeURIComponent(companyId)}/follow`, {
           method: "POST",
-          credentials: "same-origin",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-            "x-csrf-token": csrfToken,
-          },
         });
-        const contentType = res.headers.get("content-type") || "";
-        if (res.status === 401 || res.status === 403 || res.redirected || !contentType.includes("application/json")) {
+        if (data && data.success) {
+          updateFollowUi(followBtn, data.followed, data.followersCount);
+        } else if (window.showToast) {
+          window.showToast((data && data.message) || "Lỗi thao tác", "error");
+        }
+      } catch (err) {
+        if (isAuthFetchError(err)) {
           redirectToLogin("Bạn cần đăng nhập tài khoản Ứng viên để theo dõi công ty.");
           return;
         }
-        const data = await res.json();
-        if (data.success) {
-          updateFollowUi(followBtn, data.followed, data.followersCount);
-        } else if (window.showToast) {
-          window.showToast(data.message || "Lỗi thao tác", "error");
-        }
-      } catch {
-        if (window.showToast) window.showToast("Lỗi kết nối máy chủ", "error");
+        if (window.showToast) window.showToast((err && err.message) || "Lỗi kết nối máy chủ", "error");
       } finally {
         followBtn.disabled = false;
       }

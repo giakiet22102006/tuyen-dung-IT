@@ -1,0 +1,57 @@
+//- Shared Reject CV Modal (used by views/pages/CV-details.pug & views/pages/manage-CV.pug)
+- const _rejectMaxW = typeof rejectModalMaxWidth !== "undefined" ? rejectModalMaxWidth : "max-w-[600px]"
+- const _rejectAction = typeof rejectFormAction !== "undefined" ? rejectFormAction : ""
+- const _rejectInfo = typeof rejectCandidateInfo !== "undefined" ? rejectCandidateInfo : "Ứng viên"
+- const _rejectReason = typeof rejectDefaultReason !== "undefined" ? rejectDefaultReason : ""
+- const _rejectNote = typeof rejectDefaultNote !== "undefined" ? rejectDefaultNote : ""
+- const _rejectRows = typeof rejectNoteRows !== "undefined" ? rejectNoteRows : 4
+- const _rejectEmailNotice = typeof rejectEmailNoticeText !== "undefined" ? rejectEmailNoticeText : "Gửi email thông báo kết quả & lý do từ chối đến ứng viên"
+
+div(id="modalRejectCv" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-[16px]")
+    div(class=`bg-white rounded-[12px] shadow-2xl ${_rejectMaxW} w-full max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn`)
+        div(class="p-[18px] border-b border-gray-200 flex items-center justify-between bg-gradient-to-r from-red-50 to-orange-50")
+            div(class="flex items-center gap-[10px]")
+                div(class="w-[36px] h-[36px] rounded-full bg-[#FF5100] text-white flex items-center justify-center text-[16px]")
+                    <i class="fa-solid fa-user-xmark"></i>
+                div
+                    h3(class="font-[700] text-[16px] text-gray-900") Từ Chối Hồ Sơ Ứng Tuyển
+                    p(id="rejectModalCandidateInfo" class="text-[12px] text-gray-500") #{_rejectInfo}
+            button(type="button" id="btnCloseRejectModal" class="text-gray-400 hover:text-gray-600 text-[20px] p-[4px] cursor-pointer")
+                <i class="fa-solid fa-xmark"></i>
+
+        form(action=_rejectAction method="POST" id="formRejectCv" class="p-[20px] overflow-y-auto flex-1 space-y-[14px]")
+            input(type="hidden" name="_csrf" value=csrfToken)
+            input(type="hidden" name="status" value="rejected")
+
+            div
+                label(class="block text-[13px] font-[700] text-gray-700 mb-[6px]") Gợi ý lý do từ chối nhanh:
+                div(class="flex flex-wrap gap-[6px]" id="rejectReasonChips")
+                    button(type="button" data-reason="Chưa đáp ứng đủ số năm kinh nghiệm theo yêu cầu" class="chip-reason px-[10px] py-[5px] bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full text-[12px] cursor-pointer transition border border-gray-200") Chưa đủ năm kinh nghiệm
+                    button(type="button" data-reason="Kỹ năng chuyên môn / Công nghệ chưa phù hợp với vị trí" class="chip-reason px-[10px] py-[5px] bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full text-[12px] cursor-pointer transition border border-gray-200") Kỹ năng chưa tương thích
+                    button(type="button" data-reason="Đã tuyển đủ chỉ tiêu cho vị trí này trong đợt tuyển dụng" class="chip-reason px-[10px] py-[5px] bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full text-[12px] cursor-pointer transition border border-gray-200") Đã tuyển đủ chỉ tiêu
+                    button(type="button" data-reason="Mức lương kỳ vọng hoặc hình thức làm việc chưa tương thích" class="chip-reason px-[10px] py-[5px] bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full text-[12px] cursor-pointer transition border border-gray-200") Lương / Thời gian
+                    button(type="button" data-reason="Hồ sơ chưa đạt yêu cầu đánh giá đầu vào" class="chip-reason px-[10px] py-[5px] bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full text-[12px] cursor-pointer transition border border-gray-200") Chưa đạt bài test
+
+            div
+                label(class="block text-[13px] font-[600] text-gray-700 mb-[4px]") Lý do từ chối chính *
+                input(type="text" id="rejectReason" name="rejectionReason" required value=_rejectReason placeholder="Nhập tóm tắt lý do từ chối..." class="w-full border border-gray-300 rounded-[6px] px-[12px] py-[8px] text-[14px]")
+
+            div
+                div(class="flex items-center justify-between mb-[4px]")
+                    label(class="block text-[13px] font-[600] text-gray-700") Lời nhắn gửi ứng viên (Tùy chọn)
+                    button(type="button" id="btnAiDraftReject" class="inline-flex items-center gap-[4px] text-[12px] font-[600] text-[#0088FF] hover:underline cursor-pointer")
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        span ✨ AI Viết Lời Nhắn Lịch Sự
+                        span(id="aiDraftRejectSpin" class="hidden animate-spin") <i class="fa-solid fa-spinner"></i>
+                textarea(id="rejectNote" name="rejectionNote" rows=_rejectRows placeholder="Soạn lời nhắn hoặc lý do chi tiết gửi ứng viên để giúp họ hiểu rõ và tiếp tục cải thiện..." class="w-full border border-gray-300 rounded-[6px] px-[12px] py-[8px] text-[13px] leading-relaxed")= _rejectNote
+
+            div(class="p-[12px] bg-amber-50 border border-amber-200 rounded-[8px]")
+                label(class="flex items-center gap-[8px] cursor-pointer select-none text-[13px] text-amber-900 font-[500]")
+                    input(type="checkbox" name="sendEmail" value="true" checked class="w-[16px] h-[16px] text-[#0088FF] rounded border-gray-300 cursor-pointer")
+                    span(id="rejectEmailNoticeLabel") #{_rejectEmailNotice}
+
+            div(class="pt-[10px] border-t border-gray-200 flex justify-end gap-[10px]")
+                button(type="button" id="btnCancelRejectModal" class="px-[16px] py-[8px] border border-gray-300 rounded-[6px] text-[13px] font-[600] text-gray-700 hover:bg-gray-100 cursor-pointer") Hủy Bỏ
+                button(type="submit" class="px-[20px] py-[8px] bg-[#FF5100] hover:bg-[#e64900] rounded-[6px] text-[13px] font-[700] text-white cursor-pointer shadow-xs inline-flex items-center gap-[6px]")
+                    <i class="fa-solid fa-circle-xmark"></i>
+                    span Xác Nhận Từ Chối
