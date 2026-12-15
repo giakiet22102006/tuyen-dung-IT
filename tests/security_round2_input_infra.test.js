@@ -471,15 +471,22 @@ describe("Round 2 Security Fixes: L12 — Sharp limitInputPixels", () => {
       }));
       jest.doMock("sharp", () => mockSharp);
 
-      const { uploadAvatar } = require("../src/services/storage.service");
+      const { uploadAvatar, deleteFile } = require("../src/services/storage.service");
       // Minimal valid 1x1 PNG (passes both magic-bytes check and real ESM file-type parser)
       const pngMagicBuf = Buffer.from(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
         "base64"
       );
 
-      await uploadAvatar({ buffer: pngMagicBuf, originalname: "avatar.png" });
-      expect(mockSharp).toHaveBeenCalledWith(pngMagicBuf, { limitInputPixels: 25_000_000 });
+      let uploaded = null;
+      try {
+        uploaded = await uploadAvatar({ buffer: pngMagicBuf, originalname: "avatar.png" });
+        expect(mockSharp).toHaveBeenCalledWith(pngMagicBuf, { limitInputPixels: 25_000_000 });
+      } finally {
+        if (uploaded?.key) {
+          await deleteFile(uploaded.key, "avatars");
+        }
+      }
     });
   });
 });

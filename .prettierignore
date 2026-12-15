@@ -1,6 +1,7 @@
 node_modules/
 package-lock.json
-public/assets/
+public/assets/css/tailwind.css
+public/assets/images/
 .vercel/
 coverage/
 dist/

@@ -5,8 +5,9 @@
  * salary benchmarks, companies, and Model Context Protocol (MCP) status.
  */
 
+const { version: VERSION } = require("../package.json");
+
 const BASE_URL = process.env.VN_ITJOBS_API_URL || "https://vnitjobs.me";
-const VERSION = "1.0.0";
 const REQUEST_TIMEOUT_MS = Number(process.env.VN_ITJOBS_CLI_TIMEOUT_MS) || 15000;
 
 async function fetchJson(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
@@ -20,6 +21,22 @@ async function fetchJson(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
     throw new Error(`HTTP ${res.status} ${res.statusText || ""}${suffix}`.trim());
   }
   return res.json();
+}
+
+async function callMcpTool(name, toolArgs = {}) {
+  const data = await fetchJson(`${BASE_URL}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: toolArgs },
+    }),
+  });
+  const content = data?.result?.content?.[0]?.text;
+  const resultObj = content ? JSON.parse(content) : null;
+  return { data, resultObj };
 }
 
 const args = process.argv.slice(2);
@@ -46,12 +63,13 @@ OPTIONS:
   --city <city>          City: ha-noi, ho-chi-minh, da-nang, khac
   --skill <skill>        Tech skill: reactjs, nodejs, golang, python, devops, etc.
   --position <pos>       Position: intern, fresher, junior, middle, senior, manager
+  --salary <amount>      Current monthly salary in VND to benchmark (for salary command)
   --limit <number>       Max results to return (default: 10)
   --json                 Output result as raw JSON (useful for agents & scripts)
 
 EXAMPLES:
   vn-itjobs search "ReactJS" --city ha-noi
-  vn-itjobs salary senior --skill golang --city ho-chi-minh
+  vn-itjobs salary senior --skill golang --city ho-chi-minh --salary 45000000
   vn-itjobs companies --limit 5 --json
   vn-itjobs mcp
 `);
@@ -65,83 +83,84 @@ function getFlag(name) {
   return null;
 }
 
+function getPositionalArg(fallback = "") {
+  return args[1] && !args[1].startsWith("--") ? args[1] : fallback;
+}
+
 const isJson = args.includes("--json");
 
+function printSearchResults(keyword, jobs) {
+  console.log(`\n🔍 Kết quả tìm kiếm việc làm IT cho "${keyword || "Tất cả"}" (${jobs.length} việc làm):\n`);
+  jobs.forEach((j, i) => {
+    console.log(`${i + 1}. ${j.title}`);
+    console.log(`   Công ty: ${j.companyName} | Địa điểm: ${j.city}`);
+    console.log(`   Mức lương: ${j.salaryFormatted} | Kỹ năng: ${(j.skills || []).join(", ")}`);
+    console.log(`   Chi tiết: ${j.url}\n`);
+  });
+}
+
 async function handleSearch() {
-  const keyword = args[1] && !args[1].startsWith("--") ? args[1] : "";
-  const city = getFlag("--city") || "";
-  const skill = getFlag("--skill") || "";
-  const position = getFlag("--position") || "";
-  const limit = getFlag("--limit") || "10";
+  const keyword = getPositionalArg("");
+  const searchParams = {
+    keyword,
+    city: getFlag("--city") || "",
+    skill: getFlag("--skill") || "",
+    position: getFlag("--position") || "",
+    limit: Number(getFlag("--limit") || "10"),
+  };
 
   try {
-    const data = await fetchJson(`${BASE_URL}/mcp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: {
-          name: "search_jobs",
-          arguments: { keyword, city, skill, position, limit: Number(limit) },
-        },
-      }),
-    });
-    const content = data?.result?.content?.[0]?.text;
-    const resultObj = content ? JSON.parse(content) : null;
+    const { data, resultObj } = await callMcpTool("search_jobs", searchParams);
 
     if (isJson) {
       console.log(JSON.stringify(resultObj || data, null, 2));
       return;
     }
 
-    console.log(`\n🔍 Kết quả tìm kiếm việc làm IT cho "${keyword || "Tất cả"}" (${resultObj?.jobs?.length || 0} việc làm):\n`);
-    (resultObj?.jobs || []).forEach((j, i) => {
-      console.log(`${i + 1}. ${j.title}`);
-      console.log(`   Công ty: ${j.companyName} | Địa điểm: ${j.city}`);
-      console.log(`   Mức lương: ${j.salaryFormatted} | Kỹ năng: ${(j.skills || []).join(", ")}`);
-      console.log(`   Chi tiết: ${j.url}\n`);
-    });
+    printSearchResults(keyword, resultObj?.jobs || []);
   } catch (err) {
     console.error("Lỗi khi tìm kiếm:", err.message);
     process.exit(1);
   }
 }
 
+function printSalaryReport(position, skill, data) {
+  console.log(`\n📊 VN.ITJobs Salary Benchmarking [${position.toUpperCase()}] ${skill ? `(${skill})` : ""}:`);
+  // API trả về { success, stats: { salaryMin, salaryMedian, salaryMax, ... }, evaluation }
+  if (data.stats) {
+    const s = data.stats;
+    const fmt = (v) => `${(Number(v || 0) / 1000000).toFixed(1)} triệu VNĐ/tháng`;
+    console.log(`- Mức thấp nhất: ${fmt(s.salaryMin)}`);
+    console.log(`- Mức trung vị thị trường: ${fmt(s.salaryMedian)}`);
+    console.log(`- Mức cao nhất: ${fmt(s.salaryMax)}`);
+    if (data.evaluation) {
+      console.log(`- Lương của bạn: phân vị ${data.evaluation.percentile}% — ${data.evaluation.rankLabel}`);
+    }
+  } else if (data.success === false) {
+    console.error(`Lỗi: ${data.message || "Không thể tra cứu lương."}`);
+    process.exit(1);
+  } else {
+    console.log(JSON.stringify(data, null, 2));
+  }
+}
+
 async function handleSalary() {
-  const position = args[1] && !args[1].startsWith("--") ? args[1] : "junior";
+  const position = getPositionalArg("junior");
   const skill = getFlag("--skill") || "";
   const city = getFlag("--city") || "";
   const salary = getFlag("--salary") || "";
 
   try {
-    const data = await fetchJson(
-      `${BASE_URL}/api/v1/salary/calculate?position=${encodeURIComponent(position)}&skill=${encodeURIComponent(skill)}&city=${encodeURIComponent(city)}${salary ? `&salary=${encodeURIComponent(salary)}` : ""}`
-    );
+    const query = new URLSearchParams({ position, skill, city });
+    if (salary) query.set("salary", salary);
+    const data = await fetchJson(`${BASE_URL}/api/v1/salary/calculate?${query.toString()}`);
 
     if (isJson) {
       console.log(JSON.stringify(data, null, 2));
       return;
     }
 
-    console.log(`\n📊 VN.ITJobs Salary Benchmarking [${position.toUpperCase()}] ${skill ? `(${skill})` : ""}:`);
-    // API trả về { success, stats: { salaryMin, salaryMedian, salaryMax, ... }, evaluation }
-    if (data.stats) {
-      const s = data.stats;
-      const fmt = (v) => `${(Number(v || 0) / 1000000).toFixed(1)} triệu VNĐ/tháng`;
-      console.log(`- Mức thấp nhất: ${fmt(s.salaryMin)}`);
-      console.log(`- Mức trung vị thị trường: ${fmt(s.salaryMedian)}`);
-      console.log(`- Mức cao nhất: ${fmt(s.salaryMax)}`);
-      if (data.evaluation) {
-        console.log(`- Lương của bạn: phân vị ${data.evaluation.percentile}% — ${data.evaluation.rankLabel}`);
-      }
-    } else if (data.success === false) {
-      console.error(`Lỗi: ${data.message || "Không thể tra cứu lương."}`);
-      process.exit(1);
-    } else {
-      console.log(JSON.stringify(data, null, 2));
-    }
+    printSalaryReport(position, skill, data);
   } catch (err) {
     console.error("Lỗi khi tra cứu lương:", err.message);
     process.exit(1);
@@ -149,24 +168,10 @@ async function handleSalary() {
 }
 
 async function handleCompanies() {
-  const limit = getFlag("--limit") || "9";
+  const limit = Number(getFlag("--limit") || "9");
 
   try {
-    const data = await fetchJson(`${BASE_URL}/mcp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: {
-          name: "list_companies",
-          arguments: { limit: Number(limit) },
-        },
-      }),
-    });
-    const content = data?.result?.content?.[0]?.text;
-    const resultObj = content ? JSON.parse(content) : null;
+    const { data, resultObj } = await callMcpTool("list_companies", { limit });
 
     if (isJson) {
       console.log(JSON.stringify(resultObj || data, null, 2));
@@ -197,21 +202,8 @@ async function handleMcp() {
 
 async function handleInfo() {
   try {
-    const data = await fetchJson(`${BASE_URL}/mcp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: {
-          name: "get_platform_info",
-          arguments: {},
-        },
-      }),
-    });
-    const content = data?.result?.content?.[0]?.text;
-    console.log(content ? JSON.stringify(JSON.parse(content), null, 2) : JSON.stringify(data, null, 2));
+    const { data, resultObj } = await callMcpTool("get_platform_info", {});
+    console.log(JSON.stringify(resultObj || data, null, 2));
   } catch (err) {
     console.error("Lỗi khi lấy thông tin nền tảng:", err.message);
     process.exit(1);
@@ -253,5 +245,8 @@ if (require.main === module) {
 
 module.exports = {
   fetchJson,
+  callMcpTool,
+  printHelp,
+  VERSION,
   REQUEST_TIMEOUT_MS,
 };
