@@ -68,6 +68,11 @@ const articleSchema = new mongoose.Schema(
       type: String,
       default: "/assets/images/demo/demo1.png",
     },
+    thumbnailKey: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     tags: [
       {
         type: String,

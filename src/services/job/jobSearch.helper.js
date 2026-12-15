@@ -31,15 +31,25 @@ function buildPostedWithinCutoff(postedWithin, now = new Date()) {
 }
 
 /**
- * Filter chuẩn cho việc làm đang hiển thị công khai (chưa xóa, không phải nháp, chưa hết hạn).
- * Giữ employerActive/moderation/deletedAt ở top-level để MongoDB luôn dùng IXSCAN (Zero COLLSCAN).
+ * Filter chuẩn cho việc làm có thể xem công khai (chưa xóa, không phải nháp, NTD đang bật, moderation visible).
+ * Vẫn cho phép xem tin đã hết hạn để link chia sẻ không bị 404.
  */
-function buildPublicActiveJobFilter(now = new Date()) {
+function buildPublicViewableJobFilter() {
   return {
     employerActive: true,
     moderation: JOB_MODERATION.VISIBLE,
     deletedAt: null,
     isDraft: { $ne: true },
+  };
+}
+
+/**
+ * Filter chuẩn cho việc làm đang hiển thị công khai (chưa xóa, không phải nháp, chưa hết hạn).
+ * Giữ employerActive/moderation/deletedAt ở top-level để MongoDB luôn dùng IXSCAN (Zero COLLSCAN).
+ */
+function buildPublicActiveJobFilter(now = new Date()) {
+  return {
+    ...buildPublicViewableJobFilter(),
     $and: [
       {
         $or: [
@@ -336,6 +346,7 @@ module.exports = {
   MAX_PAGE,
   POSTED_WITHIN_MS,
   buildPostedWithinCutoff,
+  buildPublicViewableJobFilter,
   buildPublicActiveJobFilter,
   isJobPubliclyAvailable,
   buildSalaryRangeCondition,

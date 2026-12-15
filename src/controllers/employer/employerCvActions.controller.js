@@ -2,6 +2,7 @@
 const { Application } = require("../../models");
 const { draftInterviewInvitation, draftRejectionLetter } = require("../../services/ai.service");
 const env = require("../../config/env");
+const logger = require("../../utils/logger");
 const { getSafeBackRedirect, wantsJson } = require("../../utils/securityHelpers");
 const { getActorIdentity } = require("../../utils/employerCvHelpers");
 const {
@@ -108,6 +109,10 @@ const postAiDraftInterviewInvite = async (req, res) => {
 
     return res.json({ success: true, ...draft });
   } catch (err) {
+    logger.error(
+      { err, applicationId: req.params.id, employerId: req.user?._id },
+      "Lỗi tạo thư mời phỏng vấn bằng AI"
+    );
     const msg =
       env.NODE_ENV === "production"
         ? "Lỗi tạo thư mời bằng AI. Vui lòng thử lại."
@@ -139,6 +144,10 @@ const postAiDraftRejection = async (req, res) => {
 
     return res.json({ success: true, ...draft });
   } catch (err) {
+    logger.error(
+      { err, applicationId: req.params.id, employerId: req.user?._id },
+      "Lỗi tạo lời nhắn từ chối bằng AI"
+    );
     const msg =
       env.NODE_ENV === "production"
         ? "Lỗi tạo lời nhắn từ chối. Vui lòng thử lại."

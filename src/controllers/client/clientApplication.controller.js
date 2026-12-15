@@ -1,6 +1,6 @@
 // src/controllers/client/clientApplication.controller.js
-const { JOB_MODERATION } = require("../../config/constants");
 const { Job, Application, Candidate } = require("../../models");
+const { buildPublicViewableJobFilter } = require("../../services/job/jobSearch.helper");
 const { uploadCV, saveCvBuffer, deleteCV, ensureCVBuffer } = require("../../services/storage.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
 const { createNotification } = require("../../services/notification.service");
@@ -96,79 +96,25 @@ async function prepareUploadedCv(req) {
   }
 }
 
-const postApplyJob = async (req, res) => {
-  const { slug } = req.params;
-  const jobUrl = `/jobs/${slug}`;
-  const job = await Job.findOne({
-    slug,
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
-  });
-
-  if (!job || job.isDraft) {
-    req.flash("error", "Việc làm này không tồn tại hoặc đã ngừng tuyển dụng.");
-    return res.redirect("/");
-  }
-
-  if (job.deadline && new Date(job.deadline) < new Date()) {
-    req.flash("error", "Tin tuyển dụng này đã hết hạn nộp hồ sơ.");
-    return res.redirect(jobUrl);
-  }
-
-  // Kiểm tra nộp trùng
-  const existingApp = await Application.findOne({
-    jobId: job._id,
-    candidateId: req.user._id,
-  });
-
-  if (existingApp) {
-    req.flash("error", "Bạn đã ứng tuyển công việc này rồi.");
-    return res.redirect(jobUrl);
-  }
-
-  const parsed = parseWithSchema(applyJobSchema, req.body || {});
-  if (!parsed.success) {
-    req.flash("error", parsed.firstError);
-    return res.redirect(jobUrl);
-  }
-
-  const {
-    fullName: cleanFullName,
-    email: cleanEmail,
-    phone: cleanPhone,
-    applyType,
-    coverLetter,
-  } = parsed.data;
-
-  let cvResult;
+function resolveApplicationCv(req, job, jobUrl, applyType, contactInfo) {
   if (applyType === "it_profile") {
-    cvResult = await prepareItProfileCv(req, job, {
-      fullName: cleanFullName,
-      email: cleanEmail,
-      phone: cleanPhone,
-    });
-  } else if (applyType === "saved_cv") {
-    cvResult = await prepareSavedDefaultCv(req, jobUrl);
-  } else {
-    cvResult = await prepareUploadedCv(req);
+    return prepareItProfileCv(req, job, contactInfo);
   }
-
-  if (cvResult.error) {
-    req.flash("error", cvResult.error);
-    return res.redirect(cvResult.redirectTo || jobUrl);
+  if (applyType === "saved_cv") {
+    return prepareSavedDefaultCv(req, jobUrl);
   }
+  return prepareUploadedCv(req);
+}
 
-  const { cvData } = cvResult;
-
+async function createApplicationWithRollback({ req, job, contactInfo, coverLetter, cvData }) {
   try {
     await Application.create({
       jobId: job._id,
       employerId: job.employerId,
       candidateId: req.user._id,
-      fullName: cleanFullName,
-      email: cleanEmail,
-      phone: cleanPhone,
+      fullName: contactInfo.fullName,
+      email: contactInfo.email,
+      phone: contactInfo.phone,
       cv: {
         key: cvData.key,
         originalName: cvData.originalName || (req.file ? req.file.originalname : "CV.pdf"),
@@ -186,26 +132,78 @@ const postApplyJob = async (req, res) => {
           recipientId: job.employerId,
           recipientType: "employer",
           title: "Ứng viên mới nộp hồ sơ",
-          message: `${cleanFullName} vừa ứng tuyển vào vị trí "${job.title}".`,
+          message: `${contactInfo.fullName} vừa ứng tuyển vào vị trí "${job.title}".`,
           link: "/employer/cvs",
           type: "application_new",
         }),
       "notify_employer_new_application"
     );
+    return { ok: true };
   } catch (err) {
     if (cvData && cvData.key) {
       const rollbackKey = cvData.key;
       await runBackgroundTask(() => deleteCV(rollbackKey), "rollback_failed_application_cv");
     }
     if (err.code === 11000) {
-      req.flash("error", "Bạn đã ứng tuyển công việc này rồi.");
-      return res.redirect(jobUrl);
+      return { ok: false, duplicate: true };
     }
     throw err;
   }
+}
+
+const postApplyJob = async (req, res) => {
+  const { slug } = req.params;
+  const jobUrl = `/jobs/${slug}`;
+  const job = await Job.findOne({ slug, ...buildPublicViewableJobFilter() });
+
+  if (!job) {
+    req.flash("error", "Việc làm này không tồn tại hoặc đã ngừng tuyển dụng.");
+    return res.redirect("/");
+  }
+
+  if (job.deadline && new Date(job.deadline) < new Date()) {
+    req.flash("error", "Tin tuyển dụng này đã hết hạn nộp hồ sơ.");
+    return res.redirect(jobUrl);
+  }
+
+  // Kiểm tra nộp trùng
+  const existingApp = await Application.findOne({
+    jobId: job._id,
+    candidateId: req.user._id,
+  });
+  if (existingApp) {
+    req.flash("error", "Bạn đã ứng tuyển công việc này rồi.");
+    return res.redirect(jobUrl);
+  }
+
+  const parsed = parseWithSchema(applyJobSchema, req.body || {});
+  if (!parsed.success) {
+    req.flash("error", parsed.firstError);
+    return res.redirect(jobUrl);
+  }
+
+  const { fullName, email, phone, applyType, coverLetter } = parsed.data;
+  const contactInfo = { fullName, email, phone };
+  const cvResult = await resolveApplicationCv(req, job, jobUrl, applyType, contactInfo);
+  if (cvResult.error) {
+    req.flash("error", cvResult.error);
+    return res.redirect(cvResult.redirectTo || jobUrl);
+  }
+
+  const created = await createApplicationWithRollback({
+    req,
+    job,
+    contactInfo,
+    coverLetter,
+    cvData: cvResult.cvData,
+  });
+  if (!created.ok && created.duplicate) {
+    req.flash("error", "Bạn đã ứng tuyển công việc này rồi.");
+    return res.redirect(jobUrl);
+  }
 
   req.flash("success", "Nộp hồ sơ ứng tuyển thành công! Nhà tuyển dụng sẽ sớm liên hệ với bạn.");
-  res.redirect(jobUrl);
+  return res.redirect(jobUrl);
 };
 
 module.exports = {

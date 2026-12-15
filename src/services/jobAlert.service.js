@@ -62,6 +62,43 @@ function doesJobMatchAlert(job, alert) {
   return true;
 }
 
+async function resolveAlertCompanyName(job, employer) {
+  if (employer && employer.companyName) return employer.companyName;
+  if (!job.employerId) return "";
+  const emp = await Employer.findById(job.employerId).select("companyName").lean();
+  return emp ? emp.companyName : "Công ty IT";
+}
+
+async function dispatchInstantAlertEmails(targets, job, companyName) {
+  const sentAt = new Date();
+  const bulkOps = [];
+
+  for (const alert of targets) {
+    try {
+      const result = await mailService.sendJobAlertEmail({
+        toEmail: alert.email,
+        alert,
+        job,
+        companyName,
+      });
+      if (result?.success !== false) {
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: alert._id },
+            update: { $set: { lastSentAt: sentAt } },
+          },
+        });
+      }
+    } catch (sendErr) {
+      logger.error({ err: sendErr, email: alert.email }, "Lỗi gửi Job Alert");
+    }
+  }
+
+  if (bulkOps.length > 0) {
+    await JobAlert.bulkWrite(bulkOps);
+  }
+}
+
 /**
  * Quét các thuê bao Job Alert đang kích hoạt và gửi email khi có job mới phù hợp
  * Chạy bất đồng bộ trong background để không chặn luồng đăng việc của NTD.
@@ -70,39 +107,26 @@ async function notifyMatchingSubscribers(job, employer = null) {
   try {
     if (!job) return;
 
-    let companyName = "";
-    if (employer && employer.companyName) {
-      companyName = employer.companyName;
-    } else if (job.employerId) {
-      const emp = await Employer.findById(job.employerId).select("companyName").lean();
-      companyName = emp ? emp.companyName : "Công ty IT";
-    }
-
+    const companyName = await resolveAlertCompanyName(job, employer);
     const jobCity = job.city || "";
     const jobPosition = job.position || "";
 
     // Đẩy bộ lọc isActive, frequency: "instant", city, position xuống MongoDB (tận dụng compound index)
     // Đảm bảo chỉ subscriber chọn "instant" nhận email ngay khi đăng tin — không spam daily/weekly
-    const query = {
+    const alerts = await JobAlert.find({
       isActive: true,
       frequency: "instant",
       city: { $in: Array.from(new Set(["", jobCity])) },
       position: { $in: Array.from(new Set(["", jobPosition])) },
-    };
-
-    const alerts = await JobAlert.find(query).limit(500).lean();
+    })
+      .limit(500)
+      .lean();
     if (!alerts || alerts.length === 0) return;
 
     const nowMs = Date.now();
-
-    const matchingAlerts = alerts.filter((alert) => {
-      // Tôn trọng chu kỳ gửi (instant / daily / weekly)
-      if (!isAlertEligibleByFrequency(alert, nowMs)) {
-        return false;
-      }
-
-      return doesJobMatchAlert(job, alert);
-    });
+    const matchingAlerts = alerts.filter(
+      (alert) => isAlertEligibleByFrequency(alert, nowMs) && doesJobMatchAlert(job, alert)
+    );
 
     logger.info(
       { matchCount: matchingAlerts.length, jobTitle: job.title },
@@ -110,34 +134,7 @@ async function notifyMatchingSubscribers(job, employer = null) {
     );
 
     // Gửi email cho từng subscriber (giới hạn tối đa 50 email mỗi lần để tránh rate limit)
-    const targets = matchingAlerts.slice(0, MAX_ALERTS_PER_RUN);
-    const sentAt = new Date();
-    const bulkOps = [];
-
-    for (const alert of targets) {
-      try {
-        const result = await mailService.sendJobAlertEmail({
-          toEmail: alert.email,
-          alert,
-          job,
-          companyName,
-        });
-        if (result?.success !== false) {
-          bulkOps.push({
-            updateOne: {
-              filter: { _id: alert._id },
-              update: { $set: { lastSentAt: sentAt } },
-            },
-          });
-        }
-      } catch (sendErr) {
-        logger.error({ err: sendErr, email: alert.email }, "Lỗi gửi Job Alert");
-      }
-    }
-
-    if (bulkOps.length > 0) {
-      await JobAlert.bulkWrite(bulkOps);
-    }
+    await dispatchInstantAlertEmails(matchingAlerts.slice(0, MAX_ALERTS_PER_RUN), job, companyName);
   } catch (err) {
     logger.error({ err }, "Lỗi trong notifyMatchingSubscribers");
   }

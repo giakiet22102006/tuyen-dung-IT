@@ -137,7 +137,8 @@ async function executeToolCall(fc) {
   try {
     toolOutput = await executeTool(fc.name, fc.args || {});
   } catch (toolErr) {
-    toolOutput = { error: toolErr.message };
+    logger.error({ err: toolErr, toolName: fc.name }, "Lỗi thực thi Gemini tool");
+    toolOutput = { error: "Không thể truy vấn dữ liệu hệ thống lúc này." };
   }
   return createPartFromFunctionResponse(fc.id || fc.name, fc.name, { result: toolOutput });
 }

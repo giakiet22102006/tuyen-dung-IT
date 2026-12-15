@@ -1,7 +1,7 @@
 // src/controllers/candidate/candidateSavedJob.controller.js
 const { SavedJob, Job } = require("../../models");
-const { JOB_MODERATION } = require("../../config/constants");
-const { buildPublicActiveJobFilter } = require("../../services/job/jobSearch.helper");
+const { buildPublicActiveJobFilter, isJobPubliclyAvailable } = require("../../services/job/jobSearch.helper");
+const { wantsJson } = require("../../utils/httpHelpers");
 const paginate = require("../../utils/pagination");
 const logger = require("../../utils/logger");
 
@@ -72,19 +72,11 @@ const renderSavedJobs = async (req, res) => {
   // Lọc trạng thái còn hiệu lực đồng nhất với buildPublicActiveJobFilter (loại nháp & hết hạn)
   const savedJobs = savedList.map((item) => {
     const j = item.jobId;
-    const isAvailable = Boolean(
-      j &&
-      !j.deletedAt &&
-      j.isDraft !== true &&
-      j.employerActive &&
-      j.moderation === JOB_MODERATION.VISIBLE &&
-      (!j.deadline || new Date(j.deadline) >= now)
-    );
     return {
       _id: item._id,
       savedAt: item.createdAt,
       job: j,
-      isAvailable,
+      isAvailable: isJobPubliclyAvailable(j, now),
     };
   });
 
@@ -102,11 +94,11 @@ const postRemoveSavedJob = async (req, res) => {
   const saved = await SavedJob.findOne({ _id: id, candidateId });
   if (saved) {
     await SavedJob.findByIdAndDelete(saved._id);
-    if (req.xhr || req.headers.accept?.includes("application/json")) {
+    if (wantsJson(req)) {
       return res.json({ success: true, message: "Đã xóa công việc khỏi danh sách đã lưu." });
     }
     req.flash("success", "Đã xóa công việc khỏi danh sách đã lưu.");
-  } else if (req.xhr || req.headers.accept?.includes("application/json")) {
+  } else if (wantsJson(req)) {
     return res.status(404).json({ success: false, message: "Không tìm thấy công việc đã lưu." });
   }
 

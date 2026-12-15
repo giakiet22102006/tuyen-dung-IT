@@ -2,7 +2,8 @@
 const blogService = require("../../services/blog.service");
 const aiService = require("../../services/ai.service");
 const { logAdminAction } = require("../../services/audit.service");
-const { uploadArticleThumbnail } = require("../../services/storage.service");
+const { uploadArticleThumbnail, deleteFile } = require("../../services/storage.service");
+const { wantsJson } = require("../../utils/httpHelpers");
 const env = require("../../config/env");
 const logger = require("../../utils/logger");
 
@@ -22,7 +23,7 @@ function toTruthyFlag(val) {
   return val === "true" || val === true || val === "on";
 }
 
-function buildArticlePayload(body, finalThumbnail, includeDefaultThumbnail) {
+function buildArticlePayload(body, finalThumbnail, includeDefaultThumbnail, uploadedKey = "") {
   const payload = {
     title: body.title,
     slug: body.slug,
@@ -46,18 +47,26 @@ function buildArticlePayload(body, finalThumbnail, includeDefaultThumbnail) {
     payload.thumbnail = finalThumbnail;
   }
 
+  if (uploadedKey) {
+    payload.thumbnailKey = uploadedKey;
+  }
+
   return payload;
 }
 
 async function resolveUploadedThumbnail(req, fallbackThumbnail, logContext, extraMeta = {}) {
   const baseThumbnail = typeof fallbackThumbnail === "string" ? fallbackThumbnail.trim().slice(0, 1000) : "";
   if (!req.file) {
-    return { ok: true, thumbnail: baseThumbnail };
+    return { ok: true, thumbnail: baseThumbnail, uploadedKey: "" };
   }
 
   try {
     const uploaded = await uploadArticleThumbnail(req.file);
-    return { ok: true, thumbnail: uploaded?.url || baseThumbnail };
+    return {
+      ok: true,
+      thumbnail: uploaded?.url || baseThumbnail,
+      uploadedKey: uploaded?.key || "",
+    };
   } catch (uploadErr) {
     logger.error({ err: uploadErr, ...extraMeta }, logContext);
     const message =
@@ -65,6 +74,15 @@ async function resolveUploadedThumbnail(req, fallbackThumbnail, logContext, extr
         ? "Không thể tải ảnh đại diện lên. Vui lòng kiểm tra định dạng hoặc dung lượng ảnh và thử lại."
         : `Lỗi tải ảnh lên: ${uploadErr.message}`;
     return { ok: false, errorMessage: message };
+  }
+}
+
+async function rollbackUploadedThumbnail(uploadedKey) {
+  if (!uploadedKey) return;
+  try {
+    await deleteFile(uploadedKey, "articles");
+  } catch (cleanupErr) {
+    logger.warn({ err: cleanupErr, uploadedKey }, "Không thể dọn ảnh thumbnail mồ côi sau lỗi DB");
   }
 }
 
@@ -123,7 +141,7 @@ async function postCreate(req, res) {
 
   try {
     const article = await blogService.createArticle(
-      buildArticlePayload(req.body, thumbResult.thumbnail, true)
+      buildArticlePayload(req.body, thumbResult.thumbnail, true, thumbResult.uploadedKey)
     );
 
     await logAdminAction({
@@ -138,6 +156,7 @@ async function postCreate(req, res) {
     req.flash("success", "Đã thêm cẩm nang IT mới thành công.");
     return res.redirect(`/${res.locals.adminPath}/articles`);
   } catch (err) {
+    await rollbackUploadedThumbnail(thumbResult.uploadedKey);
     logger.error({ err }, "Lỗi tạo article");
     req.flash(
       "error",
@@ -188,7 +207,7 @@ async function postEdit(req, res) {
   try {
     const updated = await blogService.updateArticle(
       id,
-      buildArticlePayload(req.body, thumbResult.thumbnail, false)
+      buildArticlePayload(req.body, thumbResult.thumbnail, false, thumbResult.uploadedKey)
     );
 
     await logAdminAction({
@@ -203,6 +222,7 @@ async function postEdit(req, res) {
     req.flash("success", "Cập nhật cẩm nang IT thành công.");
     return res.redirect(`/${res.locals.adminPath}/articles`);
   } catch (err) {
+    await rollbackUploadedThumbnail(thumbResult.uploadedKey);
     logger.error({ err, id }, "Lỗi cập nhật article");
     req.flash(
       "error",
@@ -228,7 +248,7 @@ async function postTogglePublish(req, res) {
       ip: req.ip,
     });
 
-    if (req.xhr || req.headers.accept?.includes("application/json")) {
+    if (wantsJson(req)) {
       return res.json({ success: true, isPublished: article.isPublished });
     }
 
@@ -240,7 +260,7 @@ async function postTogglePublish(req, res) {
       env.NODE_ENV === "production"
         ? "Không thể cập nhật trạng thái bài viết. Vui lòng thử lại sau."
         : err.message;
-    if (req.xhr || req.headers.accept?.includes("application/json")) {
+    if (wantsJson(req)) {
       return res.status(400).json({ success: false, message });
     }
     req.flash("error", message);

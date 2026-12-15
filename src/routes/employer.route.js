@@ -87,15 +87,15 @@ router.post("/jobs/:id/duplicate", requireEmployerAdmin, requireActiveEmployer, 
 // Quản lý CV ứng tuyển & Hiring Pipeline
 router.get("/cvs", requireEmployer, asyncHandler(employerCv.renderManageCv));
 router.get("/pipeline", requireEmployer, asyncHandler(employerCv.renderHiringPipeline));
-router.post("/cvs/bulk-status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postBulkCvStatus));
+router.post("/cvs/bulk-status", requireEmployer, requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postBulkCvStatus));
 router.get("/cvs/export.csv", requireEmployerAdmin, pdfExportRateLimiter, asyncHandler(employerCv.exportCvsCsv));
 router.get("/cvs/:id", requireEmployer, asyncHandler(employerCv.renderCvDetails));
-router.post("/cvs/:id/status", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postCvStatus));
+router.post("/cvs/:id/status", requireEmployer, requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postCvStatus));
 router.post("/cvs/:id/ai-draft-invite", requireEmployer, requireActiveEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftInterviewInvite));
 router.post("/cvs/:id/ai-draft-rejection", requireEmployer, requireActiveEmployer, aiRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postAiDraftRejection));
 router.post("/cvs/:id/notes", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postAddInternalNote));
 router.post("/cvs/:id/rating", requireEmployer, doubleCsrfProtection, asyncHandler(employerCv.postUpdateRating));
-router.post("/cvs/:id/schedule", requireEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postScheduleInterview));
+router.post("/cvs/:id/schedule", requireEmployer, requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCv.postScheduleInterview));
 router.post("/cvs/:id/cancel-interview", requireEmployer, requireActiveEmployer, employerActionRateLimiter, doubleCsrfProtection, asyncHandler(employerCvActions.postCancelInterview));
 router.get("/cvs/:id/ics", requireEmployer, asyncHandler(employerCv.downloadEmployerInterviewIcs));
 router.post("/cvs/:id/delete", requireEmployerAdmin, doubleCsrfProtection, asyncHandler(employerCv.postDeleteCv));

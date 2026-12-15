@@ -10,6 +10,8 @@ const paginate = require("../utils/pagination");
 const slugify = require("../utils/slugify");
 const { sanitizeArticleHtml } = require("../utils/sanitizeHtml");
 const { escapeRegex, safeUrl } = require("../utils/securityHelpers");
+const { boundString } = require("../utils/httpHelpers");
+const { deleteFile } = require("./storage.service");
 const logger = require("../utils/logger");
 const { createSeedArticles } = require("../data/seedArticles");
 
@@ -25,7 +27,7 @@ async function ensureSeedArticles() {
       logger.info({ count: seedArticles.length }, "Đã khởi tạo bài viết chuyên sâu cho IT Blog.");
     }
   } catch (err) {
-    logger.error({ err: err.message }, "Lỗi seed articles");
+    logger.error({ err }, "Lỗi seed articles");
   }
 }
 
@@ -219,8 +221,46 @@ async function getArticleById(id) {
   return await Article.findById(id).lean();
 }
 
-function boundedString(val, maxLen) {
-  return typeof val === "string" ? val.trim().slice(0, maxLen) : "";
+const SAFE_ARTICLE_KEY_REGEX = /^[a-zA-Z0-9._-]+$/;
+
+function isSafeArticleKey(candidate) {
+  return Boolean(
+    typeof candidate === "string" &&
+      candidate &&
+      SAFE_ARTICLE_KEY_REGEX.test(candidate) &&
+      !candidate.includes("..")
+  );
+}
+
+/**
+ * Rút trích storage key cho thumbnail bài viết do hệ thống upload (subfolder "articles").
+ * Không bao giờ khớp static /assets/... hoặc URL ngoài để tránh xóa nhầm.
+ */
+function extractArticleThumbnailKey(thumbnailUrl, explicitKey = "") {
+  const cleanExplicit = typeof explicitKey === "string" ? explicitKey.trim() : "";
+  if (isSafeArticleKey(cleanExplicit)) return cleanExplicit;
+  if (typeof thumbnailUrl !== "string") return "";
+
+  const cleanUrl = thumbnailUrl.trim().split(/[?#]/)[0];
+  if (!cleanUrl || cleanUrl.startsWith("/assets/")) return "";
+
+  const localPrefix = "/uploads/articles/";
+  if (cleanUrl.startsWith(localPrefix)) {
+    const candidate = cleanUrl.slice(localPrefix.length);
+    return isSafeArticleKey(candidate) ? candidate : "";
+  }
+
+  const cloudMatch = cleanUrl.match(/\/vnitjobs\/articles\/([^/?#]+)$/);
+  return cloudMatch && isSafeArticleKey(cloudMatch[1]) ? cloudMatch[1] : "";
+}
+
+async function cleanupArticleThumbnailKey(key) {
+  if (!key) return;
+  try {
+    await deleteFile(key, "articles");
+  } catch (err) {
+    logger.warn({ err, key }, "Không thể dọn ảnh thumbnail bài viết cũ");
+  }
 }
 
 function normalizeTagsInput(rawTags) {
@@ -284,7 +324,7 @@ async function resolveUpdatedSlug(rawSlug, currentSlug, articleId) {
 
 function applyArticleContentUpdates(article, data) {
   if (typeof data.title === "string" && data.title.trim()) {
-    article.title = boundedString(data.title, 300);
+    article.title = boundString(data.title, 300);
   }
   if (typeof data.category === "string" && data.category.trim()) {
     article.category = normalizeCategory(data.category);
@@ -293,14 +333,17 @@ function applyArticleContentUpdates(article, data) {
     article.targetAudience = data.targetAudience;
   }
   if (typeof data.summary === "string" && data.summary.trim()) {
-    article.summary = boundedString(data.summary, 1000);
+    article.summary = boundString(data.summary, 1000);
   }
   if (typeof data.content === "string" && data.content.trim()) {
     article.content = sanitizeArticleHtml(data.content.slice(0, 200000));
   }
   if (typeof data.thumbnail === "string" && data.thumbnail.trim()) {
     const cleanThumb = safeUrl(data.thumbnail.trim().slice(0, 1000), { allowRelative: true });
-    if (cleanThumb) article.thumbnail = cleanThumb;
+    if (cleanThumb) {
+      article.thumbnail = cleanThumb;
+      article.thumbnailKey = extractArticleThumbnailKey(cleanThumb, data.thumbnailKey || "");
+    }
   }
 }
 
@@ -313,10 +356,10 @@ function applyArticleMetaUpdates(article, data) {
   }
 
   article.isOriginal = isNotFalseFlag(data.isOriginal);
-  article.sourceName = boundedString(data.sourceName, 200);
-  const cleanSourceUrl = boundedString(data.sourceUrl, 1000);
+  article.sourceName = boundString(data.sourceName, 200);
+  const cleanSourceUrl = boundString(data.sourceUrl, 1000);
   article.sourceUrl = cleanSourceUrl ? safeUrl(cleanSourceUrl) : "";
-  article.originalAuthor = boundedString(data.originalAuthor, 200);
+  article.originalAuthor = boundString(data.originalAuthor, 200);
 
   if (data.isGated !== undefined || data.targetAudience !== undefined) {
     const aud = data.targetAudience || article.targetAudience;
@@ -337,14 +380,16 @@ function applyArticleMetaUpdates(article, data) {
  * Tạo mới bài viết
  */
 async function createArticle(data) {
-  const cleanTitle = boundedString(data.title, 300);
-  const cleanSummary = boundedString(data.summary, 1000);
+  const cleanTitle = boundString(data.title, 300);
+  const cleanSummary = boundString(data.summary, 1000);
   const rawContent = typeof data.content === "string" ? data.content.slice(0, 200000) : "";
-  const finalSlug = await resolveCreateSlug(boundedString(data.slug, 200), cleanTitle);
+  const finalSlug = await resolveCreateSlug(boundString(data.slug, 200), cleanTitle);
 
   const cleanAudience = resolveTargetAudience(data.targetAudience);
-  const cleanThumb = boundedString(data.thumbnail, 1000);
-  const cleanSourceUrl = boundedString(data.sourceUrl, 1000);
+  const cleanThumb = boundString(data.thumbnail, 1000);
+  const cleanSourceUrl = boundString(data.sourceUrl, 1000);
+  const finalThumbUrl = safeUrl(cleanThumb, { allowRelative: true }) || "/assets/images/demo/demo1.png";
+  const finalThumbKey = extractArticleThumbnailKey(finalThumbUrl, data.thumbnailKey || "");
 
   const article = new Article({
     title: cleanTitle,
@@ -354,13 +399,14 @@ async function createArticle(data) {
     isGated: resolveGatedStatus(cleanAudience, data.isGated),
     summary: cleanSummary,
     content: sanitizeArticleHtml(rawContent),
-    thumbnail: safeUrl(cleanThumb, { allowRelative: true }) || "/assets/images/demo/demo1.png",
+    thumbnail: finalThumbUrl,
+    thumbnailKey: finalThumbKey,
     tags: normalizeTagsInput(data.tags),
     readingTime: parseInt(data.readingTime, 10) || 5,
     isOriginal: isNotFalseFlag(data.isOriginal),
-    sourceName: boundedString(data.sourceName, 200),
+    sourceName: boundString(data.sourceName, 200),
     sourceUrl: cleanSourceUrl ? safeUrl(cleanSourceUrl) : "",
-    originalAuthor: boundedString(data.originalAuthor, 200),
+    originalAuthor: boundString(data.originalAuthor, 200),
     isPublished: isNotFalseFlag(data.isPublished),
     publishedAt: data.isPublished === false ? null : new Date(),
   });
@@ -377,18 +423,32 @@ async function updateArticle(id, data) {
     throw new Error("Không tìm thấy bài viết");
   }
 
+  const previousThumbKey = extractArticleThumbnailKey(article.thumbnail, article.thumbnailKey);
+
   article.slug = await resolveUpdatedSlug(data.slug, article.slug, id);
   applyArticleContentUpdates(article, data);
   applyArticleMetaUpdates(article, data);
 
-  return await article.save();
+  const saved = await article.save();
+  const nextThumbKey = extractArticleThumbnailKey(saved.thumbnail, saved.thumbnailKey);
+  if (previousThumbKey && previousThumbKey !== nextThumbKey) {
+    await cleanupArticleThumbnailKey(previousThumbKey);
+  }
+  return saved;
 }
 
 /**
  * Xóa bài viết
  */
 async function deleteArticle(id) {
-  return await Article.findByIdAndDelete(id);
+  const deleted = await Article.findByIdAndDelete(id);
+  if (deleted) {
+    const thumbKey = extractArticleThumbnailKey(deleted.thumbnail, deleted.thumbnailKey);
+    if (thumbKey) {
+      await cleanupArticleThumbnailKey(thumbKey);
+    }
+  }
+  return deleted;
 }
 
 /**
@@ -421,4 +481,5 @@ module.exports = {
   updateArticle,
   deleteArticle,
   toggleArticlePublish,
+  extractArticleThumbnailKey,
 };

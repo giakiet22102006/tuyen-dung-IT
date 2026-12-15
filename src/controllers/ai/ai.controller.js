@@ -1,6 +1,7 @@
 // src/controllers/ai/ai.controller.js
 const { Job, Application, Employer, Candidate } = require("../../models");
-const { JOB_MODERATION } = require("../../config/constants");
+const { NOTICE_PERIOD_LABELS } = require("../../config/constants");
+const { buildPublicViewableJobFilter } = require("../../services/job/jobSearch.helper");
 const { getCityLabel, getPositionLabel, getWorkingFormLabel } = require("../../utils/labels");
 const aiService = require("../../services/ai.service");
 const storageService = require("../../services/storage.service");
@@ -21,13 +22,6 @@ function formatAiError(err) {
     ? "Đã xảy ra lỗi khi xử lý yêu cầu AI. Vui lòng thử lại sau."
     : "Lỗi xử lý AI: " + err.message;
 }
-
-const NOTICE_PERIOD_TEXT = {
-  immediate: "Có thể nhận việc ngay",
-  "2_weeks": "Sau 2 tuần",
-  "1_month": "Sau 1 tháng",
-  negotiable: "Thương lượng",
-};
 
 function appendWorkAndProjects(lines, profile) {
   const works = (Array.isArray(profile.workExperience) ? profile.workExperience : []).filter(
@@ -95,8 +89,8 @@ function collectProfileHeaderLines(candidate, p) {
     p.yearsOfExperience ? `Số năm kinh nghiệm: ${p.yearsOfExperience} năm` : "",
     p.preferredCity ? `Khu vực mong muốn: ${getCityLabel(p.preferredCity)}` : "",
     p.preferredWorkingForm ? `Hình thức làm việc: ${getWorkingFormLabel(p.preferredWorkingForm)}` : "",
-    p.noticePeriod && NOTICE_PERIOD_TEXT[p.noticePeriod]
-      ? `Thời gian nhận việc: ${NOTICE_PERIOD_TEXT[p.noticePeriod]}`
+    p.noticePeriod && NOTICE_PERIOD_LABELS[p.noticePeriod]
+      ? `Thời gian nhận việc: ${NOTICE_PERIOD_LABELS[p.noticePeriod]}`
       : "",
     p.bio ? `Giới thiệu: ${p.bio}` : "",
   ];
@@ -218,10 +212,7 @@ const postMatchCv = async (req, res) => {
     // Chỉ cho phép khớp CV với tin tuyển dụng đang hiển thị công khai (không lộ tin ẩn/đã xóa)
     const job = await Job.findOne({
       _id: jobId,
-      employerActive: true,
-      moderation: JOB_MODERATION.VISIBLE,
-      isDraft: { $ne: true },
-      deletedAt: null,
+      ...buildPublicViewableJobFilter(),
     }).lean();
     if (!job) {
       return res.status(404).json({ success: false, message: "Không tìm thấy việc làm yêu cầu." });
@@ -253,10 +244,7 @@ const postInterviewPrep = async (req, res) => {
 
     const job = await Job.findOne({
       _id: jobId,
-      employerActive: true,
-      moderation: JOB_MODERATION.VISIBLE,
-      isDraft: { $ne: true },
-      deletedAt: null,
+      ...buildPublicViewableJobFilter(),
     }).lean();
     if (!job) {
       return res.status(404).json({ success: false, message: "Không tìm thấy việc làm yêu cầu." });
