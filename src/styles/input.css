@@ -1222,15 +1222,13 @@
 /* =========================================================================
    Top-level At-Rules: View Transitions, Keyframes & Reduced Motion
    ========================================================================= */
-@view-transition {
-  navigation: auto;
+@media (display-mode: standalone) and (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  @view-transition {
-    navigation: none;
-  }
-
   html {
     scroll-behavior: auto;
   }
