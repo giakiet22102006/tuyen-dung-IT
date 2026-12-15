@@ -3,37 +3,29 @@ const { Candidate, Otp } = require("../../models");
 const { CANDIDATE_STATUS } = require("../../config/constants");
 const { hashPassword, comparePassword, signUserToken } = require("../../services/auth.service");
 const { sendRegistrationOtpEmail } = require("../../services/mail.service");
-const { verifyOtp } = require("../../services/otp.service");
-const {
-  issueAndDeliverOtp,
-  parsePasswordChangePayload,
-  revokeTokenVersion,
-  sendSecurityLoginNotification,
-} = require("../../services/authAccount.service");
-const {
-  candidateSignupSchema,
-  loginSchema,
-} = require("../../validators/auth.validator");
+const { issueAndDeliverOtp, revokeTokenVersion } = require("../../services/authAccount.service");
+const { candidateSignupSchema, loginSchema } = require("../../validators/auth.validator");
 const { parseWithSchema } = require("../../validators/validate.middleware");
-const env = require("../../config/env");
-const logger = require("../../utils/logger");
 const {
   DUMMY_BCRYPT_HASH,
-  UNIFORM_RESEND_OTP_MSG,
   getCookieBaseOptions,
   normalizeEmail,
-  isValidSixDigitOtp,
-  isGoogleNoPasswordUser,
   getSafeNext,
   buildVerifyRegistrationUrl,
-  setAuthCookie,
   clearAuthCookie,
   handleSessionConflictCookie,
-  formatOtpVerifyError,
   generateRandomOAuthPassword,
   startGoogleOAuthRedirect,
   verifyAndFetchGoogleProfile,
 } = require("../../utils/authFlowHelpers");
+const {
+  completeAuthSession,
+  handleExistingUnverifiedSignup,
+  createVerifyRegistrationHandlers,
+  createResendRegistrationOtpHandler,
+  createChangePasswordHandlers,
+  handleGoogleOAuthError,
+} = require("../shared/authFlow.helper");
 
 const SIGNUP_NEXT_COOKIE = "itj_signup_next";
 const CANDIDATE_OAUTH_CONFIG = {
@@ -63,45 +55,6 @@ const renderSignup = (req, res) => {
   });
 };
 
-async function handleExistingCandidateSignup(req, res, existing, cleanEmail, nextUrl, renderSignupError) {
-  if (existing.deletedAt) {
-    return renderSignupError({
-      email: "Tài khoản gắn với email này đã bị xóa hoặc vô hiệu hóa. Vui lòng dùng email khác hoặc liên hệ quản trị viên.",
-    });
-  }
-
-  if (existing.isEmailVerified !== false) {
-    return renderSignupError({ email: "Email này đã được sử dụng. Vui lòng chọn email khác hoặc Đăng nhập." });
-  }
-
-  // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè mật khẩu/họ tên trước khi xác minh quyền sở hữu OTP
-  const verifyUrl = buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl);
-  const otpResult = await issueAndDeliverOtp({
-    email: cleanEmail,
-    userType: "candidate",
-    type: "register",
-    sendEmail: (otpCode) => sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate"),
-    logContext: "Lỗi gửi email đăng ký",
-  });
-
-  if (otpResult.throttled) {
-    setSignupNextCookie(res, nextUrl);
-    req.flash(
-      "error",
-      `Mã OTP đã được gửi gần đây. Vui lòng kiểm tra hòm thư hoặc đợi ${otpResult.retryAfterSec} giây để gửi lại.`
-    );
-    return res.redirect(verifyUrl);
-  }
-
-  if (!otpResult.ok) {
-    return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
-  }
-
-  setSignupNextCookie(res, nextUrl);
-  req.flash("success", "Email này đang chờ xác thực. Chúng tôi đã gửi lại mã OTP mới tới hòm thư của bạn!");
-  return res.redirect(verifyUrl);
-}
-
 const postSignup = async (req, res) => {
   const nextUrl = getSafeNext(req.body.next, req.query.next);
   const renderSignupError = (errors, status = 400) =>
@@ -122,7 +75,16 @@ const postSignup = async (req, res) => {
   // Tra cứu bao gồm cả tài khoản đã xóa mềm để xử lý rõ ràng thay vì để văng lỗi E11000
   const existing = await Candidate.findOne({ email: cleanEmail });
   if (existing) {
-    return handleExistingCandidateSignup(req, res, existing, cleanEmail, nextUrl, renderSignupError);
+    return handleExistingUnverifiedSignup(req, res, existing, {
+      role: "candidate",
+      cleanEmail,
+      verifyUrl: buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl),
+      deletedErrorMsg:
+        "Tài khoản gắn với email này đã bị xóa hoặc vô hiệu hóa. Vui lòng dùng email khác hoặc liên hệ quản trị viên.",
+      logContext: "Lỗi gửi email đăng ký",
+      onBeforeRedirect: () => setSignupNextCookie(res, nextUrl),
+      renderSignupError,
+    });
   }
 
   const hashedPassword = await hashPassword(password);
@@ -150,105 +112,32 @@ const postSignup = async (req, res) => {
 
   setSignupNextCookie(res, nextUrl);
   req.flash("success", "Đăng ký thành công! Vui lòng nhập mã xác thực OTP gửi về Gmail để kích hoạt tài khoản.");
-  res.redirect(buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl));
+  return res.redirect(buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl));
 };
 
-const renderVerifyRegistration = (req, res) => {
-  const email = normalizeEmail(req.query.email);
-  const nextUrl = getSafeNext(req.query.next, req.cookies?.[SIGNUP_NEXT_COOKIE]);
-  if (!email) {
-    return res.redirect(nextUrl ? `/candidate/signup?next=${encodeURIComponent(nextUrl)}` : "/candidate/signup");
-  }
-  if (req.query.next && nextUrl) {
-    setSignupNextCookie(res, nextUrl);
-  }
-  res.render("pages/verify-registration", {
-    title: "Xác thực Email đăng ký (Ứng viên)",
-    userRole: "candidate",
-    email,
-    next: nextUrl,
-    errors: {},
-  });
-};
+const { renderVerifyRegistration, postVerifyRegistration } = createVerifyRegistrationHandlers({
+  role: "candidate",
+  Model: Candidate,
+  bannedStatus: CANDIDATE_STATUS.BANNED,
+  title: "Xác thực Email đăng ký (Ứng viên)",
+  signupPath: "/candidate/signup",
+  loginPath: "/candidate/login",
+  defaultRedirect: "/",
+  notFoundMsg: "Không tìm thấy thông tin tài khoản.",
+  bannedMsgPrefix: "Tài khoản của bạn đã bị khóa.",
+  successMsg: "Xác thực email thành công! Chào mừng bạn gia nhập VN.ITJobs.",
+  getExtraNext: (req) => req.cookies?.[SIGNUP_NEXT_COOKIE],
+  onRenderWithNext: setSignupNextCookie,
+  onVerified: clearSignupNextCookie,
+});
 
-const postVerifyRegistration = async (req, res) => {
-  const cleanEmail = normalizeEmail(req.body.email);
-  const cleanOtp = typeof req.body.otp === "string" ? req.body.otp.trim() : "";
-  const nextUrl = getSafeNext(req.body.next, req.query.next, req.cookies?.[SIGNUP_NEXT_COOKIE]);
-
-  const renderVerifyError = (otpError) =>
-    res.status(400).render("pages/verify-registration", {
-      title: "Xác thực Email đăng ký (Ứng viên)",
-      userRole: "candidate",
-      email: cleanEmail,
-      next: nextUrl,
-      errors: { otp: otpError },
-    });
-
-  if (!isValidSixDigitOtp(cleanOtp)) {
-    return renderVerifyError("Mã OTP phải gồm đúng 6 chữ số.");
-  }
-
-  const verifyResult = await verifyOtp({
-    email: cleanEmail,
-    otp: cleanOtp,
-    userType: "candidate",
-    type: "register",
-  });
-  if (!verifyResult.ok) {
-    return renderVerifyError(formatOtpVerifyError(verifyResult));
-  }
-
-  const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
-  if (!candidate) {
-    req.flash("error", "Không tìm thấy thông tin tài khoản.");
-    return res.redirect("/candidate/signup");
-  }
-
-  if (candidate.status === CANDIDATE_STATUS.BANNED) {
-    const reasonMsg = candidate.banReason ? ` Lí do: ${candidate.banReason}` : "";
-    req.flash("error", `Tài khoản của bạn đã bị khóa.${reasonMsg}`);
-    return res.redirect("/candidate/login");
-  }
-
-  candidate.isEmailVerified = true;
-  candidate.tokenVersion = (candidate.tokenVersion || 0) + 1;
-  await candidate.save();
-
-  clearSignupNextCookie(res);
-  setAuthCookie(res, signUserToken(candidate, "candidate"));
-
-  req.flash("success", "Xác thực email thành công! Chào mừng bạn gia nhập VN.ITJobs.");
-  res.redirect(nextUrl || "/");
-};
-
-const postResendRegistrationOtp = async (req, res) => {
-  const cleanEmail = normalizeEmail(req.body.email);
-  const nextUrl = getSafeNext(req.body.next, req.query.next, req.cookies?.[SIGNUP_NEXT_COOKIE]);
-  const verifyUrl = buildVerifyRegistrationUrl("candidate", cleanEmail, nextUrl);
-
-  const candidate = await Candidate.findOne({ email: cleanEmail, deletedAt: null });
-  if (!candidate || candidate.isEmailVerified || candidate.status === CANDIDATE_STATUS.BANNED) {
-    req.flash("success", UNIFORM_RESEND_OTP_MSG);
-    return res.redirect(verifyUrl);
-  }
-
-  const otpResult = await issueAndDeliverOtp({
-    email: cleanEmail,
-    userType: "candidate",
-    type: "register",
-    sendEmail: (otpCode) => sendRegistrationOtpEmail(cleanEmail, otpCode, "candidate"),
-    logContext: "Lỗi gửi lại mã OTP",
-  });
-
-  if (!otpResult.ok) {
-    req.flash("error", "Không thể gửi lại email xác thực OTP lúc này. Vui lòng thử lại sau.");
-    return res.redirect(verifyUrl);
-  }
-
-  req.flash("success", UNIFORM_RESEND_OTP_MSG);
-  res.redirect(verifyUrl);
-};
+const postResendRegistrationOtp = createResendRegistrationOtpHandler({
+  role: "candidate",
+  Model: Candidate,
+  bannedStatus: CANDIDATE_STATUS.BANNED,
+  logContext: "Lỗi gửi lại mã OTP",
+  getExtraNext: (req) => req.cookies?.[SIGNUP_NEXT_COOKIE],
+});
 
 const renderLogin = (req, res) => {
   handleSessionConflictCookie(req, res);
@@ -304,17 +193,16 @@ const postLogin = async (req, res) => {
   candidate.lastLoginAt = new Date();
   await candidate.save();
 
-  setAuthCookie(res, signUserToken(candidate, "candidate"));
-  await sendSecurityLoginNotification(req, {
+  return completeAuthSession(req, res, {
+    token: signUserToken(candidate, "candidate"),
     toEmail: candidate.email,
     fullName: candidate.fullName,
     userType: "candidate",
     loginTime: candidate.lastLoginAt,
     logContext: "Lỗi gửi email cảnh báo bảo mật ứng viên",
+    successMsg: "Đăng nhập thành công!",
+    redirectUrl: nextUrl || "/",
   });
-
-  req.flash("success", "Đăng nhập thành công!");
-  res.redirect(nextUrl || "/");
 };
 
 const postLogout = async (req, res) => {
@@ -332,61 +220,16 @@ const postLogout = async (req, res) => {
   res.redirect("/");
 };
 
-const renderChangePassword = (req, res) => {
-  const isGoogleNoPassword = isGoogleNoPasswordUser(req.user);
-  res.render("pages/change-password", {
-    title: isGoogleNoPassword ? "Thiết lập mật khẩu (Ứng viên)" : "Đổi mật khẩu (Ứng viên)",
-    userRole: "candidate",
-    isGoogleNoPassword,
-    errors: {},
-    old: {},
-  });
-};
-
-const postChangePassword = async (req, res) => {
-  const candidate = await Candidate.findById(req.user._id).select("+password");
-  if (!candidate) {
-    return res.redirect("/candidate/login");
-  }
-
-  const isGoogleNoPassword = Boolean(candidate.authProvider === "google" && !req.user.currentMember);
-  const pageTitle = isGoogleNoPassword ? "Thiết lập mật khẩu (Ứng viên)" : "Đổi mật khẩu (Ứng viên)";
-  const renderChangeError = (errors) =>
-    res.status(400).render("pages/change-password", {
-      title: pageTitle,
-      userRole: "candidate",
-      isGoogleNoPassword,
-      errors,
-      old: req.body,
-    });
-
-  const result = parsePasswordChangePayload(req.body, { isGoogleNoPassword });
-  if (!result.success) return renderChangeError(result.errors);
-
-  if (isGoogleNoPassword) {
-    candidate.password = await hashPassword(result.data.newPassword);
-    candidate.authProvider = "local"; // Giữ nguyên googleId để tiếp tục đăng nhập được cả 2 cách
-    candidate.tokenVersion = (candidate.tokenVersion || 0) + 1;
-    await candidate.save();
-
-    setAuthCookie(res, signUserToken(candidate, "candidate"));
-    req.flash("success", "Thiết lập mật khẩu thành công! Từ giờ bạn có thể đăng nhập bằng cả Email và Google.");
-    return res.redirect("/candidate/profile");
-  }
-
-  const isMatch = await comparePassword(result.data.currentPassword, candidate.password);
-  if (!isMatch) {
-    return renderChangeError({ currentPassword: "Mật khẩu hiện tại không chính xác" });
-  }
-
-  candidate.password = await hashPassword(result.data.newPassword);
-  candidate.tokenVersion = (candidate.tokenVersion || 0) + 1; // Hủy mọi phiên cũ
-  await candidate.save();
-
-  setAuthCookie(res, signUserToken(candidate, "candidate"));
-  req.flash("success", "Đổi mật khẩu thành công!");
-  res.redirect("/candidate/profile");
-};
+const { renderChangePassword, postChangePassword } = createChangePasswordHandlers({
+  role: "candidate",
+  Model: Candidate,
+  getTitle: (isGoogleNoPassword) =>
+    isGoogleNoPassword ? "Thiết lập mật khẩu (Ứng viên)" : "Đổi mật khẩu (Ứng viên)",
+  profileRedirect: "/candidate/profile",
+  loginRedirect: "/candidate/login",
+  setPasswordSuccessMsg:
+    "Thiết lập mật khẩu thành công! Từ giờ bạn có thể đăng nhập bằng cả Email và Google.",
+});
 
 const redirectToGoogle = (req, res) => {
   startGoogleOAuthRedirect(req, res, CANDIDATE_OAUTH_CONFIG);
@@ -458,25 +301,21 @@ const handleGoogleCallback = async (req, res) => {
       });
     }
 
-    setAuthCookie(res, signUserToken(candidate, "candidate"));
-    await sendSecurityLoginNotification(req, {
+    return completeAuthSession(req, res, {
+      token: signUserToken(candidate, "candidate"),
       toEmail: candidate.email,
       fullName: candidate.fullName,
       userType: "candidate",
       loginTime: candidate.lastLoginAt,
       logContext: "Lỗi gửi email cảnh báo bảo mật Google candidate",
+      successMsg: "Đăng nhập tài khoản Google thành công!",
+      redirectUrl: nextUrl,
     });
-
-    req.flash("success", "Đăng nhập tài khoản Google thành công!");
-    res.redirect(nextUrl);
   } catch (err) {
-    logger.error({ err }, "Lỗi Google Auth Candidate Callback");
-    const errMsg =
-      env.NODE_ENV === "production"
-        ? "Đăng nhập Google thất bại. Vui lòng thử lại."
-        : "Đăng nhập Google thất bại: " + err.message;
-    req.flash("error", errMsg);
-    res.redirect("/candidate/login");
+    return handleGoogleOAuthError(req, res, err, {
+      loginPath: "/candidate/login",
+      logLabel: "Lỗi Google Auth Candidate Callback",
+    });
   }
 };
 

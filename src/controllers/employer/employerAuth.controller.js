@@ -3,37 +3,31 @@ const { Employer, Otp } = require("../../models");
 const { EMPLOYER_STATUS } = require("../../config/constants");
 const { hashPassword, comparePassword, signUserToken } = require("../../services/auth.service");
 const { sendRegistrationOtpEmail } = require("../../services/mail.service");
-const { verifyOtp } = require("../../services/otp.service");
-const {
-  issueAndDeliverOtp,
-  parsePasswordChangePayload,
-  revokeTokenVersion,
-  sendSecurityLoginNotification,
-} = require("../../services/authAccount.service");
-const {
-  employerSignupSchema,
-  loginSchema,
-} = require("../../validators/auth.validator");
+const { issueAndDeliverOtp, revokeTokenVersion } = require("../../services/authAccount.service");
+const { employerSignupSchema, loginSchema } = require("../../validators/auth.validator");
 const { parseWithSchema } = require("../../validators/validate.middleware");
 const slugify = require("../../utils/slugify");
 const env = require("../../config/env");
-const logger = require("../../utils/logger");
 const {
   DUMMY_BCRYPT_HASH,
-  UNIFORM_RESEND_OTP_MSG,
   normalizeEmail,
-  isValidSixDigitOtp,
-  isGoogleNoPasswordUser,
   getSafeNext,
   buildVerifyRegistrationUrl,
   setAuthCookie,
   clearAuthCookie,
   handleSessionConflictCookie,
-  formatOtpVerifyError,
   generateRandomOAuthPassword,
   startGoogleOAuthRedirect,
   verifyAndFetchGoogleProfile,
 } = require("../../utils/authFlowHelpers");
+const {
+  completeAuthSession,
+  handleExistingUnverifiedSignup,
+  createVerifyRegistrationHandlers,
+  createResendRegistrationOtpHandler,
+  createChangePasswordHandlers,
+  handleGoogleOAuthError,
+} = require("../shared/authFlow.helper");
 
 const EMPLOYER_OAUTH_CONFIG = {
   role: "employer",
@@ -59,41 +53,6 @@ const renderSignup = (req, res) => {
     next: getSafeNext(req.query.next),
   });
 };
-
-async function handleExistingEmployerSignup(req, res, existing, cleanEmail, verifyUrl, renderSignupError) {
-  if (existing.deletedAt) {
-    return renderSignupError({
-      email: "Email này thuộc một tài khoản công ty đã bị xóa. Vui lòng liên hệ quản trị viên để được hỗ trợ khôi phục.",
-    });
-  }
-  if (existing.isEmailVerified !== false) {
-    return renderSignupError({ email: "Email này đã được sử dụng. Vui lòng chọn email khác hoặc Đăng nhập." });
-  }
-
-  // Tài khoản chưa xác thực email: KHÔNG âm thầm ghi đè companyName/password trước khi xác minh quyền sở hữu OTP
-  const otpResult = await issueAndDeliverOtp({
-    email: cleanEmail,
-    userType: "employer",
-    type: "register",
-    sendEmail: (otpCode) => sendRegistrationOtpEmail(cleanEmail, otpCode, "employer"),
-    logContext: "Lỗi gửi email đăng ký NTD",
-  });
-
-  if (otpResult.throttled) {
-    req.flash(
-      "error",
-      `Mã OTP đã được gửi gần đây. Vui lòng kiểm tra hòm thư hoặc đợi ${otpResult.retryAfterSec} giây để gửi lại.`
-    );
-    return res.redirect(verifyUrl);
-  }
-
-  if (!otpResult.ok) {
-    return renderSignupError({ general: "Không thể gửi email xác thực OTP lúc này. Vui lòng thử lại sau." }, 503);
-  }
-
-  req.flash("success", "Email này đang chờ xác thực. Chúng tôi đã gửi lại mã OTP mới tới hòm thư của bạn!");
-  return res.redirect(verifyUrl);
-}
 
 const postSignup = async (req, res) => {
   const nextUrl = getSafeNext(req.body.next, req.query.next);
@@ -121,7 +80,15 @@ const postSignup = async (req, res) => {
 
   const existing = await Employer.findOne({ email: cleanEmail });
   if (existing) {
-    return handleExistingEmployerSignup(req, res, existing, cleanEmail, verifyUrl, renderSignupError);
+    return handleExistingUnverifiedSignup(req, res, existing, {
+      role: "employer",
+      cleanEmail,
+      verifyUrl,
+      deletedErrorMsg:
+        "Email này thuộc một tài khoản công ty đã bị xóa. Vui lòng liên hệ quản trị viên để được hỗ trợ khôi phục.",
+      logContext: "Lỗi gửi email đăng ký NTD",
+      renderSignupError,
+    });
   }
 
   const hashedPassword = await hashPassword(password);
@@ -151,97 +118,28 @@ const postSignup = async (req, res) => {
   }
 
   req.flash("success", "Đăng ký thành công! Vui lòng nhập mã xác thực OTP gửi về Gmail để kích hoạt tài khoản công ty.");
-  res.redirect(verifyUrl);
+  return res.redirect(verifyUrl);
 };
 
-const renderVerifyRegistration = (req, res) => {
-  const email = normalizeEmail(req.query.email);
-  if (!email) {
-    return res.redirect("/employer/signup");
-  }
-  res.render("pages/verify-registration", {
-    title: "Xác thực Email đăng ký (Nhà tuyển dụng)",
-    userRole: "employer",
-    email,
-    next: getSafeNext(req.query.next),
-    errors: {},
-  });
-};
+const { renderVerifyRegistration, postVerifyRegistration } = createVerifyRegistrationHandlers({
+  role: "employer",
+  Model: Employer,
+  bannedStatus: EMPLOYER_STATUS.BANNED,
+  title: "Xác thực Email đăng ký (Nhà tuyển dụng)",
+  signupPath: "/employer/signup",
+  loginPath: "/employer/login",
+  defaultRedirect: "/employer/company-profile",
+  notFoundMsg: "Không tìm thấy thông tin tài khoản công ty.",
+  bannedMsgPrefix: "Tài khoản công ty của bạn đã bị khóa.",
+  successMsg: "Xác thực email thành công! Tài khoản công ty đã được kích hoạt.",
+});
 
-const postVerifyRegistration = async (req, res) => {
-  const cleanEmail = normalizeEmail(req.body.email);
-  const cleanOtp = typeof req.body.otp === "string" ? req.body.otp.trim() : "";
-
-  const renderVerifyError = (otpError) =>
-    res.status(400).render("pages/verify-registration", {
-      title: "Xác thực Email đăng ký (Nhà tuyển dụng)",
-      userRole: "employer",
-      email: cleanEmail,
-      errors: { otp: otpError },
-    });
-
-  if (!isValidSixDigitOtp(cleanOtp)) {
-    return renderVerifyError("Mã OTP phải gồm đúng 6 chữ số.");
-  }
-
-  const verifyResult = await verifyOtp({
-    email: cleanEmail,
-    otp: cleanOtp,
-    userType: "employer",
-    type: "register",
-  });
-  if (!verifyResult.ok) {
-    return renderVerifyError(formatOtpVerifyError(verifyResult));
-  }
-
-  const employer = await Employer.findOne({ email: cleanEmail, deletedAt: null });
-  if (!employer) {
-    req.flash("error", "Không tìm thấy thông tin tài khoản công ty.");
-    return res.redirect("/employer/signup");
-  }
-
-  if (employer.status === EMPLOYER_STATUS.BANNED) {
-    const reasonMsg = employer.banReason ? ` Lí do: ${employer.banReason}` : "";
-    req.flash("error", `Tài khoản công ty của bạn đã bị khóa.${reasonMsg}`);
-    return res.redirect("/employer/login");
-  }
-
-  employer.isEmailVerified = true;
-  employer.tokenVersion = (employer.tokenVersion || 0) + 1;
-  await employer.save();
-
-  setAuthCookie(res, signUserToken(employer, "employer"));
-  req.flash("success", "Xác thực email thành công! Tài khoản công ty đã được kích hoạt.");
-  res.redirect(getSafeNext(req.body.next, req.query.next) || "/employer/company-profile");
-};
-
-const postResendRegistrationOtp = async (req, res) => {
-  const cleanEmail = normalizeEmail(req.body.email);
-  const resendNext = getSafeNext(req.body.next, req.query.next);
-  const verifyUrl = buildVerifyRegistrationUrl("employer", cleanEmail, resendNext);
-
-  const employer = await Employer.findOne({ email: cleanEmail, deletedAt: null });
-  if (!employer || employer.isEmailVerified || employer.status === EMPLOYER_STATUS.BANNED) {
-    req.flash("success", UNIFORM_RESEND_OTP_MSG);
-    return res.redirect(verifyUrl);
-  }
-
-  const otpResult = await issueAndDeliverOtp({
-    email: cleanEmail,
-    userType: "employer",
-    type: "register",
-    sendEmail: (otpCode) => sendRegistrationOtpEmail(cleanEmail, otpCode, "employer"),
-    logContext: "Lỗi gửi lại mã OTP NTD",
-  });
-
-  if (!otpResult.ok) {
-    req.flash("error", "Không thể gửi lại email xác thực OTP lúc này. Vui lòng thử lại sau.");
-    return res.redirect(verifyUrl);
-  }
-
-  req.flash("success", UNIFORM_RESEND_OTP_MSG);
-  res.redirect(verifyUrl);
-};
+const postResendRegistrationOtp = createResendRegistrationOtpHandler({
+  role: "employer",
+  Model: Employer,
+  bannedStatus: EMPLOYER_STATUS.BANNED,
+  logContext: "Lỗi gửi lại mã OTP NTD",
+});
 
 const renderLogin = (req, res) => {
   handleSessionConflictCookie(req, res);
@@ -317,34 +215,32 @@ const postLogin = async (req, res) => {
     loggedInMember.lastLoginAt = new Date();
     await employer.save();
 
-    setAuthCookie(res, signTeamMemberToken(employer, loggedInMember));
-    await sendSecurityLoginNotification(req, {
+    return completeAuthSession(req, res, {
+      token: signTeamMemberToken(employer, loggedInMember),
       toEmail: loggedInMember.email,
       fullName: loggedInMember.fullName,
       userType: "employer",
       loginTime: loggedInMember.lastLoginAt,
       logContext: "Lỗi gửi email cảnh báo bảo mật Chuyên viên",
+      successMsg: `Chào mừng chuyên viên ${loggedInMember.fullName} đăng nhập thành công!`,
+      redirectUrl,
     });
-
-    req.flash("success", `Chào mừng chuyên viên ${loggedInMember.fullName} đăng nhập thành công!`);
-    return res.redirect(redirectUrl);
   }
 
   employer.tokenVersion = (employer.tokenVersion || 0) + 1;
   employer.lastLoginAt = new Date();
   await employer.save();
 
-  setAuthCookie(res, signUserToken(employer, "employer"));
-  await sendSecurityLoginNotification(req, {
+  return completeAuthSession(req, res, {
+    token: signUserToken(employer, "employer"),
     toEmail: employer.email,
     fullName: employer.companyName,
     userType: "employer",
     loginTime: employer.lastLoginAt,
     logContext: "Lỗi gửi email cảnh báo bảo mật NTD",
+    successMsg: "Đăng nhập thành công!",
+    redirectUrl,
   });
-
-  req.flash("success", "Đăng nhập thành công!");
-  res.redirect(redirectUrl);
 };
 
 const postLogout = async (req, res) => {
@@ -370,23 +266,11 @@ const postLogout = async (req, res) => {
   res.redirect("/");
 };
 
-const renderChangePassword = (req, res) => {
-  res.render("pages/change-password", {
-    title: "Đổi mật khẩu (Nhà tuyển dụng)",
-    userRole: "employer",
-    isGoogleNoPassword: isGoogleNoPasswordUser(req.user),
-    errors: {},
-    old: {},
-  });
-};
-
 async function handleTeamMemberPasswordChange(req, res, currentPassword, newPassword, renderError) {
   const employer = await Employer.findById(req.user._id).select("+teamMembers.password");
   const member =
     employer &&
-    (employer.teamMembers || []).find(
-      (m) => m._id.toString() === req.user.currentMember._id.toString()
-    );
+    (employer.teamMembers || []).find((m) => m._id.toString() === req.user.currentMember._id.toString());
   if (!member) {
     req.flash("error", "Không tìm thấy thông tin thành viên.");
     return res.redirect("/employer/login");
@@ -406,47 +290,16 @@ async function handleTeamMemberPasswordChange(req, res, currentPassword, newPass
   return res.redirect("/employer/company-profile");
 }
 
-const postChangePassword = async (req, res) => {
-  // Chủ công ty đăng ký bằng Google chưa từng có mật khẩu thật → cho đặt mật khẩu lần đầu không cần mật khẩu hiện tại
-  const isGoogleNoPassword = isGoogleNoPasswordUser(req.user);
-  const renderError = (errors) =>
-    res.status(400).render("pages/change-password", {
-      title: "Đổi mật khẩu (Nhà tuyển dụng)",
-      userRole: "employer",
-      isGoogleNoPassword,
-      errors,
-      old: req.body,
-    });
-
-  const result = parsePasswordChangePayload(req.body, { isGoogleNoPassword });
-  if (!result.success) return renderError(result.errors);
-
-  const { currentPassword, newPassword } = result.data;
-  if (req.user.currentMember && req.user.currentMember._id) {
-    return handleTeamMemberPasswordChange(req, res, currentPassword, newPassword, renderError);
-  }
-
-  const employer = await Employer.findById(req.user._id).select("+password");
-  if (!isGoogleNoPassword) {
-    const isMatch = await comparePassword(currentPassword, employer.password);
-    if (!isMatch) {
-      return renderError({ currentPassword: "Mật khẩu hiện tại không chính xác" });
-    }
-  } else {
-    employer.authProvider = "local"; // Đã có mật khẩu thật, vẫn giữ googleId để đăng nhập Google song song
-  }
-
-  employer.password = await hashPassword(newPassword);
-  employer.tokenVersion = (employer.tokenVersion || 0) + 1; // Hủy mọi phiên cũ
-  await employer.save();
-
-  setAuthCookie(res, signUserToken(employer, "employer"));
-  const successMsg = isGoogleNoPassword
-    ? "Đặt mật khẩu thành công! Từ giờ bạn có thể đăng nhập bằng Email + Mật khẩu hoặc Google."
-    : "Đổi mật khẩu thành công!";
-  req.flash("success", successMsg);
-  res.redirect("/employer/company-profile");
-};
+const { renderChangePassword, postChangePassword } = createChangePasswordHandlers({
+  role: "employer",
+  Model: Employer,
+  getTitle: () => "Đổi mật khẩu (Nhà tuyển dụng)",
+  profileRedirect: "/employer/company-profile",
+  loginRedirect: "/employer/login",
+  setPasswordSuccessMsg:
+    "Đặt mật khẩu thành công! Từ giờ bạn có thể đăng nhập bằng Email + Mật khẩu hoặc Google.",
+  handleTeamMember: handleTeamMemberPasswordChange,
+});
 
 const redirectToGoogle = (req, res) => {
   startGoogleOAuthRedirect(req, res, EMPLOYER_OAUTH_CONFIG);
@@ -471,17 +324,16 @@ async function handleTeamMemberGoogleLogin(req, res, teamEmployer, cleanEmail, n
   member.lastLoginAt = new Date();
   await teamEmployer.save();
 
-  setAuthCookie(res, signTeamMemberToken(teamEmployer, member));
-  await sendSecurityLoginNotification(req, {
+  return completeAuthSession(req, res, {
+    token: signTeamMemberToken(teamEmployer, member),
     toEmail: member.email,
     fullName: member.fullName,
     userType: "employer",
     loginTime: member.lastLoginAt,
     logContext: "Lỗi gửi email cảnh báo bảo mật Google Chuyên viên",
+    successMsg: `Chào mừng chuyên viên ${member.fullName} đăng nhập bằng Google thành công!`,
+    redirectUrl: nextUrl,
   });
-
-  req.flash("success", `Chào mừng chuyên viên ${member.fullName} đăng nhập bằng Google thành công!`);
-  return res.redirect(nextUrl);
 }
 
 async function resolveEmployerByGoogleProfile(profile, cleanEmail) {
@@ -583,25 +435,21 @@ const handleGoogleCallback = async (req, res) => {
     }
 
     const employer = synced.employer;
-    setAuthCookie(res, signUserToken(employer, "employer"));
-    await sendSecurityLoginNotification(req, {
+    return completeAuthSession(req, res, {
+      token: signUserToken(employer, "employer"),
       toEmail: employer.email,
       fullName: employer.companyName,
       userType: "employer",
       loginTime: employer.lastLoginAt,
       logContext: "Lỗi gửi email cảnh báo bảo mật Google NTD",
+      successMsg: "Đăng nhập tài khoản Nhà tuyển dụng bằng Google thành công!",
+      redirectUrl: nextUrl,
     });
-
-    req.flash("success", "Đăng nhập tài khoản Nhà tuyển dụng bằng Google thành công!");
-    res.redirect(nextUrl);
   } catch (err) {
-    logger.error({ err }, "Lỗi Google Auth Employer Callback");
-    const errMsg =
-      env.NODE_ENV === "production"
-        ? "Đăng nhập Google thất bại. Vui lòng thử lại."
-        : "Đăng nhập Google thất bại: " + err.message;
-    req.flash("error", errMsg);
-    res.redirect("/employer/login");
+    return handleGoogleOAuthError(req, res, err, {
+      loginPath: "/employer/login",
+      logLabel: "Lỗi Google Auth Employer Callback",
+    });
   }
 };
 
