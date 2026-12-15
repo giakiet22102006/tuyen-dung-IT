@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="./public/assets/images/logo.svg" width="84" alt="VN.ITJobs Logo" />
+<img src="./public/assets/images/logo.svg" width="84" alt="Logo VN.ITJobs" />
 
 # VN.ITJobs
 
-### Full-Stack IT Job Board, Employer ATS & AI Recruitment Assistant
+### Nền tảng Tuyển dụng IT Full-Stack, Employer ATS & Trợ lý Tuyển dụng AI
 
-Full-stack IT recruitment platform & Applicant Tracking System built with **Express.js**, **Pug SSR**, **Tailwind CSS v4**, **MongoDB/Mongoose**, and **Google Gemini AI** — engineered for **Zero-COLLSCAN (`IXSCAN`)** queries and **defense-in-depth security**.
+Nền tảng tuyển dụng IT & hệ thống quản lý hồ sơ ứng viên (ATS) full-stack xây dựng với **Express.js**, **Pug SSR**, **Tailwind CSS v4**, **MongoDB/Mongoose** và **Google Gemini AI** — tối ưu truy vấn **Zero-COLLSCAN (`IXSCAN`)** và kiến trúc **bảo mật đa tầng (defense-in-depth)**.
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-vnitjobs.me-0088FF?style=for-the-badge&logo=vercel&logoColor=white)](https://vnitjobs.me/)
+[![Demo Trực Tiếp](https://img.shields.io/badge/Demo_Trực_Tiếp-vnitjobs.me-0088FF?style=for-the-badge&logo=vercel&logoColor=white)](https://vnitjobs.me/)
 [![CI](https://img.shields.io/github/actions/workflow/status/giakiet22102006/tuyen-dung-IT/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/giakiet22102006/tuyen-dung-IT/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-754_Jest_%2B_5_E2E-16a34a?style=for-the-badge&logo=jest&logoColor=white)](#7-automated-testing--performance)
+[![Kiểm Thử](https://img.shields.io/badge/Kiểm_Thử-754_Jest_%2B_5_E2E-16a34a?style=for-the-badge&logo=jest&logoColor=white)](#7-kiểm-thử-tự-động-và-hiệu-năng)
 
 ![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4.21-000000?style=flat-square&logo=express&logoColor=white)
@@ -18,235 +18,235 @@ Full-stack IT recruitment platform & Applicant Tracking System built with **Expr
 ![Mongoose](https://img.shields.io/badge/Mongoose-9.13-47a248?style=flat-square&logo=mongodb&logoColor=white)
 ![Gemini AI](https://img.shields.io/badge/Google_Gemini-AI-4285F4?style=flat-square&logo=googlegemini&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ed?style=flat-square&logo=docker&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/License-MIT-eab308?style=flat-square)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/Giấy_Phép-MIT-eab308?style=flat-square)](./LICENSE)
 
-[**Live Demo**](https://vnitjobs.me/) &nbsp;|&nbsp; [**UI Showcase**](#1-ui-showcase) &nbsp;|&nbsp; [**Architecture**](#2-system-architecture) &nbsp;|&nbsp; [**Quick Start**](#5-installation--quick-start) &nbsp;|&nbsp; [**Terminal Show**](#terminal-splash-show) &nbsp;|&nbsp; [**Reviewer Guide**](./docs/REVIEWER_GUIDE.md)
+[**Demo trực tiếp**](https://vnitjobs.me/) &nbsp;|&nbsp; [**Giao diện**](#1-giao-diện-hệ-thống) &nbsp;|&nbsp; [**Kiến trúc**](#2-kiến-trúc-hệ-thống) &nbsp;|&nbsp; [**Cài đặt nhanh**](#5-cài-đặt-và-khởi-chạy-nhanh) &nbsp;|&nbsp; [**Terminal Show**](#terminal-splash-show) &nbsp;|&nbsp; [**Hướng dẫn Review**](./docs/REVIEWER_GUIDE.md)
 
 <br />
 
-<img src="./docs/screenshots/00-terminal-show.png" width="800" alt="VN.ITJobs terminal splash show: animated startup and IT skyline" />
+<img src="./docs/screenshots/00-terminal-show.png" width="800" alt="Trình diễn Terminal Splash VN.ITJobs: hoạt ảnh khởi động và skyline IT" />
 
-<sub>72-frame APNG splash shown on every <code>npm run dev</code> · Launch the full-screen 8-effect interactive demo with <code>npm run vnitjobs</code></sub>
+<sub>Hoạt ảnh APNG 72 khung hình hiển thị mỗi lần chạy <code>npm run dev</code> · Mở màn trình diễn tương tác 8 hiệu ứng toàn màn hình bằng <code>npm run vnitjobs</code></sub>
 
 </div>
 
 ---
 
 > [!IMPORTANT]
-> **For Technical Reviewers:** Start at **[`docs/REVIEWER_GUIDE.md`](./docs/REVIEWER_GUIDE.md)** for the 4-portal user-flow map, 10-minute review walkthrough, and key security/architecture verification points (plus ADRs in [`docs/DECISIONS.md`](./docs/DECISIONS.md) and benchmarks in [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)). · **API Spec:** `/openapi.json` · **Agent Context:** `/llms.txt`
+> **Dành cho Reviewer / Nhà tuyển dụng kỹ thuật:** Bắt đầu từ **[`docs/REVIEWER_GUIDE.md`](./docs/REVIEWER_GUIDE.md)** để xem sơ đồ 4 phân luồng người dùng, kịch bản review nhanh trong 10 phút và các điểm kiểm chứng kiến trúc/bảo mật (kèm các ADR tại [`docs/DECISIONS.md`](./docs/DECISIONS.md) và báo cáo benchmark tại [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)). · **Tài liệu API:** `/openapi.json` · **Ngữ cảnh AI Agent:** `/llms.txt`
 
 ---
 
-## 1. UI Showcase
+## 1. Giao diện Hệ thống
 
 <table>
   <tr>
-    <td width="50%"><img src="./docs/screenshots/01-homepage.png" alt="VN.ITJobs homepage and AI matching" /></td>
-    <td width="50%"><img src="./docs/screenshots/02-job-search.png" alt="Multi-dimensional IT job search" /></td>
+    <td width="50%"><img src="./docs/screenshots/01-homepage.png" alt="Trang chủ VN.ITJobs và AI Matching" /></td>
+    <td width="50%"><img src="./docs/screenshots/02-job-search.png" alt="Tìm kiếm việc làm IT đa chiều" /></td>
   </tr>
   <tr>
-    <td align="center"><b>Homepage &amp; AI Job Matching</b></td>
-    <td align="center"><b>Multi-Dimensional IT Job Search</b></td>
+    <td align="center"><b>Trang chủ &amp; So khớp việc làm bằng AI</b></td>
+    <td align="center"><b>Tìm kiếm việc làm IT đa chiều</b></td>
   </tr>
   <tr>
-    <td width="50%"><img src="./docs/screenshots/03-salary-benchmark.png" alt="IT salary benchmark comparison" /></td>
-    <td width="50%"><img src="./docs/screenshots/04-companies.png" alt="IT companies directory and reviews" /></td>
+    <td width="50%"><img src="./docs/screenshots/03-salary-benchmark.png" alt="Tra cứu và so sánh mức lương IT" /></td>
+    <td width="50%"><img src="./docs/screenshots/04-companies.png" alt="Danh sách công ty IT và đánh giá" /></td>
   </tr>
   <tr>
-    <td align="center"><b>IT Salary Benchmark Explorer</b></td>
-    <td align="center"><b>IT Companies &amp; Reviews</b></td>
+    <td align="center"><b>Tra cứu &amp; So sánh Lương IT</b></td>
+    <td align="center"><b>Danh sách Công ty IT &amp; Đánh giá</b></td>
   </tr>
 </table>
 
 ---
 
-## 2. System Architecture
+## 2. Kiến trúc Hệ thống
 
 ```mermaid
 flowchart TB
-    Client["Browser / Mobile / AI Agent"] --> Edge["Vercel Serverless / Docker Container"]
-    Edge --> Sec["Security Pipeline<br/>Helmet · Rate Limit (IPv6 /64 + Upstash Redis) · CSRF Double-Submit · HPP · NoSQL Sanitize"]
-    Sec --> Auth["Auth & RBAC<br/>HttpOnly JWT · TokenVersion · 2FA/OTP · Google OAuth"]
+    Client["Trình duyệt / Di động (PWA) / AI Agent"] --> Edge["Vercel Serverless / Docker Container"]
+    Edge --> Sec["Tầng Bảo mật<br/>Helmet · Rate Limit (IPv6 /64 + Upstash Redis) · CSRF Double-Submit · HPP · NoSQL Sanitize"]
+    Sec --> Auth["Xác thực & Phân quyền RBAC<br/>HttpOnly JWT · TokenVersion · 2FA/OTP · Google OAuth"]
 
-    Auth --> M1["Public Portal<br/>Fuzzy Search · Salary Benchmark · Blog"]
-    Auth --> M2["Candidate Portal<br/>IT Profile · Unicode PDF Builder · Job Alerts"]
-    Auth --> M3["Employer ATS<br/>Job Ops · CV Pipeline · Rating · Talent Pool · Analytics"]
-    Auth --> M4["Admin CMS<br/>Approval · Moderation · Audit Logs · Settings"]
-    Auth --> M5["AI & Agent Layer<br/>Gemini Chatbot · CV Screening · Interview Prep · MCP"]
+    Auth --> M1["Cổng Công khai (Public)<br/>Tìm kiếm không dấu · Tra cứu lương · Cẩm nang IT"]
+    Auth --> M2["Cổng Ứng viên (Candidate)<br/>IT Profile · Xuất CV PDF Unicode · Job Alerts"]
+    Auth --> M3["Cổng Nhà tuyển dụng (Employer ATS)<br/>Quản lý tin · Kanban CV · Chấm điểm · Talent Pool · Analytics"]
+    Auth --> M4["Cổng Quản trị (Admin CMS)<br/>Duyệt công ty · Kiểm duyệt · Audit Logs · Cấu hình"]
+    Auth --> M5["Tầng AI & Agent<br/>Gemini Chatbot · Sàng lọc CV · Luyện phỏng vấn · MCP"]
 
     M1 & M2 & M3 & M4 --> DB[("MongoDB / Mongoose<br/>17 Models · Compound, Multikey & TTL Indexes")]
     M1 --> Cache["Node-Cache (In-Memory TTL)<br/>Menu 1800s · Stats 600s · Search 30s · Setting 60s"]
-    M2 & M3 --> Storage["Storage Service (4MB Cap)<br/>Magic-Bytes Check · Sharp WebP · Private CV Stream"]
-    M5 --> Gemini["Google Gemini API<br/>(+ Built-in Safe Fallback)"]
-    M2 & M3 & M4 --> Mail["Nodemailer SMTP<br/>(OTP · Interview Invite · Job Alerts)"]
+    M2 & M3 --> Storage["Storage Service (Trần 4MB)<br/>Kiểm tra Magic-Bytes · Nén Sharp WebP · Stream CV riêng tư"]
+    M5 --> Gemini["Google Gemini API<br/>(+ Fallback nội bộ an toàn)"]
+    M2 & M3 & M4 --> Mail["Nodemailer SMTP<br/>(OTP · Thư mời phỏng vấn · Job Alerts)"]
 ```
 
 ---
 
-## 3. Core Features by Portal
+## 3. Tính năng cốt lõi theo phân hệ
 
-| Portal | Highlights |
+| Phân hệ | Tính năng nổi bật |
 | :--- | :--- |
-| **Public** | Multi-dimensional job search (accent-insensitive Vietnamese/fuzzy matching, tech skills, IT perks), company profiles & reviews, **Salary Benchmark**, **IT Blog**, **Installable PWA** (offline shell, CSS View Transitions, GPU top nav progress bar & animated standalone brand splash), SEO (`sitemap.xml`, `robots.txt`, OpenGraph; *live demo `vnitjobs.me` intentionally sets `X-Robots-Tag: noindex, nofollow` to avoid indexing seed data*), and AI Agent Discovery (`/openapi.json`, `/llms.txt`, MCP). |
-| **Candidate** | OTP signup / **Google OAuth 2.0**, structured IT profile, **Unicode Vietnamese PDF CV builder & export** (`pdfkit`), private PDF CV upload (**4MB** cap), application tracking & withdrawal (`pending`), saved jobs, followed companies, and **Job Alerts** (`instant`/`daily`/`weekly`). |
-| **Employer ATS** | Account approval workflow before posting, JD management (draft/published), **inline CV review ATS** (`Cache-Control: private, no-store`, ratings, notes, status transitions), **interview scheduling with `.ics` calendar invites**, **Team RBAC**, **Talent Pool**, and **Analytics**. |
-| **Admin CMS** | Isolated portal (`ADMIN_PATH`, separate `itj_admin_token` cookie & `ADMIN_JWT_SECRET`), **2FA/OTP** protection, employer approval/suspension, job & review moderation, Blog/Feedback CMS, dynamic settings (60s TTL), and **Audit Logs** (365-day TTL). |
-| **AI Assistant (Gemini)** | Tool-calling recruitment chatbot, **AI CV screening & scoring** (`pdf-parse` + multimodal OCR fallback), and JD-tailored **interview prep** — with graceful local fallbacks when no API key is configured. |
+| **Khách vãng lai (Public)** | Tìm kiếm việc làm đa chiều (tiếng Việt không dấu / gợi ý gần đúng, kỹ năng công nghệ, đãi ngộ IT), hồ sơ & đánh giá công ty, **Tra cứu Lương IT (Salary Benchmark)**, **Cẩm nang IT (Blog)**, **Installable PWA** (trang offline dự phòng, CSS View Transitions, thanh tiến trình chuyển trang GPU & màn hình chờ thương hiệu động), SEO (`sitemap.xml`, `robots.txt`, OpenGraph; *bản demo `vnitjobs.me` cố ý gắn `X-Robots-Tag: noindex, nofollow` để tránh index dữ liệu mẫu*), và AI Agent Discovery (`/openapi.json`, `/llms.txt`, MCP). |
+| **Ứng viên (Candidate)** | Đăng ký xác thực OTP / **Google OAuth 2.0**, xây dựng **IT Profile** có cấu trúc, **tạo & xuất CV PDF hỗ trợ tiếng Việt Unicode** (`pdfkit`), nộp CV PDF riêng tư (tối đa **4MB**), theo dõi trạng thái & rút hồ sơ (`pending`), lưu việc làm, theo dõi công ty và đăng ký **Job Alerts** (`instant`/`daily`/`weekly`). |
+| **Nhà tuyển dụng (Employer ATS)** | Quy trình Admin duyệt tài khoản trước khi đăng tin, quản lý JD (nháp/xuất bản), **hệ thống xem & xử lý CV nội tuyến** (`Cache-Control: private, no-store`, chấm sao, ghi chú, chuyển trạng thái Kanban), **đặt lịch phỏng vấn kèm file lịch `.ics`**, **phân quyền Đội ngũ (Team RBAC)**, **Kho ứng viên (Talent Pool)** và **Báo cáo Analytics**. |
+| **Quản trị viên (Admin CMS)** | Phân vùng tách biệt (`ADMIN_PATH`, cookie `itj_admin_token` & `ADMIN_JWT_SECRET` riêng), bảo vệ **2FA/OTP qua Email**, duyệt/khóa nhà tuyển dụng, kiểm duyệt tin đăng & đánh giá, quản trị Cẩm nang IT / Phản hồi, cấu hình động (TTL 60s) và **Nhật ký hệ thống Audit Logs** (TTL tự dọn sau 365 ngày). |
+| **Trợ lý AI (Google Gemini)** | Chatbot tuyển dụng hỗ trợ tool-calling, **AI chấm điểm & sàng lọc CV** (`pdf-parse` + dự phòng OCR đa phương thức), và **AI luyện phỏng vấn** bám sát JD — tự động chuyển sang fallback nội bộ mượt mà khi chưa cấu hình API key. |
 
 ---
 
-## 4. Engineering & Security Highlights
+## 4. Điểm nhấn Kỹ thuật và Bảo mật
 
-- **Authentication & Instant Session Revocation:** Isolated `HttpOnly` cookies for Users (`itj_token`) and Admins (`itj_admin_token`), paired with **`tokenVersion`** to instantly revoke all active sessions on password change or account lock.
-- **Defense-in-Depth Security:** `csrf-csrf` (Double Submit Cookie), multi-layer Rate Limiting (IPv6 `/64` + Upstash Redis atomic `PEXPIRE NX` with Vercel Marketplace `KV_REST_API_URL/TOKEN` fallback, composite `IP + Email` buckets), binary **Magic-Bytes upload validation** (blocking polyglot/malicious PDF JS, WebP compression via `sharp`, **4MB** cap), **AI Security** (CV PII redaction prior to Gemini calls, `<untrusted_data>` isolation, zero-width normalization against guardrail bypasses, output secret/PII scrubber), XSS (`sanitize-html`), NoSQL Sanitize, `hpp`, Pino URL secret redaction, and `helmet` CSP + SRI. *(See [`SECURITY.md`](./SECURITY.md))*
-- **Database Optimization (Zero-COLLSCAN on Core Flows):** **ESR-compliant** Compound Indexes, Multikey Indexes for `skills.slug`, TTL Indexes for `AuditLog`/`Otp`, and Aggregation (`$group`) pipelines eliminating N+1 queries.
-- **Installable PWA & Mobile UX:** Web App Manifest (`manifest.webmanifest`), Service Worker (`sw.js`) with offline shell (`offline.html`), CSS View Transitions + GPU-composited top navigation progress bar, animated standalone brand splash (`0ms` web LCP impact, CSP-safe without inline styles, `prefers-reduced-motion` + failsafe), iOS startup images, and `?v=` cache-busting for 1-year `immutable` CDN assets.
-- **Production-Ready DevOps:** 3-stage multi-stage `Dockerfile` (non-root `node` user, `HEALTHCHECK`, graceful `SIGTERM` shutdown) and GitHub Actions CI running on **Node 22.x**.
+- **Xác thực & Thu hồi phiên tức thì:** Tách biệt cookie `HttpOnly` giữa Người dùng (`itj_token`) và Quản trị viên (`itj_admin_token`), kết hợp trường **`tokenVersion`** để đá toàn bộ phiên đăng nhập cũ ngay lập tức khi đổi mật khẩu hoặc bị khóa tài khoản.
+- **Bảo mật Đa tầng (Defense-in-Depth):** `csrf-csrf` (Double Submit Cookie), giới hạn tần suất đa tầng (IPv6 `/64` + Upstash Redis nguyên tử `PEXPIRE NX` có fallback biến môi trường Vercel Marketplace `KV_REST_API_URL/TOKEN`, bucket kết hợp `IP + Email`), kiểm tra **Magic-Bytes nhị phân khi upload** (chặn file giả mạo/PDF nhúng JS độc hại, nén WebP bằng `sharp`, trần **4MB**), **Bảo mật AI** (ẩn PII trong CV trước khi gửi Gemini, cách ly `<untrusted_data>`, chuẩn hóa ký tự ẩn zero-width chống vượt rào prompt injection, lọc secret/PII ở đầu ra), chống XSS (`sanitize-html`), NoSQL Sanitize, `hpp`, ẩn secret URL trên log Pino và `helmet` CSP + SRI. *(Xem chi tiết tại [`SECURITY.md`](./SECURITY.md))*
+- **Tối ưu Cơ sở dữ liệu (Zero-COLLSCAN trên luồng chính):** Compound Index tuân thủ quy tắc **ESR**, Multikey Index cho `skills.slug`, TTL Index cho `AuditLog`/`Otp`, và pipeline Aggregation (`$group`) khử triệt để N+1 query.
+- **Installable PWA & Trải nghiệm Di động:** Web App Manifest (`manifest.webmanifest`), Service Worker (`sw.js`) kèm trang dự phòng mất mạng (`offline.html`), CSS View Transitions + thanh tiến trình chuyển trang chạy trên GPU, màn hình chờ thương hiệu động cho chế độ standalone (**`0ms` ảnh hưởng LCP** trên trình duyệt web thường, chuẩn CSP không inline style, hỗ trợ `prefers-reduced-motion` + failsafe), bộ ảnh khởi động iOS và hậu tố `?v=` đồng bộ cache-busting với header `immutable` 1 năm trên CDN.
+- **DevOps sẵn sàng Production:** `Dockerfile` đa tầng 3-stage (user non-root `node`, `HEALTHCHECK`, đóng kết nối êm đẹp khi nhận `SIGTERM`) và pipeline GitHub Actions CI chạy trên **Node 22.x**.
 
 <details>
-<summary><strong>Deep-dive: Upload hardening &amp; Vietnamese search trade-offs</strong></summary>
+<summary><strong>Đi sâu kỹ thuật: Bảo mật upload &amp; đánh đổi tìm kiếm tiếng Việt</strong></summary>
 
-- **Upload & Private CV Streaming:** Never trusts client `Content-Type` or file extensions; inspects binary signatures (JPEG/PNG/WebP/`%PDF-` + `%%EOF`), blocks hex-escaped PDF JS (`/#4A#53`), enforces a **4MB** cap matching Vercel Serverless's 4.5MB payload limit, and streams private CVs with `Cache-Control: private, no-store`.
-- **Accent-Insensitive Vietnamese Search Trade-off:** Uses `$regex` against a normalized `searchText` field (pre-filtered via Compound Index before FETCH-stage matching) for flexible substring matching where MongoDB `$text` falls short; cleanly upgradable to **MongoDB Atlas Search** at higher scale (documented in [`docs/DECISIONS.md`](./docs/DECISIONS.md)).
+- **Kiểm soát Upload & Stream CV riêng tư:** Không bao giờ tin tưởng `Content-Type` hay phần mở rộng file từ client; kiểm tra trực tiếp chữ ký nhị phân (JPEG/PNG/WebP/`%PDF-` + `%%EOF`), chặn các hành động JS trong PDF kể cả dạng mã hóa hex (`/#4A#53`), áp trần **4MB** khớp với giới hạn payload 4.5MB của Vercel Serverless và stream file CV riêng tư với header `Cache-Control: private, no-store`.
+- **Đánh đổi Tìm kiếm tiếng Việt không dấu:** Dùng `$regex` trên trường chuẩn hóa `searchText` (lọc trước qua Compound Index trước khi vào bước `FETCH`) để khớp chuỗi con tự nhiên nơi MongoDB `$text` còn hạn chế; có thể nâng cấp mượt lên **MongoDB Atlas Search** khi quy mô vượt >100.000 tin (chi tiết tại [`docs/DECISIONS.md`](./docs/DECISIONS.md)).
 
 </details>
 
 ---
 
-## 5. Installation & Quick Start
+## 5. Cài đặt và Khởi chạy nhanh
 
-### Option 1: Docker Compose (Recommended)
+### Cách 1: Docker Compose (Khuyên dùng)
 
-Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), copy the example environment file, and launch — the app and authenticated MongoDB 7.0 build, connect, and pass healthchecks automatically:
+Cài đặt [Docker Desktop](https://www.docker.com/products/docker-desktop/), sao chép file cấu hình mẫu và khởi chạy — ứng dụng cùng MongoDB 7.0 (bật xác thực) sẽ tự động build, kết nối và kiểm tra healthcheck:
 
 ```bash
 cp .env.example .env && docker compose up --build -d
 ```
 
-Open `http://localhost:3000` (Admin CMS: `http://localhost:3000/admin`).
+Truy cập `http://localhost:3000` (Trang Quản trị Admin: `http://localhost:3000/admin`).
 
-> **Production Note:** `.env.example` defaults to `NODE_ENV=development` for smooth local evaluation. In production, set `NODE_ENV=production` and replace all secrets (`COOKIE_SECRET`, `JWT_SECRET`, `ADMIN_JWT_SECRET`, `MONGO_ROOT_PASSWORD`) with values generated via `openssl rand -hex 32` (`src/config/env.js` fails fast if weak defaults are detected in production).
+> **Lưu ý Production:** `.env.example` mặc định `NODE_ENV=development` để reviewer khởi chạy local nhanh gọn. Khi chạy production, bắt buộc đặt `NODE_ENV=production` và thay toàn bộ khóa bí mật (`COOKIE_SECRET`, `JWT_SECRET`, `ADMIN_JWT_SECRET`, `MONGO_ROOT_PASSWORD`) bằng chuỗi sinh từ `openssl rand -hex 32` (`src/config/env.js` sẽ chặn khởi động ngay nếu phát hiện khóa yếu/mặc định).
 
-### Option 2: Local Setup (Node.js 22.x)
+### Cách 2: Chạy trực tiếp trên máy (Node.js 22.x)
 
 ```bash
-# 1. Install dependencies & configure environment
+# 1. Cài đặt thư viện & cấu hình biến môi trường
 npm install
 cp .env.example .env
 
-# 2. Build Tailwind CSS v4 & seed sample data (requires running MongoDB)
+# 2. Biên dịch Tailwind CSS v4 & nạp dữ liệu mẫu (cần MongoDB đang chạy)
 npm run build:css
-npm run seed          # Standard Vietnamese dataset (or: npm run seed -- --big for 10,000 jobs)
+npm run seed          # Bộ dữ liệu mẫu tiếng Việt (hoặc: npm run seed -- --big cho 10.000 việc làm)
 
-# 3. Start the server
-npm run dev           # 4s terminal splash -> neon banner -> nodemon
-# or: npm start       # Production mode
+# 3. Khởi động máy chủ
+npm run dev           # Hoạt ảnh terminal 4 giây -> banner neon -> nodemon
+# hoặc: npm start     # Chế độ production
 ```
 
-*(Spin up local MongoDB quickly via `docker compose up -d mongodb`. `mongodb-memory-server` is used solely inside the Jest test suite `npm test`.)*
+*(Có thể bật nhanh MongoDB cục bộ bằng `docker compose up -d mongodb`. Thư viện `mongodb-memory-server` chỉ được dùng bên trong bộ test tự động `npm test`.)*
 
-### Demo Accounts (After running `npm run seed`)
+### Tài khoản Demo (Sau khi chạy `npm run seed`)
 
-| Role | Email | Password | Capabilities |
+| Vai trò | Email | Mật khẩu | Quyền hạn chính |
 | :--- | :--- | :--- | :--- |
-| **Employer (Active)** | `employer1@lg-cns-viet-nam.vn` | `12345678aA` | Post jobs, inline CV ATS, interview scheduling, Analytics |
-| **Employer (Pending)** | `employer2@fpt-software.vn` | `12345678aA` | Pending approval (blocked from posting jobs) |
-| **Candidate** | `candidate1@gmail.com` .. `candidate15@gmail.com` | `12345678aA` | IT profile, PDF CV export, apply, saved jobs & Job Alerts |
+| **Nhà tuyển dụng (Đã duyệt)** | `employer1@lg-cns-viet-nam.vn` | `12345678aA` | Đăng tin, ATS duyệt CV nội tuyến, hẹn phỏng vấn, xem Analytics |
+| **Nhà tuyển dụng (Chờ duyệt)** | `employer2@fpt-software.vn` | `12345678aA` | Trạng thái chờ duyệt (bị chặn đăng tin cho tới khi Admin duyệt) |
+| **Ứng viên** | `candidate1@gmail.com` .. `candidate15@gmail.com` | `12345678aA` | IT Profile, xuất CV PDF, ứng tuyển, lưu việc & đăng ký Job Alerts |
 
-> **Superadmin Account:** Never hardcoded in `seed.js`. Run `npm run create-admin` (interactive CLI or `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` env vars) to create one.
+> **Tài khoản Superadmin:** Không bao giờ hardcode trong `seed.js`. Chạy `npm run create-admin` (CLI tương tác hoặc truyền biến môi trường `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`) để khởi tạo.
 
 ---
 
-## 6. Available Commands
+## 6. Các lệnh thường dùng
 
-| Command | Description |
+| Lệnh | Mô tả |
 | :--- | :--- |
-| `npm run dev` | Runs the 4-second terminal splash then starts `nodemon` on port `3000` |
-| `npm run vnitjobs` | Launches the interactive 8-effect terminal showcase (`m` menu, `←/→` switch scene, `q` quit) |
-| `npm start` | Starts the server in production mode |
-| `npm run build:css` | Compiles and minifies Tailwind CSS v4 to `public/assets/css/tailwind.css` |
-| `npm run seed` | Seeds standard dataset (`-- --big` generates 10,000 jobs) |
-| `npm run benchmark` | Runs MongoDB `explain("executionStats")` benchmarks on 10,000 records |
-| `npm run create-admin` | Creates a Superadmin account via interactive CLI |
-| `npm test` | Runs all **67 test suites / 754 test cases** (Jest + Supertest) |
-| `npm run test:coverage` | Runs Jest with coverage thresholds |
-| `npm run test:e2e` | Runs **4 Playwright E2E specs (5 runs)** (Desktop + Mobile Chrome) |
-| `npm run lint` | Runs ESLint code quality checks (0 errors) |
-| `npm run format` | Auto-formats code with Prettier |
+| `npm run dev` | Chạy hoạt ảnh terminal 4 giây rồi khởi động `nodemon` ở cổng `3000` |
+| `npm run vnitjobs` | Mở trình diễn tương tác 8 hiệu ứng terminal (`m` mở menu, `←/→` đổi cảnh, `q` thoát) |
+| `npm start` | Khởi động máy chủ ở chế độ production |
+| `npm run build:css` | Biên dịch & nén Tailwind CSS v4 ra `public/assets/css/tailwind.css` |
+| `npm run seed` | Nạp dữ liệu mẫu (`-- --big` sinh 10.000 tin tuyển dụng để benchmark) |
+| `npm run benchmark` | Chạy kiểm chuẩn MongoDB `explain("executionStats")` trên 10.000 bản ghi |
+| `npm run create-admin` | Tạo tài khoản Superadmin qua CLI tương tác |
+| `npm test` | Chạy toàn bộ **67 test suites / 754 test cases** (Jest + Supertest) |
+| `npm run test:coverage` | Chạy Jest kèm ngưỡng kiểm soát độ phủ code (coverage) |
+| `npm run test:e2e` | Chạy **4 Playwright E2E specs (5 lượt chạy)** trên Desktop + Mobile Chrome |
+| `npm run lint` | Kiểm tra chất lượng mã nguồn với ESLint (0 lỗi) |
+| `npm run format` | Tự động định dạng mã nguồn bằng Prettier |
 
 ### Terminal Splash Show
 
-`npm run dev` plays a 4-second zero-dependency ANSI TrueColor animation (Windows Terminal ready) before keeping a crisp **VN.ITJOBS** neon header above server logs. Press any key to skip (auto-disabled in CI / non-TTY).
+`npm run dev` trình chiếu hoạt ảnh ANSI TrueColor 4 giây không phụ thuộc thư viện ngoài (tương thích tốt Windows Terminal) rồi giữ lại banner neon **VN.ITJOBS** gọn gàng phía trên log server. Nhấn phím bất kỳ để bỏ qua (tự tắt trong CI / môi trường non-TTY).
 
 ```bash
-npm run vnitjobs               # full showcase: m menu, ←/→ switch effect, q quit
-npm run vnitjobs -- lua        # jump directly to any effect
-npm run vnitjobs -- --list     # list all available effects
+npm run vnitjobs               # trình diễn đầy đủ: m mở menu, ←/→ đổi hiệu ứng, q thoát
+npm run vnitjobs -- lua        # nhảy thẳng vào hiệu ứng bất kỳ
+npm run vnitjobs -- --list     # liệt kê danh sách hiệu ứng hỗ trợ
 ```
 
-Supported effects: `mang`, `matrix`, `radar`, `sao`, `lua`, `"cuc quang"`, `ham`, `"phao hoa"`, `auto`.
+Các hiệu ứng hỗ trợ: `mang`, `matrix`, `radar`, `sao`, `lua`, `"cuc quang"`, `ham`, `"phao hoa"`, `auto`.
 
 ---
 
-## 7. Automated Testing & Performance
+## 7. Kiểm thử Tự động và Hiệu năng
 
-- **Automated Testing:** **754 Jest test cases across 67 test suites** + **4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — covering unit, integration, RBAC, concurrent sessions, PWA/navigation, red-team security (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`, `tests/ai_security_hardening.unit.test.js`), and 4-portal QA regressions.
-- **Database Benchmarks (10,000 jobs):** Multi-dimensional filters, skill lookups, employer job lists, and candidate CV queries execute via **`IXSCAN` (zero `COLLSCAN`)** at **1–5 ms** core query latency (full report in [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).
-- **CI/CD Pipeline:** Runs `npm audit`, CSS build, ESLint warning ratchet gate, Jest coverage gate on **Node 22.x**, 4 Playwright E2E specs, Docker image build, `/healthz` + `/health` probes, `SIGTERM` clean exit code `0` verification, and post-deploy health checks ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
+- **Kiểm thử Tự động:** **754 test cases Jest trên 67 test suites** + **4 Playwright E2E specs (5 lượt chạy: Desktop + Mobile Chrome)** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — bao phủ unit, integration, phân quyền RBAC, đồng thời nhiều phiên, PWA/điều hướng, kiểm thử bảo mật red-team (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`, `tests/ai_security_hardening.unit.test.js`) và hồi quy QA cả 4 phân hệ.
+- **Kiểm chuẩn Cơ sở dữ liệu (10.000 việc làm):** Các truy vấn lọc đa chiều, lọc theo kỹ năng, danh sách tin Nhà tuyển dụng và hồ sơ CV Ứng viên đều chạy qua **`IXSCAN` (không `COLLSCAN`)** với độ trễ lõi **1–5 ms** (xem báo cáo đầy đủ tại [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).
+- **Pipeline CI/CD:** Chạy tự động `npm audit`, biên dịch CSS, chốt chặn cảnh báo ESLint (`--max-warnings 15`), cổng coverage Jest trên **Node 22.x**, 4 Playwright E2E specs, build Docker image, kiểm tra probe `/healthz` + `/health`, xác nhận tắt sạch `SIGTERM` exit code `0`, và hậu kiểm sau khi deploy ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
 ---
 
-## 8. Directory Structure & Documentation
+## 8. Cấu trúc Thư mục và Tài liệu
 
 ```text
 vn-itjobs/
-├── .github/workflows/ci.yml   # CI Pipeline (Node 22.x + E2E + Docker SIGTERM + Deploy health check)
+├── .github/workflows/ci.yml   # CI Pipeline (Node 22.x + E2E + Docker SIGTERM + Hậu kiểm Deploy)
 ├── docs/
-│   ├── REVIEWER_GUIDE.md      # 4-portal review guide & 10-minute walkthrough
-│   ├── SPECIFICATIONS.md      # Domain specs, 17 models & portal architecture
-│   ├── DECISIONS.md           # Architectural Decision Records (ADRs) & trade-offs
-│   ├── PERFORMANCE.md         # 10,000-job benchmark report, Cache TTLs & Index Matrix
-│   └── screenshots/           # Terminal APNG & real UI screenshots
-├── api/index.js               # Vercel Serverless entrypoint
-├── bin/cli.js                 # Official CLI (vn-itjobs search / salary / companies / mcp)
-├── e2e/                       # 4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)
-├── public/                    # Static assets, PWA manifest/SW/offline shell, OpenAPI 3.1 spec, llms.txt
+│   ├── REVIEWER_GUIDE.md      # Hướng dẫn review 4 phân hệ & kịch bản kiểm thử 10 phút
+│   ├── SPECIFICATIONS.md      # Đặc tả kỹ thuật, 17 models & kiến trúc các phân hệ
+│   ├── DECISIONS.md           # Hồ sơ Quyết định Kiến trúc (ADR) & phân tích đánh đổi
+│   ├── PERFORMANCE.md         # Báo cáo benchmark 10.000 việc làm, Cache TTL & Ma trận Index
+│   └── screenshots/           # Ảnh APNG terminal & ảnh chụp giao diện thực tế
+├── api/index.js               # Điểm vào triển khai Vercel Serverless
+├── bin/cli.js                 # Công cụ CLI chính thức (vn-itjobs search / salary / companies / mcp)
+├── e2e/                       # 4 Playwright E2E specs (5 lượt chạy: Desktop + Mobile Chrome)
+├── public/                    # Tài nguyên tĩnh, PWA manifest/SW/offline shell, OpenAPI 3.1, llms.txt
 ├── src/
-│   ├── app.js & server.js     # Express app, middlewares, global error handler & graceful shutdown
-│   ├── config/                # Zod env validation, DB connection, constants
-│   ├── controllers/           # Portal controllers (client, candidate, employer, admin, ai, mcp, sitemap)
-│   ├── middlewares/           # Auth, CSRF, Flash, Locals, RateLimit, RequestContext, Upload (4MB)
+│   ├── app.js & server.js     # Express app, middlewares, xử lý lỗi toàn cục & graceful shutdown
+│   ├── config/                # Kiểm duyệt env bằng Zod, kết nối DB, hằng số dùng chung
+│   ├── controllers/           # Controller theo phân hệ (client, candidate, employer, admin, ai, mcp, sitemap)
+│   ├── middlewares/           # Auth, CSRF, Flash, Locals, RateLimit, RequestContext, Upload (trần 4MB)
 │   ├── models/                # 17 Mongoose models & Compound/Multikey/TTL/Text indexes
-│   ├── routes/                # 5 portal route groups (client, candidate, employer, admin, ai)
-│   ├── services/              # Core services (ai/, job/, mail/, storage/, ...)
-│   ├── validators/            # Zod schemas & validate.middleware.js
-│   └── scripts/               # Seed, Benchmark, Create-admin, Generate OG Image, Terminal Show
+│   ├── routes/                # 5 nhóm tuyến đường (client, candidate, employer, admin, ai)
+│   ├── services/              # Dịch vụ lõi (ai/, job/, mail/, storage/, ...)
+│   ├── validators/            # Schema Zod & validate.middleware.js
+│   └── scripts/               # Seed, Benchmark, Create-admin, Sinh ảnh OG, Terminal Show
 ├── tests/                     # 67 Jest test suites (754 test cases)
-├── views/                     # Pug SSR layouts, pages, admin, partials & mixins
-├── SECURITY.md                # Security policy & vulnerability reporting
-├── Dockerfile                 # Multi-stage production container (non-root)
-└── docker-compose.yml         # App + MongoDB 7.0 orchestration (root auth + healthcheck)
+├── views/                     # Giao diện Pug SSR (layouts, pages, admin, partials & mixins)
+├── SECURITY.md                # Chính sách bảo mật & quy trình báo cáo lỗ hổng
+├── Dockerfile                 # Container production đa tầng (user non-root)
+└── docker-compose.yml         # Dựng đồng bộ App + MongoDB 7.0 (có auth & healthcheck)
 ```
 
 ---
 
-## 9. Troubleshooting
+## 9. Xử lý Sự cố thường gặp
 
-- **Styles not updating after editing Pug/Tailwind:** Re-run `npm run build:css` (or `npm run watch:css` during development) to rebuild `public/assets/css/tailwind.css`.
-- **Startup failure when `NODE_ENV=production`:** `src/config/env.js` blocks weak/default secrets in production — generate fresh secrets with `openssl rand -hex 32` and update `.env`.
-- **Docker changes in `.env` or `docker-compose.yml` not applied:** Run `docker compose up --build -d` (use `docker compose down -v` to reset volumes cleanly).
-- **Never commit `.env`:** `.env` is gitignored; update `.env.example` whenever adding new environment variables.
+- **Giao diện không cập nhật sau khi sửa Pug/Tailwind:** Chạy lại `npm run build:css` (hoặc mở `npm run watch:css` trong lúc code) để biên dịch lại `public/assets/css/tailwind.css`.
+- **Lỗi khi khởi động ở `NODE_ENV=production`:** `src/config/env.js` tự động chặn nếu phát hiện khóa bí mật yếu/mặc định — hãy sinh khóa mới bằng `openssl rand -hex 32` và cập nhật vào `.env`.
+- **Thay đổi trong `.env` hoặc `docker-compose.yml` chưa có hiệu lực:** Chạy `docker compose up --build -d` (dùng `docker compose down -v` nếu cần làm sạch volume DB).
+- **Tuyệt đối không commit `.env`:** File `.env` đã được đưa vào `.gitignore`; hãy cập nhật `.env.example` mỗi khi thêm biến môi trường mới.
 
 ---
 
-## 10. Author
+## 10. Tác giả
 
 <div align="center">
 
 **Nguyễn Gia Kiệt** ([@giakiet22102006](https://github.com/giakiet22102006))
 
-Architecture & Full-Stack Engineering (Backend, SSR Frontend, Database Indexing, Security, AI Integration & DevOps CI/CD).
+Kiến trúc & Kỹ thuật Full-Stack (Backend, SSR Frontend, Tối ưu Index CSDL, Bảo mật, Tích hợp AI & DevOps CI/CD).
 
-Licensed under the [MIT License](./LICENSE)
+Phát hành theo [Giấy phép MIT](./LICENSE)
 
 </div>

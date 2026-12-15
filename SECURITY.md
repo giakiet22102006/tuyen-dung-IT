@@ -1,27 +1,27 @@
-# Security Policy
+# Chính sách Bảo mật (Security Policy)
 
-## Supported Versions
+## Phiên bản được hỗ trợ
 
-Only the latest commit on the `main` branch and the live production deployment (`https://vnitjobs.me`) receive active security patches.
+Chỉ commit mới nhất trên nhánh `main` và bản triển khai production trực tiếp (`https://vnitjobs.me`) nhận các bản vá bảo mật chủ động.
 
-| Version / Branch | Supported |
+| Phiên bản / Nhánh | Hỗ trợ vá lỗi |
 | :--- | :---: |
-| `main` (latest) | :white_check_mark: |
-| Older snapshots | :x: |
+| `main` (mới nhất) | :white_check_mark: |
+| Các bản snapshot cũ hơn | :x: |
 
-## Built-In Defense-in-Depth Controls
+## Các lớp bảo vệ tích hợp sẵn (Defense-in-Depth)
 
-VN.ITJobs enforces layered security controls across authentication, input handling, file uploads, and runtime infrastructure:
+VN.ITJobs áp dụng nhiều lớp kiểm soát bảo mật xuyên suốt từ xác thực, xử lý đầu vào, tải tệp lên đến hạ tầng vận hành:
 
-- **Session & Role Isolation:** Separate `HttpOnly`, `SameSite=Lax`, `Secure` JWT cookies for users (`itj_token`) and administrators (`itj_admin_token`), backed by per-user `tokenVersion` instant session revocation and Admin 2FA/OTP.
-- **Request Hardening:** Double-Submit CSRF (`csrf-csrf`), Helmet CSP + SRI, HTTP Parameter Pollution protection (`hpp`), NoSQL operator sanitization, and multi-tier IPv6 `/64` + Upstash Redis rate limiting.
-- **Upload & File Stream Safety:** Binary magic-byte inspection (`file-type` + PDF header/EOF & embedded JS/hex-escaped JS blocking), 4MB serverless payload cap, Sharp WebP image re-encoding, and private CV streaming with `Cache-Control: private, no-store`.
-- **Production Fail-Fast Config:** Zod environment validation (`src/config/env.js`) blocks startup in production if default/weak secrets are detected, and Pino redacts sensitive tokens/cookies from logs.
+- **Cách ly phiên & phân quyền:** Tách biệt cookie JWT (`HttpOnly`, `SameSite=Lax`, `Secure` ở production) giữa người dùng (`itj_token`) và quản trị viên (`itj_admin_token`), kết hợp trường `tokenVersion` thu hồi phiên tức thì và **2FA/OTP qua Email** cho Admin.
+- **Gia cố tầng Request:** Chống CSRF theo chuẩn Double-Submit (`csrf-csrf`), Helmet CSP + SRI, chống HTTP Parameter Pollution (`hpp`), lọc toán tử NoSQL injection và giới hạn tần suất đa tầng theo IPv6 `/64` kết hợp Upstash Redis nguyên tử.
+- **An toàn Upload & Stream CV riêng tư:** Kiểm tra trực tiếp chữ ký nhị phân magic-bytes (`file-type` + kiểm tra header `%PDF-` / trailer `%%EOF` và chặn JS nhúng kể cả dạng hex-escaped), áp trần **4MB** tương thích Vercel Serverless, giải mã & nén lại ảnh sang WebP bằng `sharp`, và stream file CV riêng tư với header `Cache-Control: private, no-store`.
+- **Fail-Fast cấu hình Production:** Bộ kiểm duyệt biến môi trường bằng Zod (`src/config/env.js`) chặn khởi động ứng dụng ở môi trường production nếu phát hiện secret yếu hoặc mặc định; logger Pino tự động ẩn token/cookie nhạy cảm khỏi nhật ký.
 
-## Reporting a Vulnerability
+## Báo cáo Lỗ hổng Bảo mật
 
-If you discover a security vulnerability in **VN.ITJobs**, please **do not** disclose it in a public GitHub issue.
+Nếu bạn phát hiện lỗ hổng bảo mật trong **VN.ITJobs**, vui lòng **không** công khai trực tiếp qua GitHub Issue.
 
-1. Use GitHub's **Private Vulnerability Reporting** (Security tab → *Report a vulnerability*) or contact the maintainer directly via GitHub profile [@giakiet22102006](https://github.com/giakiet22102006).
-2. Include clear reproduction steps, affected endpoint/file, and potential impact.
-3. You can expect an initial acknowledgment within **48 hours** and a remediation timeline once reproduced.
+1. Sử dụng tính năng **Private Vulnerability Reporting** trên GitHub (tab *Security* → *Report a vulnerability*) hoặc liên hệ trực tiếp với tác giả qua hồ sơ GitHub [@giakiet22102006](https://github.com/giakiet22102006).
+2. Mô tả rõ các bước tái hiện, endpoint/file bị ảnh hưởng và mức độ tác động tiềm ẩn.
+3. Bạn sẽ nhận được phản hồi xác nhận ban đầu trong vòng **48 giờ** cùng lộ trình khắc phục ngay khi lỗ hổng được tái hiện.
