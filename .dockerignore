@@ -16,7 +16,12 @@ yarn-error.log*
 
 # Tests, Docs & Local Tooling
 tests
+e2e
+test-results
+playwright-report
+bin
 docs
+*.md
 coverage
 .nyc_output
 logs
@@ -32,6 +37,12 @@ skills-lock.json
 *.docx
 .DS_Store
 Thumbs.db
+
+# Dev-only scripts (excluded from production runtime image)
+src/scripts/seed.js
+src/scripts/benchmark.js
+src/scripts/vnitjobs-show.js
+src/scripts/generate-og-image.js
 
 # Runtime uploads/storage (keep directory placeholders only)
 storage/private/cv/*

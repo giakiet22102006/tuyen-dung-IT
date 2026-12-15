@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 const { z } = require("zod");
 
 const requiredEnv = (name) =>
@@ -61,6 +61,18 @@ const envSchema = z
     CRON_SECRET: z.string().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.STORAGE_DRIVER === "cloudinary") {
+      for (const cloudKey of ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"]) {
+        if (!String(data[cloudKey] || "").trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: [cloudKey],
+            message: `${cloudKey} là bắt buộc khi STORAGE_DRIVER=cloudinary`,
+          });
+        }
+      }
+    }
+
     if (data.NODE_ENV !== "production") return;
     for (const secretKey of ["COOKIE_SECRET", "JWT_SECRET", "ADMIN_JWT_SECRET"]) {
       const normalized = String(data[secretKey] || "").toLowerCase();

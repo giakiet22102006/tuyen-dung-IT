@@ -99,7 +99,6 @@ module.exports = [
       "**/.archify/**",
       "**/.vercel/**",
       "**/coverage/**",
-      "**/legacy-html/**",
       "storage/**",
       "**/tests/**",
       "eslint.config.js",

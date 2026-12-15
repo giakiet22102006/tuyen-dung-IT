@@ -30,6 +30,7 @@
     "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/assets/css/tailwind.css --watch",
     "seed": "node src/scripts/seed.js",
     "db:sync-seed": "node src/scripts/sync-seed-data.js",
+    "db:verify-indexes": "node src/scripts/verify-indexes.js",
     "create-admin": "node src/scripts/create-admin.js",
     "benchmark": "node src/scripts/benchmark.js",
     "generate:og": "node src/scripts/generate-og-image.js",
@@ -40,7 +41,8 @@
     "test:e2e": "playwright test",
     "lint": "eslint .",
     "lint:ci": "eslint . --max-warnings 15",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": "22.x"
