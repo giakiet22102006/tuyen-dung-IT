@@ -25,7 +25,7 @@ block main
                                 div(class="text-[#FF0000] text-[13px] mt-[-10px] mb-[15px]") #{errors.fullName}
 
                         div(class="")
-                            label(for="avatar" class="font-[500] text-[14px]") Avatar (JPG, PNG, WebP ≤ 2MB)
+                            label(for="avatar" class="font-[500] text-[14px]") Avatar (JPG, PNG, WebP ≤ #{uploadLimits ? uploadLimits.AVATAR_MAX_MB : 2}MB)
                             if candidate && candidate.avatar && candidate.avatar.url
                                 div(class="my-[10px] flex items-center gap-[15px]")
                                     img(src=candidate.avatar.url alt="Avatar hiện tại" class="w-[80px] h-[80px] object-cover rounded-full border border-[#DEDEDE]")
@@ -79,8 +79,9 @@ block main
                     form(action="/candidate/profile/default-cv" method="POST" enctype="multipart/form-data" class="space-y-[12px]" data-disable-on-submit="true")
                         input(type="hidden" name="_csrf" value=csrfToken)
                         div
+                            - const defaultCvMaxMb = (uploadLimits && uploadLimits.CV_MAX_MB) || 4
                             label(for="defaultCvFile" class="font-[500] text-[14px] text-[#121212] block mb-[6px]")
-                                | #{candidate && candidate.defaultCv && candidate.defaultCv.key ? "Thay thế CV PDF mặc định (Tối đa 4MB)" : "Tải lên CV PDF mặc định (Tối đa 4MB)"}
+                                | #{candidate && candidate.defaultCv && candidate.defaultCv.key ? `Thay thế CV PDF mặc định (Tối đa ${defaultCvMaxMb}MB)` : `Tải lên CV PDF mặc định (Tối đa ${defaultCvMaxMb}MB)`}
                             input(type="file" id="defaultCvFile" name="cv" accept="application/pdf" required class="border border-[#DEDEDE] rounded-[4px] py-[10px] px-[16px] block w-full text-[14px]")
                         button(type="submit" class="bg-emerald-600 hover:bg-emerald-700 py-[10px] px-[20px] rounded-[6px] font-[600] text-[14px] text-white cursor-pointer transition inline-flex items-center gap-[6px]")
                             <i class="fa-solid fa-cloud-arrow-up"></i>

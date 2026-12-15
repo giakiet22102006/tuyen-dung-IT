@@ -58,7 +58,7 @@ block main
             //- Thanh thao tác hàng loạt
             div(class="bg-gray-50 border border-[#E5E7EB] rounded-t-[10px] px-[20px] py-[12px] flex items-center justify-between")
                 div(class="flex items-center gap-[12px]")
-                    input(type="checkbox" id="selectAll" class="w-[16px] h-[16px] rounded cursor-pointer")
+                    input(type="checkbox" id="selectAll" data-select-all-target=".item-checkbox" class="w-[16px] h-[16px] rounded cursor-pointer")
                     label(for="selectAll" class="text-[13px] font-[500] text-[#4B5563] cursor-pointer") Chọn tất cả trang này
                 div(class="flex items-center gap-[8px]")
                     button(type="submit" name="action" value="approve" data-confirm="Bạn có chắc chắn muốn phê duyệt các tài khoản đã chọn?" class="bg-[#059669] hover:bg-[#047857] text-white px-[12px] py-[6px] rounded text-[13px] font-[600] transition-colors cursor-pointer") Duyệt đã chọn
@@ -126,12 +126,3 @@ block main
         include ../../partials/admin-pagination.pug
         - const empQuerySuffix = (filter.keyword ? "&keyword=" + encodeURIComponent(filter.keyword) : "") + (filter.status ? "&status=" + encodeURIComponent(filter.status) : "") + (filter.city ? "&city=" + encodeURIComponent(filter.city) : "") + (filter.sort ? "&sort=" + encodeURIComponent(filter.sort) : "")
         +adminPagination(pagination, `/${adminPath}/employers`, empQuerySuffix, "NTD")
-
-    script(nonce=cspNonce).
-        const selectAll = document.getElementById('selectAll');
-        const checkboxes = document.querySelectorAll('.item-checkbox');
-        if (selectAll) {
-            selectAll.addEventListener('change', (e) => {
-                checkboxes.forEach((cb) => (cb.checked = e.target.checked));
-            });
-        }

@@ -468,17 +468,11 @@
     ].join("\n");
   }
 
-  function markNotificationRead(notifId, csrfToken) {
+  function markNotificationRead(notifId) {
     if (!notifId) return;
-    fetch(`/api/notifications/${encodeURIComponent(notifId)}/read`, {
+    fetchJson(`/api/notifications/${encodeURIComponent(notifId)}/read`, {
       method: "POST",
       keepalive: true,
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-        "x-csrf-token": csrfToken,
-      },
     }).catch(() => undefined);
   }
 
@@ -492,7 +486,7 @@
     }
   }
 
-  function renderNotificationList(notifListContainer, notifications, csrfToken) {
+  function renderNotificationList(notifListContainer, notifications) {
     if (!notifications || notifications.length === 0) {
       notifListContainer.innerHTML = [
         '<div class="py-8 text-center text-gray-400 text-sm">',
@@ -506,7 +500,7 @@
     notifListContainer.innerHTML = notifications.map(buildNotificationItemHtml).join("");
     notifListContainer.querySelectorAll(".notif-item").forEach((item) => {
       item.addEventListener("click", () => {
-        markNotificationRead(item.getAttribute("data-id"), csrfToken);
+        markNotificationRead(item.getAttribute("data-id"));
       });
     });
   }
@@ -530,14 +524,12 @@
     const notifMarkAllReadBtn = $id("notifMarkAllReadBtn");
     if (!notifBellBtn || !notifDropdownMenu) return;
 
-    const csrfToken = window.getCsrfToken ? window.getCsrfToken() : "";
-
     const loadNotifications = async () => {
       try {
         const data = await fetchJson("/api/notifications");
         if (!data.success) return;
         updateNotifBadge(notifBadge, data.unreadCount);
-        renderNotificationList(notifListContainer, data.notifications, csrfToken);
+        renderNotificationList(notifListContainer, data.notifications);
       } catch {
         // Ignore transient network errors when loading dropdown notifications
       }

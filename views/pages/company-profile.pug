@@ -28,7 +28,7 @@ block main
                                 div(class="text-[#FF0000] text-[13px] mt-[4px]") #{errors.companyName}
 
                         div(class="mb-[15px]")
-                            label(for="logo" class="font-[500] text-[14px]") Logo công ty (JPG, PNG, WebP ≤ 2MB)
+                            label(for="logo" class="font-[500] text-[14px]") Logo công ty (JPG, PNG, WebP ≤ #{uploadLimits ? uploadLimits.LOGO_MAX_MB : 2}MB)
                             if company && company.logo && company.logo.url
                                 div(class="my-[10px] flex items-center gap-[15px]")
                                     img(src=company.logo.url alt="Logo hiện tại" class="w-[80px] h-[80px] object-contain border border-[#DEDEDE] rounded-[4px] p-[5px]")

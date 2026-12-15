@@ -27,7 +27,6 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   };
-  window.itjEscapeHtml = window.escapeHtml;
 
   /**
    * Validate URL to allow only relative paths or http(s) URLs.
@@ -219,24 +218,162 @@
   };
 
   /**
-   * Prevent duplicate concurrent submissions on a button or form element.
-   * @param {HTMLElement | null} target
-   * @param {() => Promise<any> | any} fn
-   * @returns {Promise<any>}
+   * Format byte count into human-readable B / KB / MB string.
+   * @param {number} bytes
+   * @returns {string}
    */
-  window.withSubmitGuard = async function (target, fn) {
-    if (typeof fn !== "function") return undefined;
-    if (!target) return fn();
-    if (target.dataset && target.dataset.submitting === "true") return undefined;
+  window.itjFormatFileSize = function (bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  };
 
-    if (target.dataset) target.dataset.submitting = "true";
-    if ("disabled" in target) target.disabled = true;
-
-    try {
-      return await fn();
-    } finally {
-      if (target.dataset) delete target.dataset.submitting;
-      if ("disabled" in target) target.disabled = false;
+  function validatePdfFile(file, inputEl) {
+    if (!file) return false;
+    const toast = (msg, type) => {
+      if (typeof window.showToast === "function") window.showToast(msg, type);
+    };
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      toast("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.", "warning");
+      if (inputEl) inputEl.value = "";
+      return false;
     }
+    const rawMax = Number(document.body && document.body.dataset ? document.body.dataset.cvMaxMb : 0);
+    const maxMb = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 4;
+    if (file.size > maxMb * 1024 * 1024) {
+      toast(`Kích thước file PDF không được vượt quá ${maxMb}MB.`, "error");
+      if (inputEl) inputEl.value = "";
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Shared PDF dropzone binder (used by Quick-Apply modal and AI CV Match modal).
+   * @param {{ dropzoneId: string, inputId: string, promptId: string, previewId: string, fileNameId: string, fileSizeId: string, dragClasses?: string[] }} opts
+   */
+  window.itjBindPdfDropzone = function (opts) {
+    const dropzone = window.$id(opts.dropzoneId);
+    const inputEl = window.$id(opts.inputId);
+    const promptEl = window.$id(opts.promptId);
+    const previewEl = window.$id(opts.previewId);
+    const nameEl = window.$id(opts.fileNameId);
+    const sizeEl = window.$id(opts.fileSizeId);
+    const dragClasses = opts.dragClasses || ["border-[#0088FF]", "bg-blue-50/50"];
+
+    function handleFile(file) {
+      if (!validatePdfFile(file, inputEl)) return;
+      if (promptEl) promptEl.classList.add("hidden");
+      if (previewEl) previewEl.classList.remove("hidden");
+      if (nameEl) nameEl.textContent = file.name;
+      if (sizeEl) sizeEl.textContent = window.itjFormatFileSize(file.size);
+    }
+
+    if (inputEl) {
+      inputEl.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+      });
+    }
+    if (!dropzone) return;
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add(...dragClasses);
+      });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove(...dragClasses);
+      });
+    });
+    dropzone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      if (inputEl) inputEl.files = e.dataTransfer.files;
+      handleFile(file);
+    });
+  };
+
+  function bindRejectReasonChips(chipButtons, reasonInput) {
+    chipButtons.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        if (reasonInput) reasonInput.value = chip.getAttribute("data-reason");
+        chipButtons.forEach((c) => {
+          c.classList.remove("bg-[#FF5100]", "text-white", "border-[#FF5100]");
+          c.classList.add("bg-gray-100", "text-gray-700", "border-gray-200");
+        });
+        chip.classList.remove("bg-gray-100", "text-gray-700", "border-gray-200");
+        chip.classList.add("bg-[#FF5100]", "text-white", "border-[#FF5100]");
+      });
+    });
+  }
+
+  async function requestAiRejectDraft(appId, reasonInput, noteTextarea, toast) {
+    const data = await window.itjFetchJson(`/employer/cvs/${encodeURIComponent(appId)}/ai-draft-rejection`, {
+      method: "POST",
+      body: JSON.stringify({
+        reasonType: reasonInput ? reasonInput.value : "",
+        customNote: noteTextarea ? noteTextarea.value : "",
+      }),
+    });
+    if (!data || !data.success) {
+      toast((data && data.message) || "Không thể tạo lời nhắn từ chối.", "error");
+      return;
+    }
+    if (data.reason && reasonInput) reasonInput.value = data.reason;
+    if (data.content && noteTextarea) noteTextarea.value = data.content;
+    toast("Đã soạn lời nhắn từ chối lịch sự bằng AI.", "success");
+  }
+
+  /**
+   * Shared Reject CV Modal controller (used by cv-details.js and manage-cv.js).
+   * @param {{ getApplicationId: () => string }} opts
+   */
+  window.itjInitRejectCvModal = function (opts) {
+    const modal = window.$id("modalRejectCv");
+    const reasonInput = window.$id("rejectReason");
+    const noteTextarea = window.$id("rejectNote");
+    const btnAiDraft = window.$id("btnAiDraftReject");
+    const aiSpin = window.$id("aiDraftRejectSpin");
+    const chipButtons = document.querySelectorAll("#rejectReasonChips .chip-reason");
+    const toast = (msg, type = "error") => {
+      if (typeof window.showToast === "function") window.showToast(msg, type);
+    };
+
+    const setOpen = (open) => {
+      if (!modal) return;
+      modal.classList.toggle("hidden", !open);
+      modal.classList.toggle("flex", open);
+    };
+
+    ["btnCloseRejectModal", "btnCancelRejectModal"].forEach((id) => {
+      const btn = window.$id(id);
+      if (btn) btn.addEventListener("click", () => setOpen(false));
+    });
+
+    bindRejectReasonChips(chipButtons, reasonInput);
+
+    if (btnAiDraft) {
+      btnAiDraft.addEventListener("click", async () => {
+        const appId = opts && typeof opts.getApplicationId === "function" ? opts.getApplicationId() : "";
+        if (!appId) return;
+        btnAiDraft.disabled = true;
+        if (aiSpin) aiSpin.classList.remove("hidden");
+        try {
+          await requestAiRejectDraft(appId, reasonInput, noteTextarea, toast);
+        } catch (err) {
+          toast((err && err.message) || "Có lỗi xảy ra khi tạo lời nhắn bằng AI.", "error");
+        } finally {
+          btnAiDraft.disabled = false;
+          if (aiSpin) aiSpin.classList.add("hidden");
+        }
+      });
+    }
+
+    return { open: () => setOpen(true), close: () => setOpen(false) };
   };
 })();

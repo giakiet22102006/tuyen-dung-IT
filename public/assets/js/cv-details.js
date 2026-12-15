@@ -177,60 +177,12 @@
   }
 
   function initRejectCvModal(applicationId) {
-    const modalReject = $id("modalRejectCv");
-    const rejectReasonInput = $id("rejectReason");
-    const rejectNoteTextarea = $id("rejectNote");
-    const btnAiDraftReject = $id("btnAiDraftReject");
-    const aiDraftRejectSpin = $id("aiDraftRejectSpin");
-    const chipButtons = document.querySelectorAll("#rejectReasonChips .chip-reason");
+    if (typeof window.itjInitRejectCvModal !== "function") return;
+    const ctrl = window.itjInitRejectCvModal({ getApplicationId: () => applicationId });
 
     ["btnOpenRejectModal", "btnOpenRejectModalAgain"].forEach((id) => {
       const btn = $id(id);
-      if (btn) btn.addEventListener("click", () => toggleModal(modalReject, true));
-    });
-    ["btnCloseRejectModal", "btnCancelRejectModal"].forEach((id) => {
-      const btn = $id(id);
-      if (btn) btn.addEventListener("click", () => toggleModal(modalReject, false));
-    });
-
-    chipButtons.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        if (rejectReasonInput) rejectReasonInput.value = chip.getAttribute("data-reason");
-        chipButtons.forEach((c) => {
-          c.classList.remove("bg-[#FF5100]", "text-white", "border-[#FF5100]");
-          c.classList.add("bg-gray-100", "text-gray-700", "border-gray-200");
-        });
-        chip.classList.remove("bg-gray-100", "text-gray-700", "border-gray-200");
-        chip.classList.add("bg-[#FF5100]", "text-white", "border-[#FF5100]");
-      });
-    });
-
-    if (!btnAiDraftReject || !applicationId) return;
-    btnAiDraftReject.addEventListener("click", async () => {
-      btnAiDraftReject.disabled = true;
-      if (aiDraftRejectSpin) aiDraftRejectSpin.classList.remove("hidden");
-
-      try {
-        const data = await window.itjFetchJson(`/employer/cvs/${encodeURIComponent(applicationId)}/ai-draft-rejection`, {
-          method: "POST",
-          body: JSON.stringify({
-            reasonType: rejectReasonInput ? rejectReasonInput.value : "",
-            customNote: rejectNoteTextarea ? rejectNoteTextarea.value : "",
-          }),
-        });
-        if (data.success) {
-          if (data.reason && rejectReasonInput) rejectReasonInput.value = data.reason;
-          if (data.content && rejectNoteTextarea) rejectNoteTextarea.value = data.content;
-          toast("Đã soạn lời nhắn từ chối lịch sự bằng AI.", "success");
-        } else {
-          toast(data.message || "Không thể tạo lời nhắn từ chối.", "error");
-        }
-      } catch (err) {
-        toast((err && err.message) || "Có lỗi xảy ra khi tạo lời nhắn bằng AI.", "error");
-      } finally {
-        btnAiDraftReject.disabled = false;
-        if (aiDraftRejectSpin) aiDraftRejectSpin.classList.add("hidden");
-      }
+      if (btn) btn.addEventListener("click", () => ctrl.open());
     });
   }
 

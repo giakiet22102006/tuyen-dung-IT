@@ -18,32 +18,24 @@
   }
 
   function initSavedJobs() {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
     document.querySelectorAll(".form-remove-saved").forEach((form) => {
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const savedId = form.getAttribute("data-saved-id");
         try {
-          const res = await fetch(form.action, {
+          const data = await window.itjFetchJson(form.action, {
             method: "POST",
-            headers: {
-              Accept: "application/json",
-              "X-Requested-With": "XMLHttpRequest",
-              "x-csrf-token": csrfToken,
-            },
           });
-          if (res.status === 401) {
-            window.location.href = "/candidate/login?next=" + encodeURIComponent(window.location.pathname);
-            return;
-          }
-          const isJson = (res.headers.get("content-type") || "").includes("application/json");
-          const data = isJson ? await res.json() : null;
           if (data && data.success) {
             removeCardWithTransition(savedId);
           } else {
             form.submit();
           }
-        } catch {
+        } catch (err) {
+          if (err && err.status === 401) {
+            window.location.href = "/candidate/login?next=" + encodeURIComponent(window.location.pathname);
+            return;
+          }
           form.submit();
         }
       });

@@ -3,10 +3,8 @@
   "use strict";
 
   function renderModerationSuccess(box, d) {
-    const isSafe = Boolean(d.isSafe);
-    const defaultScore = isSafe ? 95 : 30;
-    const score = typeof d.score === "number" ? d.score : defaultScore;
-    const flags = Array.isArray(d.flags) && d.flags.length ? " • Cảnh báo: " + d.flags.join(", ") : "";
+    const { isSafe, score, flags, assessment } = window.itjNormalizeModerationVerdict(d);
+    const flagsText = flags.length ? " • Cảnh báo: " + flags.join(", ") : "";
     box.className = isSafe
       ? "mt-[8px] p-[10px] rounded-[6px] text-[12.5px] border bg-emerald-50 border-emerald-200 text-emerald-900"
       : "mt-[8px] p-[10px] rounded-[6px] text-[12.5px] border bg-rose-50 border-rose-200 text-rose-900";
@@ -15,9 +13,9 @@
       " (Điểm: " +
       score +
       "/100)" +
-      flags +
+      flagsText +
       " — " +
-      (d.assessment || "");
+      assessment;
   }
 
   function initAdminEmployerDetail() {
@@ -35,16 +33,8 @@
         box.textContent = "🤖 AI đang phân tích mức độ an toàn của tin tuyển dụng...";
 
         try {
-          const json = await window.itjFetchJson("/api/ai/moderate-job/" + encodeURIComponent(jobId), {
-            method: "POST",
-            body: JSON.stringify({}),
-          });
-
-          if (!json.success || !json.data) {
-            throw new Error((json && json.message) || "Không thể kiểm duyệt tin tuyển dụng lúc này.");
-          }
-
-          renderModerationSuccess(box, json.data);
+          const verdict = await window.itjRequestJobModeration(jobId);
+          renderModerationSuccess(box, verdict);
         } catch (err) {
           box.className =
             "mt-[8px] p-[10px] rounded-[6px] text-[12.5px] border bg-amber-50 border-amber-200 text-amber-900";

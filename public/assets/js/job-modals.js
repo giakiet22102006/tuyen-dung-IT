@@ -5,75 +5,19 @@
   "use strict";
 
   const $id = (id) => (window.$id ? window.$id(id) : document.getElementById(id));
-  const showToast = (msg, type) => {
-    if (typeof window.showToast === "function") {
-      window.showToast(msg, type);
-    }
-  };
 
-  function formatFileSize(bytes) {
-    if (bytes < 1024) return bytes + " B";
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-  }
-
-  function bindQuickApplyDropzone(cvInput) {
-    const dropzone = $id("dropzoneCvQuickApply");
-    const filePreview = $id("quickApplyFilePreview");
-    const fileNameSpan = $id("quickApplyFileName");
-    const fileSizeSpan = $id("quickApplyFileSize");
-    const dropzonePrompt = $id("dropzonePrompt");
-
-    function handleFile(file) {
-      if (!file) return;
-      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-        showToast("Hệ thống chỉ chấp nhận file CV ở định dạng PDF.", "warning");
-        if (cvInput) cvInput.value = "";
-        return;
-      }
-      const maxMb = Number(document.body && document.body.dataset ? document.body.dataset.cvMaxMb : 0) || 4;
-      if (file.size > maxMb * 1024 * 1024) {
-        showToast(`Kích thước file PDF không được vượt quá ${maxMb}MB.`, "error");
-        if (cvInput) cvInput.value = "";
-        return;
-      }
-
-      if (dropzonePrompt) dropzonePrompt.classList.add("hidden");
-      if (filePreview) filePreview.classList.remove("hidden");
-      if (fileNameSpan) fileNameSpan.textContent = file.name;
-      if (fileSizeSpan) fileSizeSpan.textContent = formatFileSize(file.size);
-    }
-
-    if (cvInput) {
-      cvInput.addEventListener("change", (e) => {
-        if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+  function bindQuickApplyDropzone() {
+    if (typeof window.itjBindPdfDropzone === "function") {
+      window.itjBindPdfDropzone({
+        dropzoneId: "dropzoneCvQuickApply",
+        inputId: "quickApplyCvInput",
+        promptId: "dropzonePrompt",
+        previewId: "quickApplyFilePreview",
+        fileNameId: "quickApplyFileName",
+        fileSizeId: "quickApplyFileSize",
+        dragClasses: ["border-[#0088FF]", "bg-blue-50/50"],
       });
     }
-
-    if (!dropzone) return;
-
-    ["dragenter", "dragover"].forEach((evt) => {
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzone.classList.add("border-[#0088FF]", "bg-blue-50/50");
-      });
-    });
-
-    ["dragleave", "drop"].forEach((evt) => {
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzone.classList.remove("border-[#0088FF]", "bg-blue-50/50");
-      });
-    });
-
-    dropzone.addEventListener("drop", (e) => {
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (!file) return;
-      if (cvInput) cvInput.files = e.dataTransfer.files;
-      handleFile(file);
-    });
   }
 
   function bindQuickApplyMethodToggle(cvInput) {
@@ -192,7 +136,7 @@
       }
     });
 
-    bindQuickApplyDropzone(cvInput);
+    bindQuickApplyDropzone();
     bindQuickApplyMethodToggle(cvInput);
 
     if (form && submitBtn) {

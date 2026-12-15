@@ -94,19 +94,43 @@
       return;
     }
 
+    if (e.defaultPrevented) return;
     if (!form.hasAttribute("data-disable-on-submit")) return;
     handleDisableOnSubmit(e, form);
   });
 
-  // 3. Change delegation: auto-submit selects
+  // 3. Change delegation: auto-submit selects & select-all checkboxes
   document.addEventListener("change", (e) => {
     const target = e.target;
-    if (target && target.matches && target.matches("select[data-auto-submit]") && target.form) {
+    if (!target || !target.matches) return;
+    if (target.matches("select[data-auto-submit]") && target.form) {
       target.form.submit();
+      return;
+    }
+    if (target.matches('input[type="checkbox"][data-select-all-target]')) {
+      const selector = target.getAttribute("data-select-all-target");
+      if (selector) {
+        document.querySelectorAll(selector).forEach((cb) => {
+          cb.checked = target.checked;
+        });
+      }
     }
   });
 
-  // 4. Image error delegation (capture phase because error events do not bubble)
+  // 4. Canonical URL history.replaceState on auth/OTP pages (CSP-safe replacement for inline scripts)
+  function applyReplaceStateUrl() {
+    const el = document.querySelector("[data-replace-state-url]");
+    if (el && el.dataset.replaceStateUrl && window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", el.dataset.replaceStateUrl);
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyReplaceStateUrl);
+  } else {
+    applyReplaceStateUrl();
+  }
+
+  // 5. Image error delegation (capture phase because error events do not bubble)
   document.addEventListener(
     "error",
     (e) => {

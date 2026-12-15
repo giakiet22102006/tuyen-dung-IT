@@ -7,14 +7,6 @@
     hide: "ẩn",
   };
 
-  function getCsrfHeaderToken() {
-    const meta = document.querySelector('meta[name="csrf-token"]');
-    if (meta && meta.getAttribute("content")) {
-      return meta.getAttribute("content");
-    }
-    return typeof window.getCsrfToken === "function" ? window.getCsrfToken() : "";
-  }
-
   function notifyUser(message, type) {
     if (typeof window.showToast === "function") {
       window.showToast(message, type);
@@ -121,11 +113,7 @@
 
   function renderModVerdict(modalBody, data) {
     if (!modalBody) return;
-    const isSafe = Boolean(data && data.isSafe);
-    const defaultScore = isSafe ? 95 : 30;
-    const score = typeof data.score === "number" ? data.score : defaultScore;
-    const flags = Array.isArray(data.flags) ? data.flags : [];
-    const assessment = (data && data.assessment) || "Không có nhận xét chi tiết.";
+    const { isSafe, score, flags, assessment } = window.itjNormalizeModerationVerdict(data);
 
     modalBody.textContent = "";
 
@@ -160,25 +148,6 @@
     box.textContent = "Lỗi AI Kiểm duyệt: " + (message || "Vui lòng thử lại sau.");
     modalBody.appendChild(box);
     notifyUser("Lỗi AI Kiểm duyệt: " + (message || "Vui lòng thử lại."), "error");
-  }
-
-  async function requestJobModeration(jobId) {
-    const res = await fetch("/api/ai/moderate-job/" + encodeURIComponent(jobId), {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-        "x-csrf-token": getCsrfHeaderToken(),
-      },
-      body: JSON.stringify({}),
-    });
-    const json = await res.json().catch(() => null);
-    if (!res.ok || !json || !json.success || !json.data) {
-      throw new Error((json && json.message) || "Không thể kiểm duyệt tin tuyển dụng lúc này.");
-    }
-    return json.data;
   }
 
   function initAiModeration() {
@@ -219,7 +188,7 @@
         renderModLoading(modalBody);
 
         try {
-          const verdict = await requestJobModeration(jobId);
+          const verdict = await window.itjRequestJobModeration(jobId);
           renderModVerdict(modalBody, verdict);
         } catch (err) {
           renderModError(modalBody, err && err.message);

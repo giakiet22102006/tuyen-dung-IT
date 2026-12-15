@@ -160,17 +160,14 @@
       profileEls.profilePdf.href = `/employer/candidates/${encodeURIComponent(candidateId)}/pdf`;
       showModal(profileModal);
       try {
-        const res = await fetch(`/employer/candidates/${encodeURIComponent(candidateId)}`, {
-          headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-          profileEls.profileBody.textContent = data.message || "Không tải được hồ sơ ứng viên.";
+        const data = await window.itjFetchJson(`/employer/candidates/${encodeURIComponent(candidateId)}`);
+        if (!data || !data.success) {
+          profileEls.profileBody.textContent = (data && data.message) || "Không tải được hồ sơ ứng viên.";
           return;
         }
         renderCandidateProfileModal(profileEls, data.candidate);
-      } catch {
-        profileEls.profileBody.textContent = "Lỗi kết nối máy chủ, vui lòng thử lại.";
+      } catch (err) {
+        profileEls.profileBody.textContent = (err && err.message) || "Lỗi kết nối máy chủ, vui lòng thử lại.";
       }
     }
 
