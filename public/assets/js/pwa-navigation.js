@@ -8,6 +8,54 @@
   const SHOW_DELAY_MS = 80;
   const AUTO_TIMEOUT_MS = 12000;
   const TRICKLE_INTERVAL_MS = 350;
+  const SPLASH_DURATION_MS = 920;
+  const SPLASH_EXIT_MS = 300;
+  const SPLASH_SESSION_KEY = "itj_pwa_splashed";
+
+  function markSplashShown() {
+    try {
+      window.sessionStorage.setItem(SPLASH_SESSION_KEY, "1");
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function initStandaloneSplash() {
+    const root = document.documentElement;
+    if (!root.classList.contains("itj-pwa-splash-active")) return;
+
+    const splashEl = document.getElementById("itj-pwa-splash");
+    markSplashShown();
+
+    if (!splashEl) {
+      root.classList.remove("itj-pwa-splash-active");
+      return;
+    }
+
+    let dismissed = false;
+    let autoTimer = null;
+
+    function cleanup() {
+      root.classList.remove("itj-pwa-splash-active");
+      splashEl.classList.remove("is-leaving");
+    }
+
+    function dismiss() {
+      if (dismissed) return;
+      dismissed = true;
+      clearTimeout(autoTimer);
+      splashEl.classList.add("is-leaving");
+      setTimeout(cleanup, SPLASH_EXIT_MS);
+    }
+
+    autoTimer = setTimeout(dismiss, SPLASH_DURATION_MS);
+    splashEl.addEventListener("click", dismiss, { once: true });
+    splashEl.addEventListener("touchstart", dismiss, { once: true, passive: true });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) cleanup();
+    });
+  }
 
   function canRegisterServiceWorker() {
     if (!("serviceWorker" in navigator)) return false;
@@ -177,6 +225,7 @@
     });
   }
 
+  initStandaloneSplash();
   initServiceWorker();
   initNavigationProgress();
 })();

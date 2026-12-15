@@ -409,4 +409,267 @@ aside#adminSidebar {
   }
 }
 
+/* =========================================================================
+   Seamless PWA Standalone Brand Splash (Android + iOS)
+   Zero impact on normal web browsers (stays display: none unless active).
+   ========================================================================= */
+.itj-pwa-splash {
+  display: none;
+}
+
+@media (display-mode: standalone) {
+  header#site-header {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+}
+
+html.itj-pwa-splash-active {
+  overflow: hidden;
+}
+
+html.itj-pwa-splash-active .itj-pwa-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(24px, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
+  background: #000071;
+  color: #FFFFFF;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  animation: itj-splash-failsafe 300ms ease 2.6s forwards;
+}
+
+.itj-pwa-splash__grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(125, 249, 255, 0.16) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at 50% 46%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.25) 55%, transparent 82%);
+  -webkit-mask-image: radial-gradient(circle at 50% 46%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.25) 55%, transparent 82%);
+  opacity: 0;
+  animation: itj-splash-fade-in 520ms ease 60ms forwards;
+  pointer-events: none;
+}
+
+.itj-pwa-splash__glow {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 136, 255, 0.34) 0%, rgba(56, 189, 248, 0.1) 45%, transparent 72%);
+  transform: scale(0.75);
+  opacity: 0;
+  animation: itj-splash-glow 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.itj-pwa-splash__inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.itj-pwa-splash__logo-wrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.itj-pwa-splash__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  border: 1.5px solid rgba(56, 189, 248, 0.48);
+  opacity: 0;
+  animation: itj-splash-ring 860ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
+  pointer-events: none;
+}
+
+.itj-pwa-splash__tile {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 18px 44px rgba(0, 136, 255, 0.38),
+    0 0 0 1px rgba(255, 255, 255, 0.18);
+  transform: scale(0.84);
+  opacity: 0;
+  animation: itj-splash-pop 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.itj-pwa-splash__tile img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.itj-pwa-splash__tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%);
+  transform: translateX(-140%) skewX(-20deg);
+  animation: itj-splash-sheen 620ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 240ms forwards;
+  pointer-events: none;
+}
+
+.itj-pwa-splash__wordmark {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #FFFFFF;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: itj-splash-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+}
+
+.itj-pwa-splash__wordmark span {
+  color: #38BDF8;
+}
+
+.itj-pwa-splash__tagline {
+  margin: 8px 0 24px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgba(226, 232, 240, 0.84);
+  letter-spacing: 0.01em;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: itj-splash-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 200ms forwards;
+}
+
+.itj-pwa-splash__track {
+  width: 148px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  opacity: 0;
+  animation: itj-splash-fade-in 260ms ease 180ms forwards;
+}
+
+.itj-pwa-splash__bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0088FF 0%, #38BDF8 65%, #7DF9FF 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: itj-splash-progress 780ms cubic-bezier(0.22, 1, 0.36, 1) 160ms forwards;
+}
+
+.itj-pwa-splash__foot {
+  position: absolute;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: rgba(148, 163, 184, 0.72);
+  opacity: 0;
+  animation: itj-splash-fade-in 400ms ease 260ms forwards;
+}
+
+html.itj-pwa-splash-active .itj-pwa-splash.is-leaving {
+  animation: none;
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+  transition: opacity 280ms cubic-bezier(0.4, 0, 0.2, 1), transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes itj-splash-pop {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes itj-splash-ring {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.58);
+  }
+}
+
+@keyframes itj-splash-sheen {
+  to {
+    transform: translateX(180%) skewX(-20deg);
+  }
+}
+
+@keyframes itj-splash-rise {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes itj-splash-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes itj-splash-glow {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes itj-splash-progress {
+  0% {
+    transform: scaleX(0.06);
+  }
+  65% {
+    transform: scaleX(0.78);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes itj-splash-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.itj-pwa-splash-active .itj-pwa-splash {
+    display: none;
+  }
+}
+
+
 

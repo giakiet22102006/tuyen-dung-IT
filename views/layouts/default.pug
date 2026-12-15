@@ -2,7 +2,7 @@ doctype html
 html(lang="vi")
     head
         meta(charset="UTF-8")
-        meta(name="viewport", content="width=device-width, initial-scale=1.0")
+        meta(name="viewport", content="width=device-width, initial-scale=1.0, viewport-fit=cover")
         meta(name="csrf-token", content=csrfToken)
         - const siteUrl = appUrl || ""
         - const pageUrl = canonicalUrl || (siteUrl + (currentPath === "/" ? "" : (currentPath || "")))
@@ -33,14 +33,23 @@ html(lang="vi")
         meta(name="twitter:image", content=pageImage)
         link(rel="icon", type="image/svg+xml", href="/assets/images/favicon.svg?v=20261207")
         link(rel="icon", type="image/png", sizes="192x192", href="/assets/images/pwa-icon-192.png")
-        link(rel="apple-touch-icon", sizes="192x192", href="/assets/images/pwa-icon-192.png")
+        link(rel="apple-touch-icon", sizes="180x180", href="/assets/images/apple-touch-icon.png")
         link(rel="alternate icon", href="/favicon.ico?v=20261207")
         link(rel="manifest", href="/manifest.webmanifest")
         meta(name="theme-color", content="#000071")
+        meta(name="mobile-web-app-capable", content="yes")
         meta(name="apple-mobile-web-app-capable", content="yes")
         meta(name="apple-mobile-web-app-status-bar-style", content="black-translucent")
         meta(name="apple-mobile-web-app-title", content="VN.ITJobs")
+        link(rel="apple-touch-startup-image", href="/assets/images/splash/ios-750x1334.png", media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)")
+        link(rel="apple-touch-startup-image", href="/assets/images/splash/ios-1170x2532.png", media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)")
+        link(rel="apple-touch-startup-image", href="/assets/images/splash/ios-1179x2556.png", media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)")
+        link(rel="apple-touch-startup-image", href="/assets/images/splash/ios-1284x2778.png", media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)")
+        link(rel="apple-touch-startup-image", href="/assets/images/splash/ios-1290x2796.png", media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)")
+        link(rel="apple-touch-startup-image", href="/assets/images/splash/ios-1320x2868.png", media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)")
         link(rel="expect", href="#site-header", blocking="render")
+        script(nonce=cspNonce).
+            (function(){try{var s=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;var r=window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(s&&!r&&!sessionStorage.getItem('itj_pwa_splashed')){document.documentElement.classList.add('itj-pwa-splash-active');}}catch(e){}})();
         link(rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin)
         link(rel="preconnect" href="https://fonts.googleapis.com")
         link(rel="preconnect" href="https://fonts.gstatic.com" crossorigin)
@@ -135,6 +144,22 @@ html(lang="vi")
             }
         block title 
     body(class="min-h-screen flex flex-col bg-white text-[#121212]" data-cv-max-mb=(uploadLimits ? uploadLimits.CV_MAX_MB : 4))
+        //- Seamless PWA Standalone Brand Splash (hidden on normal web browsers -> 0ms LCP impact)
+        div(id="itj-pwa-splash" class="itj-pwa-splash" aria-hidden="true")
+            div(class="itj-pwa-splash__grid")
+            div(class="itj-pwa-splash__glow")
+            div(class="itj-pwa-splash__inner")
+                div(class="itj-pwa-splash__logo-wrap")
+                    span(class="itj-pwa-splash__ring")
+                    div(class="itj-pwa-splash__tile")
+                        img(src="/assets/images/favicon.svg?v=20261207" alt="" width="64" height="64")
+                div(class="itj-pwa-splash__wordmark")
+                    | VN.#[span IT]Jobs
+                p(class="itj-pwa-splash__tagline") Kết nối Nhân tài IT Việt Nam
+                div(class="itj-pwa-splash__track")
+                    span(class="itj-pwa-splash__bar")
+            span(class="itj-pwa-splash__foot") vnitjobs.me
+
         //- Header
         include ../partials/header.pug
         //- End Header
