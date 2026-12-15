@@ -134,8 +134,25 @@ const UPLOAD_LIMITS = Object.freeze({
 // Tỷ giá quy đổi tham chiếu USD -> VNĐ cho báo cáo lương
 const USD_TO_VND_RATE = 25500;
 
+// Tập slug thành phố hợp lệ (Single Source of Truth từ CITIES)
+const VALID_CITY_SLUGS = new Set(CITIES.map((c) => c.value));
+
+// Độ lệch múi giờ Việt Nam (UTC+7) tính bằng mili-giây
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+// Nhãn thời gian sẵn sàng nhận việc của ứng viên (IT Profile, AI Match, PDF)
+const NOTICE_PERIOD_LABELS = Object.freeze({
+  immediate: "Có thể nhận việc ngay",
+  "2_weeks": "Sau 2 tuần",
+  "1_month": "Sau 1 tháng",
+  negotiable: "Thương lượng",
+});
+
 module.exports = {
   CITIES,
+  VALID_CITY_SLUGS,
+  VN_OFFSET_MS,
+  NOTICE_PERIOD_LABELS,
   POSITIONS,
   WORKING_FORMS,
   BENEFITS,

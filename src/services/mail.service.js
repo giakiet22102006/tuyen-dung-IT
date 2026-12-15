@@ -3,6 +3,7 @@ const nodemailer = require("nodemailer");
 const env = require("../config/env");
 const logger = require("../utils/logger");
 const { sanitizeSingleLine, safeUrl } = require("../utils/securityHelpers");
+const { stripTrailingSlash } = require("../utils/httpHelpers");
 const formatSalary = require("../utils/formatSalary");
 const { getCityLabel, getPositionLabel } = require("../utils/labels");
 const {
@@ -66,78 +67,44 @@ function failClosedIfProductionMissingSmtp(contextLabel) {
 }
 
 /**
- * Gửi email chứa mã OTP đặt lại mật khẩu
- * @param {string} toEmail
- * @param {string} otpCode
- * @param {string} userType 'candidate' | 'employer'
+ * Helper điều phối gửi email thống nhất (SMTP thực hoặc mô phỏng dev/test, logging chuẩn Pino `{ err }`).
  */
-async function sendOtpEmail(toEmail, otpCode, userType = "candidate") {
+async function dispatchMail({
+  mailOptions,
+  logSuccessMessage,
+  logSuccessMeta = {},
+  logErrorMessage,
+  logErrorMeta = {},
+  simulateMessage,
+  simulateMeta = {},
+  failClosedContext = "",
+  throwErrorMessage = null,
+}) {
   const mailTransporter = getTransporter();
-  const roleName = userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên";
-  const safeToEmail = sanitizeEmailHeader(toEmail);
-  const safeOtpCode = sanitizeSingleLine(otpCode, 20);
-  const htmlContent = buildOtpEmailHtml({ roleName, safeToEmail, safeOtpCode });
+  const safeToEmail = mailOptions.to;
 
-  if (mailTransporter) {
-    try {
-      const info = await mailTransporter.sendMail({
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        subject: sanitizeSingleLine(`[VN.ITJobs] Mã xác thực đặt lại mật khẩu: ${safeOtpCode}`, 200),
-        text: `Mã xác thực OTP của bạn là: ${safeOtpCode}. Mã này có hiệu lực trong 10 phút.`,
-        html: htmlContent,
-      });
-      logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email OTP");
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email OTP qua SMTP");
-      throw new Error("Không thể gửi email xác thực. Vui lòng thử lại sau.");
+  if (!mailTransporter) {
+    if (failClosedContext) {
+      failClosedIfProductionMissingSmtp(failClosedContext);
     }
-  } else {
-    failClosedIfProductionMissingSmtp("sendOtpEmail");
-    logMailEvent(
-      { simulated: true, type: "password_reset_otp", toEmail: safeToEmail, otpCode: safeOtpCode, ttlMinutes: 10 },
-      "[MÔ PHỎNG EMAIL] Đã gửi OTP đặt lại mật khẩu"
-    );
+    logMailEvent({ simulated: true, toEmail: safeToEmail, ...simulateMeta }, simulateMessage);
     return { success: true, simulated: true };
   }
-}
 
-/**
- * Gửi email chứa mã OTP xác thực kích hoạt tài khoản khi Đăng ký
- * @param {string} toEmail
- * @param {string} otpCode
- * @param {string} userType 'candidate' | 'employer'
- */
-async function sendRegistrationOtpEmail(toEmail, otpCode, userType = "candidate") {
-  const mailTransporter = getTransporter();
-  const roleName = userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên";
-  const safeToEmail = sanitizeEmailHeader(toEmail);
-  const safeOtpCode = sanitizeSingleLine(otpCode, 20);
-  const htmlContent = buildRegistrationOtpEmailHtml({ roleName, safeToEmail, safeOtpCode });
-
-  if (mailTransporter) {
-    try {
-      const info = await mailTransporter.sendMail({
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        subject: sanitizeSingleLine(`[VN.ITJobs] Mã xác thực đăng ký tài khoản: ${safeOtpCode}`, 200),
-        text: `Mã xác thực đăng ký tài khoản của bạn là: ${safeOtpCode}. Mã này có hiệu lực trong 10 phút.`,
-        html: htmlContent,
-      });
-      logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email kích hoạt tài khoản");
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email kích hoạt qua SMTP");
-      throw new Error("Không thể gửi email xác thực lúc này. Vui lòng thử lại sau.");
+  try {
+    const info = await mailTransporter.sendMail({
+      from: env.SMTP_FROM,
+      ...mailOptions,
+    });
+    logMailEvent({ toEmail: safeToEmail, ...logSuccessMeta, messageId: info.messageId }, logSuccessMessage);
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    logger.error({ err, toEmail: safeToEmail, ...logErrorMeta }, logErrorMessage);
+    if (throwErrorMessage) {
+      const msg = typeof throwErrorMessage === "function" ? throwErrorMessage(err) : throwErrorMessage;
+      throw new Error(msg);
     }
-  } else {
-    failClosedIfProductionMissingSmtp("sendRegistrationOtpEmail");
-    logMailEvent(
-      { simulated: true, type: "registration_otp", toEmail: safeToEmail, otpCode: safeOtpCode, ttlMinutes: 10 },
-      "[MÔ PHỎNG EMAIL ĐĂNG KÝ] Đã gửi OTP kích hoạt tài khoản"
-    );
-    return { success: true, simulated: true };
+    return { success: false, error: err.message };
   }
 }
 
@@ -165,6 +132,62 @@ function attachInterviewCalendar(mailOptions, icsContent) {
 }
 
 /**
+ * Gửi email chứa mã OTP đặt lại mật khẩu
+ * @param {string} toEmail
+ * @param {string} otpCode
+ * @param {string} userType 'candidate' | 'employer'
+ */
+async function sendOtpEmail(toEmail, otpCode, userType = "candidate") {
+  const roleName = userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên";
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const safeOtpCode = sanitizeSingleLine(otpCode, 20);
+  const htmlContent = buildOtpEmailHtml({ roleName, safeToEmail, safeOtpCode });
+
+  return dispatchMail({
+    mailOptions: {
+      to: safeToEmail,
+      subject: sanitizeSingleLine(`[VN.ITJobs] Mã xác thực đặt lại mật khẩu: ${safeOtpCode}`, 200),
+      text: `Mã xác thực OTP của bạn là: ${safeOtpCode}. Mã này có hiệu lực trong 10 phút.`,
+      html: htmlContent,
+    },
+    logSuccessMessage: "Đã gửi email OTP",
+    logErrorMessage: "Lỗi gửi email OTP qua SMTP",
+    simulateMessage: "[MÔ PHỎNG EMAIL] Đã gửi OTP đặt lại mật khẩu",
+    simulateMeta: { type: "password_reset_otp", otpCode: safeOtpCode, ttlMinutes: 10 },
+    failClosedContext: "sendOtpEmail",
+    throwErrorMessage: "Không thể gửi email xác thực. Vui lòng thử lại sau.",
+  });
+}
+
+/**
+ * Gửi email chứa mã OTP xác thực kích hoạt tài khoản khi Đăng ký
+ * @param {string} toEmail
+ * @param {string} otpCode
+ * @param {string} userType 'candidate' | 'employer'
+ */
+async function sendRegistrationOtpEmail(toEmail, otpCode, userType = "candidate") {
+  const roleName = userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên";
+  const safeToEmail = sanitizeEmailHeader(toEmail);
+  const safeOtpCode = sanitizeSingleLine(otpCode, 20);
+  const htmlContent = buildRegistrationOtpEmailHtml({ roleName, safeToEmail, safeOtpCode });
+
+  return dispatchMail({
+    mailOptions: {
+      to: safeToEmail,
+      subject: sanitizeSingleLine(`[VN.ITJobs] Mã xác thực đăng ký tài khoản: ${safeOtpCode}`, 200),
+      text: `Mã xác thực đăng ký tài khoản của bạn là: ${safeOtpCode}. Mã này có hiệu lực trong 10 phút.`,
+      html: htmlContent,
+    },
+    logSuccessMessage: "Đã gửi email kích hoạt tài khoản",
+    logErrorMessage: "Lỗi gửi email kích hoạt qua SMTP",
+    simulateMessage: "[MÔ PHỎNG EMAIL ĐĂNG KÝ] Đã gửi OTP kích hoạt tài khoản",
+    simulateMeta: { type: "registration_otp", otpCode: safeOtpCode, ttlMinutes: 10 },
+    failClosedContext: "sendRegistrationOtpEmail",
+    throwErrorMessage: "Không thể gửi email xác thực lúc này. Vui lòng thử lại sau.",
+  });
+}
+
+/**
  * Gửi email thư mời phỏng vấn trực tiếp từ Nhà tuyển dụng tới Ứng viên
  */
 async function sendInterviewInvitationEmail({
@@ -180,7 +203,6 @@ async function sendInterviewInvitationEmail({
   contactPhone,
   icsContent,
 }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const safeReplyTo = replyTo ? sanitizeEmailHeader(replyTo) : "";
   const safeSubject = sanitizeSingleLine(
@@ -198,45 +220,33 @@ async function sendInterviewInvitationEmail({
     content,
   });
 
-  if (!mailTransporter) {
-    logMailEvent(
-      {
-        simulated: true,
-        type: "interview_invitation",
-        toEmail: safeToEmail,
-        companyName,
-        jobTitle,
-        interviewDate,
-        location,
-        subject: safeSubject,
-      },
-      "[MÔ PHỎNG EMAIL THƯ MỜI PHỎNG VẤN]"
-    );
-    return { success: true, simulated: true };
-  }
+  const mailOptions = {
+    to: safeToEmail,
+    replyTo: safeReplyTo || undefined,
+    subject: safeSubject,
+    text: `Chào ${candidateName}, Công ty ${companyName} mời bạn tham gia phỏng vấn vị trí ${jobTitle}. Thời gian: ${interviewDate || "Thỏa thuận"}. Địa điểm: ${location || "Trao đổi qua email"}. Chi tiết: ${content}`,
+    html: htmlContent,
+  };
+  attachInterviewCalendar(mailOptions, icsContent);
 
-  try {
-    const mailOptions = {
-      from: env.SMTP_FROM,
-      to: safeToEmail,
-      replyTo: safeReplyTo || undefined,
+  return dispatchMail({
+    mailOptions,
+    logSuccessMessage: "Đã gửi thư mời phỏng vấn",
+    logErrorMessage: "Lỗi gửi email thư mời phỏng vấn",
+    simulateMessage: "[MÔ PHỎNG EMAIL THƯ MỜI PHỎNG VẤN]",
+    simulateMeta: {
+      type: "interview_invitation",
+      companyName,
+      jobTitle,
+      interviewDate,
+      location,
       subject: safeSubject,
-      text: `Chào ${candidateName}, Công ty ${companyName} mời bạn tham gia phỏng vấn vị trí ${jobTitle}. Thời gian: ${interviewDate || "Thỏa thuận"}. Địa điểm: ${location || "Trao đổi qua email"}. Chi tiết: ${content}`,
-      html: htmlContent,
-    };
-    attachInterviewCalendar(mailOptions, icsContent);
-
-    const info = await mailTransporter.sendMail(mailOptions);
-    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi thư mời phỏng vấn");
-    return { success: true, messageId: info.messageId };
-  } catch (err) {
-    logger.error({ err, toEmail: safeToEmail }, "Lỗi gửi email thư mời phỏng vấn");
-    throw new Error(
+    },
+    throwErrorMessage: (err) =>
       env.NODE_ENV === "production"
         ? "Không thể gửi email thư mời phỏng vấn lúc này. Vui lòng thử lại sau."
-        : "Không thể gửi email thư mời phỏng vấn lúc này: " + err.message
-    );
-  }
+        : "Không thể gửi email thư mời phỏng vấn lúc này: " + err.message,
+  });
 }
 
 /**
@@ -251,7 +261,6 @@ async function sendRejectionEmail({
   note,
   replyTo,
 }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const safeReplyTo = replyTo ? sanitizeEmailHeader(replyTo) : "";
   const safeSubject = sanitizeSingleLine(
@@ -267,53 +276,39 @@ async function sendRejectionEmail({
     note,
   });
 
-  if (mailTransporter) {
-    try {
-      const info = await mailTransporter.sendMail({
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        replyTo: safeReplyTo || undefined,
-        subject: safeSubject,
-        text: `Chào ${candidateName}, Công ty ${companyName} cảm ơn bạn đã ứng tuyển vị trí ${jobTitle}. Sau khi xem xét, rất tiếc hồ sơ của bạn chưa phù hợp ở thời điểm này: ${defaultReason}. Lời nhắn: ${note || ""}`,
-        html: htmlContent,
-      });
-      logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email thông báo từ chối");
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email thông báo từ chối");
-      return { success: false, error: err.message };
-    }
-  } else {
-    logMailEvent(
-      {
-        simulated: true,
-        type: "rejection",
-        toEmail: safeToEmail,
-        companyName,
-        jobTitle,
-        reason: defaultReason,
-        note: note || "Không có",
-        subject: safeSubject,
-      },
-      "[MÔ PHỎNG EMAIL THÔNG BÁO TỪ CHỐI CV]"
-    );
-    return { success: true, simulated: true };
-  }
+  return dispatchMail({
+    mailOptions: {
+      to: safeToEmail,
+      replyTo: safeReplyTo || undefined,
+      subject: safeSubject,
+      text: `Chào ${candidateName}, Công ty ${companyName} cảm ơn bạn đã ứng tuyển vị trí ${jobTitle}. Sau khi xem xét, rất tiếc hồ sơ của bạn chưa phù hợp ở thời điểm này: ${defaultReason}. Lời nhắn: ${note || ""}`,
+      html: htmlContent,
+    },
+    logSuccessMessage: "Đã gửi email thông báo từ chối",
+    logErrorMessage: "Lỗi gửi email thông báo từ chối",
+    simulateMessage: "[MÔ PHỎNG EMAIL THÔNG BÁO TỪ CHỐI CV]",
+    simulateMeta: {
+      type: "rejection",
+      companyName,
+      jobTitle,
+      reason: defaultReason,
+      note: note || "Không có",
+      subject: safeSubject,
+    },
+  });
 }
 
 /**
  * Gửi email thông báo việc làm mới phù hợp (Job Alert)
  */
 async function sendJobAlertEmail({ toEmail, alert, job, companyName }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const safeTitle = job.title || "Việc làm IT mới";
   const salaryDisplay = formatSalary(job.salaryMin, job.salaryMax);
   const cityDisplay = job.city ? getCityLabel(job.city) : "Toàn quốc";
   const positionDisplay = job.position ? getPositionLabel(job.position) : "Tất cả cấp bậc";
 
-  const appUrl = safeUrl(env.APP_URL) || env.APP_URL;
-  const cleanAppUrl = appUrl.replace(/\/+$/, "");
+  const cleanAppUrl = stripTrailingSlash(safeUrl(env.APP_URL) || env.APP_URL);
   const jobUrl = `${cleanAppUrl}/jobs/${encodeURIComponent(job.slug || "")}`;
   const unsubUrl = `${cleanAppUrl}/job-alerts/unsubscribe/${encodeURIComponent(alert.unsubscribeToken || "")}`;
   const htmlContent = buildJobAlertEmailHtml({
@@ -326,45 +321,31 @@ async function sendJobAlertEmail({ toEmail, alert, job, companyName }) {
     unsubUrl,
   });
 
-  if (mailTransporter) {
-    try {
-      const info = await mailTransporter.sendMail({
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        subject: sanitizeSingleLine(`[VN.ITJobs] Việc làm IT mới: ${safeTitle} - ${companyName || ""}`, 200),
-        html: htmlContent,
-      });
-      logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi Job Alert");
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi Job Alert");
-      return { success: false, error: err.message };
-    }
-  } else {
-    logMailEvent(
-      {
-        simulated: true,
-        type: "job_alert",
-        toEmail: safeToEmail,
-        jobTitle: safeTitle,
-        companyName,
-        salaryDisplay,
-        jobUrl,
-      },
-      "[MÔ PHỎNG JOB ALERT EMAIL]"
-    );
-    return { success: true, simulated: true };
-  }
+  return dispatchMail({
+    mailOptions: {
+      to: safeToEmail,
+      subject: sanitizeSingleLine(`[VN.ITJobs] Việc làm IT mới: ${safeTitle} - ${companyName || ""}`, 200),
+      html: htmlContent,
+    },
+    logSuccessMessage: "Đã gửi Job Alert",
+    logErrorMessage: "Lỗi gửi Job Alert",
+    simulateMessage: "[MÔ PHỎNG JOB ALERT EMAIL]",
+    simulateMeta: {
+      type: "job_alert",
+      jobTitle: safeTitle,
+      companyName,
+      salaryDisplay,
+      jobUrl,
+    },
+  });
 }
 
 /**
  * Gửi email tổng hợp nhiều việc làm mới phù hợp (Job Alert Digest cho daily/weekly)
  */
 async function sendJobAlertDigestEmail({ toEmail, alert, jobs = [], frequency = "daily" }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
-  const appUrl = safeUrl(env.APP_URL) || env.APP_URL;
-  const cleanAppUrl = String(appUrl || "").replace(/\/+$/, "");
+  const cleanAppUrl = stripTrailingSlash(safeUrl(env.APP_URL) || env.APP_URL);
   const unsubUrl = `${cleanAppUrl}/job-alerts/unsubscribe/${encodeURIComponent(alert?.unsubscribeToken || "")}`;
 
   const formattedJobs = (Array.isArray(jobs) ? jobs : []).map((job) => {
@@ -395,44 +376,30 @@ async function sendJobAlertDigestEmail({ toEmail, alert, jobs = [], frequency = 
     unsubUrl,
   });
 
-  if (mailTransporter) {
-    try {
-      const info = await mailTransporter.sendMail({
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        subject,
-        html: htmlContent,
-      });
-      logMailEvent(
-        { toEmail: safeToEmail, frequency, jobsCount: formattedJobs.length, messageId: info.messageId },
-        "Đã gửi Job Alert Digest"
-      );
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail, frequency }, "Lỗi gửi Job Alert Digest");
-      return { success: false, error: err.message };
-    }
-  }
-
-  logMailEvent(
-    {
-      simulated: true,
+  return dispatchMail({
+    mailOptions: {
+      to: safeToEmail,
+      subject,
+      html: htmlContent,
+    },
+    logSuccessMessage: "Đã gửi Job Alert Digest",
+    logSuccessMeta: { frequency, jobsCount: formattedJobs.length },
+    logErrorMessage: "Lỗi gửi Job Alert Digest",
+    logErrorMeta: { frequency },
+    simulateMessage: "[MÔ PHỎNG JOB ALERT DIGEST EMAIL]",
+    simulateMeta: {
       type: "job_alert_digest",
       frequency,
-      toEmail: safeToEmail,
       jobsCount: formattedJobs.length,
       subject,
     },
-    "[MÔ PHỎNG JOB ALERT DIGEST EMAIL]"
-  );
-  return { success: true, simulated: true };
+  });
 }
 
 /**
  * Gửi email cảnh báo bảo mật khi tài khoản đăng nhập trên thiết bị mới
  */
 async function sendSecurityAlertEmail({ toEmail, fullName, userType, ip, userAgent, loginTime }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const roleTitle = userType === "employer" ? "Nhà tuyển dụng" : "Ứng viên";
   const formattedTime = loginTime
@@ -447,72 +414,49 @@ async function sendSecurityAlertEmail({ toEmail, fullName, userType, ip, userAge
     userAgent,
   });
 
-  if (mailTransporter) {
-    try {
-      const info = await mailTransporter.sendMail({
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        subject: sanitizeSingleLine(
-          `[Cảnh báo bảo mật VN.ITJobs] Phát hiện đăng nhập mới cho tài khoản ${fullName || safeToEmail}`,
-          200
-        ),
-        html: htmlContent,
-      });
-      logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email cảnh báo đăng nhập");
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email cảnh báo bảo mật");
-      return { success: false, error: err.message };
-    }
-  } else {
-    logMailEvent(
-      {
-        simulated: true,
-        type: "security_alert",
-        toEmail: safeToEmail,
-        fullName,
-        roleTitle,
-        ip,
-        userAgent,
-        formattedTime,
-      },
-      "[MÔ PHỎNG EMAIL CẢNH BÁO BẢO MẬT]"
-    );
-    return { success: true, simulated: true };
-  }
+  return dispatchMail({
+    mailOptions: {
+      to: safeToEmail,
+      subject: sanitizeSingleLine(
+        `[Cảnh báo bảo mật VN.ITJobs] Phát hiện đăng nhập mới cho tài khoản ${fullName || safeToEmail}`,
+        200
+      ),
+      html: htmlContent,
+    },
+    logSuccessMessage: "Đã gửi email cảnh báo đăng nhập",
+    logErrorMessage: "Lỗi gửi email cảnh báo bảo mật",
+    simulateMessage: "[MÔ PHỎNG EMAIL CẢNH BÁO BẢO MẬT]",
+    simulateMeta: {
+      type: "security_alert",
+      fullName,
+      roleTitle,
+      ip,
+      userAgent,
+      formattedTime,
+    },
+  });
 }
 
 /**
  * Gửi mã OTP xác thực 2 bước (2FA) khi Admin đăng nhập
  */
 async function sendAdmin2faOtpEmail(toEmail, otpCode, adminName) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const safeOtpCode = sanitizeSingleLine(otpCode, 20);
   const htmlContent = buildAdmin2faOtpEmailHtml({ adminName, safeToEmail, safeOtpCode });
 
-  if (mailTransporter) {
-    try {
-      const info = await mailTransporter.sendMail({
-        from: env.SMTP_FROM,
-        to: safeToEmail,
-        subject: sanitizeSingleLine(`[VN.ITJobs Admin] Mã xác thực 2 bước (2FA): ${safeOtpCode}`, 200),
-        html: htmlContent,
-      });
-      logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi mã 2FA tới Admin");
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi mã 2FA Admin");
-      return { success: false, error: err.message };
-    }
-  } else {
-    failClosedIfProductionMissingSmtp("sendAdmin2faOtpEmail");
-    logMailEvent(
-      { simulated: true, type: "admin_2fa_otp", toEmail: safeToEmail, otpCode: safeOtpCode, ttlMinutes: 5 },
-      "[MÔ PHỎNG 2FA ADMIN OTP] Đã gửi mã 2FA quản trị viên"
-    );
-    return { success: true, simulated: true };
-  }
+  return dispatchMail({
+    mailOptions: {
+      to: safeToEmail,
+      subject: sanitizeSingleLine(`[VN.ITJobs Admin] Mã xác thực 2 bước (2FA): ${safeOtpCode}`, 200),
+      html: htmlContent,
+    },
+    logSuccessMessage: "Đã gửi mã 2FA tới Admin",
+    logErrorMessage: "Lỗi gửi mã 2FA Admin",
+    simulateMessage: "[MÔ PHỎNG 2FA ADMIN OTP] Đã gửi mã 2FA quản trị viên",
+    simulateMeta: { type: "admin_2fa_otp", otpCode: safeOtpCode, ttlMinutes: 5 },
+    failClosedContext: "sendAdmin2faOtpEmail",
+  });
 }
 
 /**
@@ -529,7 +473,6 @@ async function sendInterviewCancelledEmail({
   replyTo,
   icsContent,
 }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const safeReplyTo = replyTo ? sanitizeEmailHeader(replyTo) : "";
   const safeSubject = sanitizeSingleLine(
@@ -546,34 +489,25 @@ async function sendInterviewCancelledEmail({
     safeReplyTo,
   });
 
-  if (!mailTransporter) {
-    logMailEvent(
-      { simulated: true, type: "interview_cancelled", toEmail: safeToEmail, companyName, jobTitle, cancelReason },
-      "[MÔ PHỎNG EMAIL HỦY LỊCH PHỎNG VẤN]"
-    );
-    return { success: true, simulated: true };
-  }
+  const mailOptions = {
+    to: safeToEmail,
+    replyTo: safeReplyTo || undefined,
+    subject: safeSubject,
+    text: `Chào ${candidateName}, lịch phỏng vấn vị trí ${jobTitle} tại ${companyName} đã bị hủy. Lý do: ${cancelReason || ""}`,
+    html: htmlContent,
+  };
+  attachCalendarIcs(mailOptions, icsContent, {
+    method: "CANCEL",
+    filename: "interview-cancelled.ics",
+  });
 
-  try {
-    const mailOptions = {
-      from: env.SMTP_FROM,
-      to: safeToEmail,
-      replyTo: safeReplyTo || undefined,
-      subject: safeSubject,
-      text: `Chào ${candidateName}, lịch phỏng vấn vị trí ${jobTitle} tại ${companyName} đã bị hủy. Lý do: ${cancelReason || ""}`,
-      html: htmlContent,
-    };
-    attachCalendarIcs(mailOptions, icsContent, {
-      method: "CANCEL",
-      filename: "interview-cancelled.ics",
-    });
-    const info = await mailTransporter.sendMail(mailOptions);
-    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email hủy lịch phỏng vấn");
-    return { success: true, messageId: info.messageId };
-  } catch (err) {
-    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email hủy lịch phỏng vấn");
-    return { success: false, error: err.message };
-  }
+  return dispatchMail({
+    mailOptions,
+    logSuccessMessage: "Đã gửi email hủy lịch phỏng vấn",
+    logErrorMessage: "Lỗi gửi email hủy lịch phỏng vấn",
+    simulateMessage: "[MÔ PHỎNG EMAIL HỦY LỊCH PHỎNG VẤN]",
+    simulateMeta: { type: "interview_cancelled", companyName, jobTitle, cancelReason },
+  });
 }
 
 /**
@@ -589,7 +523,6 @@ async function sendOfferLetterEmail({
   note,
   replyTo,
 }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const safeReplyTo = replyTo ? sanitizeEmailHeader(replyTo) : "";
   const safeSubject = sanitizeSingleLine(
@@ -606,29 +539,19 @@ async function sendOfferLetterEmail({
     safeReplyTo,
   });
 
-  if (!mailTransporter) {
-    logMailEvent(
-      { simulated: true, type: "offer_letter", toEmail: safeToEmail, companyName, jobTitle, salary, onboardingDate },
-      "[MÔ PHỎNG EMAIL OFFER LETTER]"
-    );
-    return { success: true, simulated: true };
-  }
-
-  try {
-    const info = await mailTransporter.sendMail({
-      from: env.SMTP_FROM,
+  return dispatchMail({
+    mailOptions: {
       to: safeToEmail,
       replyTo: safeReplyTo || undefined,
       subject: safeSubject,
       text: `Chúc mừng ${candidateName}! Công ty ${companyName} gửi đề nghị tuyển dụng vị trí ${jobTitle}. Mức lương: ${salary || "Trao đổi"}. Ngày nhận việc: ${onboardingDate || "Trao đổi"}. Ghi chú: ${note || ""}`,
       html: htmlContent,
-    });
-    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email Offer Letter");
-    return { success: true, messageId: info.messageId };
-  } catch (err) {
-    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email Offer Letter");
-    return { success: false, error: err.message };
-  }
+    },
+    logSuccessMessage: "Đã gửi email Offer Letter",
+    logErrorMessage: "Lỗi gửi email Offer Letter",
+    simulateMessage: "[MÔ PHỎNG EMAIL OFFER LETTER]",
+    simulateMeta: { type: "offer_letter", companyName, jobTitle, salary, onboardingDate },
+  });
 }
 
 const EMPLOYER_STATUS_SUBJECTS = {
@@ -641,46 +564,36 @@ const EMPLOYER_STATUS_SUBJECTS = {
  * Gửi email thông báo trạng thái tài khoản Nhà tuyển dụng (approved / rejected / banned)
  */
 async function sendEmployerStatusEmail({ toEmail, companyName, status, reason = "" }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const statusTitle = EMPLOYER_STATUS_SUBJECTS[status] || "Cập nhật trạng thái tài khoản Nhà tuyển dụng";
   const safeSubject = sanitizeSingleLine(`[VN.ITJobs] ${statusTitle} - ${companyName || ""}`, 200);
   const htmlContent = buildEmployerStatusEmailHtml({ companyName, status, reason });
 
-  if (!mailTransporter) {
-    logMailEvent(
-      { simulated: true, type: "employer_status", status, toEmail: safeToEmail, companyName, reason },
-      "[MÔ PHỎNG EMAIL TRẠNG THÁI NTD]"
-    );
-    return { success: true, simulated: true };
-  }
-
-  try {
-    const info = await mailTransporter.sendMail({
-      from: env.SMTP_FROM,
+  return dispatchMail({
+    mailOptions: {
       to: safeToEmail,
       subject: safeSubject,
       text: `${statusTitle} cho ${companyName || "doanh nghiệp"}. ${reason ? `Lý do: ${reason}` : ""}`,
       html: htmlContent,
-    });
-    logMailEvent({ toEmail: safeToEmail, status, messageId: info.messageId }, "Đã gửi email trạng thái NTD");
-    return { success: true, messageId: info.messageId };
-  } catch (err) {
-    logger.error({ err: err.message, toEmail: safeToEmail, status }, "Lỗi gửi email trạng thái NTD");
-    return { success: false, error: err.message };
-  }
+    },
+    logSuccessMessage: "Đã gửi email trạng thái NTD",
+    logSuccessMeta: { status },
+    logErrorMessage: "Lỗi gửi email trạng thái NTD",
+    logErrorMeta: { status },
+    simulateMessage: "[MÔ PHỎNG EMAIL TRẠNG THÁI NTD]",
+    simulateMeta: { type: "employer_status", status, companyName, reason },
+  });
 }
 
 /**
  * Gửi email chào mừng cho tài khoản Admin mới được Superadmin tạo
  */
 async function sendAdminWelcomeEmail({ toEmail, fullName, role, adminPath, createdByName }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
-  const cleanAppUrl = String(safeUrl(env.APP_URL) || env.APP_URL || "").replace(/\/+$/, "");
+  const cleanAppUrl = stripTrailingSlash(safeUrl(env.APP_URL) || env.APP_URL);
   const resolvedAdminPath = String(adminPath || env.ADMIN_PATH || "admin").replace(/^\/+|\/+$/g, "");
   const adminLoginUrl = `${cleanAppUrl}/${resolvedAdminPath}/login`;
-  const safeSubject = sanitizeSingleLine(`[VN.ITJobs Admin] Tài khoản quản trị viên của bạn đã sẵn sàng`, 200);
+  const safeSubject = sanitizeSingleLine("[VN.ITJobs Admin] Tài khoản quản trị viên của bạn đã sẵn sàng", 200);
   const htmlContent = buildAdminWelcomeEmailHtml({
     fullName,
     safeToEmail,
@@ -689,35 +602,24 @@ async function sendAdminWelcomeEmail({ toEmail, fullName, role, adminPath, creat
     createdByName,
   });
 
-  if (!mailTransporter) {
-    logMailEvent(
-      { simulated: true, type: "admin_welcome", toEmail: safeToEmail, fullName, role },
-      "[MÔ PHỎNG EMAIL CHÀO MỪNG ADMIN]"
-    );
-    return { success: true, simulated: true };
-  }
-
-  try {
-    const info = await mailTransporter.sendMail({
-      from: env.SMTP_FROM,
+  return dispatchMail({
+    mailOptions: {
       to: safeToEmail,
       subject: safeSubject,
       text: `Chào ${fullName || safeToEmail}, tài khoản quản trị viên VN.ITJobs của bạn đã được tạo. Đăng nhập tại: ${adminLoginUrl}`,
       html: htmlContent,
-    });
-    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email chào mừng Admin");
-    return { success: true, messageId: info.messageId };
-  } catch (err) {
-    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email chào mừng Admin");
-    return { success: false, error: err.message };
-  }
+    },
+    logSuccessMessage: "Đã gửi email chào mừng Admin",
+    logErrorMessage: "Lỗi gửi email chào mừng Admin",
+    simulateMessage: "[MÔ PHỎNG EMAIL CHÀO MỪNG ADMIN]",
+    simulateMeta: { type: "admin_welcome", fullName, role },
+  });
 }
 
 /**
  * Gửi email mời thành viên HR mới gia nhập đội ngũ tuyển dụng công ty
  */
 async function sendEmployerTeamInviteEmail({ toEmail, fullName, companyName, role, invitedByName }) {
-  const mailTransporter = getTransporter();
   const safeToEmail = sanitizeEmailHeader(toEmail);
   const safeSubject = sanitizeSingleLine(
     `[VN.ITJobs] Lời mời tham gia đội ngũ tuyển dụng của ${companyName || "doanh nghiệp"}`,
@@ -731,28 +633,18 @@ async function sendEmployerTeamInviteEmail({ toEmail, fullName, companyName, rol
     invitedByName,
   });
 
-  if (!mailTransporter) {
-    logMailEvent(
-      { simulated: true, type: "employer_team_invite", toEmail: safeToEmail, companyName, role },
-      "[MÔ PHỎNG EMAIL MỜI THÀNH VIÊN HR]"
-    );
-    return { success: true, simulated: true };
-  }
-
-  try {
-    const info = await mailTransporter.sendMail({
-      from: env.SMTP_FROM,
+  return dispatchMail({
+    mailOptions: {
       to: safeToEmail,
       subject: safeSubject,
       text: `Chào ${fullName || safeToEmail}, bạn đã được thêm vào đội ngũ tuyển dụng của ${companyName} trên VN.ITJobs.`,
       html: htmlContent,
-    });
-    logMailEvent({ toEmail: safeToEmail, messageId: info.messageId }, "Đã gửi email mời thành viên HR");
-    return { success: true, messageId: info.messageId };
-  } catch (err) {
-    logger.error({ err: err.message, toEmail: safeToEmail }, "Lỗi gửi email mời thành viên HR");
-    return { success: false, error: err.message };
-  }
+    },
+    logSuccessMessage: "Đã gửi email mời thành viên HR",
+    logErrorMessage: "Lỗi gửi email mời thành viên HR",
+    simulateMessage: "[MÔ PHỎNG EMAIL MỜI THÀNH VIÊN HR]",
+    simulateMeta: { type: "employer_team_invite", companyName, role },
+  });
 }
 
 module.exports = {

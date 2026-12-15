@@ -7,8 +7,15 @@ const {
   checkPdf,
 } = require("../services/storage.service");
 const { UPLOAD_LIMITS } = require("../config/constants");
+const env = require("../config/env");
 const isSafeRedirect = require("../utils/sanitizeRedirect");
 const { stripMongoOperators } = require("../utils/securityHelpers");
+
+const CLIENT_SAFE_UPLOAD_ERROR_CODES = new Set([
+  "INVALID_FILE_NAME",
+  "INVALID_FILE_TYPE",
+  "INVALID_UPLOAD",
+]);
 
 const storage = multer.memoryStorage();
 
@@ -65,7 +72,10 @@ function formatUploadErrorMessage(err, maxMb) {
     }
     return "Dữ liệu biểu mẫu tải lên vượt quá giới hạn cho phép.";
   }
-  return err.message || "File tải lên không hợp lệ.";
+  if (CLIENT_SAFE_UPLOAD_ERROR_CODES.has(err?.code) || env.NODE_ENV !== "production") {
+    return err?.message || "File tải lên không hợp lệ.";
+  }
+  return "Không thể tải tệp lên lúc này. Vui lòng thử lại sau.";
 }
 
 function resolveFormFallbackUrl(req) {
@@ -234,4 +244,5 @@ module.exports = {
     maxMb: UPLOAD_LIMITS.CV_MAX_MB,
     invalidMagicMessage: INVALID_PDF_MAGIC_MSG,
   }),
+  formatUploadErrorMessage,
 };

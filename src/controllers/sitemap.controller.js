@@ -1,10 +1,12 @@
 // src/controllers/sitemap.controller.js
 const { Job, Employer, Article } = require("../models");
-const { JOB_MODERATION, EMPLOYER_STATUS } = require("../config/constants");
+const { EMPLOYER_STATUS } = require("../config/constants");
+const { buildPublicActiveJobFilter } = require("../services/job/jobSearch.helper");
+const { stripTrailingSlash } = require("../utils/httpHelpers");
 const env = require("../config/env");
 const logger = require("../utils/logger");
 
-const BASE_URL = env.APP_URL;
+const BASE_URL = stripTrailingSlash(env.APP_URL);
 
 function escapeXml(str) {
   return String(str || "")
@@ -15,13 +17,8 @@ function escapeXml(str) {
     .replace(/'/g, "&apos;");
 }
 
-async function renderSitemap(req, res) {
-  res.setHeader("Content-Type", "application/xml; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
-
-  const today = new Date().toISOString().split("T")[0];
-
-  const staticUrls = [
+function buildStaticSitemapUrls(today) {
+  return [
     { loc: `${BASE_URL}/`, priority: "1.0", changefreq: "daily", lastmod: today },
     { loc: `${BASE_URL}/search`, priority: "0.9", changefreq: "hourly", lastmod: today },
     { loc: `${BASE_URL}/companies`, priority: "0.8", changefreq: "daily", lastmod: today },
@@ -34,17 +31,21 @@ async function renderSitemap(req, res) {
     { loc: `${BASE_URL}/llms.txt`, priority: "0.7", changefreq: "weekly", lastmod: "2026-10-28" },
     { loc: `${BASE_URL}/openapi.json`, priority: "0.6", changefreq: "weekly", lastmod: "2026-10-28" },
   ];
+}
 
-  let dynamicUrls = [];
+function mapEntitiesToSitemapUrls(items, { prefix, priority, changefreq }) {
+  return (items || []).map((item) => ({
+    loc: `${BASE_URL}${prefix}${encodeURIComponent(item.slug)}`,
+    priority,
+    changefreq,
+    lastmod: (item.updatedAt || new Date()).toISOString().split("T")[0],
+  }));
+}
 
+async function fetchDynamicSitemapUrls() {
   try {
     const [jobs, employers, articles] = await Promise.all([
-      Job.find({
-        employerActive: true,
-        moderation: JOB_MODERATION.VISIBLE,
-        isDraft: { $ne: true },
-        deletedAt: null,
-      })
+      Job.find(buildPublicActiveJobFilter())
         .select("slug updatedAt")
         .sort({ updatedAt: -1 })
         .limit(200)
@@ -63,48 +64,33 @@ async function renderSitemap(req, res) {
         .lean(),
     ]);
 
-    (jobs || []).forEach((j) => {
-      dynamicUrls.push({
-        loc: `${BASE_URL}/jobs/${encodeURIComponent(j.slug)}`,
-        priority: "0.8",
-        changefreq: "daily",
-        lastmod: (j.updatedAt || new Date()).toISOString().split("T")[0],
-      });
-    });
-
-    (employers || []).forEach((e) => {
-      dynamicUrls.push({
-        loc: `${BASE_URL}/companies/${encodeURIComponent(e.slug)}`,
-        priority: "0.7",
-        changefreq: "weekly",
-        lastmod: (e.updatedAt || new Date()).toISOString().split("T")[0],
-      });
-    });
-
-    (articles || []).forEach((a) => {
-      dynamicUrls.push({
-        loc: `${BASE_URL}/blog/${encodeURIComponent(a.slug)}`,
-        priority: "0.6",
-        changefreq: "monthly",
-        lastmod: (a.updatedAt || new Date()).toISOString().split("T")[0],
-      });
-    });
+    return [
+      ...mapEntitiesToSitemapUrls(jobs, { prefix: "/jobs/", priority: "0.8", changefreq: "daily" }),
+      ...mapEntitiesToSitemapUrls(employers, { prefix: "/companies/", priority: "0.7", changefreq: "weekly" }),
+      ...mapEntitiesToSitemapUrls(articles, { prefix: "/blog/", priority: "0.6", changefreq: "monthly" }),
+    ];
   } catch (err) {
     logger.warn({ err }, "Sitemap database query fallback");
+    return [];
   }
+}
 
-  const allUrls = [...staticUrls, ...dynamicUrls];
-
-  const xmlEntries = allUrls
-    .map(
-      (u) => `  <url>
+function formatXmlUrlEntry(u) {
+  return `  <url>
     <loc>${escapeXml(u.loc)}</loc>
     <lastmod>${escapeXml(u.lastmod)}</lastmod>
     <changefreq>${escapeXml(u.changefreq)}</changefreq>
     <priority>${escapeXml(u.priority)}</priority>
-  </url>`
-    )
-    .join("\n");
+  </url>`;
+}
+
+async function renderSitemap(req, res) {
+  res.setHeader("Content-Type", "application/xml; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
+
+  const today = new Date().toISOString().split("T")[0];
+  const allUrls = [...buildStaticSitemapUrls(today), ...(await fetchDynamicSitemapUrls())];
+  const xmlEntries = allUrls.map(formatXmlUrlEntry).join("\n");
 
   const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

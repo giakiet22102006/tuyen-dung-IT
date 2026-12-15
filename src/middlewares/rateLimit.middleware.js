@@ -4,6 +4,7 @@ const env = require("../config/env");
 const logger = require("../utils/logger");
 const UpstashRateLimitStore = require("../utils/upstashRateLimitStore");
 const { getSafeBackRedirect } = require("../utils/securityHelpers");
+const { wantsJson } = require("../utils/httpHelpers");
 
 const MAX_EMAIL_KEY_LENGTH = 254;
 let warnedMissingUpstashInProd = false;
@@ -172,101 +173,52 @@ function aiLimitHandler(_req, res) {
   });
 }
 
-function jobAlertLimitHandler(req, res) {
-  const message = "Bạn đã đăng ký thông báo việc làm quá nhiều lần. Vui lòng thử lại sau 15 phút.";
-  res.setHeader("Retry-After", 900);
-  if (req.xhr || req.headers?.accept?.includes("application/json")) {
-    return res.status(429).json({
-      success: false,
-      code: "RATE_LIMITED",
-      message,
-    });
-  }
-  if (req.flash) {
-    req.flash("error", message);
-  }
-  return res.redirect(getSafeBackRedirect(req, "/"));
+function createHybridRateLimitHandler({ message, redirectFallback, retryAfterSeconds = 900 }) {
+  return (req, res) => {
+    res.setHeader("Retry-After", retryAfterSeconds);
+    if (wantsJson(req)) {
+      return res.status(429).json({
+        success: false,
+        code: "RATE_LIMITED",
+        message,
+      });
+    }
+    if (req.flash) {
+      req.flash("error", message);
+    }
+    return res.redirect(getSafeBackRedirect(req, redirectFallback));
+  };
 }
 
-function feedbackLimitHandler(req, res) {
-  const message = "Bạn đã gửi phản hồi quá nhiều lần. Vui lòng thử lại sau 15 phút.";
-  res.setHeader("Retry-After", 900);
-  if (
-    req.xhr ||
-    req.headers?.accept?.includes("application/json") ||
-    Boolean(req.is && req.is("application/json"))
-  ) {
-    return res.status(429).json({
-      success: false,
-      code: "RATE_LIMITED",
-      message,
-    });
-  }
-  if (req.flash) {
-    req.flash("error", message);
-  }
-  return res.redirect(getSafeBackRedirect(req, "/contact"));
-}
+const jobAlertLimitHandler = createHybridRateLimitHandler({
+  message: "Bạn đã đăng ký thông báo việc làm quá nhiều lần. Vui lòng thử lại sau 15 phút.",
+  redirectFallback: "/",
+  retryAfterSeconds: 900,
+});
 
-function employerActionLimitHandler(req, res) {
-  const message = "Bạn đã thực hiện quá nhiều thao tác xử lý hồ sơ trong thời gian ngắn. Vui lòng thử lại sau 15 phút.";
-  res.setHeader("Retry-After", 900);
-  if (
-    req.xhr ||
-    req.headers?.accept?.includes("application/json") ||
-    Boolean(req.is && req.is("application/json"))
-  ) {
-    return res.status(429).json({
-      success: false,
-      code: "RATE_LIMITED",
-      message,
-    });
-  }
-  if (req.flash) {
-    req.flash("error", message);
-  }
-  return res.redirect(getSafeBackRedirect(req, "/employer/cvs"));
-}
+const feedbackLimitHandler = createHybridRateLimitHandler({
+  message: "Bạn đã gửi phản hồi quá nhiều lần. Vui lòng thử lại sau 15 phút.",
+  redirectFallback: "/contact",
+  retryAfterSeconds: 900,
+});
 
-function candidateActionLimitHandler(req, res) {
-  const message = "Bạn đã gửi quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau 15 phút.";
-  res.setHeader("Retry-After", 900);
-  if (
-    req.xhr ||
-    req.headers?.accept?.includes("application/json") ||
-    Boolean(req.is && req.is("application/json"))
-  ) {
-    return res.status(429).json({
-      success: false,
-      code: "RATE_LIMITED",
-      message,
-    });
-  }
-  if (req.flash) {
-    req.flash("error", message);
-  }
-  return res.redirect(getSafeBackRedirect(req, "/"));
-}
+const employerActionLimitHandler = createHybridRateLimitHandler({
+  message: "Bạn đã thực hiện quá nhiều thao tác xử lý hồ sơ trong thời gian ngắn. Vui lòng thử lại sau 15 phút.",
+  redirectFallback: "/employer/cvs",
+  retryAfterSeconds: 900,
+});
 
-function pdfExportLimitHandler(req, res) {
-  const message = "Bạn đã xuất file PDF quá nhiều lần trong thời gian ngắn. Vui lòng thử lại sau 15 phút.";
-  res.setHeader("Retry-After", 900);
-  if (
-    req.xhr ||
-    req.headers?.accept?.includes("application/json") ||
-    Boolean(req.is && req.is("application/json"))
-  ) {
-    return res.status(429).json({
-      success: false,
-      code: "RATE_LIMITED",
-      message,
-    });
-  }
-  if (req.flash) {
-    req.flash("error", message);
-  }
-  return res.redirect(getSafeBackRedirect(req, "/"));
-}
+const candidateActionLimitHandler = createHybridRateLimitHandler({
+  message: "Bạn đã gửi quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau 15 phút.",
+  redirectFallback: "/",
+  retryAfterSeconds: 900,
+});
+
+const pdfExportLimitHandler = createHybridRateLimitHandler({
+  message: "Bạn đã xuất file PDF quá nhiều lần trong thời gian ngắn. Vui lòng thử lại sau 15 phút.",
+  redirectFallback: "/",
+  retryAfterSeconds: 900,
+});
 
 const WINDOW_15_MIN = 15 * 60 * 1000;
 const WINDOW_10_MIN = 10 * 60 * 1000;
@@ -525,4 +477,6 @@ module.exports = {
   buildPrincipalRateLimitKey,
   otpLimitHandler,
   changePasswordLimitHandler,
+  createHybridRateLimitHandler,
+  jobAlertLimitHandler,
 };

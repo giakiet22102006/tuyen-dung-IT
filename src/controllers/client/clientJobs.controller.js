@@ -10,9 +10,10 @@ const {
 const {
   escapeHtml,
   htmlToPlainText,
-  wantsJson: checkWantsJson,
   getSafeBackRedirect,
 } = require("../../utils/securityHelpers");
+const { wantsJson: checkWantsJson, stripTrailingSlash } = require("../../utils/httpHelpers");
+const { buildPublicViewableJobFilter } = require("../../services/job/jobSearch.helper");
 const { getCityLabel } = require("../../utils/labels");
 const { getAutocompleteSuggestions } = require("../../services/fuzzySearch.service");
 const {
@@ -23,7 +24,6 @@ const {
   SALARY_RANGES,
   JOB_SORT_OPTIONS,
   JOB_REPORT_REASONS,
-  JOB_MODERATION,
 } = require("../../config/constants");
 const { Job, Application, Candidate, Feedback } = require("../../models");
 const { getCompanyMapData } = require("../../utils/googleMaps");
@@ -218,7 +218,7 @@ function buildJobPostingOrgSchema(company, baseUrl) {
 }
 
 function buildJobPostingJsonLd(job, company, appBaseUrl) {
-  const baseUrl = String(appBaseUrl || "").replace(/\/+$/, "");
+  const baseUrl = stripTrailingSlash(appBaseUrl);
   const plainDesc = htmlToPlainText(job.description || job.title || "").slice(0, 5000);
   const cityLabel = job.city ? getCityLabel(job.city) : "Việt Nam";
   const schema = {
@@ -293,7 +293,7 @@ const renderJobDetails = async (req, res) => {
 const postReportJob = async (req, res) => {
   const { slug } = req.params;
   const fallbackUrl = `/jobs/${encodeURIComponent(slug || "")}`;
-  const wantsJson = checkWantsJson(req) || Boolean(req.is && req.is("application/json"));
+  const wantsJson = checkWantsJson(req);
 
   const respond = (status, success, message) => {
     if (wantsJson) return res.status(status).json({ success, message });
@@ -304,10 +304,7 @@ const postReportJob = async (req, res) => {
   try {
     const job = await Job.findOne({
       slug: typeof slug === "string" ? slug.trim() : "",
-      employerActive: true,
-      moderation: JOB_MODERATION.VISIBLE,
-      deletedAt: null,
-      isDraft: { $ne: true },
+      ...buildPublicViewableJobFilter(),
     })
       .select("_id title slug")
       .lean();

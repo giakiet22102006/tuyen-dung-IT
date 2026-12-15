@@ -1,6 +1,6 @@
 // src/controllers/employer/employerTalent.controller.js
 const { Candidate, Employer, Job, Notification } = require("../../models");
-const { CITIES, POSITIONS, EMPLOYER_STATUS } = require("../../config/constants");
+const { CITIES, VALID_CITY_SLUGS, POSITIONS, EMPLOYER_STATUS } = require("../../config/constants");
 const { buildPublicActiveJobFilter } = require("../../services/job/jobSearch.helper");
 const { createUniqueNotification } = require("../../services/notification.service");
 const { generateItProfilePdf } = require("../../services/pdfGenerator.service");
@@ -9,7 +9,6 @@ const paginate = require("../../utils/pagination");
 const normalizeVi = require("../../utils/normalizeVi");
 const { escapeRegex, isValidObjectId, getSafeBackRedirect, safeUrl, wantsJson } = require("../../utils/securityHelpers");
 
-const ALLOWED_CITY_VALUES = new Set(CITIES.map((c) => c.value));
 const ALLOWED_POSITION_VALUES = new Set(POSITIONS.map((p) => p.value));
 const MAX_SKILL_TERMS = 8;
 const MAX_SHORTLIST_CANDIDATES = 200;
@@ -160,7 +159,7 @@ function parseTalentPoolQuery(query) {
     page: Math.max(parseInt(query.page, 10) || 1, 1),
     skill: typeof query.skill === "string" ? query.skill.trim().slice(0, 200) : "",
     level: typeof query.level === "string" && ALLOWED_POSITION_VALUES.has(query.level) ? query.level : "",
-    city: typeof query.city === "string" && ALLOWED_CITY_VALUES.has(query.city) ? query.city : "",
+    city: typeof query.city === "string" && VALID_CITY_SLUGS.has(query.city) ? query.city : "",
     keyword: typeof query.keyword === "string" ? query.keyword.trim().slice(0, 100) : "",
     showShortlisted: query.shortlisted === "1",
   };
@@ -224,6 +223,25 @@ function buildTalentFilterQueryString({ showShortlisted, keyword, level, city, s
   return qsParts.join("&");
 }
 
+function formatCandidateLinks(it) {
+  return {
+    githubUrl: safeUrl(it.githubUrl) || "",
+    linkedinUrl: safeUrl(it.linkedinUrl) || "",
+    portfolioUrl: safeUrl(it.portfolioUrl) || "",
+  };
+}
+
+function formatCandidateCollections(it) {
+  const projects = Array.isArray(it.projects) ? it.projects : [];
+  return {
+    skills: it.skills || [],
+    workExperience: it.workExperience || [],
+    projects: projects.map((p) => ({ ...p, link: safeUrl(p.link) || "" })),
+    education: it.education || [],
+    certificates: it.certificates || [],
+  };
+}
+
 function formatCandidateProfile(candidate) {
   const it = candidate.itProfile || {};
   return {
@@ -231,23 +249,17 @@ function formatCandidateProfile(candidate) {
     fullName: candidate.fullName,
     email: candidate.email,
     phone: candidate.phone || "",
-    avatarUrl: candidate.avatar && candidate.avatar.url ? candidate.avatar.url : "",
+    avatarUrl: candidate.avatar?.url || "",
     title: it.title || "",
     level: it.level || "",
     yearsOfExperience: it.yearsOfExperience || 0,
     bio: it.bio || "",
-    skills: it.skills || [],
     expectedSalary: it.expectedSalary || 0,
     preferredCity: it.preferredCity || "",
-    githubUrl: safeUrl(it.githubUrl) || "",
-    linkedinUrl: safeUrl(it.linkedinUrl) || "",
-    portfolioUrl: safeUrl(it.portfolioUrl) || "",
-    workExperience: it.workExperience || [],
-    projects: (it.projects || []).map((p) => ({ ...p, link: safeUrl(p.link) || "" })),
-    education: it.education || [],
-    certificates: it.certificates || [],
     updatedAt: it.updatedAt || null,
     pdfUrl: `/employer/candidates/${candidate._id}/pdf`,
+    ...formatCandidateLinks(it),
+    ...formatCandidateCollections(it),
   };
 }
 

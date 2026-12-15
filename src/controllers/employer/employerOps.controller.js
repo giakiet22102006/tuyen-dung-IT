@@ -2,6 +2,7 @@
 const bcrypt = require("bcryptjs");
 const { Job, Application, Employer } = require("../../models");
 const { APPLICATION_STATUS, APPLICATION_STATUS_LABELS } = require("../../config/constants");
+const { isJobPubliclyAvailable } = require("../../services/job/jobSearch.helper");
 const mailService = require("../../services/mail.service");
 const { runBackgroundTask } = require("../../utils/serverlessTask");
 const { isValidObjectId } = require("../../utils/securityHelpers");
@@ -42,13 +43,7 @@ const renderAnalytics = async (req, res) => {
 
   const now = new Date();
   const totalJobs = jobs.length;
-  const activeJobsCount = jobs.filter(
-    (j) =>
-      !j.isDraft &&
-      j.employerActive &&
-      j.moderation === "visible" &&
-      (!j.deadline || new Date(j.deadline) >= now)
-  ).length;
+  const activeJobsCount = jobs.filter((j) => isJobPubliclyAvailable(j, now)).length;
   const totalViews = jobs.reduce((sum, j) => sum + (j.viewsCount || 0), 0);
   const totalApplications = applications.length;
   const conversionRate = computeConversionRate(totalApplications, totalViews);

@@ -2,7 +2,7 @@
 const NodeCache = require("node-cache");
 const normalizeVi = require("../utils/normalizeVi");
 const { Skill, Job, Employer } = require("../models");
-const { EMPLOYER_STATUS, JOB_MODERATION } = require("../config/constants");
+const { EMPLOYER_STATUS } = require("../config/constants");
 const logger = require("../utils/logger");
 
 const vocabCache = new NodeCache({
@@ -65,47 +65,45 @@ const BASE_IT_VOCABULARY = [
   "kiem thu", "kiểm thử"
 ];
 
+function initDistanceMatrix(ls, lt) {
+  const d = Array.from({ length: ls + 1 }, (_, i) => {
+    const row = new Array(lt + 1);
+    row[0] = i;
+    return row;
+  });
+  for (let j = 0; j <= lt; j++) {
+    d[0][j] = j;
+  }
+  return d;
+}
+
+function isAdjacentTransposition(s, t, i, j) {
+  return i > 1 && j > 1 && s[i - 1] === t[j - 2] && s[i - 2] === t[j - 1];
+}
+
 /**
  * Tính khoảng cách Damerau-Levenshtein giữa 2 chuỗi
  * Hỗ trợ các phép: chèn, xóa, thay thế và hoán vị 2 ký tự liền kề (transposition)
  */
 function damerauLevenshtein(source, target) {
   if (source === target) return 0;
-  if (!source || source.length === 0) return target ? target.length : 0;
-  if (!target || target.length === 0) return source ? source.length : 0;
+  if (!source) return target ? target.length : 0;
+  if (!target) return source.length;
 
   const s = source.toLowerCase();
   const t = target.toLowerCase();
   const ls = s.length;
   const lt = t.length;
-
-  const d = [];
-  for (let i = 0; i <= ls; i++) {
-    d[i] = [];
-    d[i][0] = i;
-  }
-  for (let j = 0; j <= lt; j++) {
-    d[0][j] = j;
-  }
+  const d = initDistanceMatrix(ls, lt);
 
   for (let i = 1; i <= ls; i++) {
     for (let j = 1; j <= lt; j++) {
       const cost = s[i - 1] === t[j - 1] ? 0 : 1;
-      d[i][j] = Math.min(
-        d[i - 1][j] + 1,        // deletion
-        d[i][j - 1] + 1,        // insertion
-        d[i - 1][j - 1] + cost  // substitution
-      );
-
-      // Transposition
-      if (
-        i > 1 &&
-        j > 1 &&
-        s[i - 1] === t[j - 2] &&
-        s[i - 2] === t[j - 1]
-      ) {
-        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      let best = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (isAdjacentTransposition(s, t, i, j)) {
+        best = Math.min(best, d[i - 2][j - 2] + 1);
       }
+      d[i][j] = best;
     }
   }
 
@@ -122,6 +120,66 @@ function getMaxAllowedDistance(wordLen) {
   return 3;
 }
 
+function addTerm(vocabSet, displayMap, rawTerm, { overwriteDisplay = true } = {}) {
+  if (!rawTerm) return;
+  const norm = normalizeVi(rawTerm);
+  vocabSet.add(norm);
+  if (overwriteDisplay || !displayMap.has(norm)) {
+    displayMap.set(norm, rawTerm);
+  }
+}
+
+async function loadSkillsVocabulary(vocabSet, displayMap) {
+  if (!Skill) return;
+  const skills = await Skill.find({}).select("name slug").limit(500).lean();
+  skills.forEach((s) => {
+    addTerm(vocabSet, displayMap, s.name);
+    if (s.slug) {
+      const normSlug = normalizeVi(s.slug);
+      vocabSet.add(normSlug);
+      if (!displayMap.has(normSlug)) displayMap.set(normSlug, s.name);
+    }
+  });
+}
+
+async function loadJobsVocabulary(vocabSet, displayMap) {
+  if (!Job) return;
+  // Lazy require để tránh circular dependency với jobSearch.helper.js
+  const { buildPublicActiveJobFilter } = require("./job/jobSearch.helper");
+  const activeJobs = await Job.find(buildPublicActiveJobFilter())
+    .select("title skills")
+    .limit(100)
+    .lean();
+
+  activeJobs.forEach((j) => {
+    if (j.title) {
+      const normTitle = normalizeVi(j.title);
+      vocabSet.add(normTitle);
+      displayMap.set(normTitle, j.title);
+      const words = normTitle
+        .split(/[\s,()[\]{}:;"'|/]+/)
+        .map((w) => w.replace(/^[.-]+|[.-]+$/g, ""))
+        .filter((w) => w.length > 2);
+      words.forEach((w) => vocabSet.add(w));
+    }
+    if (Array.isArray(j.skills)) {
+      j.skills.forEach((sk) => addTerm(vocabSet, displayMap, sk.name));
+    }
+  });
+}
+
+async function loadEmployersVocabulary(vocabSet, displayMap) {
+  if (!Employer) return;
+  const activeEmployers = await Employer.find({
+    status: EMPLOYER_STATUS.ACTIVE,
+    deletedAt: null,
+  })
+    .select("companyName")
+    .limit(100)
+    .lean();
+  activeEmployers.forEach((emp) => addTerm(vocabSet, displayMap, emp.companyName));
+}
+
 /**
  * Lấy toàn bộ từ điển tìm kiếm (gồm từ điển gốc + động từ database)
  */
@@ -132,88 +190,14 @@ async function getVocabulary() {
   const vocabSet = new Set();
   const displayMap = new Map(); // normalized -> display form
 
-  // Nạp từ điển gốc
   for (const term of BASE_IT_VOCABULARY) {
-    const norm = normalizeVi(term);
-    vocabSet.add(norm);
-    if (!displayMap.has(norm)) {
-      displayMap.set(norm, term);
-    }
+    addTerm(vocabSet, displayMap, term, { overwriteDisplay: false });
   }
 
   try {
-    // 1. Kỹ năng từ bảng skills
-    if (Skill) {
-      const skills = await Skill.find({}).select("name slug").limit(500).lean();
-      skills.forEach((s) => {
-        if (s.name) {
-          const normName = normalizeVi(s.name);
-          vocabSet.add(normName);
-          displayMap.set(normName, s.name);
-        }
-        if (s.slug) {
-          const normSlug = normalizeVi(s.slug);
-          vocabSet.add(normSlug);
-          if (!displayMap.has(normSlug)) displayMap.set(normSlug, s.name);
-        }
-      });
-    }
-
-    // 2. Tiêu đề công việc đang mở tuyển dụng
-    if (Job) {
-      const activeJobs = await Job.find({
-        employerActive: true,
-        moderation: JOB_MODERATION.VISIBLE,
-        isDraft: { $ne: true },
-        deletedAt: null,
-      })
-        .select("title skills")
-        .limit(100)
-        .lean();
-
-      activeJobs.forEach((j) => {
-        if (j.title) {
-          const normTitle = normalizeVi(j.title);
-          vocabSet.add(normTitle);
-          displayMap.set(normTitle, j.title);
-
-          // Tách các từ đơn trong tiêu đề (loại bỏ dấu ngoặc, dấu phẩy thừa)
-          const words = normTitle
-            .split(/[\s,()[\]{}:;"'|/]+/)
-            .map((w) => w.replace(/^[.-]+|[.-]+$/g, ""))
-            .filter((w) => w.length > 2);
-          words.forEach((w) => vocabSet.add(w));
-        }
-        if (Array.isArray(j.skills)) {
-          j.skills.forEach((sk) => {
-            if (sk.name) {
-              const normSk = normalizeVi(sk.name);
-              vocabSet.add(normSk);
-              displayMap.set(normSk, sk.name);
-            }
-          });
-        }
-      });
-    }
-
-    // 3. Tên công ty đang hoạt động
-    if (Employer) {
-      const activeEmployers = await Employer.find({
-        status: EMPLOYER_STATUS.ACTIVE,
-        deletedAt: null,
-      })
-        .select("companyName")
-        .limit(100)
-        .lean();
-
-      activeEmployers.forEach((emp) => {
-        if (emp.companyName) {
-          const normEmp = normalizeVi(emp.companyName);
-          vocabSet.add(normEmp);
-          displayMap.set(normEmp, emp.companyName);
-        }
-      });
-    }
+    await loadSkillsVocabulary(vocabSet, displayMap);
+    await loadJobsVocabulary(vocabSet, displayMap);
+    await loadEmployersVocabulary(vocabSet, displayMap);
   } catch (err) {
     logger.debug({ err }, "[FuzzySearch] Fallback vocabulary do lỗi truy vấn DB");
   }
@@ -273,45 +257,30 @@ function findClosestWord(word, vocabularyTerms) {
   return bestMatch;
 }
 
-/**
- * Kiểm tra và đưa ra gợi ý "Có phải bạn muốn tìm..." (Did You Mean)
- * Hỗ trợ cả từ đơn và cụm nhiều từ (multi-word queries)
- */
-async function findDidYouMean(rawQuery) {
-  if (!rawQuery || typeof rawQuery !== "string") return null;
-  const trimmed = rawQuery.trim();
-  // Giới hạn độ dài để ngăn Algorithmic Complexity DoS trên Damerau-Levenshtein O(N*M)
-  if (trimmed.length < 2 || trimmed.length > 100) return null;
-
-  const normQuery = normalizeVi(trimmed);
-  const { terms, displayMap } = await getVocabulary();
-
-  // 1. Kiểm tra xem cả cụm từ có khớp gần với cụm từ nào không
+function findBestPhraseSuggestion(trimmed, normQuery, terms, displayMap) {
   const maxPhraseDist = getMaxAllowedDistance(normQuery.length);
   let bestPhraseMatch = null;
   let minPhraseDist = Infinity;
 
   for (const term of terms) {
-    if (term.includes(" ") && Math.abs(term.length - normQuery.length) <= maxPhraseDist) {
-      const dist = damerauLevenshtein(normQuery, term);
-      if (dist <= maxPhraseDist && dist < minPhraseDist) {
-        minPhraseDist = dist;
-        bestPhraseMatch = term;
-      }
+    if (!term.includes(" ") || Math.abs(term.length - normQuery.length) > maxPhraseDist) continue;
+    const dist = damerauLevenshtein(normQuery, term);
+    if (dist <= maxPhraseDist && dist < minPhraseDist) {
+      minPhraseDist = dist;
+      bestPhraseMatch = term;
     }
   }
 
-  if (bestPhraseMatch && minPhraseDist > 0) {
-    const display = displayMap.get(bestPhraseMatch) || bestPhraseMatch;
-    return {
-      original: trimmed,
-      suggestion: bestPhraseMatch,
-      displayText: display,
-      distance: minPhraseDist,
-    };
-  }
+  if (!bestPhraseMatch || minPhraseDist <= 0) return null;
+  return {
+    original: trimmed,
+    suggestion: bestPhraseMatch,
+    displayText: displayMap.get(bestPhraseMatch) || bestPhraseMatch,
+    distance: minPhraseDist,
+  };
+}
 
-  // 2. Xử lý từng từ trong cụm từ (Token-based correction, giới hạn tối đa 10 token)
+function findTokenBasedSuggestion(trimmed, normQuery, terms, displayMap) {
   const tokens = normQuery.split(/\s+/).filter(Boolean).slice(0, 10);
   const correctedTokens = [];
   let hasCorrection = false;
@@ -328,21 +297,35 @@ async function findDidYouMean(rawQuery) {
     }
   }
 
-  if (hasCorrection) {
-    const suggestedQuery = correctedTokens.join(" ");
-    if (suggestedQuery !== normQuery) {
-      // Tìm display text phù hợp nhất nếu có
-      const display = displayMap.get(suggestedQuery) || suggestedQuery;
-      return {
-        original: trimmed,
-        suggestion: suggestedQuery,
-        displayText: display,
-        distance: totalDistance,
-      };
-    }
-  }
+  if (!hasCorrection) return null;
+  const suggestedQuery = correctedTokens.join(" ");
+  if (suggestedQuery === normQuery) return null;
 
-  return null;
+  return {
+    original: trimmed,
+    suggestion: suggestedQuery,
+    displayText: displayMap.get(suggestedQuery) || suggestedQuery,
+    distance: totalDistance,
+  };
+}
+
+/**
+ * Kiểm tra và đưa ra gợi ý "Có phải bạn muốn tìm..." (Did You Mean)
+ * Hỗ trợ cả từ đơn và cụm nhiều từ (multi-word queries)
+ */
+async function findDidYouMean(rawQuery) {
+  if (!rawQuery || typeof rawQuery !== "string") return null;
+  const trimmed = rawQuery.trim();
+  // Giới hạn độ dài để ngăn Algorithmic Complexity DoS trên Damerau-Levenshtein O(N*M)
+  if (trimmed.length < 2 || trimmed.length > 100) return null;
+
+  const normQuery = normalizeVi(trimmed);
+  const { terms, displayMap } = await getVocabulary();
+
+  return (
+    findBestPhraseSuggestion(trimmed, normQuery, terms, displayMap) ||
+    findTokenBasedSuggestion(trimmed, normQuery, terms, displayMap)
+  );
 }
 
 /**

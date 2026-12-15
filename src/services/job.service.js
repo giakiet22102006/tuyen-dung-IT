@@ -1,7 +1,7 @@
 // src/services/job.service.js
 const NodeCache = require("node-cache");
 const { Job, Employer } = require("../models");
-const { EMPLOYER_STATUS, JOB_MODERATION } = require("../config/constants");
+const { EMPLOYER_STATUS } = require("../config/constants");
 const paginate = require("../utils/pagination");
 const slugify = require("../utils/slugify");
 const normalizeVi = require("../utils/normalizeVi");
@@ -11,6 +11,7 @@ const {
   PUBLIC_JOB_CARD_FIELDS,
   JOBS_PER_PAGE,
   MAX_PAGE,
+  buildPublicViewableJobFilter,
   buildPublicActiveJobFilter,
   isJobPubliclyAvailable,
   resolveJobSort,
@@ -320,10 +321,7 @@ async function getJobDetails(slug) {
   if (typeof slug !== "string" || !slug.trim()) return null;
   const job = await Job.findOne({
     slug: slug.trim(),
-    employerActive: true,
-    moderation: JOB_MODERATION.VISIBLE,
-    deletedAt: null,
-    isDraft: { $ne: true },
+    ...buildPublicViewableJobFilter(),
   })
     .populate("employerId", PUBLIC_EMPLOYER_FIELDS)
     .lean();
@@ -398,6 +396,7 @@ async function getRecommendedJobsForCandidate(candidate, limit = 6) {
 }
 
 module.exports = {
+  buildPublicViewableJobFilter,
   buildPublicActiveJobFilter,
   isJobPubliclyAvailable,
   getTotalPublicJobsCount,

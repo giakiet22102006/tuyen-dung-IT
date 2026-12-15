@@ -6,8 +6,8 @@ const {
   WORKING_FORMS,
   BENEFITS,
   EMPLOYER_STATUS,
-  JOB_MODERATION,
 } = require("../../config/constants");
+const { buildPublicActiveJobFilter } = require("../../services/job/jobSearch.helper");
 const paginate = require("../../utils/pagination");
 const normalizeVi = require("../../utils/normalizeVi");
 const { getCompanyMapData } = require("../../utils/googleMaps");
@@ -107,12 +107,9 @@ function buildEmployerJobsFilter(employerId, { keyword, status }, now = new Date
       $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: now } }],
     });
   } else if (cleanStatus === "active") {
-    filter.isDraft = { $ne: true };
-    filter.employerActive = true;
-    filter.moderation = JOB_MODERATION.VISIBLE;
-    andClauses.push({
-      $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: now } }],
-    });
+    const { $and: activeAnd, ...activeBase } = buildPublicActiveJobFilter(now);
+    Object.assign(filter, activeBase);
+    andClauses.push(...activeAnd);
   }
 
   if (cleanKeyword) {

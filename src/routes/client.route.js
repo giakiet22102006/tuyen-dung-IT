@@ -26,6 +26,7 @@ const {
   aiRateLimiter,
   feedbackLimiter,
   candidateActionRateLimiter,
+  employerActionRateLimiter,
 } = require("../middlewares/rateLimit.middleware");
 
 router.get("/", asyncHandler(clientController.renderIndex));
@@ -144,7 +145,7 @@ router.post(
   "/companies/:slug/reviews/:reviewId/reply",
   requireEmployer,
   requireEmployerAdmin,
-  candidateActionRateLimiter,
+  employerActionRateLimiter,
   doubleCsrfProtection,
   asyncHandler(clientCompanyController.postEmployerReviewReply)
 );
