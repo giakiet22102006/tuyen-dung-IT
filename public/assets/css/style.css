@@ -469,6 +469,22 @@ select.appearance-none::-ms-expand {
   opacity: 1 !important;
 }
 
+/* Touch devices (phones & tablets, including landscape iPad): rely on swipe + dots, hide prev/next arrows */
+@media (hover: none) and (pointer: coarse) {
+  #heroCarousel {
+    touch-action: pan-y;
+  }
+
+  #heroCarousel .carousel-nav-btn {
+    display: none;
+  }
+
+  #heroCarousel .hero-carousel-slide {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
 /* Infinite Seamless Partner Marquee */
 @keyframes marqueeScroll {
   0% {

@@ -4,7 +4,7 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
         div(id="heroCarousel" class="relative overflow-hidden rounded-[12px] sm:rounded-[16px] border border-white/20 bg-[#07133B] shadow-xl select-none")
             
             //- Slide 1: AI Smart Matching
-            div(class="hero-carousel-slide active bg-[#07133B] px-[44px] sm:px-[72px] lg:px-[88px] py-[28px] sm:py-[40px] lg:py-[44px] text-white")
+            div(class="hero-carousel-slide active bg-[#07133B] px-[20px] sm:px-[32px] lg:px-[88px] pt-[24px] pb-[44px] sm:pt-[36px] sm:pb-[48px] lg:py-[44px] text-white")
                 div(class="grid grid-cols-1 lg:grid-cols-12 gap-[24px] lg:gap-[32px] items-center relative z-10")
                     div(class="lg:col-span-7 slide-content-left min-w-0")
                         h2(class="font-[700] text-[22px] sm:text-[30px] lg:text-[34px] leading-tight tracking-[-0.01em] mb-[12px] text-white")
@@ -46,7 +46,7 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                                             span #{skillName}
 
             //- Slide 2: Salary Benchmark
-            div(class="hero-carousel-slide bg-[#07133B] px-[44px] sm:px-[72px] lg:px-[88px] py-[28px] sm:py-[40px] lg:py-[44px] text-white" inert aria-hidden="true")
+            div(class="hero-carousel-slide bg-[#07133B] px-[20px] sm:px-[32px] lg:px-[88px] pt-[24px] pb-[44px] sm:pt-[36px] sm:pb-[48px] lg:py-[44px] text-white" inert aria-hidden="true")
                 div(class="grid grid-cols-1 lg:grid-cols-12 gap-[24px] lg:gap-[32px] items-center relative z-10")
                     div(class="lg:col-span-7 slide-content-left min-w-0")
                         h2(class="font-[700] text-[22px] sm:text-[30px] lg:text-[34px] leading-tight tracking-[-0.01em] mb-[12px] text-white")
@@ -94,7 +94,7 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                                         div(class="bg-[#0284C7] h-full rounded-full w-[65%]")
 
             //- Slide 3: Top Employers
-            div(class="hero-carousel-slide bg-[#07133B] px-[44px] sm:px-[72px] lg:px-[88px] py-[28px] sm:py-[40px] lg:py-[44px] text-white" inert aria-hidden="true")
+            div(class="hero-carousel-slide bg-[#07133B] px-[20px] sm:px-[32px] lg:px-[88px] pt-[24px] pb-[44px] sm:pt-[36px] sm:pb-[48px] lg:py-[44px] text-white" inert aria-hidden="true")
                 div(class="grid grid-cols-1 lg:grid-cols-12 gap-[24px] lg:gap-[32px] items-center relative z-10")
                     div(class="lg:col-span-7 slide-content-left min-w-0")
                         h2(class="font-[700] text-[22px] sm:text-[30px] lg:text-[34px] leading-tight tracking-[-0.01em] mb-[12px] text-white")
@@ -145,11 +145,11 @@ div(class="py-[16px] sm:py-[24px] bg-[#000055]")
                                         div(class="font-[600] text-[13px] text-[#0F172A] truncate") Techcombank
                                         div(class="text-[11.5px] text-slate-600") Ngân hàng số
 
-            //- Nút chuyển Slide Trước / Sau
-            button(type="button" id="carouselPrevBtn" class="carousel-nav-btn prev-btn absolute left-[10px] sm:left-[16px] top-1/2 -translate-y-1/2 w-[36px] sm:w-[40px] h-[36px] sm:h-[40px] rounded-full bg-[#142459] hover:bg-[#1E357A] text-white flex items-center justify-center border border-white/25 hover:border-white/50 transition-colors cursor-pointer z-20" aria-label="Slide trước")
-                <i class="fa-solid fa-chevron-left text-[13px] sm:text-[14px] text-white"></i>
-            button(type="button" id="carouselNextBtn" class="carousel-nav-btn next-btn absolute right-[10px] sm:right-[16px] top-1/2 -translate-y-1/2 w-[36px] sm:w-[40px] h-[36px] sm:h-[40px] rounded-full bg-[#142459] hover:bg-[#1E357A] text-white flex items-center justify-center border border-white/25 hover:border-white/50 transition-colors cursor-pointer z-20" aria-label="Slide tiếp theo")
-                <i class="fa-solid fa-chevron-right text-[13px] sm:text-[14px] text-white"></i>
+            //- Nút chuyển Slide Trước / Sau (chỉ hiện trên Desktop có chuột; mobile/tablet dùng thao tác vuốt & dots)
+            button(type="button" id="carouselPrevBtn" class="carousel-nav-btn prev-btn hidden lg:flex absolute left-[16px] top-1/2 -translate-y-1/2 w-[40px] h-[40px] rounded-full bg-[#142459] hover:bg-[#1E357A] text-white items-center justify-center border border-white/25 hover:border-white/50 transition-colors cursor-pointer z-20" aria-label="Slide trước")
+                <i class="fa-solid fa-chevron-left text-[14px] text-white"></i>
+            button(type="button" id="carouselNextBtn" class="carousel-nav-btn next-btn hidden lg:flex absolute right-[16px] top-1/2 -translate-y-1/2 w-[40px] h-[40px] rounded-full bg-[#142459] hover:bg-[#1E357A] text-white items-center justify-center border border-white/25 hover:border-white/50 transition-colors cursor-pointer z-20" aria-label="Slide tiếp theo")
+                <i class="fa-solid fa-chevron-right text-[14px] text-white"></i>
 
             //- Chấm tròn chỉ báo (Pagination Dots - WCAG 24x24px touch target)
             div(id="carouselDots" class="absolute bottom-[6px] sm:bottom-[8px] left-1/2 -translate-x-1/2 flex items-center gap-[4px] z-20 px-[6px] py-[2px] rounded-full bg-[#040B24]/80 border border-white/20")
