@@ -8,8 +8,8 @@
   const SHOW_DELAY_MS = 80;
   const AUTO_TIMEOUT_MS = 12000;
   const TRICKLE_INTERVAL_MS = 350;
-  const SPLASH_DURATION_MS = 920;
-  const SPLASH_EXIT_MS = 300;
+  const SPLASH_DURATION_MS = 1850;
+  const SPLASH_EXIT_MS = 420;
   const SPLASH_SESSION_KEY = "itj_pwa_splashed";
 
   function markSplashShown() {
@@ -19,6 +19,16 @@
     } catch (_err) {
       return false;
     }
+  }
+
+  function afterFirstPaint(callback) {
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(callback);
+      });
+      return;
+    }
+    setTimeout(callback, 32);
   }
 
   function initStandaloneSplash() {
@@ -49,7 +59,12 @@
       setTimeout(cleanup, SPLASH_EXIT_MS);
     }
 
-    autoTimer = setTimeout(dismiss, SPLASH_DURATION_MS);
+    // Start countdown after the first composited frame so OS native splash never eats into the choreography
+    afterFirstPaint(() => {
+      if (!dismissed) {
+        autoTimer = setTimeout(dismiss, SPLASH_DURATION_MS);
+      }
+    });
     splashEl.addEventListener("click", dismiss, { once: true });
     splashEl.addEventListener("touchstart", dismiss, { once: true, passive: true });
     window.addEventListener("pageshow", (event) => {

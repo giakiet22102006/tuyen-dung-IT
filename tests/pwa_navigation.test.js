@@ -99,6 +99,8 @@ describe("PWA Native Splash, Service Worker & MPA Navigation Assets", () => {
     expect(css).toContain(".itj-pwa-splash");
     expect(css).toContain("itj-pwa-splash-active");
     expect(css).toContain("itj-splash-failsafe");
+    expect(css).toContain("itj-splash-bracket-left");
+    expect(css).toContain("itj-splash-scan");
     expect(css).toContain("env(safe-area-inset-top)");
   });
 
@@ -111,5 +113,7 @@ describe("PWA Native Splash, Service Worker & MPA Navigation Assets", () => {
     expect(pug).toContain("/assets/images/apple-touch-icon.png");
     expect(pug).toContain("itj-pwa-splash-active");
     expect(pug).toContain('id="itj-pwa-splash"');
+    expect(pug).toContain("itj-pwa-splash__bracket");
+    expect(pug).toContain("itj-pwa-splash__terminal");
   });
 });

@@ -446,30 +446,46 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
-  animation: itj-splash-failsafe 300ms ease 2.6s forwards;
+  will-change: transform, opacity;
+  animation: itj-splash-failsafe 360ms ease 4.2s forwards;
 }
 
 .itj-pwa-splash__grid {
   position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(125, 249, 255, 0.16) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(circle at 50% 46%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.25) 55%, transparent 82%);
-  -webkit-mask-image: radial-gradient(circle at 50% 46%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.25) 55%, transparent 82%);
+  inset: -16px;
+  background-image: radial-gradient(rgba(125, 249, 255, 0.18) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.28) 56%, transparent 84%);
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.28) 56%, transparent 84%);
   opacity: 0;
-  animation: itj-splash-fade-in 520ms ease 60ms forwards;
+  transform: scale(1);
+  animation: itj-splash-grid-drift 1.9s cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
   pointer-events: none;
 }
 
 .itj-pwa-splash__glow {
   position: absolute;
-  width: 340px;
-  height: 340px;
+  width: 380px;
+  height: 380px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 136, 255, 0.34) 0%, rgba(56, 189, 248, 0.1) 45%, transparent 72%);
-  transform: scale(0.75);
+  background: radial-gradient(circle, rgba(0, 136, 255, 0.38) 0%, rgba(56, 189, 248, 0.14) 44%, transparent 72%);
+  transform: scale(0.72);
   opacity: 0;
-  animation: itj-splash-glow 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: itj-splash-glow 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.itj-pwa-splash__scanline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 5%, rgba(56, 189, 248, 0.65) 50%, transparent 95%);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.5);
+  opacity: 0;
+  transform: translate3d(0, -10vh, 0);
+  animation: itj-splash-scan 1.45s cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
   pointer-events: none;
 }
 
@@ -480,30 +496,91 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   flex-direction: column;
   align-items: center;
   text-align: center;
+  transition: transform 240ms ease, opacity 220ms ease;
+}
+
+.itj-pwa-splash__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.itj-pwa-splash__bracket {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: #38BDF8;
+  text-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.itj-pwa-splash__bracket--left {
+  transform: translate3d(26px, 0, 0) scale(0.86);
+  animation: itj-splash-bracket-left 620ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+
+.itj-pwa-splash__bracket--right {
+  transform: translate3d(-26px, 0, 0) scale(0.86);
+  animation: itj-splash-bracket-right 620ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
 }
 
 .itj-pwa-splash__logo-wrap {
   position: relative;
-  width: 88px;
-  height: 88px;
+  width: 90px;
+  height: 90px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 20px;
 }
 
 .itj-pwa-splash__ring {
   position: absolute;
   inset: 0;
   border-radius: 26px;
-  border: 1.5px solid rgba(56, 189, 248, 0.48);
+  border: 1.5px solid rgba(56, 189, 248, 0.52);
   opacity: 0;
-  animation: itj-splash-ring 860ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
+  animation: itj-splash-ring 1150ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
   pointer-events: none;
+}
+
+.itj-pwa-splash__ring--delayed {
+  border-color: rgba(125, 249, 255, 0.38);
+  animation-delay: 620ms;
+}
+
+.itj-pwa-splash__orbit {
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  border-radius: 24px;
+  overflow: hidden;
+  opacity: 0;
+  animation: itj-splash-fade-in 380ms ease 180ms forwards;
+  pointer-events: none;
+}
+
+.itj-pwa-splash__orbit::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 210deg,
+    rgba(56, 189, 248, 0.9) 285deg,
+    rgba(125, 249, 255, 1) 330deg,
+    transparent 360deg
+  );
+  animation: itj-splash-spin 2.2s linear infinite;
 }
 
 .itj-pwa-splash__tile {
   position: relative;
+  z-index: 1;
   width: 82px;
   height: 82px;
   border-radius: 22px;
@@ -511,12 +588,13 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   display: flex;
   align-items: center;
   justify-content: center;
+  background: #000071;
   box-shadow:
-    0 18px 44px rgba(0, 136, 255, 0.38),
-    0 0 0 1px rgba(255, 255, 255, 0.18);
-  transform: scale(0.84);
+    0 20px 46px rgba(0, 136, 255, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
+  transform: scale(0.76);
   opacity: 0;
-  animation: itj-splash-pop 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: itj-splash-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
 }
 
 .itj-pwa-splash__tile img {
@@ -529,21 +607,26 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%);
-  transform: translateX(-140%) skewX(-20deg);
-  animation: itj-splash-sheen 620ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 240ms forwards;
+  background: linear-gradient(115deg, transparent 24%, rgba(255, 255, 255, 0.48) 50%, transparent 76%);
+  transform: translateX(-150%) skewX(-20deg);
+  animation: itj-splash-sheen 760ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 460ms forwards;
   pointer-events: none;
 }
 
+.itj-pwa-splash__wordmark-mask {
+  overflow: hidden;
+  padding: 2px 4px;
+}
+
 .itj-pwa-splash__wordmark {
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
   color: #FFFFFF;
   opacity: 0;
-  transform: translateY(10px);
-  animation: itj-splash-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+  transform: translate3d(0, 105%, 0);
+  animation: itj-splash-mask-up 520ms cubic-bezier(0.22, 1, 0.36, 1) 300ms forwards;
 }
 
 .itj-pwa-splash__wordmark span {
@@ -551,24 +634,79 @@ html.itj-pwa-splash-active .itj-pwa-splash {
 }
 
 .itj-pwa-splash__tagline {
-  margin: 8px 0 24px;
+  margin: 8px 0 18px;
   font-size: 13.5px;
   font-weight: 500;
-  color: rgba(226, 232, 240, 0.84);
+  color: rgba(226, 232, 240, 0.86);
   letter-spacing: 0.01em;
   opacity: 0;
-  transform: translateY(8px);
-  animation: itj-splash-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 200ms forwards;
+  transform: translate3d(0, 10px, 0);
+  animation: itj-splash-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) 460ms forwards;
+}
+
+.itj-pwa-splash__terminal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.38);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  animation: itj-splash-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 520ms forwards;
+}
+
+.itj-pwa-splash__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #38BDF8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+  animation: itj-splash-dot-ready 1.4s ease 520ms forwards;
+}
+
+.itj-pwa-splash__term-text {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+.itj-pwa-splash__step {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.itj-pwa-splash__step--boot {
+  color: rgba(226, 232, 240, 0.92);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  animation: itj-splash-step-out 280ms ease 1080ms forwards;
+}
+
+.itj-pwa-splash__step--ready {
+  color: #7DF9FF;
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+  animation: itj-splash-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) 1140ms forwards;
 }
 
 .itj-pwa-splash__track {
-  width: 148px;
-  height: 3px;
+  width: 192px;
+  height: 3.5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
   opacity: 0;
-  animation: itj-splash-fade-in 260ms ease 180ms forwards;
+  animation: itj-splash-fade-in 300ms ease 460ms forwards;
 }
 
 .itj-pwa-splash__bar {
@@ -576,10 +714,11 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   width: 100%;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0088FF 0%, #38BDF8 65%, #7DF9FF 100%);
+  background: linear-gradient(90deg, #0088FF 0%, #38BDF8 62%, #7DF9FF 100%);
+  box-shadow: 0 0 10px rgba(125, 249, 255, 0.65);
   transform-origin: left center;
   transform: scaleX(0);
-  animation: itj-splash-progress 780ms cubic-bezier(0.22, 1, 0.36, 1) 160ms forwards;
+  animation: itj-splash-progress 1520ms cubic-bezier(0.22, 1, 0.36, 1) 240ms forwards;
 }
 
 .itj-pwa-splash__foot {
@@ -587,18 +726,84 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   bottom: max(22px, env(safe-area-inset-bottom));
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  color: rgba(148, 163, 184, 0.72);
+  letter-spacing: 0.04em;
+  color: rgba(148, 163, 184, 0.78);
   opacity: 0;
-  animation: itj-splash-fade-in 400ms ease 260ms forwards;
+  animation: itj-splash-fade-in 420ms ease 600ms forwards;
 }
 
 html.itj-pwa-splash-active .itj-pwa-splash.is-leaving {
   animation: none;
-  opacity: 0;
-  transform: scale(1.03);
+  transform: translate3d(0, -100%, 0);
+  opacity: 0.94;
   pointer-events: none;
-  transition: opacity 280ms cubic-bezier(0.4, 0, 0.2, 1), transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 420ms cubic-bezier(0.76, 0, 0.24, 1),
+    opacity 380ms ease 60ms;
+}
+
+html.itj-pwa-splash-active .itj-pwa-splash.is-leaving .itj-pwa-splash__inner {
+  transform: translate3d(0, -28px, 0) scale(0.97);
+  opacity: 0;
+}
+
+@keyframes itj-splash-grid-drift {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes itj-splash-scan {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10vh, 0);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  82% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 110vh, 0);
+  }
+}
+
+@keyframes itj-splash-bracket-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes itj-splash-bracket-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes itj-splash-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes itj-splash-pop {
@@ -610,25 +815,58 @@ html.itj-pwa-splash-active .itj-pwa-splash.is-leaving {
 
 @keyframes itj-splash-ring {
   0% {
-    opacity: 0.65;
+    opacity: 0.68;
     transform: scale(0.92);
   }
   100% {
     opacity: 0;
-    transform: scale(1.58);
+    transform: scale(1.66);
   }
 }
 
 @keyframes itj-splash-sheen {
   to {
-    transform: translateX(180%) skewX(-20deg);
+    transform: translateX(185%) skewX(-20deg);
+  }
+}
+
+@keyframes itj-splash-mask-up {
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes itj-splash-rise {
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes itj-splash-step-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes itj-splash-dot-ready {
+  0%,
+  42% {
+    background: #38BDF8;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+    transform: scale(1);
+  }
+  52% {
+    background: #34D399;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.95);
+    transform: scale(1.25);
+  }
+  100% {
+    background: #34D399;
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
+    transform: scale(1);
   }
 }
 
@@ -647,10 +885,13 @@ html.itj-pwa-splash-active .itj-pwa-splash.is-leaving {
 
 @keyframes itj-splash-progress {
   0% {
-    transform: scaleX(0.06);
+    transform: scaleX(0.05);
   }
-  65% {
-    transform: scaleX(0.78);
+  48% {
+    transform: scaleX(0.56);
+  }
+  78% {
+    transform: scaleX(0.86);
   }
   100% {
     transform: scaleX(1);

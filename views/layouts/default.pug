@@ -148,17 +148,29 @@ html(lang="vi")
         div(id="itj-pwa-splash" class="itj-pwa-splash" aria-hidden="true")
             div(class="itj-pwa-splash__grid")
             div(class="itj-pwa-splash__glow")
+            div(class="itj-pwa-splash__scanline")
             div(class="itj-pwa-splash__inner")
-                div(class="itj-pwa-splash__logo-wrap")
-                    span(class="itj-pwa-splash__ring")
-                    div(class="itj-pwa-splash__tile")
-                        img(src="/assets/images/favicon.svg?v=20261207" alt="" width="64" height="64")
-                div(class="itj-pwa-splash__wordmark")
-                    | VN.#[span IT]Jobs
+                div(class="itj-pwa-splash__stage")
+                    span(class="itj-pwa-splash__bracket itj-pwa-splash__bracket--left") &lt;
+                    div(class="itj-pwa-splash__logo-wrap")
+                        span(class="itj-pwa-splash__ring")
+                        span(class="itj-pwa-splash__ring itj-pwa-splash__ring--delayed")
+                        span(class="itj-pwa-splash__orbit")
+                        div(class="itj-pwa-splash__tile")
+                            img(src="/assets/images/favicon.svg?v=20261207" alt="" width="64" height="64")
+                    span(class="itj-pwa-splash__bracket itj-pwa-splash__bracket--right") /&gt;
+                div(class="itj-pwa-splash__wordmark-mask")
+                    div(class="itj-pwa-splash__wordmark")
+                        | VN.#[span IT]Jobs
                 p(class="itj-pwa-splash__tagline") Kết nối Nhân tài IT Việt Nam
+                div(class="itj-pwa-splash__terminal")
+                    span(class="itj-pwa-splash__dot")
+                    span(class="itj-pwa-splash__term-text")
+                        span(class="itj-pwa-splash__step itj-pwa-splash__step--boot") &gt; Khởi tạo AI Match Engine...
+                        span(class="itj-pwa-splash__step itj-pwa-splash__step--ready") &#10003; Sẵn sàng kết nối việc làm IT
                 div(class="itj-pwa-splash__track")
                     span(class="itj-pwa-splash__bar")
-            span(class="itj-pwa-splash__foot") vnitjobs.me
+            span(class="itj-pwa-splash__foot") vnitjobs.me · Chạm để bỏ qua
 
         //- Header
         include ../partials/header.pug
