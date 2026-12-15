@@ -248,7 +248,7 @@ async function postTogglePublish(req, res) {
       ip: req.ip,
     });
 
-    if (wantsJson(req)) {
+    if (wantsJson(req, { checkContentType: false })) {
       return res.json({ success: true, isPublished: article.isPublished });
     }
 
@@ -260,7 +260,7 @@ async function postTogglePublish(req, res) {
       env.NODE_ENV === "production"
         ? "Không thể cập nhật trạng thái bài viết. Vui lòng thử lại sau."
         : err.message;
-    if (wantsJson(req)) {
+    if (wantsJson(req, { checkContentType: false })) {
       return res.status(400).json({ success: false, message });
     }
     req.flash("error", message);

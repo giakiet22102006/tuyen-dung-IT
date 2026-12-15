@@ -6,10 +6,10 @@ const { htmlToPlainText } = require("./securityHelpers");
 /**
  * Kiểm tra request có yêu cầu/gửi payload JSON hay không (XHR, Accept JSON, hoặc Content-Type JSON).
  */
-function wantsJson(req) {
+function wantsJson(req, { checkContentType = true } = {}) {
   if (!req) return false;
   const accept = req.headers && typeof req.headers.accept === "string" ? req.headers.accept : "";
-  const isJsonBody = typeof req.is === "function" && Boolean(req.is("application/json"));
+  const isJsonBody = checkContentType && typeof req.is === "function" && Boolean(req.is("application/json"));
   return Boolean(req.xhr || accept.includes("application/json") || isJsonBody);
 }
 
