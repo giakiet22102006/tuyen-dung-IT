@@ -437,7 +437,7 @@ describe("Security Auth, Session & Access Control Fixes", () => {
       expect(getResetRes.headers["referrer-policy"]).toBe("no-referrer");
       expect(getResetRes.headers["cache-control"]).toContain("no-store");
       expect(getResetRes.text).not.toContain('name="token"');
-      expect(getResetRes.text).toContain('data-url="/candidate/reset-password"');
+      expect(getResetRes.text).toContain('data-replace-state-url="/candidate/reset-password"');
     });
   });
 

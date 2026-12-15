@@ -187,7 +187,7 @@ describe("Phase 2: Admin CMS Gaps (Jobs, Skills, Job Report Feedbacks)", () => {
       expect(listRes.text).toContain("Unpublished Draft Position");
       expect(listRes.text).toContain(`/${adminPath}/jobs`);
       expect(listRes.text).toContain(`/${adminPath}/skills`);
-      expect(listRes.text).toContain("admin-jobs.js?v=1.0");
+      expect(listRes.text).toMatch(/admin-jobs\.js\?v=[^"'\s]+/);
 
       // Filter by moderation=hidden
       const hiddenRes = await request(app)

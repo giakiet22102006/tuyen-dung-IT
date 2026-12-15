@@ -621,13 +621,15 @@ describe("QA-P07 / QA-P06 / QA-m01: 500 page, widget & flash", () => {
 });
 
 describe("QA-B06 / QA-M02 / QA-B11 / QA-m09 / QA-P04: Client JS", () => {
+  const domHelpers = read("public/assets/js/dom-helpers.js");
   const main = read("public/assets/js/main.js");
   const ai = read("public/assets/js/ai-features.js");
 
   test("bookmark fetch gửi Accept/X-Requested-With/csrf + đồng bộ mọi nút + redirect login", () => {
-    expect(main).toContain('Accept: "application/json"');
-    expect(main).toContain('"X-Requested-With": "XMLHttpRequest"');
-    expect(main).toContain('"x-csrf-token": csrfToken');
+    expect(domHelpers).toContain('Accept: "application/json"');
+    expect(domHelpers).toContain('"X-Requested-With": "XMLHttpRequest"');
+    expect(domHelpers).toContain('headers["x-csrf-token"] = csrf');
+    expect(main).toContain("window.itjFetchJson");
     expect(main).toContain(".btn-bookmark-job");
     expect(main).toContain("applyBookmarkState");
     expect(main).toContain("/candidate/login?next=");
@@ -640,18 +642,19 @@ describe("QA-B06 / QA-M02 / QA-B11 / QA-m09 / QA-P04: Client JS", () => {
 
   test("follow công ty gửi headers & xử lý 401/403", () => {
     const companyJs = read("public/assets/js/company-details.js");
-    expect(companyJs).toContain('Accept: "application/json"');
-    expect(companyJs).toContain('"X-Requested-With": "XMLHttpRequest"');
-    expect(companyJs).toContain("res.status === 401 || res.status === 403");
+    expect(companyJs).toContain("window.itjFetchJson");
+    expect(domHelpers).toContain('Accept: "application/json"');
+    expect(domHelpers).toContain('"X-Requested-With": "XMLHttpRequest"');
+    expect(companyJs).toContain("err.status === 401 || err.status === 403");
   });
 
   test("modalAiInterview: mọi nhánh đóng đều reset body overflow", () => {
     const block = ai.slice(ai.indexOf("window.initAiInterviewPrep"), ai.indexOf("async function loadQuestions"));
-    expect(block).toContain("function closeInterviewModal()");
-    expect(block).toMatch(/closeInterviewModal\(\)[\s\S]*document\.body\.style\.overflow = ''/);
-    expect(block).toContain("closeBtn.addEventListener('click', closeInterviewModal)");
-    expect(block).toContain("e.target === modal");
-    expect(block).toContain("e.key === 'Escape'");
+    expect(ai).toMatch(/function closeFlexModal\([\s\S]*document\.body\.style\.overflow = ""/);
+    expect(block).toContain('closeBtn.addEventListener("click", () => closeFlexModal(modal, false))');
+    expect(block).toContain("if (e.target === modal) closeFlexModal(modal, false)");
+    expect(ai).toContain("#modalAiInterview.flex");
+    expect(ai).toContain('if (e.key !== "Escape") return;');
   });
 
   test("Market Insights chống bắn 2 request", () => {
