@@ -10,7 +10,7 @@ Tài liệu này tổng hợp các quyết định kỹ thuật, kiến trúc c�
 VN.ITJobs là một cổng thông tin tuyển dụng công khai kết hợp hệ thống ATS/CMS nội bộ, nơi tốc độ tải trang đầu tiên (TTFB/LCP), khả năng lập chỉ mục SEO cho hàng nghìn tin tuyển dụng (`/jobs/:slug`, `/companies/:slug`, `/blog/:slug`) và chi phí vận hành đơn giản là ưu tiên hàng đầu.
 
 ### Quyết định & Đánh đổi
-Sử dụng mô hình **Express.js + Pug Template Engine (SSR)** kết hợp **Tailwind CSS v4** (file CSS biên dịch duy nhất `108.5 KB` minified):
+Sử dụng mô hình **Express.js + Pug Template Engine (SSR)** kết hợp **Tailwind CSS v4** (file CSS biên dịch duy nhất `121.2 KB` minified):
 - **Ưu điểm:**
   - Tối ưu SEO và OpenGraph tự nhiên cho các trang tuyển dụng, công ty và cẩm nang IT mà không cần thêm tầng Next.js/SSR hydration phức tạp.
   - Kiến trúc hợp nhất (monolith sạch): không phải duy trì hai repo/pipeline riêng giữa Frontend SPA và Backend REST API, giảm độ trễ mạng client-server.
@@ -148,3 +148,15 @@ Các tính năng AI (Chatbot có tool-calling, So khớp & Sàng lọc CV, Sinh 
 
 - **Gửi Email đồng bộ (`await` SMTP) vs Transactional Outbox / Queue:** Trên Vercel Serverless không có tiến trình nền dài hạn (daemon worker) và lambda sẽ bị đóng băng ngay khi trả HTTP response; do đó các luồng gửi OTP, thư mời phỏng vấn và Job Alert đều `await` trực tiếp kèm timeout/log lỗi có kiểm soát để tránh mất side-effect giữa chừng. Khi mở rộng sang VPS/Kubernetes hoặc traffic lớn, lộ trình nâng cấp là tách sang Transactional Outbox + Queue worker (Redis/RabbitMQ).
 - **MCP Server (`/mcp`) — Streamable HTTP là transport chính:** `POST /mcp` (stateless JSON-RPC 2.0, có giới hạn batch `MAX_BATCH_SIZE = 10`) là giao thức chính tương thích 100% Serverless đa instance; `GET /mcp` SSE (`SSE_TIMEOUT_MS = 25s`, đếm concurrency trong RAM cục bộ) chỉ đóng vai trò compatibility shim ngắn hạn.
+
+---
+
+## 13. Installable PWA, Standalone Brand Splash (`0ms` Web LCP) & Cache-Busting `immutable`
+
+### Bối cảnh & Yêu cầu
+Nền tảng là SSR Multi-Page Application (MPA), cần mang lại trải nghiệm cài đặt và chuyển trang mượt như ứng dụng gốc trên Android/iOS (PWA) nhưng **tuyệt đối không làm tăng LCP** trên trình duyệt web thường và **không nới lỏng CSP** (`style-src` chặt, không inline `style=""`).
+
+### Quyết định & Đánh đổi
+- **Ẩn hoàn toàn trên web thường (`0ms` LCP impact):** Khối `#itj-pwa-splash` mặc định `display: none`; chỉ script đầu trang có CSP nonce (`default.pug`) mới gắn class `itj-pwa-splash-active` khi thỏa đồng thời chế độ `display-mode: standalone` (hoặc `navigator.standalone` trên iOS), chưa có cờ `sessionStorage` (`itj_pwa_splashed`) và người dùng không bật `prefers-reduced-motion: reduce`.
+- **Hoạt ảnh CSP-safe & chống kẹt màn hình:** Logo vector A1 nhúng inline SVG cùng 9 ký tự `VN.ITJobs` nhảy sóng stagger bằng CSS thuần (`:nth-child(1..9)` + GPU-composited `transform`/`opacity`), kèm CSS failsafe tự ẩn sau `4.6s` nếu JS gặp sự cố và cho phép chạm màn hình để bỏ qua tức thì.
+- **Đồng bộ Cache-Busting dưới `Cache-Control: immutable` 1 năm:** Vì `vercel.json` áp dụng cache 1 năm (`max-age=31536000, immutable`) cho `/assets/images/*` và `/favicon.ico`, mọi cập nhật bộ nhận diện thương hiệu (SVG, PNG, ICO, Apple Touch Icon, iOS startup screens, OG image) đều gắn hậu tố phiên bản `?v=YYYYMMDD` đồng bộ across Pug views, `manifest.webmanifest`, `offline.html` và tăng version cache trong `sw.js`.

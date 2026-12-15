@@ -11,8 +11,8 @@ Tài liệu này mô tả kiến trúc kỹ thuật, mô hình dữ liệu, phâ
 | Hạng mục | Lựa chọn triển khai thực tế |
 |---|---|
 | **Runtime / Framework** | **Node.js 22.x**, **Express 4.21**, render SSR bằng **Pug 3.x** |
-| **CSS & Giao diện** | **Tailwind CSS v4 CLI** biên dịch ra `public/assets/css/tailwind.css` (~108.5 KB minified) |
-| **Database** | **MongoDB + Mongoose 8.13** (**17 models**, compound, multikey, text & TTL indexes) |
+| **CSS & Giao diện** | **Tailwind CSS v4 CLI** biên dịch ra `public/assets/css/tailwind.css` (~121.2 KB minified), **Installable PWA** (`manifest.webmanifest`, `sw.js`, `offline.html`, CSS View Transitions & Standalone Brand Splash) |
+| **Database** | **MongoDB + Mongoose 9.13** (**17 models**, compound, multikey, text & TTL indexes) |
 | **Xác thực & Phiên** | **JWT lưu trong cookie `HttpOnly`** (`SameSite=Lax`, `Secure` ở production) + **`tokenVersion`**, hash mật khẩu bằng **`bcryptjs`** (cost 12); hỗ trợ OTP, **2FA Admin** & **Google OAuth 2.0** |
 | **Validation** | **Zod v4** (`src/config/env.js` fail-fast khi khởi động + `src/validators/validate.middleware.js` cho form/API) |
 | **Upload & Lưu trữ** | `multer` (memoryStorage, giới hạn tối đa **4MB** an toàn cho Vercel Serverless) + `file-type` (magic bytes) + `sharp` (resize & nén WebP, logo 220x220); hỗ trợ `local` (kèm `StoredFile` MongoDB cho serverless) và `cloudinary` |
@@ -33,7 +33,7 @@ vn-itjobs/
 ├── bin/cli.js                 # CLI client (VN_ITJOBS_API_URL)
 ├── docs/                      # REVIEWER_GUIDE.md, SPECIFICATIONS.md, DECISIONS.md, PERFORMANCE.md
 ├── e2e/                       # 4 Playwright E2E specs (Public, Candidate, Employer ATS, Admin)
-├── public/                    # Static assets (/assets/...), OpenAPI 3.1 (/openapi.json), llms.txt
+├── public/                    # Static assets (/assets/...), PWA (manifest, sw.js, offline.html), OpenAPI 3.1 (/openapi.json), llms.txt
 ├── src/
 │   ├── app.js                 # Khởi tạo Express app, security pipeline, routes, global error handler
 │   ├── server.js              # Kết nối MongoDB, HTTP server & graceful shutdown (SIGTERM/SIGINT)

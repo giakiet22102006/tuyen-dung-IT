@@ -10,11 +10,11 @@ Full-stack IT recruitment platform & Applicant Tracking System built with **Expr
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-vnitjobs.me-0088FF?style=for-the-badge&logo=vercel&logoColor=white)](https://vnitjobs.me/)
 [![CI](https://img.shields.io/github/actions/workflow/status/giakiet22102006/tuyen-dung-IT/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/giakiet22102006/tuyen-dung-IT/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-747_Jest_%2B_5_E2E-16a34a?style=for-the-badge&logo=jest&logoColor=white)](#7-automated-testing--performance)
+[![Tests](https://img.shields.io/badge/Tests-754_Jest_%2B_5_E2E-16a34a?style=for-the-badge&logo=jest&logoColor=white)](#7-automated-testing--performance)
 
 ![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4.21-000000?style=flat-square&logo=express&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4.1-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)
+![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4.3-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Mongoose](https://img.shields.io/badge/Mongoose-9.13-47a248?style=flat-square&logo=mongodb&logoColor=white)
 ![Gemini AI](https://img.shields.io/badge/Google_Gemini-AI-4285F4?style=flat-square&logo=googlegemini&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ed?style=flat-square&logo=docker&logoColor=white)
@@ -87,7 +87,7 @@ flowchart TB
 
 | Portal | Highlights |
 | :--- | :--- |
-| **Public** | Multi-dimensional job search (accent-insensitive Vietnamese/fuzzy matching, tech skills, IT perks), company profiles & reviews, **Salary Benchmark**, **IT Blog**, SEO (`sitemap.xml`, `robots.txt`, OpenGraph; *live demo `vnitjobs.me` intentionally sets `X-Robots-Tag: noindex, nofollow` to avoid indexing seed data*), and AI Agent Discovery (`/openapi.json`, `/llms.txt`, MCP). |
+| **Public** | Multi-dimensional job search (accent-insensitive Vietnamese/fuzzy matching, tech skills, IT perks), company profiles & reviews, **Salary Benchmark**, **IT Blog**, **Installable PWA** (offline shell, CSS View Transitions, GPU top nav progress bar & animated standalone brand splash), SEO (`sitemap.xml`, `robots.txt`, OpenGraph; *live demo `vnitjobs.me` intentionally sets `X-Robots-Tag: noindex, nofollow` to avoid indexing seed data*), and AI Agent Discovery (`/openapi.json`, `/llms.txt`, MCP). |
 | **Candidate** | OTP signup / **Google OAuth 2.0**, structured IT profile, **Unicode Vietnamese PDF CV builder & export** (`pdfkit`), private PDF CV upload (**4MB** cap), application tracking & withdrawal (`pending`), saved jobs, followed companies, and **Job Alerts** (`instant`/`daily`/`weekly`). |
 | **Employer ATS** | Account approval workflow before posting, JD management (draft/published), **inline CV review ATS** (`Cache-Control: private, no-store`, ratings, notes, status transitions), **interview scheduling with `.ics` calendar invites**, **Team RBAC**, **Talent Pool**, and **Analytics**. |
 | **Admin CMS** | Isolated portal (`ADMIN_PATH`, separate `itj_admin_token` cookie & `ADMIN_JWT_SECRET`), **2FA/OTP** protection, employer approval/suspension, job & review moderation, Blog/Feedback CMS, dynamic settings (60s TTL), and **Audit Logs** (365-day TTL). |
@@ -100,6 +100,7 @@ flowchart TB
 - **Authentication & Instant Session Revocation:** Isolated `HttpOnly` cookies for Users (`itj_token`) and Admins (`itj_admin_token`), paired with **`tokenVersion`** to instantly revoke all active sessions on password change or account lock.
 - **Defense-in-Depth Security:** `csrf-csrf` (Double Submit Cookie), multi-layer Rate Limiting (IPv6 `/64` + Upstash Redis atomic `PEXPIRE NX` with Vercel Marketplace `KV_REST_API_URL/TOKEN` fallback, composite `IP + Email` buckets), binary **Magic-Bytes upload validation** (blocking polyglot/malicious PDF JS, WebP compression via `sharp`, **4MB** cap), **AI Security** (CV PII redaction prior to Gemini calls, `<untrusted_data>` isolation, zero-width normalization against guardrail bypasses, output secret/PII scrubber), XSS (`sanitize-html`), NoSQL Sanitize, `hpp`, Pino URL secret redaction, and `helmet` CSP + SRI. *(See [`SECURITY.md`](./SECURITY.md))*
 - **Database Optimization (Zero-COLLSCAN on Core Flows):** **ESR-compliant** Compound Indexes, Multikey Indexes for `skills.slug`, TTL Indexes for `AuditLog`/`Otp`, and Aggregation (`$group`) pipelines eliminating N+1 queries.
+- **Installable PWA & Mobile UX:** Web App Manifest (`manifest.webmanifest`), Service Worker (`sw.js`) with offline shell (`offline.html`), CSS View Transitions + GPU-composited top navigation progress bar, animated standalone brand splash (`0ms` web LCP impact, CSP-safe without inline styles, `prefers-reduced-motion` + failsafe), iOS startup images, and `?v=` cache-busting for 1-year `immutable` CDN assets.
 - **Production-Ready DevOps:** 3-stage multi-stage `Dockerfile` (non-root `node` user, `HEALTHCHECK`, graceful `SIGTERM` shutdown) and GitHub Actions CI running on **Node 22.x**.
 
 <details>
@@ -167,7 +168,7 @@ npm run dev           # 4s terminal splash -> neon banner -> nodemon
 | `npm run seed` | Seeds standard dataset (`-- --big` generates 10,000 jobs) |
 | `npm run benchmark` | Runs MongoDB `explain("executionStats")` benchmarks on 10,000 records |
 | `npm run create-admin` | Creates a Superadmin account via interactive CLI |
-| `npm test` | Runs all **66 test suites / 747 test cases** (Jest + Supertest) |
+| `npm test` | Runs all **67 test suites / 754 test cases** (Jest + Supertest) |
 | `npm run test:coverage` | Runs Jest with coverage thresholds |
 | `npm run test:e2e` | Runs **4 Playwright E2E specs (5 runs)** (Desktop + Mobile Chrome) |
 | `npm run lint` | Runs ESLint code quality checks (0 errors) |
@@ -189,7 +190,7 @@ Supported effects: `mang`, `matrix`, `radar`, `sao`, `lua`, `"cuc quang"`, `ham`
 
 ## 7. Automated Testing & Performance
 
-- **Automated Testing:** **747 Jest test cases across 66 test suites** + **4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — covering unit, integration, RBAC, concurrent sessions, red-team security (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`, `tests/ai_security_hardening.unit.test.js`), and 4-portal QA regressions.
+- **Automated Testing:** **754 Jest test cases across 67 test suites** + **4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)** (`e2e/01-public-browse.spec.js` → `e2e/04-admin-moderation.spec.js`) — covering unit, integration, RBAC, concurrent sessions, PWA/navigation, red-team security (`tests/redteam_security.test.js`, `tests/security_audit.test.js`, `tests/security_infra_fixes.test.js`, `tests/ai_security_hardening.unit.test.js`), and 4-portal QA regressions.
 - **Database Benchmarks (10,000 jobs):** Multi-dimensional filters, skill lookups, employer job lists, and candidate CV queries execute via **`IXSCAN` (zero `COLLSCAN`)** at **1–5 ms** core query latency (full report in [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)).
 - **CI/CD Pipeline:** Runs `npm audit`, CSS build, ESLint warning ratchet gate, Jest coverage gate on **Node 22.x**, 4 Playwright E2E specs, Docker image build, `/healthz` + `/health` probes, `SIGTERM` clean exit code `0` verification, and post-deploy health checks ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
@@ -209,7 +210,7 @@ vn-itjobs/
 ├── api/index.js               # Vercel Serverless entrypoint
 ├── bin/cli.js                 # Official CLI (vn-itjobs search / salary / companies / mcp)
 ├── e2e/                       # 4 Playwright E2E specs (5 runs: Desktop + Mobile Chrome)
-├── public/                    # Static assets, OpenAPI 3.1 spec, llms.txt
+├── public/                    # Static assets, PWA manifest/SW/offline shell, OpenAPI 3.1 spec, llms.txt
 ├── src/
 │   ├── app.js & server.js     # Express app, middlewares, global error handler & graceful shutdown
 │   ├── config/                # Zod env validation, DB connection, constants
@@ -220,7 +221,7 @@ vn-itjobs/
 │   ├── services/              # Core services (ai/, job/, mail/, storage/, ...)
 │   ├── validators/            # Zod schemas & validate.middleware.js
 │   └── scripts/               # Seed, Benchmark, Create-admin, Generate OG Image, Terminal Show
-├── tests/                     # 66 Jest test suites (747 test cases)
+├── tests/                     # 67 Jest test suites (754 test cases)
 ├── views/                     # Pug SSR layouts, pages, admin, partials & mixins
 ├── SECURITY.md                # Security policy & vulnerability reporting
 ├── Dockerfile                 # Multi-stage production container (non-root)

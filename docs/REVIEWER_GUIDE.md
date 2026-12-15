@@ -9,7 +9,7 @@ Tài liệu này giúp người review nắm nhanh **cách khởi chạy cục b
   cp .env.example .env && docker compose up --build -d
   ```
   *(Mặc định `.env.example` đặt `NODE_ENV=development` để boot out-of-the-box cho review tại `http://localhost:3000`; ở production bắt buộc `NODE_ENV=production` và thay secret bằng `openssl rand -hex 32`.)*
-- **Kiểm chứng tự động (Node 22.x):** **747 Jest tests trên 66 suites** (`npm test`) + **4 Playwright E2E specs (5 runs Desktop & Mobile Chrome)** (`npm run test:e2e`) + ESLint ratchet gate (`npm run lint:ci`, `--max-warnings 15`) + Docker `/healthz`/`/health`/SIGTERM smoke test trong CI.
+- **Kiểm chứng tự động (Node 22.x):** **754 Jest tests trên 67 suites** (`npm test`) + **4 Playwright E2E specs (5 runs Desktop & Mobile Chrome)** (`npm run test:e2e`) + ESLint ratchet gate (`npm run lint:ci`, `--max-warnings 15`) + Docker `/healthz`/`/health`/SIGTERM smoke test trong CI.
 - **Các cửa truy cập chính:**
 
 | Phân luồng | Đường dẫn bắt đầu | Yêu cầu đăng nhập |
@@ -181,4 +181,4 @@ Nếu người review muốn trải nghiệm đủ các điểm mạnh nhất c�
 4. **Admin duyệt & kiểm soát (2 phút):** Đăng nhập `/admin/login` (nhập OTP 2FA) → vào `/admin/employers` **Duyệt** công ty vừa tạo → xem `/admin/logs` thấy vết Audit Log vừa ghi → thử vào `/admin/admins` (nếu dùng acc `Admin` thường sẽ thấy hệ thống chặn phân quyền).
 5. **Luồng ATS khép kín (2 phút):** Quay lại tài khoản Nhà tuyển dụng (đã `active`) → bấm **AI sinh JD** và đăng tin → dùng acc Ứng viên nộp CV vào tin đó → bên Nhà tuyển dụng mở `/employer/pipeline` kéo trạng thái, dùng **AI sàng lọc CV** & gửi lời mời phỏng vấn → bên Ứng viên mở `/candidate/applied-jobs` xác nhận lịch và tải file `.ics`.
 6. **Phân quyền Đội ngũ Tuyển dụng (1 phút):** Vào `/employer/team` thêm 1 thành viên `Recruiter` → đăng nhập bằng tài khoản `Recruiter` đó tại `/employer/login` để thấy họ xử lý được CV/Pipeline nhưng bị chặn khi sửa hồ sơ công ty, xóa tin hoặc vào `/employer/team`.
-7. **Kiểm tra Responsive:** Thu nhỏ trình duyệt hoặc mở trên điện thoại để kiểm tra giao diện mobile.
+7. **Kiểm tra Responsive & PWA Mobile:** Thu nhỏ trình duyệt hoặc cài **Add to Home Screen (PWA)** trên điện thoại Android/iOS để trải nghiệm giao diện cảm ứng, thanh tiến trình chuyển trang mượt (View Transitions), màn hình chờ thương hiệu động (Standalone Brand Splash) và trang dự phòng khi mất mạng (`/offline.html`).
