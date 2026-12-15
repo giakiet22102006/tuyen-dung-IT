@@ -447,7 +447,7 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
   will-change: transform, opacity;
-  animation: itj-splash-failsafe 360ms ease 4.2s forwards;
+  animation: itj-splash-failsafe 360ms ease 4.6s forwards;
 }
 
 .itj-pwa-splash__grid {
@@ -592,15 +592,37 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   box-shadow:
     0 20px 46px rgba(0, 136, 255, 0.42),
     0 0 0 1px rgba(255, 255, 255, 0.16);
-  transform: scale(0.76);
+  transform: translate3d(0, -14px, 0) scale(0.72);
   opacity: 0;
-  animation: itj-splash-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+  will-change: transform, opacity;
+  animation: itj-splash-pop 640ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
 }
 
-.itj-pwa-splash__tile img {
+.itj-splash-svg {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* Living A1 Logo pieces: V arms lock diagonally, then AI 4-point spark pops & pulses */
+.itj-splash-svg__arm-left {
+  opacity: 0;
+  transform: translate3d(-13px, -15px, 0);
+  animation: itj-splash-arm-lock 440ms cubic-bezier(0.22, 1.28, 0.36, 1) 140ms forwards;
+}
+
+.itj-splash-svg__arm-right {
+  opacity: 0;
+  transform: translate3d(13px, -15px, 0);
+  animation: itj-splash-arm-lock 440ms cubic-bezier(0.22, 1.28, 0.36, 1) 200ms forwards;
+}
+
+.itj-splash-svg__spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0) rotate(-95deg);
+  animation: itj-splash-spark-pop 1250ms cubic-bezier(0.22, 1, 0.36, 1) 360ms forwards;
 }
 
 .itj-pwa-splash__tile::after {
@@ -609,29 +631,58 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   inset: 0;
   background: linear-gradient(115deg, transparent 24%, rgba(255, 255, 255, 0.48) 50%, transparent 76%);
   transform: translateX(-150%) skewX(-20deg);
-  animation: itj-splash-sheen 760ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 460ms forwards;
+  animation: itj-splash-sheen 760ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 560ms forwards;
   pointer-events: none;
 }
 
+/* Generous top headroom so bouncing letters never clip */
 .itj-pwa-splash__wordmark-mask {
-  overflow: hidden;
-  padding: 2px 4px;
+  overflow: visible;
+  padding: 14px 6px 4px;
+  margin-top: -10px;
 }
 
 .itj-pwa-splash__wordmark {
-  font-size: 30px;
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 31px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   line-height: 1.15;
   color: #FFFFFF;
-  opacity: 0;
-  transform: translate3d(0, 105%, 0);
-  animation: itj-splash-mask-up 520ms cubic-bezier(0.22, 1, 0.36, 1) 300ms forwards;
 }
 
-.itj-pwa-splash__wordmark span {
-  color: #38BDF8;
+.itj-pwa-splash__char {
+  display: inline-block;
+  opacity: 0;
+  transform-origin: center bottom;
+  transform: translate3d(0, 22px, 0) scale(0.75, 1.18);
+  will-change: transform, opacity;
+  animation: itj-splash-char-bounce 1180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+.itj-pwa-splash__char--accent {
+  color: #38BDF8;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+  animation-name: itj-splash-char-bounce-high;
+}
+
+.itj-pwa-splash__char--dot {
+  color: #7DF9FF;
+  text-shadow: 0 0 12px rgba(125, 249, 255, 0.7);
+  animation-name: itj-splash-char-bounce-high;
+}
+
+/* CSP-safe stagger delays (no inline style attributes needed) */
+.itj-pwa-splash__char:nth-child(1) { animation-delay: 460ms; }
+.itj-pwa-splash__char:nth-child(2) { animation-delay: 520ms; }
+.itj-pwa-splash__char:nth-child(3) { animation-delay: 580ms; }
+.itj-pwa-splash__char:nth-child(4) { animation-delay: 640ms; }
+.itj-pwa-splash__char:nth-child(5) { animation-delay: 700ms; }
+.itj-pwa-splash__char:nth-child(6) { animation-delay: 760ms; }
+.itj-pwa-splash__char:nth-child(7) { animation-delay: 820ms; }
+.itj-pwa-splash__char:nth-child(8) { animation-delay: 880ms; }
+.itj-pwa-splash__char:nth-child(9) { animation-delay: 940ms; }
 
 .itj-pwa-splash__tagline {
   margin: 8px 0 18px;
@@ -689,14 +740,14 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   color: rgba(226, 232, 240, 0.92);
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  animation: itj-splash-step-out 280ms ease 1080ms forwards;
+  animation: itj-splash-step-out 280ms ease 1280ms forwards;
 }
 
 .itj-pwa-splash__step--ready {
   color: #7DF9FF;
   opacity: 0;
   transform: translate3d(0, 6px, 0);
-  animation: itj-splash-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) 1140ms forwards;
+  animation: itj-splash-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) 1340ms forwards;
 }
 
 .itj-pwa-splash__track {
@@ -718,7 +769,7 @@ html.itj-pwa-splash-active .itj-pwa-splash {
   box-shadow: 0 0 10px rgba(125, 249, 255, 0.65);
   transform-origin: left center;
   transform: scaleX(0);
-  animation: itj-splash-progress 1520ms cubic-bezier(0.22, 1, 0.36, 1) 240ms forwards;
+  animation: itj-splash-progress 1860ms cubic-bezier(0.22, 1, 0.36, 1) 280ms forwards;
 }
 
 .itj-pwa-splash__foot {
@@ -807,9 +858,132 @@ html.itj-pwa-splash-active .itj-pwa-splash.is-leaving .itj-pwa-splash__inner {
 }
 
 @keyframes itj-splash-pop {
-  to {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.72);
+  }
+  46% {
     opacity: 1;
-    transform: scale(1);
+    transform: translate3d(0, 3px, 0) scale(1.06, 0.93);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(0.97, 1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes itj-splash-arm-lock {
+  0% {
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes itj-splash-spark-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-95deg);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(1.34) rotate(14deg);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-5deg);
+  }
+  54% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  74% {
+    opacity: 1;
+    transform: scale(1.18) rotate(12deg);
+  }
+  88%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes itj-splash-char-bounce {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.75, 1.18);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(0, -14px, 0) scale(0.94, 1.12);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(1.1, 0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) scale(0.98, 1.04);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  76% {
+    opacity: 1;
+    transform: translate3d(0, -9px, 0) scale(0.96, 1.08);
+  }
+  90% {
+    opacity: 1;
+    transform: translate3d(0, 1.5px, 0) scale(1.04, 0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes itj-splash-char-bounce-high {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.72, 1.22);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(0, -18px, 0) scale(0.92, 1.16);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(1.12, 0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -7px, 0) scale(0.97, 1.06);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  76% {
+    opacity: 1;
+    transform: translate3d(0, -12px, 0) scale(0.94, 1.12);
+  }
+  90% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.06, 0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
   }
 }
 
@@ -827,13 +1001,6 @@ html.itj-pwa-splash-active .itj-pwa-splash.is-leaving .itj-pwa-splash__inner {
 @keyframes itj-splash-sheen {
   to {
     transform: translateX(185%) skewX(-20deg);
-  }
-}
-
-@keyframes itj-splash-mask-up {
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 

@@ -157,11 +157,40 @@ html(lang="vi")
                         span(class="itj-pwa-splash__ring itj-pwa-splash__ring--delayed")
                         span(class="itj-pwa-splash__orbit")
                         div(class="itj-pwa-splash__tile")
-                            img(src="/assets/images/favicon.svg?v=20261215" alt="" width="64" height="64")
+                            svg(class="itj-splash-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="82" height="82" focusable="false")
+                                defs
+                                    linearGradient(id="itj-sp-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse")
+                                        stop(offset="0%" stop-color="#001299")
+                                        stop(offset="55%" stop-color="#000071")
+                                        stop(offset="100%" stop-color="#00004A")
+                                    linearGradient(id="itj-sp-rim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse")
+                                        stop(offset="0%" stop-color="#38BDF8" stop-opacity="0.48")
+                                        stop(offset="50%" stop-color="#38BDF8" stop-opacity="0.18")
+                                        stop(offset="100%" stop-color="#0088FF" stop-opacity="0.34")
+                                    linearGradient(id="itj-sp-arm" x1="53" y1="22" x2="31" y2="52" gradientUnits="userSpaceOnUse")
+                                        stop(offset="0%" stop-color="#38BDF8")
+                                        stop(offset="45%" stop-color="#0099FF")
+                                        stop(offset="100%" stop-color="#0077EE")
+                                    linearGradient(id="itj-sp-spark" x1="32" y1="8" x2="32" y2="24.5" gradientUnits="userSpaceOnUse")
+                                        stop(offset="0%" stop-color="#7DD3FC")
+                                        stop(offset="100%" stop-color="#38BDF8")
+                                rect(width="64" height="64" rx="16" fill="url(#itj-sp-bg)")
+                                rect(x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="url(#itj-sp-rim)" stroke-width="1.15")
+                                path(class="itj-splash-svg__arm-right" d="M53 22.5H40.2L37.1 27.5H42.3L31.4 44.9L35.7 49.9L53 22.5Z" fill="url(#itj-sp-arm)")
+                                path(class="itj-splash-svg__arm-left" d="M11 22.5H23.8L26.9 27.5H21.7L35.75 49.68L32 55.6L11 22.5Z" fill="#FFFFFF")
+                                path(class="itj-splash-svg__spark" d="M32 8.2Q32.55 15.6 39.5 16.1Q32.55 16.6 32 24Q31.45 16.6 24.5 16.1Q31.45 15.6 32 8.2Z" fill="url(#itj-sp-spark)")
                     span(class="itj-pwa-splash__bracket itj-pwa-splash__bracket--right") /&gt;
                 div(class="itj-pwa-splash__wordmark-mask")
                     div(class="itj-pwa-splash__wordmark")
-                        | VN.#[span IT]Jobs
+                        span(class="itj-pwa-splash__char") V
+                        span(class="itj-pwa-splash__char") N
+                        span(class="itj-pwa-splash__char itj-pwa-splash__char--dot") .
+                        span(class="itj-pwa-splash__char itj-pwa-splash__char--accent") I
+                        span(class="itj-pwa-splash__char itj-pwa-splash__char--accent") T
+                        span(class="itj-pwa-splash__char") J
+                        span(class="itj-pwa-splash__char") o
+                        span(class="itj-pwa-splash__char") b
+                        span(class="itj-pwa-splash__char") s
                 p(class="itj-pwa-splash__tagline") Kết nối Nhân tài IT Việt Nam
                 div(class="itj-pwa-splash__terminal")
                     span(class="itj-pwa-splash__dot")

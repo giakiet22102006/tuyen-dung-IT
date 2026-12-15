@@ -8,7 +8,7 @@
   const SHOW_DELAY_MS = 80;
   const AUTO_TIMEOUT_MS = 12000;
   const TRICKLE_INTERVAL_MS = 350;
-  const SPLASH_DURATION_MS = 1850;
+  const SPLASH_DURATION_MS = 2250;
   const SPLASH_EXIT_MS = 420;
   const SPLASH_SESSION_KEY = "itj_pwa_splashed";
 

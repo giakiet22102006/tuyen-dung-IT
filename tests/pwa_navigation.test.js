@@ -101,6 +101,8 @@ describe("PWA Native Splash, Service Worker & MPA Navigation Assets", () => {
     expect(css).toContain("itj-splash-failsafe");
     expect(css).toContain("itj-splash-bracket-left");
     expect(css).toContain("itj-splash-scan");
+    expect(css).toContain("itj-splash-char-bounce");
+    expect(css).toContain("itj-splash-spark-pop");
     expect(css).toContain("env(safe-area-inset-top)");
   });
 
@@ -115,5 +117,7 @@ describe("PWA Native Splash, Service Worker & MPA Navigation Assets", () => {
     expect(pug).toContain('id="itj-pwa-splash"');
     expect(pug).toContain("itj-pwa-splash__bracket");
     expect(pug).toContain("itj-pwa-splash__terminal");
+    expect(pug).toContain("itj-pwa-splash__char");
+    expect(pug).toContain("itj-splash-svg__spark");
   });
 });
