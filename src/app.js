@@ -97,6 +97,8 @@ app.use(
         ],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
+        manifestSrc: ["'self'"],
+        workerSrc: ["'self'"],
       },
     },
     crossOriginEmbedderPolicy: false,
@@ -180,24 +182,30 @@ app.use((req, res, next) => {
   next();
 });
 
+const STATIC_DB_BYPASS_PATHS = new Set([
+  "/favicon.ico",
+  "/manifest.webmanifest",
+  "/sw.js",
+  "/offline.html",
+  "/robots.txt",
+  "/llms.txt",
+  "/llms-full.txt",
+  "/openapi.json",
+]);
+
+function shouldBypassDbConnection(req) {
+  if (req.path.startsWith("/assets") || req.path.startsWith("/uploads")) return true;
+  if (STATIC_DB_BYPASS_PATHS.has(req.path)) return true;
+  if (req.path.startsWith("/.well-known/")) {
+    return req.path !== "/.well-known/search" && !(req.method === "POST" && req.path === "/.well-known/mcp");
+  }
+  return false;
+}
+
 // Database connection middleware (cho serverless & standard)
 app.use(async (req, res, next) => {
   // Bỏ qua tài nguyên tĩnh & tệp định danh máy đọc (ngoại trừ endpoint cần query MongoDB)
-  const isStaticWellKnown =
-    req.path.startsWith("/.well-known/") &&
-    req.path !== "/.well-known/search" &&
-    !(req.method === "POST" && req.path === "/.well-known/mcp");
-
-  if (
-    req.path.startsWith("/assets") ||
-    req.path.startsWith("/uploads") ||
-    req.path === "/favicon.ico" ||
-    req.path === "/robots.txt" ||
-    req.path === "/llms.txt" ||
-    req.path === "/llms-full.txt" ||
-    req.path === "/openapi.json" ||
-    isStaticWellKnown
-  ) {
+  if (shouldBypassDbConnection(req)) {
     return next();
   }
   try {

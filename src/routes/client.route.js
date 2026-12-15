@@ -69,6 +69,26 @@ router.get("/openapi.json", (req, res) => {
   res.sendFile(path.join(__dirname, "../../public/openapi.json"));
 });
 
+// PWA Native Splash & Offline Shell assets
+router.get("/manifest.webmanifest", (req, res) => {
+  res.type("application/manifest+json; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.sendFile(path.join(__dirname, "../../public/manifest.webmanifest"));
+});
+
+router.get("/sw.js", (req, res) => {
+  res.type("application/javascript; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  res.setHeader("Service-Worker-Allowed", "/");
+  res.sendFile(path.join(__dirname, "../../public/sw.js"));
+});
+
+router.get("/offline.html", (req, res) => {
+  res.type("text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.sendFile(path.join(__dirname, "../../public/offline.html"));
+});
+
 // Agent Readiness Discovery (RFC 9727 API Catalog, ARD AI Catalog, Agent Skills, Search for Agents)
 router.get("/.well-known/api-catalog", agentDiscoveryController.getApiCatalog);
 router.get("/.well-known/ai-catalog.json", agentDiscoveryController.getAiCatalog);

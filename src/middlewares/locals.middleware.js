@@ -52,6 +52,9 @@ const STATIC_OR_MACHINE_PATHS = new Set([
   "/llms-full.txt",
   "/openapi.json",
   "/favicon.ico",
+  "/manifest.webmanifest",
+  "/sw.js",
+  "/offline.html",
   "/health",
   "/healthz",
 ]);

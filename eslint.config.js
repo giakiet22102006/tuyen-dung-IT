@@ -64,6 +64,27 @@ module.exports = [
     },
   },
   {
+    files: ["public/sw.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "script",
+      globals: {
+        ...globals.serviceworker,
+      },
+    },
+    rules: {
+      "no-var": "error",
+      eqeqeq: ["warn", "smart"],
+      "no-empty": ["warn", { allowEmptyCatch: false }],
+      "max-depth": ["warn", 3],
+      complexity: ["warn", 15],
+      "max-lines-per-function": [
+        "warn",
+        { max: 80, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  {
     files: ["public/assets/js/feedback-widget.js"],
     languageOptions: {
       globals: {
