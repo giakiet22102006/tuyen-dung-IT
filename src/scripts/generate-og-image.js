@@ -1,4 +1,5 @@
 const sharp = require("sharp");
+const fs = require("fs");
 const path = require("path");
 
 const svg = `
@@ -8,10 +9,6 @@ const svg = `
       <stop offset="0%" stop-color="#000055" />
       <stop offset="50%" stop-color="#000071" />
       <stop offset="100%" stop-color="#0A2668" />
-    </linearGradient>
-    <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#00A6FF" />
-      <stop offset="100%" stop-color="#4F46E5" />
     </linearGradient>
     <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#38BDF8" />
@@ -30,14 +27,7 @@ const svg = `
   <rect x="100" y="76" width="380" height="46" rx="23" fill="#ffffff" fill-opacity="0.12" stroke="#38BDF8" stroke-width="2" />
   <text x="128" y="106" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#9FDB7C">NỀN TẢNG TUYỂN DỤNG IT 2026</text>
 
-  <!-- Brand Mark (Option A: V + Terminal Cursor) -->
-  <g transform="translate(100, 152) scale(1.5)">
-    <rect width="64" height="64" rx="16" fill="url(#logoGrad)" />
-    <path d="M15 19 L32 47 L49 19" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-    <rect x="38" y="49" width="12" height="5" rx="2.5" fill="#7DF9FF" />
-  </g>
-
-  <!-- Brand Title -->
+  <!-- Brand Title (Brand Mark composited directly from public/assets/images/logo.svg) -->
   <text x="220" y="228" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="84" font-weight="900" fill="#FFFFFF" letter-spacing="-1">VN.<tspan fill="#38BDF8">IT</tspan>Jobs</text>
   
   <!-- Subtitle -->
@@ -60,9 +50,24 @@ const svg = `
 `;
 
 async function main() {
+  const logoPath = path.join(__dirname, "../../public/assets/images/logo.svg");
   const dest = path.join(__dirname, "../../public/assets/images/og-image.png");
-  await sharp(Buffer.from(svg)).png().toFile(dest);
+
+  // Single Source of Truth: composite master logo.svg (96x96 = 64 * 1.5) onto OG banner
+  const brandMark = await sharp(fs.readFileSync(logoPath), { density: 576 })
+    .resize(96, 96)
+    .png()
+    .toBuffer();
+
+  await sharp(Buffer.from(svg))
+    .composite([{ input: brandMark, left: 100, top: 152 }])
+    .png({ compressionLevel: 9 })
+    .toFile(dest);
+
   console.log("Successfully generated:", dest);
 }
 
-main().catch(console.error);
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

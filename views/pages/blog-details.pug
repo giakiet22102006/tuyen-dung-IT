@@ -44,8 +44,8 @@ block main
                             div(class="flex items-center gap-[10px]")
                                 - const rawAuthorAvatar = (article.author && article.author.avatar) ? article.author.avatar : ""
                                 - const resolvedAuthorAvatar = typeof resolveCompanyLogoUrl === "function" ? resolveCompanyLogoUrl({ logo: { url: rawAuthorAvatar } }) : rawAuthorAvatar
-                                - const isDefaultAuthorAvatar = !resolvedAuthorAvatar
-                                - const authorAvatar = resolvedAuthorAvatar || "/assets/images/logo.svg"
+                                - const isDefaultAuthorAvatar = !resolvedAuthorAvatar || resolvedAuthorAvatar === "/assets/images/logo.svg"
+                                - const authorAvatar = isDefaultAuthorAvatar ? "/assets/images/logo.svg?v=20261215" : resolvedAuthorAvatar
                                 img(src=authorAvatar alt=(article.author && article.author.name ? article.author.name : "VN.ITJobs") class=`w-[40px] h-[40px] rounded-full border border-gray-200 ${isDefaultAuthorAvatar ? 'object-contain bg-slate-50 p-[4px]' : 'object-cover'}`)
                                 div
                                     div(class="font-[700] text-gray-800") #{article.author.name}

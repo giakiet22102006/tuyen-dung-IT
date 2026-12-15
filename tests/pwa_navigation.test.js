@@ -37,9 +37,9 @@ describe("PWA Native Splash, Service Worker & MPA Navigation Assets", () => {
     expect(res.headers["content-type"]).toMatch(/javascript/);
     expect(res.headers["cache-control"]).toContain("no-cache");
     expect(res.headers["service-worker-allowed"]).toBe("/");
-    expect(res.text).toContain("vnitjobs-shell-v2");
+    expect(res.text).toContain("vnitjobs-shell-v3");
     expect(res.text).toContain("/offline.html");
-    expect(res.text).toContain("/assets/images/favicon.svg?v=20261207");
+    expect(res.text).toContain("/assets/images/favicon.svg?v=20261215");
   });
 
   test("GET /offline.html returns CSP-safe HTML without inline scripts", async () => {
