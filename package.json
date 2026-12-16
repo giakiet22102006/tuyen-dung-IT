@@ -6,10 +6,10 @@
   "homepage": "https://vnitjobs.me",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/giakiet22102006/tuyen-dung-IT.git"
+    "url": "git+https://github.com/giakietdev/tuyen-dung-IT.git"
   },
   "bugs": {
-    "url": "https://github.com/giakiet22102006/tuyen-dung-IT/issues"
+    "url": "https://github.com/giakietdev/tuyen-dung-IT/issues"
   },
   "main": "src/server.js",
   "files": [

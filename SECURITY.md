@@ -22,6 +22,6 @@ VN.ITJobs áp dụng nhiều lớp kiểm soát bảo mật xuyên suốt từ x
 
 Nếu bạn phát hiện lỗ hổng bảo mật trong **VN.ITJobs**, vui lòng **không** công khai trực tiếp qua GitHub Issue.
 
-1. Sử dụng tính năng **Private Vulnerability Reporting** trên GitHub (tab *Security* → *Report a vulnerability*) hoặc liên hệ trực tiếp với tác giả qua hồ sơ GitHub [@giakiet22102006](https://github.com/giakiet22102006).
+1. Sử dụng tính năng **Private Vulnerability Reporting** trên GitHub (tab *Security* → *Report a vulnerability*) hoặc liên hệ trực tiếp với tác giả qua hồ sơ GitHub [@giakietdev](https://github.com/giakietdev).
 2. Mô tả rõ các bước tái hiện, endpoint/file bị ảnh hưởng và mức độ tác động tiềm ẩn.
 3. Bạn sẽ nhận được phản hồi xác nhận ban đầu trong vòng **48 giờ** cùng lộ trình khắc phục ngay khi lỗ hổng được tái hiện.
