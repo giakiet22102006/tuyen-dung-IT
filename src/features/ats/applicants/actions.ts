@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import {
   getWorkspaceApplicationDetail,
   listJobApplicants,
@@ -100,11 +101,11 @@ function revalidateApplicantPaths(
 }
 
 export async function listWorkspaceAtsJobsAction(
-  orgSlug: string,
-  options?: { headers?: Headers }
+  orgSlug: string
 ): Promise<AtsApplicantActionResult<WorkspaceAtsJobSummary[]>> {
   try {
-    const ctx = await requireOrgMember(orgSlug, undefined, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const data = await listWorkspaceAtsJobs(ctx);
     return { ok: true, data };
   } catch (error) {
@@ -115,11 +116,11 @@ export async function listWorkspaceAtsJobsAction(
 export async function listJobApplicantsAction(
   orgSlug: string,
   jobId: string,
-  filters?: ListJobApplicantsFilterInput,
-  options?: { headers?: Headers }
+  filters?: ListJobApplicantsFilterInput
 ): Promise<AtsApplicantActionResult<ListJobApplicantsResult>> {
   try {
-    const ctx = await requireJobAccess(orgSlug, jobId, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireJobAccess(orgSlug, jobId, { headers: reqHeaders });
     const data = await listJobApplicants(ctx, jobId, filters);
     return { ok: true, data };
   } catch (error) {
@@ -129,11 +130,11 @@ export async function listJobApplicantsAction(
 
 export async function getWorkspaceApplicationDetailAction(
   orgSlug: string,
-  applicationId: string,
-  options?: { headers?: Headers }
+  applicationId: string
 ): Promise<AtsApplicantActionResult<WorkspaceApplicationDetail>> {
   try {
-    const ctx = await requireOrgMember(orgSlug, undefined, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const detail = await getWorkspaceApplicationDetail(ctx, applicationId);
     if (!detail) {
       return {
@@ -151,11 +152,11 @@ export async function getWorkspaceApplicationDetailAction(
 
 export async function markApplicationViewedAction(
   orgSlug: string,
-  applicationId: string,
-  options?: { headers?: Headers }
+  applicationId: string
 ): Promise<AtsApplicantActionResult<MarkApplicationViewedResult>> {
   try {
-    const ctx = await requireOrgMember(orgSlug, undefined, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const data = await markApplicationViewed(ctx, applicationId);
     if (data.newlyViewed) {
       revalidateApplicantPaths(orgSlug, applicationId);
@@ -168,12 +169,12 @@ export async function markApplicationViewedAction(
 
 export async function moveApplicationStageAction(
   orgSlug: string,
-  input: MoveApplicationStageInput,
-  options?: { headers?: Headers }
+  input: MoveApplicationStageInput
 ): Promise<AtsApplicantActionResult<MoveApplicationStageResult>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_APPLICANT_MUTATION_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await moveApplicationStage(ctx, input);
     revalidateApplicantPaths(orgSlug, data.applicationId, data.jobId);
@@ -185,11 +186,11 @@ export async function moveApplicationStageAction(
 
 export async function addApplicationInternalNoteAction(
   orgSlug: string,
-  input: AddApplicationInternalNoteInput,
-  options?: { headers?: Headers }
+  input: AddApplicationInternalNoteInput
 ): Promise<AtsApplicantActionResult<AddApplicationInternalNoteResult>> {
   try {
-    const ctx = await requireOrgMember(orgSlug, undefined, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const data = await addApplicationInternalNote(ctx, input);
     revalidateApplicantPaths(orgSlug, data.applicationId, data.jobId);
     return { ok: true, data };
@@ -200,12 +201,12 @@ export async function addApplicationInternalNoteAction(
 
 export async function rejectApplicationAction(
   orgSlug: string,
-  input: RejectApplicationInput,
-  options?: { headers?: Headers }
+  input: RejectApplicationInput
 ): Promise<AtsApplicantActionResult<RejectApplicationResult>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_APPLICANT_MUTATION_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await rejectApplication(ctx, input);
     revalidateApplicantPaths(orgSlug, data.applicationId, data.jobId);

@@ -8,6 +8,7 @@ import {
   deleteCandidateAccount,
   type DeleteCandidateAccountResult,
 } from "@/features/candidate/privacy/account-ops";
+import { auth } from "@/lib/auth";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
 
@@ -15,18 +16,11 @@ export interface DeleteCandidateAccountInput {
   confirmationPhrase: string;
 }
 
-export interface AccountActionOptions {
-  headers?: Headers;
-}
-
 export type DeleteCandidateAccountActionResult =
   | { ok: true; data: DeleteCandidateAccountResult }
   | { ok: false; error: string; code: string; statusCode: number };
 
-async function resolveOptionalHeaders(override?: Headers): Promise<Headers | undefined> {
-  if (override) {
-    return override;
-  }
+async function resolveRequestHeaders(): Promise<Headers | undefined> {
   try {
     return await headers();
   } catch {
@@ -47,11 +41,10 @@ function safeRevalidatePath(path: string): void {
  * under PDPL 91/2025/QH15. Requires exact confirmation phrase `"XOA TAI KHOAN"`.
  */
 export async function deleteCandidateAccountAction(
-  input: DeleteCandidateAccountInput,
-  options?: AccountActionOptions
+  input: DeleteCandidateAccountInput
 ): Promise<DeleteCandidateAccountActionResult> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requireSession({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
@@ -61,6 +54,14 @@ export async function deleteCandidateAccountAction(
       ipHash: meta.ipHash,
       userAgent: meta.userAgent,
     });
+
+    if (reqHeaders) {
+      try {
+        await auth.api.signOut({ headers: reqHeaders });
+      } catch {
+        // Best-effort session cookie clearing; DB sessions are already revoked in deleteCandidateAccount
+      }
+    }
 
     safeRevalidatePath("/");
     safeRevalidatePath("/candidate");

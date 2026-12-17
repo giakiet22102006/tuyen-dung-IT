@@ -4,7 +4,10 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ currentHeaders: new Headers() }));
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => hoisted.currentHeaders) }));
 import { POST as authPost } from "@/app/api/auth/[...all]/route";
 import { GET as getWorkspaceApplicationCvRoute } from "@/app/api/workspace/[orgSlug]/applications/[applicationId]/cv/route";
 import { GET as exportJobApplicantsCsvRoute } from "@/app/api/workspace/[orgSlug]/jobs/[jobId]/export-csv/route";
@@ -267,6 +270,10 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     techLeadHeaders = await signInSeedUser("techlead@techviet.vn");
   });
 
+  beforeEach(() => {
+    hoisted.currentHeaders = new Headers();
+  });
+
   afterAll(async () => {
     if (createdSlotIds.length > 0) {
       await db
@@ -305,9 +312,8 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
       .set({ activeOrganizationId: SEED_ORG_IDS.saigonCloud })
       .where(eq(sessions.userId, SEED_USER_IDS.techLead));
 
-    const techLeadTvJobs = await listWorkspaceAtsJobsAction("techviet-labs", {
-      headers: techLeadHeaders,
-    });
+    hoisted.currentHeaders = techLeadHeaders;
+    const techLeadTvJobs = await listWorkspaceAtsJobsAction("techviet-labs");
     expect(techLeadTvJobs.ok).toBe(true);
     if (!techLeadTvJobs.ok) return;
 
@@ -318,9 +324,8 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     expect(techLeadTvJobIds).not.toContain(SEED_JOB_IDS.tvInternFrontend);
     expect(techLeadTvJobIds).not.toContain(SEED_JOB_IDS.scSeniorJavaSpring);
 
-    const techLeadScJobs = await listWorkspaceAtsJobsAction("saigoncloud", {
-      headers: techLeadHeaders,
-    });
+    hoisted.currentHeaders = techLeadHeaders;
+    const techLeadScJobs = await listWorkspaceAtsJobsAction("saigoncloud");
     expect(techLeadScJobs.ok).toBe(true);
     if (!techLeadScJobs.ok) return;
 
@@ -330,9 +335,8 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     expect(techLeadScJobIds).not.toContain(SEED_JOB_IDS.tvSeniorFullstack);
 
     // HR Lead sees all non-deleted TechViet jobs including unassigned tvLeadPlatform
-    const hrLeadTvJobs = await listWorkspaceAtsJobsAction("techviet-labs", {
-      headers: hrLeadHeaders,
-    });
+    hoisted.currentHeaders = hrLeadHeaders;
+    const hrLeadTvJobs = await listWorkspaceAtsJobsAction("techviet-labs");
     expect(hrLeadTvJobs.ok).toBe(true);
     if (!hrLeadTvJobs.ok) return;
     expect(hrLeadTvJobs.data.map((j) => j.id)).toContain(SEED_JOB_IDS.tvLeadPlatform);
@@ -359,11 +363,11 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     });
 
     // Assigned job in techviet-labs -> PASS
+    hoisted.currentHeaders = techLeadHeaders;
     const assignedList = await listJobApplicantsAction(
       "techviet-labs",
       SEED_JOB_IDS.tvSeniorFullstack,
-      { search: "RBAC" },
-      { headers: techLeadHeaders }
+      { search: "RBAC" }
     );
     expect(assignedList.ok).toBe(true);
     if (assignedList.ok) {
@@ -371,21 +375,21 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     }
 
     // Unassigned job in techviet-labs -> 403 Forbidden
+    hoisted.currentHeaders = techLeadHeaders;
     const unassignedList = await listJobApplicantsAction(
       "techviet-labs",
       SEED_JOB_IDS.tvLeadPlatform,
-      {},
-      { headers: techLeadHeaders }
+      {}
     );
     expect(unassignedList.ok).toBe(false);
     if (!unassignedList.ok) {
       expect(unassignedList.statusCode).toBe(403);
     }
 
+    hoisted.currentHeaders = techLeadHeaders;
     const unassignedDetail = await getWorkspaceApplicationDetailAction(
       "techviet-labs",
-      unassignedTvAppId,
-      { headers: techLeadHeaders }
+      unassignedTvAppId
     );
     expect(unassignedDetail.ok).toBe(false);
     if (!unassignedDetail.ok) {
@@ -393,10 +397,10 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     }
 
     // Cross-org IDOR: SaigonCloud application requested via techviet-labs URL -> 403
+    hoisted.currentHeaders = techLeadHeaders;
     const crossOrgDetail = await getWorkspaceApplicationDetailAction(
       "techviet-labs",
-      assignedScAppId,
-      { headers: techLeadHeaders }
+      assignedScAppId
     );
     expect(crossOrgDetail.ok).toBe(false);
     if (!crossOrgDetail.ok) {
@@ -428,11 +432,8 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     expect(unassignedCvRes.status).toBe(403);
 
     // Assigned job in saigoncloud via saigoncloud URL -> PASS
-    const scDetail = await getWorkspaceApplicationDetailAction(
-      "saigoncloud",
-      assignedScAppId,
-      { headers: techLeadHeaders }
-    );
+    hoisted.currentHeaders = techLeadHeaders;
+    const scDetail = await getWorkspaceApplicationDetailAction("saigoncloud", assignedScAppId);
     expect(scDetail.ok).toBe(true);
     if (scDetail.ok) {
       expect(scDetail.data.cvSnapshotUrl).toBe(
@@ -441,20 +442,17 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     }
 
     // Hiring manager CAN add internal note on assigned job, and it NEVER leaks to candidate
-    const noteRes = await addApplicationInternalNoteAction(
-      "techviet-labs",
-      {
-        applicationId: assignedTvAppId,
-        notePlain: "SECRET_INTERNAL_TECHLEAD_NOTE: Strong architecture depth.",
-      },
-      { headers: techLeadHeaders }
-    );
+    hoisted.currentHeaders = techLeadHeaders;
+    const noteRes = await addApplicationInternalNoteAction("techviet-labs", {
+      applicationId: assignedTvAppId,
+      notePlain: "SECRET_INTERNAL_TECHLEAD_NOTE: Strong architecture depth.",
+    });
     expect(noteRes.ok).toBe(true);
 
+    hoisted.currentHeaders = techLeadHeaders;
     const workspaceDetail = await getWorkspaceApplicationDetailAction(
       "techviet-labs",
-      assignedTvAppId,
-      { headers: techLeadHeaders }
+      assignedTvAppId
     );
     expect(workspaceDetail.ok).toBe(true);
     if (workspaceDetail.ok) {
@@ -476,24 +474,21 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     ).toBe(false);
 
     // Hiring manager CANNOT add internal note on unassigned job (403)
-    const unassignedNoteRes = await addApplicationInternalNoteAction(
-      "techviet-labs",
-      {
-        applicationId: unassignedTvAppId,
-        notePlain: "Should be blocked",
-      },
-      { headers: techLeadHeaders }
-    );
+    hoisted.currentHeaders = techLeadHeaders;
+    const unassignedNoteRes = await addApplicationInternalNoteAction("techviet-labs", {
+      applicationId: unassignedTvAppId,
+      notePlain: "Should be blocked",
+    });
     expect(unassignedNoteRes.ok).toBe(false);
     if (!unassignedNoteRes.ok) {
       expect(unassignedNoteRes.statusCode).toBe(403);
     }
 
     // Hiring manager CANNOT move stage or reject on assigned job (403)
+    hoisted.currentHeaders = techLeadHeaders;
     const stagesRes = await listJobPipelineStagesAction(
       "techviet-labs",
-      SEED_JOB_IDS.tvSeniorFullstack,
-      { headers: techLeadHeaders }
+      SEED_JOB_IDS.tvSeniorFullstack
     );
     expect(stagesRes.ok).toBe(true);
     const screeningStage = stagesRes.ok
@@ -501,27 +496,21 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
       : undefined;
     expect(screeningStage).toBeDefined();
 
-    const hmMoveRes = await moveApplicationStageAction(
-      "techviet-labs",
-      {
-        applicationId: assignedTvAppId,
-        targetStageId: screeningStage!.id,
-      },
-      { headers: techLeadHeaders }
-    );
+    hoisted.currentHeaders = techLeadHeaders;
+    const hmMoveRes = await moveApplicationStageAction("techviet-labs", {
+      applicationId: assignedTvAppId,
+      targetStageId: screeningStage!.id,
+    });
     expect(hmMoveRes.ok).toBe(false);
     if (!hmMoveRes.ok) {
       expect(hmMoveRes.statusCode).toBe(403);
     }
 
-    const hmRejectRes = await rejectApplicationAction(
-      "techviet-labs",
-      {
-        applicationId: assignedTvAppId,
-        rejectionReasonCode: "experience_gap",
-      },
-      { headers: techLeadHeaders }
-    );
+    hoisted.currentHeaders = techLeadHeaders;
+    const hmRejectRes = await rejectApplicationAction("techviet-labs", {
+      applicationId: assignedTvAppId,
+      rejectionReasonCode: "experience_gap",
+    });
     expect(hmRejectRes.ok).toBe(false);
     if (!hmRejectRes.ok) {
       expect(hmRejectRes.statusCode).toBe(403);
@@ -539,63 +528,59 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     const withdrawnStage = testJob.stages.find((s) => s.stageType === "withdrawn")!;
 
     // Hiring manager gets 403 on pipeline stage & collaborator mutations
-    const hmCreateStage = await createCustomPipelineStageAction(
-      "techviet-labs",
-      { jobId: testJob.id, name: "Live Coding", stageType: "interview" },
-      { headers: techLeadHeaders }
-    );
+    hoisted.currentHeaders = techLeadHeaders;
+    const hmCreateStage = await createCustomPipelineStageAction("techviet-labs", {
+      jobId: testJob.id,
+      name: "Live Coding",
+      stageType: "interview",
+    });
     expect(hmCreateStage.ok).toBe(false);
     if (!hmCreateStage.ok) {
       expect(hmCreateStage.statusCode).toBe(403);
     }
 
     // Recruiter creates a custom stage
-    const created = await createCustomPipelineStageAction(
-      "techviet-labs",
-      { jobId: testJob.id, name: "System Design Round", stageType: "interview" },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const created = await createCustomPipelineStageAction("techviet-labs", {
+      jobId: testJob.id,
+      name: "System Design Round",
+      stageType: "interview",
+    });
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     expect(created.data.isSystemLocked).toBe(false);
 
     // Rename custom stage
-    const renamed = await renamePipelineStageAction(
-      "techviet-labs",
-      {
-        jobId: testJob.id,
-        stageId: created.data.id,
-        name: "System Design & Architecture",
-      },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const renamed = await renamePipelineStageAction("techviet-labs", {
+      jobId: testJob.id,
+      stageId: created.data.id,
+      name: "System Design & Architecture",
+    });
     expect(renamed.ok).toBe(true);
     if (renamed.ok) {
       expect(renamed.data.name).toBe("System Design & Architecture");
     }
 
     // Protect isSystemLocked = true stages on stageType change AND delete
-    const mutateLockedType = await renamePipelineStageAction(
-      "techviet-labs",
-      {
-        jobId: testJob.id,
-        stageId: appliedStage.id,
-        name: "Ứng tuyển",
-        stageType: "screening",
-      },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const mutateLockedType = await renamePipelineStageAction("techviet-labs", {
+      jobId: testJob.id,
+      stageId: appliedStage.id,
+      name: "Ứng tuyển",
+      stageType: "screening",
+    });
     expect(mutateLockedType.ok).toBe(false);
     if (!mutateLockedType.ok) {
       expect([403, 409]).toContain(mutateLockedType.statusCode);
       expect(mutateLockedType.code).toBe("STAGE_SYSTEM_LOCKED");
     }
 
-    const deleteLocked = await deleteCustomPipelineStageAction(
-      "techviet-labs",
-      { jobId: testJob.id, stageId: rejectedStage.id },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const deleteLocked = await deleteCustomPipelineStageAction("techviet-labs", {
+      jobId: testJob.id,
+      stageId: rejectedStage.id,
+    });
     expect(deleteLocked.ok).toBe(false);
     if (!deleteLocked.ok) {
       expect([403, 409]).toContain(deleteLocked.statusCode);
@@ -603,23 +588,20 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     }
 
     // Reorder custom stage before interviewStage
-    const reordered = await reorderPipelineStagesAction(
-      "techviet-labs",
-      {
-        jobId: testJob.id,
-        orderedStageIds: [
-          appliedStage.id,
-          screeningStage.id,
-          created.data.id,
-          interviewStage.id,
-          offerStage.id,
-          hiredStage.id,
-          rejectedStage.id,
-          withdrawnStage.id,
-        ],
-      },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const reordered = await reorderPipelineStagesAction("techviet-labs", {
+      jobId: testJob.id,
+      orderedStageIds: [
+        appliedStage.id,
+        screeningStage.id,
+        created.data.id,
+        interviewStage.id,
+        offerStage.id,
+        hiredStage.id,
+        rejectedStage.id,
+        withdrawnStage.id,
+      ],
+    });
     expect(reordered.ok).toBe(true);
     if (reordered.ok) {
       expect(reordered.data[2]?.id).toBe(created.data.id);
@@ -635,18 +617,18 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
       cvId: cand.cvId,
     });
 
-    const moveIntoCustom = await moveApplicationStageAction(
-      "techviet-labs",
-      { applicationId: appId, targetStageId: created.data.id },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const moveIntoCustom = await moveApplicationStageAction("techviet-labs", {
+      applicationId: appId,
+      targetStageId: created.data.id,
+    });
     expect(moveIntoCustom.ok).toBe(true);
 
-    const deleteInUse = await deleteCustomPipelineStageAction(
-      "techviet-labs",
-      { jobId: testJob.id, stageId: created.data.id },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const deleteInUse = await deleteCustomPipelineStageAction("techviet-labs", {
+      jobId: testJob.id,
+      stageId: created.data.id,
+    });
     expect(deleteInUse.ok).toBe(false);
     if (!deleteInUse.ok) {
       expect(deleteInUse.statusCode).toBe(409);
@@ -654,50 +636,43 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     }
 
     // Move applicant out -> delete succeeds
-    const moveOut = await moveApplicationStageAction(
-      "techviet-labs",
-      { applicationId: appId, targetStageId: interviewStage.id },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const moveOut = await moveApplicationStageAction("techviet-labs", {
+      applicationId: appId,
+      targetStageId: interviewStage.id,
+    });
     expect(moveOut.ok).toBe(true);
 
-    const deleteNow = await deleteCustomPipelineStageAction(
-      "techviet-labs",
-      { jobId: testJob.id, stageId: created.data.id },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const deleteNow = await deleteCustomPipelineStageAction("techviet-labs", {
+      jobId: testJob.id,
+      stageId: created.data.id,
+    });
     expect(deleteNow.ok).toBe(true);
 
     // Collaborator management: list assignable members, upsert same-org member, reject non-org outsider
-    const assignable = await listAssignableOrgMembersAction("techviet-labs", {
-      headers: recruiterHeaders,
-    });
+    hoisted.currentHeaders = recruiterHeaders;
+    const assignable = await listAssignableOrgMembersAction("techviet-labs");
     expect(assignable.ok).toBe(true);
     if (assignable.ok) {
       expect(assignable.data.some((m) => m.userId === SEED_USER_IDS.techLead)).toBe(true);
     }
 
-    const upsertSameOrg = await upsertJobCollaboratorAction(
-      "techviet-labs",
-      {
-        jobId: testJob.id,
-        userId: SEED_USER_IDS.techLead,
-        role: "hiring_manager",
-      },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const upsertSameOrg = await upsertJobCollaboratorAction("techviet-labs", {
+      jobId: testJob.id,
+      userId: SEED_USER_IDS.techLead,
+      role: "hiring_manager",
+    });
     expect(upsertSameOrg.ok).toBe(true);
 
     // Outsider candidate is NOT in techviet-labs members -> 404 ORG_MEMBER_NOT_FOUND
-    const upsertOutsider = await upsertJobCollaboratorAction(
-      "techviet-labs",
-      {
-        jobId: testJob.id,
-        userId: cand.user.id,
-        role: "interviewer",
-      },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const upsertOutsider = await upsertJobCollaboratorAction("techviet-labs", {
+      jobId: testJob.id,
+      userId: cand.user.id,
+      role: "interviewer",
+    });
     expect(upsertOutsider.ok).toBe(false);
     if (!upsertOutsider.ok) {
       expect([400, 404]).toContain(upsertOutsider.statusCode);
@@ -705,29 +680,28 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     }
 
     // Hiring manager can now list collaborators on newly assigned testJob, but cannot remove
-    const listCollabs = await listJobCollaboratorsAction("techviet-labs", testJob.id, {
-      headers: techLeadHeaders,
-    });
+    hoisted.currentHeaders = techLeadHeaders;
+    const listCollabs = await listJobCollaboratorsAction("techviet-labs", testJob.id);
     expect(listCollabs.ok).toBe(true);
     if (listCollabs.ok) {
       expect(listCollabs.data.some((c) => c.userId === SEED_USER_IDS.techLead)).toBe(true);
     }
 
-    const hmRemoveCollab = await removeJobCollaboratorAction(
-      "techviet-labs",
-      { jobId: testJob.id, userId: SEED_USER_IDS.techLead },
-      { headers: techLeadHeaders }
-    );
+    hoisted.currentHeaders = techLeadHeaders;
+    const hmRemoveCollab = await removeJobCollaboratorAction("techviet-labs", {
+      jobId: testJob.id,
+      userId: SEED_USER_IDS.techLead,
+    });
     expect(hmRemoveCollab.ok).toBe(false);
     if (!hmRemoveCollab.ok) {
       expect(hmRemoveCollab.statusCode).toBe(403);
     }
 
-    const removeCollab = await removeJobCollaboratorAction(
-      "techviet-labs",
-      { jobId: testJob.id, userId: SEED_USER_IDS.techLead },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const removeCollab = await removeJobCollaboratorAction("techviet-labs", {
+      jobId: testJob.id,
+      userId: SEED_USER_IDS.techLead,
+    });
     expect(removeCollab.ok).toBe(true);
   });
 
@@ -778,9 +752,8 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     expect(afterFirstView?.firstRespondedAt).toBeNull();
 
     // Calling markApplicationViewed again is idempotent (no duplicate application_viewed event)
-    const secondView = await markApplicationViewedAction("techviet-labs", appId, {
-      headers: recruiterHeaders,
-    });
+    hoisted.currentHeaders = recruiterHeaders;
+    const secondView = await markApplicationViewedAction("techviet-labs", appId);
     expect(secondView.ok).toBe(true);
     if (secondView.ok) {
       expect(secondView.data.newlyViewed).toBe(false);
@@ -798,11 +771,11 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     expect(viewedEvents).toHaveLength(1);
 
     // Move stage directly to terminal stage ('hired') -> blocked (409)
-    const moveTerminal = await moveApplicationStageAction(
-      "techviet-labs",
-      { applicationId: appId, targetStageId: hiredStage.id },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const moveTerminal = await moveApplicationStageAction("techviet-labs", {
+      applicationId: appId,
+      targetStageId: hiredStage.id,
+    });
     expect(moveTerminal.ok).toBe(false);
     if (!moveTerminal.ok) {
       expect(moveTerminal.statusCode).toBe(409);
@@ -810,26 +783,23 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     }
 
     // Move to screening -> stamps firstRespondedAt & writes stage_changed + optional internal_note
-    const move1 = await moveApplicationStageAction(
-      "techviet-labs",
-      {
-        applicationId: appId,
-        targetStageId: screeningStage.id,
-        internalNote: "CV matches Next.js + Postgres stack",
-      },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const move1 = await moveApplicationStageAction("techviet-labs", {
+      applicationId: appId,
+      targetStageId: screeningStage.id,
+      internalNote: "CV matches Next.js + Postgres stack",
+    });
     expect(move1.ok).toBe(true);
     if (!move1.ok) return;
     const firstRespondedAt = move1.data.firstRespondedAt;
     expect(firstRespondedAt).toBeInstanceOf(Date);
 
     // Second move preserves original firstRespondedAt via COALESCE
-    const move2 = await moveApplicationStageAction(
-      "techviet-labs",
-      { applicationId: appId, targetStageId: interviewStage.id },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const move2 = await moveApplicationStageAction("techviet-labs", {
+      applicationId: appId,
+      targetStageId: interviewStage.id,
+    });
     expect(move2.ok).toBe(true);
     if (move2.ok) {
       expect(move2.data.firstRespondedAt.getTime()).toBe(firstRespondedAt.getTime());
@@ -901,15 +871,12 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
-    const rejectRes = await rejectApplicationAction(
-      "techviet-labs",
-      {
-        applicationId: appId,
-        rejectionReasonCode: "skills_mismatch",
-        rejectionNotePlain: "Cần thêm kinh nghiệm thực chiến với Kubernetes & Go.",
-      },
-      { headers: recruiterHeaders }
-    );
+    hoisted.currentHeaders = recruiterHeaders;
+    const rejectRes = await rejectApplicationAction("techviet-labs", {
+      applicationId: appId,
+      rejectionReasonCode: "skills_mismatch",
+      rejectionNotePlain: "Cần thêm kinh nghiệm thực chiến với Kubernetes & Go.",
+    });
     expect(rejectRes.ok).toBe(true);
     if (!rejectRes.ok) return;
 

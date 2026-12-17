@@ -3,12 +3,10 @@ import crypto from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const requestHeaderState = {
-  headers: new Headers(),
-};
+const hoisted = vi.hoisted(() => ({ currentHeaders: new Headers() }));
 
 vi.mock("next/headers", () => ({
-  headers: vi.fn(async () => requestHeaderState.headers),
+  headers: vi.fn(async () => hoisted.currentHeaders),
 }));
 
 vi.mock("next/cache", () => ({
@@ -226,6 +224,7 @@ async function createTestApplication(params: {
 describe("ATS Panel Self-Scheduling, Concurrency, ICS & PM-004 Cron", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    hoisted.currentHeaders = new Headers();
   });
 
   afterAll(async () => {
@@ -1210,124 +1209,110 @@ describe("ATS Panel Self-Scheduling, Concurrency, ICS & PM-004 Cron", () => {
     const start2 = new Date(Date.now() + 52 * HOUR_MS);
     const end2 = new Date(start2.getTime() + HOUR_MS);
 
-    const slotRes1 = await createAvailabilitySlotAction(
-      org.slug,
-      { startAt: start1.toISOString(), endAt: end1.toISOString() },
-      { headers: hm.headers }
-    );
+    hoisted.currentHeaders = hm.headers;
+    const slotRes1 = await createAvailabilitySlotAction(org.slug, {
+      startAt: start1.toISOString(),
+      endAt: end1.toISOString(),
+    });
     expect(slotRes1.ok).toBe(true);
     if (!slotRes1.ok) {
       throw new Error("Expected slotRes1 ok");
     }
 
-    const slotRes2 = await createAvailabilitySlotAction(
-      org.slug,
-      { startAt: start2.toISOString(), endAt: end2.toISOString() },
-      { headers: hm.headers }
-    );
+    hoisted.currentHeaders = hm.headers;
+    const slotRes2 = await createAvailabilitySlotAction(org.slug, {
+      startAt: start2.toISOString(),
+      endAt: end2.toISOString(),
+    });
     expect(slotRes2.ok).toBe(true);
     if (!slotRes2.ok) {
       throw new Error("Expected slotRes2 ok");
     }
 
     // Hiring manager blocked from creating round via Server Action
-    const forbiddenRound = await createInterviewRoundAction(
-      org.slug,
-      {
-        applicationId: app.id,
-        title: "Forbidden HM Round",
-        locationType: "online",
-        interviewerUserIds: [hm.user.id],
-        slotOptions: [{ availabilitySlotIds: [slotRes1.data.id] }],
-      },
-      { headers: hm.headers }
-    );
+    hoisted.currentHeaders = hm.headers;
+    const forbiddenRound = await createInterviewRoundAction(org.slug, {
+      applicationId: app.id,
+      title: "Forbidden HM Round",
+      locationType: "online",
+      interviewerUserIds: [hm.user.id],
+      slotOptions: [{ availabilitySlotIds: [slotRes1.data.id] }],
+    });
     expect(forbiddenRound).toMatchObject({ ok: false, statusCode: 403, code: "FORBIDDEN" });
 
     // Recruiter creates round -> candidate selects slot -> candidate requests reschedule -> recruiter cancels
-    const roundRes = await createInterviewRoundAction(
-      org.slug,
-      {
-        applicationId: app.id,
-        title: "Action Round 1",
-        locationType: "online",
-        meetingLink: "https://meet.google.com/action-round-1",
-        interviewerUserIds: [hm.user.id],
-        slotOptions: [{ availabilitySlotIds: [slotRes1.data.id] }],
-      },
-      { headers: recruiter.headers }
-    );
+    hoisted.currentHeaders = recruiter.headers;
+    const roundRes = await createInterviewRoundAction(org.slug, {
+      applicationId: app.id,
+      title: "Action Round 1",
+      locationType: "online",
+      meetingLink: "https://meet.google.com/action-round-1",
+      interviewerUserIds: [hm.user.id],
+      slotOptions: [{ availabilitySlotIds: [slotRes1.data.id] }],
+    });
     expect(roundRes.ok).toBe(true);
     if (!roundRes.ok) {
       throw new Error("Expected roundRes ok");
     }
 
-    const selectRes = await selectInterviewSlotOptionAction(
-      {
-        roundId: roundRes.data.roundId,
-        optionId: roundRes.data.slotOptions[0]!.id,
-      },
-      { headers: cand.headers }
-    );
+    hoisted.currentHeaders = cand.headers;
+    const selectRes = await selectInterviewSlotOptionAction({
+      roundId: roundRes.data.roundId,
+      optionId: roundRes.data.slotOptions[0]!.id,
+    });
     expect(selectRes.ok).toBe(true);
 
-    const bookedCancelRes = await cancelAvailabilitySlotAction(org.slug, slotRes1.data.id, {
-      headers: hm.headers,
-    });
+    hoisted.currentHeaders = hm.headers;
+    const bookedCancelRes = await cancelAvailabilitySlotAction(org.slug, slotRes1.data.id);
     expect(bookedCancelRes).toMatchObject({
       ok: false,
       statusCode: 409,
       code: "SLOT_BOOKED_CANCEL_ROUND",
     });
 
-    const rescheduleRes = await requestRescheduleInterviewRoundAction(
-      { roundId: roundRes.data.roundId, reason: "Đổi sang khung giờ chiều" },
-      { headers: cand.headers }
-    );
+    hoisted.currentHeaders = cand.headers;
+    const rescheduleRes = await requestRescheduleInterviewRoundAction({
+      roundId: roundRes.data.roundId,
+      reason: "Đổi sang khung giờ chiều",
+    });
     expect(rescheduleRes).toMatchObject({
       ok: true,
       data: { status: "reschedule_requested" },
     });
 
-    const cancelRoundRes = await cancelInterviewRoundAction(
-      org.slug,
-      { roundId: roundRes.data.roundId, reason: "Tạo lại vòng mới" },
-      { headers: recruiter.headers }
-    );
+    hoisted.currentHeaders = recruiter.headers;
+    const cancelRoundRes = await cancelInterviewRoundAction(org.slug, {
+      roundId: roundRes.data.roundId,
+      reason: "Tạo lại vòng mới",
+    });
     expect(cancelRoundRes).toMatchObject({
       ok: true,
       data: { status: "cancelled" },
     });
 
     // Second round: create -> book -> complete
-    const round2Res = await createInterviewRoundAction(
-      org.slug,
-      {
-        applicationId: app.id,
-        title: "Action Round 2",
-        locationType: "online",
-        interviewerUserIds: [hm.user.id],
-        slotOptions: [{ availabilitySlotIds: [slotRes2.data.id] }],
-      },
-      { headers: recruiter.headers }
-    );
+    hoisted.currentHeaders = recruiter.headers;
+    const round2Res = await createInterviewRoundAction(org.slug, {
+      applicationId: app.id,
+      title: "Action Round 2",
+      locationType: "online",
+      interviewerUserIds: [hm.user.id],
+      slotOptions: [{ availabilitySlotIds: [slotRes2.data.id] }],
+    });
     expect(round2Res.ok).toBe(true);
     if (!round2Res.ok) {
       throw new Error("Expected round2Res ok");
     }
 
-    const book2Res = await selectInterviewSlotOptionAction(
-      {
-        roundId: round2Res.data.roundId,
-        optionId: round2Res.data.slotOptions[0]!.id,
-      },
-      { headers: cand.headers }
-    );
+    hoisted.currentHeaders = cand.headers;
+    const book2Res = await selectInterviewSlotOptionAction({
+      roundId: round2Res.data.roundId,
+      optionId: round2Res.data.slotOptions[0]!.id,
+    });
     expect(book2Res.ok).toBe(true);
 
-    const completeRes = await completeInterviewRoundAction(org.slug, round2Res.data.roundId, {
-      headers: recruiter.headers,
-    });
+    hoisted.currentHeaders = recruiter.headers;
+    const completeRes = await completeInterviewRoundAction(org.slug, round2Res.data.roundId);
     expect(completeRes).toMatchObject({
       ok: true,
       data: { status: "completed" },

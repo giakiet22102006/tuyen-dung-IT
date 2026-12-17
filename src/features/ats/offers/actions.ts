@@ -84,11 +84,10 @@ function safeRevalidatePath(path: string): void {
 
 export async function sendOfferAction(
   orgSlug: string,
-  input: SendOfferInput,
-  options?: { headers?: Headers }
+  input: SendOfferInput
 ): Promise<SendOfferActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, OFFER_HR_ROLES, {
       headers: reqHeaders,
     });
@@ -104,11 +103,10 @@ export async function sendOfferAction(
 
 export async function withdrawOfferAction(
   orgSlug: string,
-  input: WithdrawOfferInput,
-  options?: { headers?: Headers }
+  input: WithdrawOfferInput
 ): Promise<WithdrawOfferActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, OFFER_HR_ROLES, {
       headers: reqHeaders,
     });
@@ -123,11 +121,10 @@ export async function withdrawOfferAction(
 }
 
 export async function respondToOfferAction(
-  input: RespondToOfferInput,
-  options?: { headers?: Headers }
+  input: RespondToOfferInput
 ): Promise<RespondToOfferActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await respondToOffer(session.user.id, input);
     safeRevalidatePath("/candidate");

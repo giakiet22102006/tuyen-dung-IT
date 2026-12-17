@@ -83,11 +83,10 @@ function safeRevalidatePath(path: string): void {
 }
 
 export async function sendCandidateApplicationMessageAction(
-  input: SendApplicationMessageInput,
-  options?: { headers?: Headers }
+  input: SendApplicationMessageInput
 ): Promise<SendApplicationMessageActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await sendCandidateApplicationMessage(session.user.id, input);
     safeRevalidatePath(`/candidate/applications/${data.message.applicationId}`);
@@ -99,11 +98,10 @@ export async function sendCandidateApplicationMessageAction(
 
 export async function sendWorkspaceApplicationMessageAction(
   orgSlug: string,
-  input: SendApplicationMessageInput,
-  options?: { headers?: Headers }
+  input: SendApplicationMessageInput
 ): Promise<SendApplicationMessageActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_CHAT_EMPLOYER_SEND_ROLES, {
       headers: reqHeaders,
     });
@@ -117,11 +115,10 @@ export async function sendWorkspaceApplicationMessageAction(
 }
 
 export async function markCandidateMessagesReadAction(
-  applicationId: string,
-  options?: { headers?: Headers }
+  applicationId: string
 ): Promise<MarkApplicationMessagesReadActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await markApplicationMessagesRead(session.user.id, applicationId, "candidate");
     return { ok: true, data };
@@ -132,11 +129,10 @@ export async function markCandidateMessagesReadAction(
 
 export async function markWorkspaceMessagesReadAction(
   orgSlug: string,
-  applicationId: string,
-  options?: { headers?: Headers }
+  applicationId: string
 ): Promise<MarkApplicationMessagesReadActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const orgCtx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     if (!uuidSchema.safeParse(applicationId).success) {
       throw new AtsMessageServiceError("Mã đơn ứng tuyển không hợp lệ.", 400, "VALIDATION_ERROR");

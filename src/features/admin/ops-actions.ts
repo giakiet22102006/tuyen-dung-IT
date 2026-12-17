@@ -34,15 +34,7 @@ import type { ReportFeedbackStatus } from "@/db/schema";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
 
-export interface OpsActionOptions {
-  headers?: Headers;
-  clientKey?: string;
-}
-
-async function resolveOptionalHeaders(override?: Headers): Promise<Headers | undefined> {
-  if (override) {
-    return override;
-  }
+async function resolveRequestHeaders(): Promise<Headers | undefined> {
   try {
     return await headers();
   } catch {
@@ -61,6 +53,13 @@ function safeRevalidatePath(path: string): void {
 function extractClientIp(reqHeaders?: Headers): string | undefined {
   if (!reqHeaders) {
     return undefined;
+  }
+  const vercelForwarded = reqHeaders.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const firstIp = vercelForwarded.split(",")[0]?.trim();
+    if (firstIp) {
+      return firstIp;
+    }
   }
   const forwardedFor = reqHeaders.get("x-forwarded-for");
   if (forwardedFor) {
@@ -95,11 +94,10 @@ function handleOpsActionError(
 }
 
 export async function createSkillAction(
-  input: CreateSkillInput,
-  options?: OpsActionOptions
+  input: CreateSkillInput
 ): Promise<AdminOpsResult<{ skill: AdminSkillItem }>> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
@@ -123,11 +121,10 @@ export async function createSkillAction(
 }
 
 export async function updateSkillAction(
-  input: UpdateSkillInput,
-  options?: OpsActionOptions
+  input: UpdateSkillInput
 ): Promise<AdminOpsResult<{ skill: AdminSkillItem }>> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
@@ -151,11 +148,10 @@ export async function updateSkillAction(
 }
 
 export async function deleteSkillAction(
-  input: DeleteSkillInput,
-  options?: OpsActionOptions
+  input: DeleteSkillInput
 ): Promise<AdminOpsResult<{ deletedSkillId: string }>> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
@@ -179,11 +175,10 @@ export async function deleteSkillAction(
 }
 
 export async function mergeSkillsAction(
-  input: MergeSkillsInput,
-  options?: OpsActionOptions
+  input: MergeSkillsInput
 ): Promise<AdminOpsResult<{ targetSkill: AdminSkillItem; stats: MergeSkillsStats }>> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
@@ -208,8 +203,7 @@ export async function mergeSkillsAction(
 }
 
 export async function updateOrganizationQuotaAction(
-  input: UpdateOrganizationQuotaInput,
-  options?: OpsActionOptions
+  input: UpdateOrganizationQuotaInput
 ): Promise<
   AdminOpsResult<{
     organizationId: string;
@@ -219,7 +213,7 @@ export async function updateOrganizationQuotaAction(
   }>
 > {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
@@ -244,8 +238,7 @@ export async function updateOrganizationQuotaAction(
 }
 
 export async function updateReportStatusAction(
-  input: UpdateReportStatusInput,
-  options?: OpsActionOptions
+  input: UpdateReportStatusInput
 ): Promise<
   AdminOpsResult<{
     reportId: string;
@@ -256,7 +249,7 @@ export async function updateReportStatusAction(
   }>
 > {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
@@ -284,8 +277,7 @@ export async function updateReportStatusAction(
  * Rate-limited via the `contact_feedback` bucket.
  */
 export async function submitContactFeedbackAction(
-  input: SubmitContactFeedbackInput,
-  options?: OpsActionOptions
+  input: SubmitContactFeedbackInput
 ): Promise<
   AdminOpsResult<{
     reportId: string;
@@ -294,7 +286,7 @@ export async function submitContactFeedbackAction(
   }>
 > {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     let userId: string | null = null;
     let fallbackEmail: string | null = null;
 
@@ -313,7 +305,7 @@ export async function submitContactFeedbackAction(
     const result = await submitContactFeedback(input, {
       userId,
       fallbackEmail,
-      clientKey: options?.clientKey ?? extractClientIp(reqHeaders),
+      clientKey: extractClientIp(reqHeaders),
     });
 
     if (result.ok) {

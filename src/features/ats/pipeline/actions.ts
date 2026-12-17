@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import {
   AuthGuardError,
   requireJobAccess,
@@ -94,11 +95,11 @@ function revalidateWorkspaceAtsPaths(orgSlug: string, jobId?: string): void {
 
 export async function listJobPipelineStagesAction(
   orgSlug: string,
-  jobId: string,
-  options?: { headers?: Headers }
+  jobId: string
 ): Promise<AtsPipelineActionResult<JobPipelineStageItem[]>> {
   try {
-    const ctx = await requireJobAccess(orgSlug, jobId, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireJobAccess(orgSlug, jobId, { headers: reqHeaders });
     const data = await listJobPipelineStages(ctx);
     return { ok: true, data };
   } catch (error) {
@@ -108,12 +109,12 @@ export async function listJobPipelineStagesAction(
 
 export async function createCustomPipelineStageAction(
   orgSlug: string,
-  input: CreateCustomPipelineStageInput,
-  options?: { headers?: Headers }
+  input: CreateCustomPipelineStageInput
 ): Promise<AtsPipelineActionResult<JobPipelineStageItem>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_PIPELINE_WRITE_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await createCustomPipelineStage(ctx, input);
     revalidateWorkspaceAtsPaths(orgSlug, data.jobId);
@@ -125,12 +126,12 @@ export async function createCustomPipelineStageAction(
 
 export async function renamePipelineStageAction(
   orgSlug: string,
-  input: RenamePipelineStageInput,
-  options?: { headers?: Headers }
+  input: RenamePipelineStageInput
 ): Promise<AtsPipelineActionResult<JobPipelineStageItem>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_PIPELINE_WRITE_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await renamePipelineStage(ctx, input);
     revalidateWorkspaceAtsPaths(orgSlug, data.jobId);
@@ -142,12 +143,12 @@ export async function renamePipelineStageAction(
 
 export async function reorderPipelineStagesAction(
   orgSlug: string,
-  input: ReorderPipelineStagesInput,
-  options?: { headers?: Headers }
+  input: ReorderPipelineStagesInput
 ): Promise<AtsPipelineActionResult<JobPipelineStageItem[]>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_PIPELINE_WRITE_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await reorderPipelineStages(ctx, input);
     revalidateWorkspaceAtsPaths(orgSlug, input.jobId);
@@ -159,12 +160,12 @@ export async function reorderPipelineStagesAction(
 
 export async function deleteCustomPipelineStageAction(
   orgSlug: string,
-  input: DeleteCustomPipelineStageInput,
-  options?: { headers?: Headers }
+  input: DeleteCustomPipelineStageInput
 ): Promise<AtsPipelineActionResult<{ deletedStageId: string; jobId: string }>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_PIPELINE_WRITE_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await deleteCustomPipelineStage(ctx, input);
     revalidateWorkspaceAtsPaths(orgSlug, data.jobId);
@@ -176,11 +177,11 @@ export async function deleteCustomPipelineStageAction(
 
 export async function listJobCollaboratorsAction(
   orgSlug: string,
-  jobId: string,
-  options?: { headers?: Headers }
+  jobId: string
 ): Promise<AtsPipelineActionResult<JobCollaboratorItem[]>> {
   try {
-    const ctx = await requireJobAccess(orgSlug, jobId, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireJobAccess(orgSlug, jobId, { headers: reqHeaders });
     const data = await listJobCollaborators(ctx);
     return { ok: true, data };
   } catch (error) {
@@ -189,11 +190,11 @@ export async function listJobCollaboratorsAction(
 }
 
 export async function listAssignableOrgMembersAction(
-  orgSlug: string,
-  options?: { headers?: Headers }
+  orgSlug: string
 ): Promise<AtsPipelineActionResult<AssignableOrgMemberItem[]>> {
   try {
-    const ctx = await requireOrgMember(orgSlug, undefined, { headers: options?.headers });
+    const reqHeaders = await headers();
+    const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const data = await listAssignableOrgMembers(ctx);
     return { ok: true, data };
   } catch (error) {
@@ -203,12 +204,12 @@ export async function listAssignableOrgMembersAction(
 
 export async function upsertJobCollaboratorAction(
   orgSlug: string,
-  input: UpsertJobCollaboratorInput,
-  options?: { headers?: Headers }
+  input: UpsertJobCollaboratorInput
 ): Promise<AtsPipelineActionResult<JobCollaboratorItem>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_PIPELINE_WRITE_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await upsertJobCollaborator(ctx, input);
     revalidateWorkspaceAtsPaths(orgSlug, data.jobId);
@@ -220,12 +221,12 @@ export async function upsertJobCollaboratorAction(
 
 export async function removeJobCollaboratorAction(
   orgSlug: string,
-  input: RemoveJobCollaboratorInput,
-  options?: { headers?: Headers }
+  input: RemoveJobCollaboratorInput
 ): Promise<AtsPipelineActionResult<{ jobId: string; userId: string }>> {
   try {
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_PIPELINE_WRITE_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     const data = await removeJobCollaborator(ctx, input);
     revalidateWorkspaceAtsPaths(orgSlug, data.jobId);

@@ -2,6 +2,9 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ currentHeaders: new Headers() }));
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => hoisted.currentHeaders) }));
 import { GET as cronDailyGet, POST as cronDailyPost } from "@/app/api/cron/daily/route";
 import { closeDb, db } from "@/db";
 import {
@@ -595,25 +598,23 @@ describe("Vietnamese FTS + Trigram search, skill aliases, and multi-dimensional 
 
 describe("reportJobAction persistence and validation", () => {
   it("persists a job scam report into reports_feedbacks and rejects invalid payloads", async () => {
-    const invalidRes = await reportJobAction(
-      {
-        jobId: SEED_JOB_IDS.tvSeniorFullstack,
-        type: "scam_job",
-        description: "short",
-      },
-      { clientKey: `test-client-${TEST_RUN_ID}` }
-    );
+    hoisted.currentHeaders = new Headers({
+      "x-vercel-forwarded-for": `203.0.113.42`,
+    });
+
+    const invalidRes = await reportJobAction({
+      jobId: SEED_JOB_IDS.tvSeniorFullstack,
+      type: "scam_job",
+      description: "short",
+    });
     expect(invalidRes.ok).toBe(false);
 
-    const validRes = await reportJobAction(
-      {
-        jobId: SEED_JOB_IDS.tvSeniorFullstack,
-        type: "scam_job",
-        description: "Tin đăng có dấu hiệu yêu cầu đặt cọc phí hồ sơ không minh bạch.",
-        reporterEmail: "candidate@example.com",
-      },
-      { clientKey: `test-client-${TEST_RUN_ID}` }
-    );
+    const validRes = await reportJobAction({
+      jobId: SEED_JOB_IDS.tvSeniorFullstack,
+      type: "scam_job",
+      description: "Tin đăng có dấu hiệu yêu cầu đặt cọc phí hồ sơ không minh bạch.",
+      reporterEmail: "candidate@example.com",
+    });
     expect(validRes.ok).toBe(true);
     if (validRes.ok) {
       createdReportIds.push(validRes.reportId);

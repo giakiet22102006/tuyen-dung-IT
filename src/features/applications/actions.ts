@@ -78,11 +78,10 @@ function safeRevalidatePath(path: string): void {
 }
 
 export async function submitDirectApplicationAction(
-  input: SubmitDirectApplicationInput,
-  options?: { headers?: Headers }
+  input: SubmitDirectApplicationInput
 ): Promise<SubmitDirectApplicationActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await submitDirectApplication(session.user.id, input, {
       headers: reqHeaders,
@@ -97,11 +96,10 @@ export async function submitDirectApplicationAction(
 }
 
 export async function swapApplicationCvAction(
-  input: SwapApplicationCvInput,
-  options?: { headers?: Headers }
+  input: SwapApplicationCvInput
 ): Promise<SwapApplicationCvActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await swapApplicationCv(session.user.id, input);
     safeRevalidatePath("/candidate/applications");
@@ -113,11 +111,10 @@ export async function swapApplicationCvAction(
 }
 
 export async function withdrawApplicationAction(
-  input: WithdrawApplicationInput,
-  options?: { headers?: Headers }
+  input: WithdrawApplicationInput
 ): Promise<WithdrawApplicationActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await withdrawApplication(session.user.id, input);
     safeRevalidatePath("/candidate");

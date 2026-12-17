@@ -17,15 +17,7 @@ export type ReportJobResult =
   | { ok: true; reportId: string }
   | { ok: false; error: string };
 
-export interface ReportJobActionOptions {
-  headers?: Headers;
-  clientKey?: string;
-}
-
-async function resolveOptionalHeaders(override?: Headers): Promise<Headers | undefined> {
-  if (override) {
-    return override;
-  }
+async function resolveRequestHeaders(): Promise<Headers | undefined> {
   try {
     return await headers();
   } catch {
@@ -36,6 +28,13 @@ async function resolveOptionalHeaders(override?: Headers): Promise<Headers | und
 function extractClientIp(reqHeaders?: Headers): string | undefined {
   if (!reqHeaders) {
     return undefined;
+  }
+  const vercelForwarded = reqHeaders.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const firstIp = vercelForwarded.split(",")[0]?.trim();
+    if (firstIp) {
+      return firstIp;
+    }
   }
   const forwardedFor = reqHeaders.get("x-forwarded-for");
   if (forwardedFor) {
@@ -52,10 +51,7 @@ function extractClientIp(reqHeaders?: Headers): string | undefined {
  * Allows guests or signed-in users to report suspicious/scam jobs into `reports_feedbacks`.
  * Applies sliding-window rate limiting ("api") and awaits the DB insert before returning.
  */
-export async function reportJobAction(
-  input: ReportJobInput,
-  options?: ReportJobActionOptions
-): Promise<ReportJobResult> {
+export async function reportJobAction(input: ReportJobInput): Promise<ReportJobResult> {
   try {
     const parsed = reportJobSchema.safeParse(input);
     if (!parsed.success) {
@@ -65,7 +61,7 @@ export async function reportJobAction(
       };
     }
 
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     let reporterUserId: string | null = null;
     let sessionEmail: string | null = null;
 
@@ -84,7 +80,7 @@ export async function reportJobAction(
     const clientIp = extractClientIp(reqHeaders);
     const rateLimitKey = reporterUserId
       ? `report-job:user:${reporterUserId}`
-      : `report-job:guest:${options?.clientKey ?? clientIp ?? "anonymous"}`;
+      : `report-job:guest:${clientIp ?? "anonymous"}`;
 
     const rateLimit = await checkRateLimit("api", rateLimitKey);
     if (!rateLimit.allowed) {

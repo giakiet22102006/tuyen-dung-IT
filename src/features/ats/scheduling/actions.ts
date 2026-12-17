@@ -83,11 +83,10 @@ function safeRevalidatePath(path: string): void {
 
 export async function createAvailabilitySlotAction(
   orgSlug: string,
-  input: CreateAvailabilitySlotInput,
-  options?: { headers?: Headers }
+  input: CreateAvailabilitySlotInput
 ): Promise<SchedulingActionResult<CreatedAvailabilitySlotResult>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const data = await createAvailabilitySlot(ctx, input);
     safeRevalidatePath(`/workspace/${orgSlug}/availability`);
@@ -100,11 +99,10 @@ export async function createAvailabilitySlotAction(
 
 export async function createAvailabilitySlotsBatchAction(
   orgSlug: string,
-  inputs: readonly CreateAvailabilitySlotInput[],
-  options?: { headers?: Headers }
+  inputs: readonly CreateAvailabilitySlotInput[]
 ): Promise<SchedulingActionResult<CreatedAvailabilitySlotResult[]>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const data = await createAvailabilitySlotsBatch(ctx, inputs);
     safeRevalidatePath(`/workspace/${orgSlug}/availability`);
@@ -117,11 +115,10 @@ export async function createAvailabilitySlotsBatchAction(
 
 export async function cancelAvailabilitySlotAction(
   orgSlug: string,
-  slotId: string,
-  options?: { headers?: Headers }
+  slotId: string
 ): Promise<SchedulingActionResult<CancelAvailabilitySlotResult>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, undefined, { headers: reqHeaders });
     const data = await cancelAvailabilitySlot(ctx, slotId);
     safeRevalidatePath(`/workspace/${orgSlug}/availability`);
@@ -134,11 +131,10 @@ export async function cancelAvailabilitySlotAction(
 
 export async function createInterviewRoundAction(
   orgSlug: string,
-  input: CreateInterviewRoundInput,
-  options?: { headers?: Headers }
+  input: CreateInterviewRoundInput
 ): Promise<SchedulingActionResult<CreateInterviewRoundResult>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_HR_ROLES, { headers: reqHeaders });
     const data = await createInterviewRound(ctx, input);
     safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
@@ -152,11 +148,10 @@ export async function createInterviewRoundAction(
 
 export async function cancelInterviewRoundAction(
   orgSlug: string,
-  input: CancelInterviewRoundInput,
-  options?: { headers?: Headers }
+  input: CancelInterviewRoundInput
 ): Promise<SchedulingActionResult<CancelInterviewRoundResult>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_HR_ROLES, { headers: reqHeaders });
     const data = await cancelInterviewRound(ctx, input.roundId, input.reason);
     safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
@@ -170,11 +165,10 @@ export async function cancelInterviewRoundAction(
 
 export async function completeInterviewRoundAction(
   orgSlug: string,
-  roundId: string,
-  options?: { headers?: Headers }
+  roundId: string
 ): Promise<SchedulingActionResult<CompleteInterviewRoundResult>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await requireOrgMember(orgSlug, ATS_HR_ROLES, { headers: reqHeaders });
     const data = await completeInterviewRound(ctx, roundId);
     safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
@@ -186,11 +180,10 @@ export async function completeInterviewRoundAction(
 }
 
 export async function selectInterviewSlotOptionAction(
-  input: SelectInterviewSlotOptionInput,
-  options?: { headers?: Headers }
+  input: SelectInterviewSlotOptionInput
 ): Promise<SchedulingActionResult<SelectInterviewSlotOptionResult>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await selectInterviewSlotOption(session.user.id, input);
     safeRevalidatePath("/candidate/applications");
@@ -202,11 +195,10 @@ export async function selectInterviewSlotOptionAction(
 }
 
 export async function requestRescheduleInterviewRoundAction(
-  input: RequestRescheduleInterviewRoundInput,
-  options?: { headers?: Headers }
+  input: RequestRescheduleInterviewRoundInput
 ): Promise<SchedulingActionResult<RequestRescheduleInterviewRoundResult>> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
     const data = await requestRescheduleInterviewRound(session.user.id, input);
     safeRevalidatePath("/candidate/applications");
