@@ -17,7 +17,9 @@ export type RateLimitBucket =
   | "apply_low_24h"
   | "ai_fit"
   | "cv_upload"
-  | "job_alert";
+  | "job_alert"
+  | "ats_chat"
+  | "ats_export";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -42,6 +44,8 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   ai_fit: { limit: 20, windowMs: 3_600_000, upstashWindow: "3600 s" },
   cv_upload: { limit: 15, windowMs: 3_600_000, upstashWindow: "3600 s" },
   job_alert: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  ats_chat: { limit: 30, windowMs: 60_000, upstashWindow: "60 s" },
+  ats_export: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
 };
 
 const inMemoryWindows = new Map<string, number[]>();

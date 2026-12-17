@@ -56,6 +56,8 @@ const clientEnvSchema = z.object({
     (value) => (value === "" || value === undefined ? APP_URL_DEFAULT : value),
     z.url()
   ),
+  NEXT_PUBLIC_SUPABASE_URL: emptyToUndefined(z.url()),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: emptyToUndefined(z.string().min(1)),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -66,8 +68,13 @@ export function getServerEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv
 }
 
 export function getClientEnv(
-  source: Pick<NodeJS.ProcessEnv, "NEXT_PUBLIC_APP_URL"> = {
+  source: Pick<
+    NodeJS.ProcessEnv,
+    "NEXT_PUBLIC_APP_URL" | "NEXT_PUBLIC_SUPABASE_URL" | "NEXT_PUBLIC_SUPABASE_ANON_KEY"
+  > = {
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   }
 ): ClientEnv {
   return clientEnvSchema.parse(source);

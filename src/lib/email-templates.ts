@@ -388,3 +388,468 @@ export function renderJobAlertDigestEmail(params: {
     text,
   };
 }
+
+function escapeMultilinePlainText(raw: string): string {
+  return escapeHtml(raw).replace(/\r?\n/g, "<br />");
+}
+
+export function renderApplicationRejectedEmail(params: {
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  reasonLabel: string;
+  notePlain?: string | null;
+  detailUrl: string;
+}): RenderedEmail {
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const safeReasonLabel = escapeHtml(params.reasonLabel);
+  const cleanUrl = sanitizeEmailUrl(params.detailUrl);
+  const safeDetailUrl = escapeHtml(cleanUrl);
+  const noteBlock = params.notePlain
+    ? `<div style="margin:16px 0;padding:14px 16px;background-color:#fafaf8;border:1px solid #e7e5e4;border-radius:8px;font-size:14px;line-height:1.6;color:#1f2937;">
+        ${escapeMultilinePlainText(params.notePlain)}
+      </div>`
+    : "";
+
+  const subject = `[VN.ITJobs] Cập nhật kết quả hồ sơ vị trí ${params.jobTitle} tại ${params.orgName}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#111827;">Cập nhật kết quả ứng tuyển</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeCandidateName}</strong>, cảm ơn bạn đã quan tâm và nộp hồ sơ cho vị trí <strong>${safeJobTitle}</strong> tại <strong>${safeOrgName}</strong>.
+    </p>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Sau khi xem xét kỹ lưỡng, doanh nghiệp chưa thể tiếp tục đồng hành cùng hồ sơ của bạn trong đợt tuyển dụng này. Lý do chính: <strong>${safeReasonLabel}</strong>.
+    </p>
+    ${noteBlock}
+    <p style="margin:20px 0;">
+      <a href="${safeDetailUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xem chi tiết đơn ứng tuyển
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.candidateName},`,
+    `Hồ sơ của bạn cho vị trí ${params.jobTitle} tại ${params.orgName} chưa phù hợp trong đợt tuyển dụng này.`,
+    `Lý do chính: ${params.reasonLabel}`,
+    ...(params.notePlain ? [`Ghi chú từ nhà tuyển dụng: ${params.notePlain}`] : []),
+    `Xem chi tiết tại: ${cleanUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderInterviewInviteEmail(params: {
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  roundTitle: string;
+  expiresAtLabel: string;
+  minNoticeHours: number;
+  slotCount: number;
+  pickSlotUrl: string;
+}): RenderedEmail {
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const safeRoundTitle = escapeHtml(params.roundTitle);
+  const safeExpires = escapeHtml(params.expiresAtLabel);
+  const cleanUrl = sanitizeEmailUrl(params.pickSlotUrl);
+  const safePickUrl = escapeHtml(cleanUrl);
+  const noticeHours = Math.max(1, Math.floor(params.minNoticeHours));
+  const slotCount = Math.max(1, Math.floor(params.slotCount));
+
+  const subject = `[VN.ITJobs] Mời chọn lịch phỏng vấn: ${params.roundTitle} — ${params.jobTitle}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#111827;">Lời mời chọn khung giờ phỏng vấn</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeCandidateName}</strong>, <strong>${safeOrgName}</strong> trân trọng mời bạn tham gia vòng <strong>${safeRoundTitle}</strong> cho vị trí <strong>${safeJobTitle}</strong>.
+    </p>
+    <div style="margin:16px 0;padding:14px 16px;background-color:#fafaf8;border:1px solid #e7e5e4;border-radius:8px;font-size:13px;line-height:1.6;color:#374151;">
+      <div>Số khung giờ có thể chọn: <strong>${slotCount} khung giờ</strong></div>
+      <div>Hạn chọn lịch: <strong>${safeExpires}</strong></div>
+      <div>Lưu ý: Cần chọn khung giờ cách thời điểm hiện tại tối thiểu <strong>${noticeHours} giờ</strong>.</div>
+    </div>
+    <p style="margin:20px 0;">
+      <a href="${safePickUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Chọn khung giờ phỏng vấn
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.candidateName},`,
+    `${params.orgName} mời bạn chọn lịch phỏng vấn vòng "${params.roundTitle}" cho vị trí ${params.jobTitle}.`,
+    `Số khung giờ khả dụng: ${slotCount}`,
+    `Hạn chọn lịch: ${params.expiresAtLabel} (trước giờ phỏng vấn tối thiểu ${noticeHours} giờ).`,
+    `Chọn lịch tại: ${cleanUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderInterviewConfirmedEmail(params: {
+  recipientName: string;
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  roundTitle: string;
+  scheduledTimeLabel: string;
+  locationLabel: string;
+  meetingLink?: string | null;
+  notesPlain?: string | null;
+  detailUrl: string;
+}): RenderedEmail {
+  const safeRecipientName = escapeHtml(params.recipientName);
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const safeRoundTitle = escapeHtml(params.roundTitle);
+  const safeTime = escapeHtml(params.scheduledTimeLabel);
+  const safeLocation = escapeHtml(params.locationLabel);
+  const cleanDetailUrl = sanitizeEmailUrl(params.detailUrl);
+  const safeDetailUrl = escapeHtml(cleanDetailUrl);
+
+  const cleanMeetingLink = params.meetingLink ? sanitizeEmailUrl(params.meetingLink) : null;
+  const meetingRow = cleanMeetingLink
+    ? `<div style="margin-top:6px;">Liên kết họp: <a href="${escapeHtml(cleanMeetingLink)}" style="color:#1d4ed8;">${escapeHtml(cleanMeetingLink)}</a></div>`
+    : "";
+  const notesBlock = params.notesPlain
+    ? `<div style="margin:16px 0;padding:14px 16px;background-color:#fafaf8;border:1px solid #e7e5e4;border-radius:8px;font-size:13px;line-height:1.6;color:#1f2937;">
+        <strong>Ghi chú:</strong><br />${escapeMultilinePlainText(params.notesPlain)}
+      </div>`
+    : "";
+
+  const subject = `[VN.ITJobs] Đã xác nhận lịch phỏng vấn: ${params.roundTitle} — ${params.jobTitle}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#059669;">Lịch phỏng vấn đã được xác nhận</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeRecipientName}</strong>, lịch phỏng vấn vòng <strong>${safeRoundTitle}</strong> cho vị trí <strong>${safeJobTitle}</strong> tại <strong>${safeOrgName}</strong> (ứng viên: <strong>${safeCandidateName}</strong>) đã được chốt.
+    </p>
+    <div style="margin:16px 0;padding:14px 16px;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:13px;line-height:1.6;color:#065f46;">
+      <div><strong>Thời gian:</strong> ${safeTime}</div>
+      <div style="margin-top:6px;"><strong>Địa điểm / Hình thức:</strong> ${safeLocation}</div>
+      ${meetingRow}
+    </div>
+    ${notesBlock}
+    <p style="margin:0 0 16px;font-size:13px;color:#4b5563;">
+      Tệp lịch mời chuẩn <code>.ics</code> đã được đính kèm theo email này để bạn thêm nhanh vào Google Calendar / Outlook.
+    </p>
+    <p style="margin:20px 0;">
+      <a href="${safeDetailUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xem chi tiết lịch phỏng vấn
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.recipientName},`,
+    `Lịch phỏng vấn vòng "${params.roundTitle}" cho vị trí ${params.jobTitle} tại ${params.orgName} (ứng viên: ${params.candidateName}) đã được xác nhận.`,
+    `Thời gian: ${params.scheduledTimeLabel}`,
+    `Địa điểm: ${params.locationLabel}`,
+    ...(cleanMeetingLink ? [`Liên kết họp: ${cleanMeetingLink}`] : []),
+    ...(params.notesPlain ? [`Ghi chú: ${params.notesPlain}`] : []),
+    `Xem chi tiết tại: ${cleanDetailUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderInterviewCancelledEmail(params: {
+  recipientName: string;
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  roundTitle: string;
+  scheduledTimeLabel?: string | null;
+  reasonPlain?: string | null;
+  detailUrl: string;
+}): RenderedEmail {
+  const safeRecipientName = escapeHtml(params.recipientName);
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const safeRoundTitle = escapeHtml(params.roundTitle);
+  const cleanDetailUrl = sanitizeEmailUrl(params.detailUrl);
+  const safeDetailUrl = escapeHtml(cleanDetailUrl);
+  const timeRow = params.scheduledTimeLabel
+    ? `<p style="margin:0 0 12px;font-size:13px;color:#4b5563;">Khung giờ trước đó: <strong>${escapeHtml(params.scheduledTimeLabel)}</strong></p>`
+    : "";
+  const reasonBlock = params.reasonPlain
+    ? `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
+        <strong>Lý do hủy:</strong> ${escapeMultilinePlainText(params.reasonPlain)}
+      </div>`
+    : "";
+
+  const subject = `[VN.ITJobs] Hủy lịch phỏng vấn: ${params.roundTitle} — ${params.jobTitle}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#dc2626;">Lịch phỏng vấn đã bị hủy</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeRecipientName}</strong>, vòng phỏng vấn <strong>${safeRoundTitle}</strong> cho vị trí <strong>${safeJobTitle}</strong> tại <strong>${safeOrgName}</strong> (ứng viên: <strong>${safeCandidateName}</strong>) đã được hủy.
+    </p>
+    ${timeRow}
+    ${reasonBlock}
+    <p style="margin:20px 0;">
+      <a href="${safeDetailUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xem chi tiết hồ sơ
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.recipientName},`,
+    `Vòng phỏng vấn "${params.roundTitle}" cho vị trí ${params.jobTitle} tại ${params.orgName} (ứng viên: ${params.candidateName}) đã bị hủy.`,
+    ...(params.scheduledTimeLabel ? [`Khung giờ trước đó: ${params.scheduledTimeLabel}`] : []),
+    ...(params.reasonPlain ? [`Lý do hủy: ${params.reasonPlain}`] : []),
+    `Xem chi tiết tại: ${cleanDetailUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderInterviewReminderEmail(params: {
+  recipientName: string;
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  roundTitle: string;
+  reminderWindowLabel: string;
+  scheduledTimeLabel: string;
+  locationLabel: string;
+  meetingLink?: string | null;
+  detailUrl: string;
+}): RenderedEmail {
+  const safeRecipientName = escapeHtml(params.recipientName);
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const safeRoundTitle = escapeHtml(params.roundTitle);
+  const safeWindow = escapeHtml(params.reminderWindowLabel);
+  const safeTime = escapeHtml(params.scheduledTimeLabel);
+  const safeLocation = escapeHtml(params.locationLabel);
+  const cleanDetailUrl = sanitizeEmailUrl(params.detailUrl);
+  const safeDetailUrl = escapeHtml(cleanDetailUrl);
+  const cleanMeetingLink = params.meetingLink ? sanitizeEmailUrl(params.meetingLink) : null;
+  const meetingRow = cleanMeetingLink
+    ? `<div style="margin-top:6px;">Liên kết họp: <a href="${escapeHtml(cleanMeetingLink)}" style="color:#1d4ed8;">${escapeHtml(cleanMeetingLink)}</a></div>`
+    : "";
+
+  const subject = `[VN.ITJobs] Nhắc lịch phỏng vấn (${params.reminderWindowLabel}): ${params.roundTitle}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#d97706;">Nhắc lịch phỏng vấn sắp diễn ra (${safeWindow})</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeRecipientName}</strong>, bạn có buổi phỏng vấn vòng <strong>${safeRoundTitle}</strong> cho vị trí <strong>${safeJobTitle}</strong> tại <strong>${safeOrgName}</strong> (ứng viên: <strong>${safeCandidateName}</strong>).
+    </p>
+    <div style="margin:16px 0;padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;line-height:1.6;color:#92400e;">
+      <div><strong>Thời gian:</strong> ${safeTime}</div>
+      <div style="margin-top:6px;"><strong>Địa điểm / Hình thức:</strong> ${safeLocation}</div>
+      ${meetingRow}
+    </div>
+    <p style="margin:20px 0;">
+      <a href="${safeDetailUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Mở chi tiết buổi phỏng vấn
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.recipientName},`,
+    `Nhắc lịch phỏng vấn (${params.reminderWindowLabel}): vòng "${params.roundTitle}" cho vị trí ${params.jobTitle} tại ${params.orgName} (ứng viên: ${params.candidateName}).`,
+    `Thời gian: ${params.scheduledTimeLabel}`,
+    `Địa điểm: ${params.locationLabel}`,
+    ...(cleanMeetingLink ? [`Liên kết họp: ${cleanMeetingLink}`] : []),
+    `Xem chi tiết tại: ${cleanDetailUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderOfferSentEmail(params: {
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  salarySummary: string;
+  startDateLabel?: string | null;
+  expiresAtLabel: string;
+  benefitsSummaryPlain?: string | null;
+  notesPlain?: string | null;
+  offerUrl: string;
+}): RenderedEmail {
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const safeSalary = escapeHtml(params.salarySummary);
+  const safeExpires = escapeHtml(params.expiresAtLabel);
+  const cleanOfferUrl = sanitizeEmailUrl(params.offerUrl);
+  const safeOfferUrl = escapeHtml(cleanOfferUrl);
+  const startDateRow = params.startDateLabel
+    ? `<div style="margin-top:6px;"><strong>Ngày dự kiến nhận việc:</strong> ${escapeHtml(params.startDateLabel)}</div>`
+    : "";
+  const benefitsBlock = params.benefitsSummaryPlain
+    ? `<div style="margin:12px 0;padding:12px 14px;background-color:#fafaf8;border:1px solid #e7e5e4;border-radius:8px;font-size:13px;line-height:1.6;color:#1f2937;">
+        <strong>Phúc lợi nổi bật:</strong><br />${escapeMultilinePlainText(params.benefitsSummaryPlain)}
+      </div>`
+    : "";
+  const notesBlock = params.notesPlain
+    ? `<div style="margin:12px 0;padding:12px 14px;background-color:#fafaf8;border:1px solid #e7e5e4;border-radius:8px;font-size:13px;line-height:1.6;color:#1f2937;">
+        <strong>Ghi chú kèm theo:</strong><br />${escapeMultilinePlainText(params.notesPlain)}
+      </div>`
+    : "";
+
+  const subject = `[VN.ITJobs] Thư mời nhận việc (Offer): ${params.jobTitle} tại ${params.orgName}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#059669;">Chúc mừng! Bạn nhận được đề nghị tuyển dụng (Offer)</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeCandidateName}</strong>, <strong>${safeOrgName}</strong> trân trọng gửi đến bạn thư mời nhận việc cho vị trí <strong>${safeJobTitle}</strong>.
+    </p>
+    <div style="margin:16px 0;padding:14px 16px;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:13px;line-height:1.6;color:#065f46;">
+      <div><strong>Mức lương đề nghị:</strong> ${safeSalary}</div>
+      ${startDateRow}
+      <div style="margin-top:6px;"><strong>Hạn phản hồi Offer:</strong> ${safeExpires}</div>
+    </div>
+    ${benefitsBlock}
+    ${notesBlock}
+    <p style="margin:20px 0;">
+      <a href="${safeOfferUrl}" style="display:inline-block;padding:12px 20px;background-color:#059669;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xem chi tiết &amp; Phản hồi Offer
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.candidateName},`,
+    `${params.orgName} đã gửi thư mời nhận việc (Offer) cho vị trí ${params.jobTitle}.`,
+    `Mức lương đề nghị: ${params.salarySummary}`,
+    ...(params.startDateLabel ? [`Ngày dự kiến nhận việc: ${params.startDateLabel}`] : []),
+    `Hạn phản hồi: ${params.expiresAtLabel}`,
+    ...(params.benefitsSummaryPlain ? [`Phúc lợi: ${params.benefitsSummaryPlain}`] : []),
+    ...(params.notesPlain ? [`Ghi chú: ${params.notesPlain}`] : []),
+    `Xem và phản hồi tại: ${cleanOfferUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderOfferRespondedEmail(params: {
+  recipientName: string;
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  decision: "accepted" | "declined";
+  responseNotePlain?: string | null;
+  workspaceUrl: string;
+}): RenderedEmail {
+  const safeRecipientName = escapeHtml(params.recipientName);
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const cleanWorkspaceUrl = sanitizeEmailUrl(params.workspaceUrl);
+  const safeWorkspaceUrl = escapeHtml(cleanWorkspaceUrl);
+  const isAccepted = params.decision === "accepted";
+  const decisionLabel = isAccepted ? "Chấp nhận Offer" : "Từ chối Offer";
+  const headingColor = isAccepted ? "#059669" : "#d97706";
+  const noteBlock = params.responseNotePlain
+    ? `<div style="margin:16px 0;padding:14px 16px;background-color:#fafaf8;border:1px solid #e7e5e4;border-radius:8px;font-size:13px;line-height:1.6;color:#1f2937;">
+        <strong>Lời nhắn từ ứng viên:</strong><br />${escapeMultilinePlainText(params.responseNotePlain)}
+      </div>`
+    : "";
+
+  const subject = `[VN.ITJobs] ${params.candidateName} đã ${isAccepted ? "chấp nhận" : "từ chối"} Offer — ${params.jobTitle}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:${headingColor};">Ứng viên đã phản hồi Offer: ${decisionLabel}</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeRecipientName}</strong>, ứng viên <strong>${safeCandidateName}</strong> đã chọn <strong>${decisionLabel}</strong> cho vị trí <strong>${safeJobTitle}</strong> tại <strong>${safeOrgName}</strong>.
+    </p>
+    ${noteBlock}
+    <p style="margin:20px 0;">
+      <a href="${safeWorkspaceUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Mở hồ sơ trong Mini-ATS
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.recipientName},`,
+    `Ứng viên ${params.candidateName} đã ${isAccepted ? "chấp nhận" : "từ chối"} Offer cho vị trí ${params.jobTitle} tại ${params.orgName}.`,
+    ...(params.responseNotePlain ? [`Lời nhắn từ ứng viên: ${params.responseNotePlain}`] : []),
+    `Xem trong Workspace: ${cleanWorkspaceUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderOfferWithdrawnEmail(params: {
+  candidateName: string;
+  orgName: string;
+  jobTitle: string;
+  reasonPlain?: string | null;
+  detailUrl: string;
+}): RenderedEmail {
+  const safeCandidateName = escapeHtml(params.candidateName);
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const cleanDetailUrl = sanitizeEmailUrl(params.detailUrl);
+  const safeDetailUrl = escapeHtml(cleanDetailUrl);
+  const reasonBlock = params.reasonPlain
+    ? `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
+        <strong>Lý do thu hồi:</strong> ${escapeMultilinePlainText(params.reasonPlain)}
+      </div>`
+    : "";
+
+  const subject = `[VN.ITJobs] Thu hồi đề nghị tuyển dụng (Offer) — ${params.jobTitle}`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#dc2626;">Đề nghị tuyển dụng đã được thu hồi</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeCandidateName}</strong>, <strong>${safeOrgName}</strong> đã thu hồi thư mời nhận việc (Offer) đang chờ phản hồi cho vị trí <strong>${safeJobTitle}</strong>.
+    </p>
+    ${reasonBlock}
+    <p style="margin:20px 0;">
+      <a href="${safeDetailUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xem chi tiết đơn ứng tuyển
+      </a>
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.candidateName},`,
+    `${params.orgName} đã thu hồi đề nghị tuyển dụng (Offer) cho vị trí ${params.jobTitle}.`,
+    ...(params.reasonPlain ? [`Lý do thu hồi: ${params.reasonPlain}`] : []),
+    `Xem chi tiết tại: ${cleanDetailUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}

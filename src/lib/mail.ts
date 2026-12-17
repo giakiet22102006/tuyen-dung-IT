@@ -3,11 +3,18 @@ import { Resend } from "resend";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
+export interface EmailAttachment {
+  filename: string;
+  content: string | Buffer;
+  contentType: string;
+}
+
 export interface SendEmailInput {
   to: string;
   subject: string;
   html: string;
   text: string;
+  attachments?: readonly EmailAttachment[];
 }
 
 export interface SendEmailResult {
@@ -35,12 +42,16 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
 
   if (!env.RESEND_API_KEY) {
     const id = `dev-${randomUUID()}`;
+    const attachmentFilenames = input.attachments?.map((attachment) => attachment.filename);
     logger.info(
       {
         emailId: id,
         to: input.to,
         subject: input.subject,
         textPreview: input.text.slice(0, 200),
+        ...(attachmentFilenames && attachmentFilenames.length > 0
+          ? { attachmentFilenames }
+          : {}),
       },
       "Transactional email logged in dev-log mode"
     );
@@ -48,12 +59,24 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 
   const resend = getResendClient(env.RESEND_API_KEY);
+  const resendAttachments =
+    input.attachments && input.attachments.length > 0
+      ? input.attachments.map((attachment) => ({
+          filename: attachment.filename,
+          content: Buffer.isBuffer(attachment.content)
+            ? attachment.content.toString("base64")
+            : Buffer.from(attachment.content, "utf8").toString("base64"),
+          contentType: attachment.contentType,
+        }))
+      : undefined;
+
   const { data, error } = await resend.emails.send({
     from: env.MAIL_FROM,
     to: input.to,
     subject: input.subject,
     html: input.html,
     text: input.text,
+    ...(resendAttachments ? { attachments: resendAttachments } : {}),
   });
 
   if (error || !data?.id) {

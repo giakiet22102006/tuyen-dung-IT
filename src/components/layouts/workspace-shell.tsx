@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Briefcase,
   Users,
+  CalendarClock,
   UserSearch,
   UserPlus,
   Settings,
@@ -80,6 +81,12 @@ export function WorkspaceShell({
       icon: Users,
       exact: false,
     },
+    {
+      href: `${basePath}/availability`,
+      labelKey: "workspace.availability" as const,
+      icon: CalendarClock,
+      exact: false,
+    },
     ...(memberRole !== "hiring_manager"
       ? [
           {
@@ -101,6 +108,8 @@ export function WorkspaceShell({
 
   const roleLabel = t(ROLE_LABEL_KEYS[memberRole]);
   const orgList = userOrgs.length > 0 ? userOrgs : [org];
+  const isFullBleedAts =
+    /(?:^|\/)applicants(?:\/|$)/.test(activePath) || /(?:^|\/)ats(?:\/|$)/.test(activePath);
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -236,7 +245,7 @@ export function WorkspaceShell({
             </div>
           </header>
 
-          <main className="flex-1 p-4 sm:p-6">{children}</main>
+          <main className={cn("flex-1", isFullBleedAts ? "p-0" : "p-4 sm:p-6")}>{children}</main>
         </div>
       </div>
     </div>

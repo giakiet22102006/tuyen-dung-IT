@@ -31,6 +31,35 @@ export const TRUST_METRICS_MIN_SAMPLE = 5;
 export const TRUST_METRICS_WINDOW_DAYS = 90;
 export const TRUST_METRICS_RESPONSE_SLA_DAYS = 14;
 
+export const ATS_CHAT_MAX_LENGTH = 2_000;
+export const ATS_CHAT_READONLY_DAYS_AFTER_CLOSE = 14;
+export const DEFAULT_OFFER_EXPIRY_DAYS = 7;
+export const MAX_OFFER_EXPIRY_DAYS = 30;
+export const DEFAULT_INTERVIEW_MIN_NOTICE_HOURS = 4;
+export const DEFAULT_INTERVIEW_INVITE_EXPIRY_DAYS = 7;
+
+export const REJECTION_REASON_CODES = [
+  "skills_mismatch",
+  "experience_gap",
+  "culture_fit",
+  "salary_mismatch",
+  "position_filled",
+  "knockout_failed",
+  "other",
+] as const;
+
+export type RejectionReasonCode = (typeof REJECTION_REASON_CODES)[number];
+
+export const REJECTION_REASON_LABELS: Readonly<Record<RejectionReasonCode, string>> = {
+  skills_mismatch: "Kỹ năng chuyên môn chưa phù hợp",
+  experience_gap: "Kinh nghiệm chưa đáp ứng yêu cầu vị trí",
+  culture_fit: "Mức độ phù hợp văn hóa làm việc",
+  salary_mismatch: "Mức lương kỳ vọng vượt ngân sách",
+  position_filled: "Vị trí đã tuyển đủ nhân sự",
+  knockout_failed: "Chưa đạt câu hỏi sàng lọc bắt buộc",
+  other: "Lý do khác",
+};
+
 export const FREE_WEBMAIL_DOMAINS: ReadonlySet<string> = new Set([
   "gmail.com",
   "googlemail.com",

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
 import {
@@ -998,7 +998,10 @@ export async function withdrawApplication(
     // Cancel active interview rounds and release booked interviewer slots atomically
     const cancelledRounds = await tx
       .update(interviewRounds)
-      .set({ status: "cancelled" })
+      .set({
+        status: "cancelled",
+        icsSequence: sql`${interviewRounds.icsSequence} + 1`,
+      })
       .where(
         and(
           eq(interviewRounds.applicationId, lockedApp.id),
