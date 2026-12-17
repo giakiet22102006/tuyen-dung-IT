@@ -35,11 +35,17 @@ import {
   type SwapApplicationCvActionResult,
   type WithdrawApplicationActionResult,
 } from "@/features/applications/actions";
+import { CandidateChatPanel } from "@/features/applications/components/candidate-chat-panel";
+import { CandidateInterviewPicker } from "@/features/applications/components/candidate-interview-picker";
+import { CandidateOfferCard } from "@/features/applications/components/candidate-offer-card";
 import type { CandidateApplicationDetail } from "@/features/applications/queries";
 import type {
   SwapApplicationCvInput,
   WithdrawApplicationInput,
 } from "@/features/applications/schemas";
+import type { ApplicationMessagesThreadResult } from "@/features/ats/messages/schemas";
+import type { OfferDto } from "@/features/ats/offers/schemas";
+import type { CandidateInterviewRoundItem } from "@/features/ats/scheduling/schemas";
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
@@ -48,6 +54,9 @@ import { cn } from "@/lib/utils";
 export interface ApplicationTimelineViewProps {
   application: CandidateApplicationDetail;
   availableCvs: CandidateCvItem[];
+  interviewRounds?: CandidateInterviewRoundItem[];
+  offers?: OfferDto[];
+  chatThread?: ApplicationMessagesThreadResult;
   onSwapCv?: (input: SwapApplicationCvInput) => Promise<SwapApplicationCvActionResult>;
   onWithdraw?: (input: WithdrawApplicationInput) => Promise<WithdrawApplicationActionResult>;
 }
@@ -81,16 +90,38 @@ function formatEventTitle(eventType: string): string {
   switch (eventType) {
     case "application_submitted":
       return "Đã nộp hồ sơ ứng tuyển";
+    case "application_viewed":
+      return "Nhà tuyển dụng đã xem hồ sơ";
     case "cv_viewed":
       return "Nhà tuyển dụng đã xem CV";
     case "cv_updated":
       return "Đã cập nhật phiên bản CV mới (In-Place Swap)";
     case "stage_changed":
       return "Chuyển vòng tuyển dụng";
+    case "interview_invited":
+      return "Nhận lời mời chọn lịch phỏng vấn";
+    case "interview_booked":
+      return "Đã chốt lịch phỏng vấn";
     case "interview_scheduled":
       return "Đã lên lịch phỏng vấn";
+    case "interview_reschedule_requested":
+      return "Đã gửi đề nghị đổi lịch phỏng vấn";
+    case "interview_completed":
+      return "Đã hoàn tất vòng phỏng vấn";
+    case "interview_cancelled":
+      return "Lịch phỏng vấn đã bị hủy";
+    case "interview_invitation_expired":
+      return "Lời mời chọn lịch phỏng vấn đã hết hạn";
     case "offer_sent":
       return "Nhận đề nghị tuyển dụng (Offer)";
+    case "offer_accepted":
+      return "Đã chấp nhận đề nghị tuyển dụng (Offer)";
+    case "offer_declined":
+      return "Đã từ chối đề nghị tuyển dụng (Offer)";
+    case "offer_withdrawn":
+      return "Nhà tuyển dụng đã thu hồi Offer";
+    case "offer_expired":
+      return "Đề nghị tuyển dụng (Offer) đã hết hạn";
     case "application_hired":
       return "Đã xác nhận nhận việc";
     case "application_rejected":
@@ -100,6 +131,11 @@ function formatEventTitle(eventType: string): string {
     default:
       return eventType.replace(/_/g, " ");
   }
+}
+
+function readStringField(payload: Record<string, unknown>, key: string): string | null {
+  const value = payload[key];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
 function formatEventSubtitle(
@@ -112,28 +148,61 @@ function formatEventSubtitle(
   if (eventType === "cv_updated") {
     const prev = payload.previousVersionNo;
     const next = payload.newVersionNo ?? payload.cvVersionNo;
-    const label = typeof payload.cvLabel === "string" ? payload.cvLabel : null;
+    const label = readStringField(payload, "cvLabel");
     if (typeof prev === "number" && typeof next === "number") {
       return `Phiên bản v${prev} -> v${next}${label ? ` · ${label}` : ""}`;
     }
   }
   if (eventType === "application_submitted") {
-    const label = typeof payload.cvLabel === "string" ? payload.cvLabel : null;
-    if (label) {
-      return `CV nộp: ${label}`;
-    }
+    const label = readStringField(payload, "cvLabel");
+    return label ? `CV nộp: ${label}` : null;
   }
   if (eventType === "stage_changed") {
-    const stageName = typeof payload.toStageName === "string" ? payload.toStageName : null;
-    if (stageName) {
-      return `Vòng hiện tại: ${stageName}`;
-    }
+    const stageName = readStringField(payload, "toStageName");
+    return stageName ? `Vòng hiện tại: ${stageName}` : null;
   }
   if (eventType === "application_withdrawn") {
-    const reason = typeof payload.reason === "string" ? payload.reason : null;
+    const reason = readStringField(payload, "reason");
+    return reason ? `Lý do: ${reason}` : null;
+  }
+  if (
+    eventType === "interview_invited" ||
+    eventType === "interview_completed" ||
+    eventType === "interview_invitation_expired"
+  ) {
+    const title = readStringField(payload, "title");
+    return title ? `Vòng: ${title}` : null;
+  }
+  if (eventType === "interview_booked") {
+    const title = readStringField(payload, "title");
+    const scheduledStartAt = readStringField(payload, "scheduledStartAt");
+    const timeLabel = scheduledStartAt
+      ? VI_DATE_TIME.format(new Date(scheduledStartAt))
+      : null;
+    if (title && timeLabel) {
+      return `${title} · ${timeLabel}`;
+    }
+    return title ?? timeLabel;
+  }
+  if (
+    eventType === "interview_reschedule_requested" ||
+    eventType === "interview_cancelled" ||
+    eventType === "offer_withdrawn"
+  ) {
+    const reason = readStringField(payload, "reason") ?? readStringField(payload, "reasonPlain");
     if (reason) {
       return `Lý do: ${reason}`;
     }
+    const title = readStringField(payload, "title");
+    return title ? `Vòng: ${title}` : null;
+  }
+  if (eventType === "offer_sent") {
+    const salarySummary = readStringField(payload, "salarySummary");
+    return salarySummary ? `Đề nghị: ${salarySummary}` : null;
+  }
+  if (eventType === "offer_declined" || eventType === "offer_accepted") {
+    const note = readStringField(payload, "note") ?? readStringField(payload, "candidateResponseNote");
+    return note ? `Ghi chú: ${note}` : null;
   }
   return null;
 }
@@ -141,6 +210,9 @@ function formatEventSubtitle(
 export function ApplicationTimelineView({
   application,
   availableCvs,
+  interviewRounds,
+  offers,
+  chatThread,
   onSwapCv,
   onWithdraw,
 }: ApplicationTimelineViewProps) {
@@ -309,9 +381,21 @@ export function ApplicationTimelineView({
         </div>
       ) : null}
 
+      {/* Prominent Timed Offer Card above timeline when offers exist */}
+      {offers && offers.length > 0 ? (
+        <CandidateOfferCard
+          offers={offers}
+          onLifecycleChange={(nextState) => setLifecycleState(nextState)}
+        />
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Left 8 cols: Transparent Vertical Timeline */}
+        {/* Left 8 cols: Interviews, Transparent Vertical Timeline, Chat & Summaries */}
         <div className="flex flex-col gap-6 lg:col-span-8">
+          {interviewRounds && interviewRounds.length > 0 ? (
+            <CandidateInterviewPicker rounds={interviewRounds} />
+          ) : null}
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -358,6 +442,15 @@ export function ApplicationTimelineView({
               )}
             </CardContent>
           </Card>
+
+          {/* 1-1 Realtime Chat Panel */}
+          {chatThread ? (
+            <CandidateChatPanel
+              applicationId={application.id}
+              initialThread={chatThread}
+              organizationName={application.organizationName}
+            />
+          ) : null}
 
           {/* Rejection note if rejected */}
           {lifecycleState === "rejected" && application.rejectionNotePlain ? (

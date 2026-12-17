@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ApplicationTimelineView } from "@/features/applications/components/application-timeline-view";
 import { getCandidateApplicationDetail } from "@/features/applications/queries";
+import { listCandidateApplicationMessages } from "@/features/ats/messages/queries";
+import { listCandidateOffers } from "@/features/ats/offers/queries";
+import { listCandidateInterviewRounds } from "@/features/ats/scheduling/queries";
 import { requireSession } from "@/features/auth/guards";
 import { listCandidateCvs } from "@/features/candidate/cvs/service";
 import { t } from "@/lib/i18n";
@@ -24,9 +27,12 @@ export default async function CandidateApplicationDetailPage({
   const { applicationId } = await params;
   const session = await requireSession();
 
-  const [detail, availableCvs] = await Promise.all([
+  const [detail, availableCvs, interviewRounds, offersResult, chatThread] = await Promise.all([
     getCandidateApplicationDetail(session.user.id, applicationId),
     listCandidateCvs(session.user.id),
+    listCandidateInterviewRounds(session.user.id, applicationId).catch(() => []),
+    listCandidateOffers(session.user.id, applicationId).catch(() => null),
+    listCandidateApplicationMessages(session.user.id, applicationId).catch(() => null),
   ]);
 
   if (!detail) {
@@ -45,7 +51,13 @@ export default async function CandidateApplicationDetailPage({
         </Link>
       </div>
 
-      <ApplicationTimelineView application={detail} availableCvs={availableCvs} />
+      <ApplicationTimelineView
+        application={detail}
+        availableCvs={availableCvs}
+        interviewRounds={interviewRounds}
+        offers={offersResult?.offers ?? []}
+        chatThread={chatThread ?? undefined}
+      />
     </div>
   );
 }
