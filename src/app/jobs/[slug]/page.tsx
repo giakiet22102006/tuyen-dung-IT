@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -10,13 +11,16 @@ import {
   CheckCircle2,
   HelpCircle,
 } from "lucide-react";
-import { PublicShellServer, getOptionalSessionUser } from "@/components/jobs/public-shell-server";
+import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { JobDetailSidebar } from "@/components/jobs/job-detail-sidebar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getJobApplyContext } from "@/features/applications/queries";
+import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import { getPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/queries";
 import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
+import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
@@ -65,6 +69,18 @@ function buildMonogram(name: string): string {
   return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
 }
 
+async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
+  try {
+    const result = await auth.api.getSession({ headers: await headers() });
+    if (!result?.user) {
+      return null;
+    }
+    return { id: result.user.id, email: result.user.email };
+  } catch {
+    return null;
+  }
+}
+
 export default async function JobDetailPage({
   params,
 }: {
@@ -73,19 +89,27 @@ export default async function JobDetailPage({
   const { slug } = await params;
   const [job, sessionUser] = await Promise.all([
     getPublicJobBySlug(slug),
-    getOptionalSessionUser(),
+    getOptionalAuthUser(),
   ]);
 
   if (!job) {
     notFound();
   }
 
-  const relatedJobs = await getRelatedActiveJobs({
-    jobId: job.id,
-    citySlug: job.citySlug,
-    skillIds: job.skills.map((s) => s.id),
-    limit: 4,
-  });
+  const [relatedJobs, applyContext] = await Promise.all([
+    getRelatedActiveJobs({
+      jobId: job.id,
+      citySlug: job.citySlug,
+      skillIds: job.skills.map((s) => s.id),
+      limit: 4,
+    }),
+    sessionUser ? getJobApplyContext(sessionUser.id, job.id) : Promise.resolve(null),
+  ]);
+
+  const savedJobIdList = sessionUser
+    ? await getSavedJobIds(sessionUser.id, [job.id, ...relatedJobs.map((r) => r.id)])
+    : [];
+  const savedJobIds = new Set(savedJobIdList);
 
   const mustHaveSkills = job.skills.filter((s) => s.requirementType === "must_have");
   const niceToHaveSkills = job.skills.filter((s) => s.requirementType === "nice_to_have");
@@ -333,6 +357,8 @@ export default async function JobDetailPage({
             job={job}
             isSignedIn={Boolean(sessionUser)}
             userEmail={sessionUser?.email ?? null}
+            applyContext={applyContext}
+            isSaved={savedJobIds.has(job.id)}
           />
         </div>
       </div>
@@ -345,7 +371,14 @@ export default async function JobDetailPage({
           </h2>
           <div className="flex flex-col gap-3">
             {relatedJobs.map((related) => (
-              <JobCard key={related.id} job={related} />
+              <JobCard
+                key={related.id}
+                job={related}
+                showSaveButton
+                isSignedIn={Boolean(sessionUser)}
+                isSaved={savedJobIds.has(related.id)}
+                returnPath={`/jobs/${job.slug}`}
+              />
             ))}
           </div>
         </section>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Briefcase, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
@@ -6,12 +7,15 @@ import { FilterBar } from "@/components/jobs/filter-bar";
 import { JobCard } from "@/components/jobs/job-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { JobAlertForm } from "@/features/candidate/engagement/components/job-alert-form";
+import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import {
   parseJobSearchParams,
   serializeJobSearchParams,
   type JobSearchFilters,
 } from "@/features/jobs/schemas";
 import { listSkillsWithActiveCounts, searchPublicJobs } from "@/features/jobs/queries";
+import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -57,6 +61,18 @@ export async function generateMetadata({
   };
 }
 
+async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
+  try {
+    const result = await auth.api.getSession({ headers: await headers() });
+    if (!result?.user) {
+      return null;
+    }
+    return { id: result.user.id, email: result.user.email };
+  } catch {
+    return null;
+  }
+}
+
 export default async function SearchPage({
   searchParams,
 }: {
@@ -65,10 +81,19 @@ export default async function SearchPage({
   const raw = await searchParams;
   const filters = parseJobSearchParams(raw);
 
-  const [result, skillsOptions] = await Promise.all([
+  const [result, skillsOptions, sessionUser] = await Promise.all([
     searchPublicJobs(filters),
     listSkillsWithActiveCounts(),
+    getOptionalAuthUser(),
   ]);
+
+  const savedJobIdList = sessionUser
+    ? await getSavedJobIds(
+        sessionUser.id,
+        result.items.map((item) => item.id),
+      )
+    : [];
+  const savedJobIds = new Set(savedJobIdList);
 
   const buildPageHref = (targetPage: number): string => {
     const qs = serializeJobSearchParams({
@@ -80,7 +105,7 @@ export default async function SearchPage({
 
   return (
     <PublicShellServer>
-      <div className="mx-auto max-w-[960px]">
+      <div className="mx-auto max-w-[1160px]">
         <header className="mb-5">
           <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
             {t("jobs.searchTitle")}
@@ -100,79 +125,109 @@ export default async function SearchPage({
           }))}
         />
 
-        <div className="mt-5 flex items-center justify-between gap-2 text-sm">
-          <p className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
-            {t("jobs.resultsCount", { count: result.total })}
-          </p>
-          {result.totalPages > 1 ? (
-            <p className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              Trang {result.page} / {result.totalPages}
-            </p>
-          ) : null}
-        </div>
-
-        {result.items.length > 0 ? (
-          <div className="mt-4 flex flex-col gap-3">
-            {result.items.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </div>
-        ) : (
-          <Card className="mt-4">
-            <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-              <Briefcase className="h-9 w-9 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                {t("jobs.emptyTitle")}
-              </h2>
-              <p className="max-w-md text-sm text-[var(--text-secondary)]">
-                {t("jobs.emptyDescription")}
+        <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+          <div>
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <p className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+                {t("jobs.resultsCount", { count: result.total })}
               </p>
-              <Link
-                href="/search"
-                className={cn(buttonVariants({ variant: "outline", size: "default" }), "mt-2")}
-              >
-                <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>{t("jobs.resetFilters")}</span>
-              </Link>
-            </CardContent>
-          </Card>
-        )}
+              {result.totalPages > 1 ? (
+                <p className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                  Trang {result.page} / {result.totalPages}
+                </p>
+              ) : null}
+            </div>
 
-        {/* Pagination */}
-        {result.totalPages > 1 ? (
-          <nav
-            aria-label="Phân trang kết quả"
-            className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
-          >
-            {result.page > 1 ? (
-              <Link
-                href={buildPageHref(result.page - 1)}
-                className={buttonVariants({ variant: "outline", size: "default" })}
-              >
-                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Trang trước</span>
-              </Link>
+            {result.items.length > 0 ? (
+              <div className="mt-4 flex flex-col gap-3">
+                {result.items.map((job) => (
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    showSaveButton
+                    isSignedIn={Boolean(sessionUser)}
+                    isSaved={savedJobIds.has(job.id)}
+                    returnPath="/search"
+                  />
+                ))}
+              </div>
             ) : (
-              <span />
+              <Card className="mt-4">
+                <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+                  <Briefcase className="h-9 w-9 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                  <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                    {t("jobs.emptyTitle")}
+                  </h2>
+                  <p className="max-w-md text-sm text-[var(--text-secondary)]">
+                    {t("jobs.emptyDescription")}
+                  </p>
+                  <Link
+                    href="/search"
+                    className={cn(buttonVariants({ variant: "outline", size: "default" }), "mt-2")}
+                  >
+                    <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t("jobs.resetFilters")}</span>
+                  </Link>
+                </CardContent>
+              </Card>
             )}
 
-            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              Trang {result.page} / {result.totalPages}
-            </span>
-
-            {result.page < result.totalPages ? (
-              <Link
-                href={buildPageHref(result.page + 1)}
-                className={buttonVariants({ variant: "outline", size: "default" })}
+            {/* Pagination */}
+            {result.totalPages > 1 ? (
+              <nav
+                aria-label="Phân trang kết quả"
+                className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
               >
-                <span>Trang sau</span>
-                <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        ) : null}
+                {result.page > 1 ? (
+                  <Link
+                    href={buildPageHref(result.page - 1)}
+                    className={buttonVariants({ variant: "outline", size: "default" })}
+                  >
+                    <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Trang trước</span>
+                  </Link>
+                ) : (
+                  <span />
+                )}
+
+                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                  Trang {result.page} / {result.totalPages}
+                </span>
+
+                {result.page < result.totalPages ? (
+                  <Link
+                    href={buildPageHref(result.page + 1)}
+                    className={buttonVariants({ variant: "outline", size: "default" })}
+                  >
+                    <span>Trang sau</span>
+                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <span />
+                )}
+              </nav>
+            ) : null}
+          </div>
+
+          <aside className="lg:sticky lg:top-24">
+            <JobAlertForm
+              compact
+              isSignedIn={Boolean(sessionUser)}
+              defaultEmail={sessionUser?.email ?? null}
+              filters={{
+                q: result.appliedFilters.q,
+                skills: result.appliedFilters.skills,
+                level: result.appliedFilters.level,
+                workingForm: result.appliedFilters.workingForm,
+                city: result.appliedFilters.city,
+                salaryMinVnd: result.appliedFilters.salaryMinVnd,
+                salaryMaxVnd: result.appliedFilters.salaryMaxVnd,
+                verifiedDomainOnly: result.appliedFilters.verifiedDomainOnly,
+                companySlug: result.appliedFilters.companySlug,
+              }}
+            />
+          </aside>
+        </div>
       </div>
     </PublicShellServer>
   );

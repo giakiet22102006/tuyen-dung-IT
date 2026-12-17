@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -15,7 +16,13 @@ import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FollowCompanyButton } from "@/features/candidate/engagement/components/follow-company-button";
+import {
+  getSavedJobIds,
+  isFollowingCompany,
+} from "@/features/candidate/engagement/queries";
 import { getPublicCompanyBySlug } from "@/features/companies/queries";
+import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
@@ -64,17 +71,43 @@ function buildMonogram(name: string): string {
   return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
 }
 
+async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
+  try {
+    const result = await auth.api.getSession({ headers: await headers() });
+    if (!result?.user) {
+      return null;
+    }
+    return { id: result.user.id, email: result.user.email };
+  } catch {
+    return null;
+  }
+}
+
 export default async function CompanyDetailPage({
   params,
 }: {
   params: CompanyDetailParams;
 }) {
   const { slug } = await params;
-  const company = await getPublicCompanyBySlug(slug);
+  const [company, sessionUser] = await Promise.all([
+    getPublicCompanyBySlug(slug),
+    getOptionalAuthUser(),
+  ]);
 
   if (!company) {
     notFound();
   }
+
+  const [following, savedJobIdList] = sessionUser
+    ? await Promise.all([
+        isFollowingCompany(sessionUser.id, company.id),
+        getSavedJobIds(
+          sessionUser.id,
+          company.activeJobs.map((j) => j.id),
+        ),
+      ])
+    : [false, [] as string[]];
+  const savedJobIds = new Set(savedJobIdList);
 
   const trust = company.trustMetrics;
   const hasQualifiedSla =
@@ -172,11 +205,19 @@ export default async function CompanyDetailPage({
             </div>
           </div>
 
-          <div className="shrink-0 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 py-3 text-left sm:text-right">
-            <p className="text-xs text-[var(--text-muted)]">Đang tuyển dụng</p>
-            <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)]">
-              {t("companies.openJobsCount", { count: company.activeJobsCount })}
-            </p>
+          <div className="flex shrink-0 flex-col items-stretch gap-2.5 sm:items-end">
+            <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 py-3 text-left sm:text-right">
+              <p className="text-xs text-[var(--text-muted)]">Đang tuyển dụng</p>
+              <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)]">
+                {t("companies.openJobsCount", { count: company.activeJobsCount })}
+              </p>
+            </div>
+            <FollowCompanyButton
+              organizationId={company.id}
+              companySlug={company.slug}
+              initialFollowing={following}
+              isSignedIn={Boolean(sessionUser)}
+            />
           </div>
         </CardContent>
       </Card>
@@ -206,7 +247,14 @@ export default async function CompanyDetailPage({
             {company.activeJobs.length > 0 ? (
               <div className="flex flex-col gap-3">
                 {company.activeJobs.map((job) => (
-                  <JobCard key={job.id} job={job} />
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    showSaveButton
+                    isSignedIn={Boolean(sessionUser)}
+                    isSaved={savedJobIds.has(job.id)}
+                    returnPath={`/companies/${company.slug}`}
+                  />
                 ))}
               </div>
             ) : (

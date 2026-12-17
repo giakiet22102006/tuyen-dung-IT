@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ShieldCheck, MapPin, Clock, Briefcase } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import type { PublicJobCardItem } from "@/features/jobs/queries";
 import { formatCityLabel } from "@/lib/locations";
@@ -10,6 +11,10 @@ import { cn } from "@/lib/utils";
 export interface JobCardProps {
   job: PublicJobCardItem;
   className?: string;
+  isSaved?: boolean;
+  isSignedIn?: boolean;
+  showSaveButton?: boolean;
+  returnPath?: string;
 }
 
 const MAX_VISIBLE_SKILLS = 4;
@@ -32,7 +37,14 @@ function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-export function JobCard({ job, className }: JobCardProps) {
+export function JobCard({
+  job,
+  className,
+  isSaved = false,
+  isSignedIn = false,
+  showSaveButton = false,
+  returnPath = "/search",
+}: JobCardProps) {
   const salary = formatSalaryDisplay({
     salaryCurrency: job.salaryCurrency,
     salaryType: job.salaryType,
@@ -179,6 +191,15 @@ export function JobCard({ job, className }: JobCardProps) {
             <p className="text-xs text-[var(--text-muted)]">Trao đổi khi phỏng vấn</p>
           )}
         </div>
+        {showSaveButton ? (
+          <SaveJobButton
+            jobId={job.id}
+            initialSaved={isSaved}
+            isSignedIn={isSignedIn}
+            returnPath={returnPath}
+            variant="compact"
+          />
+        ) : null}
       </div>
     </article>
   );

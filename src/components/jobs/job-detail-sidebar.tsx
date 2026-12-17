@@ -11,21 +11,18 @@ import {
   Calendar,
   Building2,
   ExternalLink,
-  Info,
+  CheckCircle2,
+  Sparkles,
+  ArrowUpRight,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { ReportJobDialog } from "@/components/jobs/report-job-dialog";
+import { ApplyJobDrawer } from "@/features/applications/components/apply-job-drawer";
+import { JdCvFitPanel } from "@/features/applications/components/jd-cv-fit-panel";
+import type { JobApplyContext } from "@/features/applications/queries";
+import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
 import {
   formatSalaryDisplay,
   grossToNet2026,
@@ -41,6 +38,8 @@ export interface JobDetailSidebarProps {
   job: PublicJobDetail;
   isSignedIn: boolean;
   userEmail?: string | null;
+  applyContext?: JobApplyContext | null;
+  isSaved?: boolean;
 }
 
 const VI_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
@@ -114,8 +113,14 @@ function computeConvertedEstimate(job: PublicJobDetail): {
   };
 }
 
-export function JobDetailSidebar({ job, isSignedIn, userEmail }: JobDetailSidebarProps) {
-  const [applyNoticeOpen, setApplyNoticeOpen] = React.useState(false);
+export function JobDetailSidebar({
+  job,
+  isSignedIn,
+  userEmail,
+  applyContext,
+  isSaved = false,
+}: JobDetailSidebarProps) {
+  const [applyDrawerOpen, setApplyDrawerOpen] = React.useState(false);
 
   const salary = formatSalaryDisplay({
     salaryCurrency: job.salaryCurrency,
@@ -134,7 +139,11 @@ export function JobDetailSidebar({ job, isSignedIn, userEmail }: JobDetailSideba
     trust?.medianResponseHours90d !== null &&
     trust?.medianResponseHours90d !== undefined;
 
-  const signInHref = `/auth/sign-in?next=${encodeURIComponent(`/jobs/${job.slug}`)}`;
+  const jobPath = `/jobs/${job.slug}`;
+  const signInHref = `/auth/sign-in?next=${encodeURIComponent(jobPath)}`;
+  const activeApplicationId = applyContext?.existingActiveApplicationId ?? null;
+  const cooldownDate = applyContext?.cooldownUntil ? new Date(applyContext.cooldownUntil) : null;
+  const isCooldownActive = Boolean(cooldownDate);
 
   return (
     <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
@@ -211,37 +220,105 @@ export function JobDetailSidebar({ job, isSignedIn, userEmail }: JobDetailSideba
               <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("jobs.applyNow")}</span>
             </Link>
-          ) : (
-            <Dialog open={applyNoticeOpen} onOpenChange={setApplyNoticeOpen}>
-              <DialogTrigger
-                className={cn(
-                  buttonVariants({ variant: "default", size: "lg" }),
-                  "min-h-[44px] w-full",
-                )}
+          ) : activeApplicationId ? (
+            <div className="flex flex-col gap-2 rounded-lg border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] p-3 text-xs text-[var(--status-success-text)]">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("apply.alreadyAppliedBanner")}</span>
+              </div>
+              <Link
+                href={`/candidate/applications/${activeApplicationId}`}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[40px] w-full bg-[var(--bg-surface)]")}
+              >
+                <span>Theo dõi đơn ứng tuyển</span>
+                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            </div>
+          ) : isCooldownActive && cooldownDate ? (
+            <div className="flex flex-col gap-2 rounded-lg border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3 text-xs text-[var(--status-warning-text)]">
+              <div className="flex items-start gap-1.5 font-semibold">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("apply.cooldownBanner")}</span>
+              </div>
+              <p className="font-mono text-[11px] tabular-nums">
+                Mở lại từ {VI_DATE.format(cooldownDate)}
+              </p>
+              <Button type="button" disabled className="min-h-[40px] w-full">
+                {t("jobs.applyNow")}
+              </Button>
+            </div>
+          ) : applyContext ? (
+            <>
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => setApplyDrawerOpen(true)}
+                className="min-h-[44px] w-full"
               >
                 <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t("jobs.applyNow")}</span>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2">
-                    <Info className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{t("jobs.applyM3NoticeTitle")}</span>
-                  </DialogTitle>
-                  <DialogDescription>{t("jobs.applyM3NoticeDescription")}</DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button type="button" onClick={() => setApplyNoticeOpen(false)}>
-                    {t("common.close")}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+              </Button>
+              <ApplyJobDrawer
+                jobId={job.id}
+                jobTitle={job.title}
+                organizationName={job.organization.name}
+                screeningQuestions={job.screeningQuestions}
+                applyContext={applyContext}
+                open={applyDrawerOpen}
+                onOpenChange={setApplyDrawerOpen}
+              />
+            </>
+          ) : (
+            <Link
+              href={signInHref}
+              className={cn(buttonVariants({ variant: "default", size: "lg" }), "min-h-[44px] w-full")}
+            >
+              <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("jobs.applyNow")}</span>
+            </Link>
           )}
+
+          <SaveJobButton
+            jobId={job.id}
+            initialSaved={isSaved}
+            isSignedIn={isSignedIn}
+            returnPath={jobPath}
+            className="w-full"
+          />
 
           <ReportJobDialog jobId={job.id} jobTitle={job.title} defaultEmail={userEmail} />
         </CardContent>
       </Card>
+
+      {/* Pre-Apply JD–CV Fit Analyzer */}
+      {job.isAcceptingApplications ? (
+        isSignedIn && applyContext ? (
+          <JdCvFitPanel
+            jobId={job.id}
+            jobTitle={job.title}
+            cvs={applyContext.cvs}
+            hasPriorAiConsent={applyContext.hasAiConsent}
+          />
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col gap-3 p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("jdCvFit.title")}</span>
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                {t("jdCvFit.subtitle")}
+              </p>
+              <Link
+                href={signInHref}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[40px] w-full")}
+              >
+                <span>Đăng nhập để so khớp CV</span>
+              </Link>
+            </CardContent>
+          </Card>
+        )
+      ) : null}
 
       {/* Company 90d Trust Metrics Card */}
       <Card>
