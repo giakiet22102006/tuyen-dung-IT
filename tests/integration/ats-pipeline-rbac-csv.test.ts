@@ -738,7 +738,9 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     expect(cvRes.headers.get("Content-Type")).toBe("application/pdf");
     expect(cvRes.headers.get("Content-Disposition")).toContain("inline;");
     expect(cvRes.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(cvRes.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+    expect(cvRes.headers.get("Content-Security-Policy")).toBe(
+      "default-src 'self'; object-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'"
+    );
     expect(cvRes.headers.get("X-Content-Type-Options")).toBe("nosniff");
 
     const [afterFirstView] = await db

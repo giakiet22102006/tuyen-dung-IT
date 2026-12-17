@@ -222,7 +222,9 @@ describe("Better Auth UUID, ES256 JWKS, Multi-Tab Tenant Isolation, and Admin 2F
 
     const jwksRes = await getJwksRoute();
     expect(jwksRes.status).toBe(200);
-    expect(jwksRes.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(jwksRes.headers.get("Cache-Control")).toBe(
+      "public, s-maxage=300, stale-while-revalidate=600"
+    );
 
     const jwks = (await jwksRes.json()) as { keys: Array<{ alg?: string; kty?: string }> };
     expect(jwks.keys.length).toBeGreaterThan(0);

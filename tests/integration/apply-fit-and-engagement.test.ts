@@ -942,7 +942,7 @@ describe("Review Focus #5 — Timeline Visibility, In-Place CV Swap, Snapshot Ro
     expect(ownerRes.headers.get("content-type")).toBe("application/pdf");
     expect(ownerRes.headers.get("cache-control")).toBe("private, no-store");
     expect(ownerRes.headers.get("content-security-policy")).toBe(
-      "default-src 'none'; sandbox"
+      "default-src 'self'; object-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'"
     );
     expect(ownerRes.headers.get("x-content-type-options")).toBe("nosniff");
     const downloadedBuf = Buffer.from(await ownerRes.arrayBuffer());

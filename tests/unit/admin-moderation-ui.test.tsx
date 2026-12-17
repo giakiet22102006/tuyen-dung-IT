@@ -195,7 +195,7 @@ describe("OrgModerationList", () => {
     expect(screen.getByText("0109876543")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /hanoiai\.vn/i })).toHaveAttribute(
       "href",
-      "https://hanoiai.vn"
+      "https://hanoiai.vn/"
     );
     expect(screen.getByText("Đang chờ Admin duyệt")).toBeInTheDocument();
     expect(screen.getByText("Đang tạm khóa")).toBeInTheDocument();

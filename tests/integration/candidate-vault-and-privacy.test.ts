@@ -551,7 +551,7 @@ describe("M3 Track A · Candidate Profile, Multi-CV Vault (<=5) & Privacy Block 
     expect(ownerDownloadRes.headers.get("content-type")).toBe("application/pdf");
     expect(ownerDownloadRes.headers.get("cache-control")).toBe("private, no-store");
     expect(ownerDownloadRes.headers.get("content-security-policy")).toBe(
-      "default-src 'none'; sandbox"
+      "default-src 'self'; object-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'"
     );
     expect(ownerDownloadRes.headers.get("x-content-type-options")).toBe("nosniff");
     const downloadedBuf = Buffer.from(await ownerDownloadRes.arrayBuffer());
@@ -583,7 +583,9 @@ describe("M3 Track A · Candidate Profile, Multi-CV Vault (<=5) & Privacy Block 
     );
     expect(signedRes.status).toBe(200);
     expect(signedRes.headers.get("cache-control")).toBe("private, no-store");
-    expect(signedRes.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+    expect(signedRes.headers.get("content-security-policy")).toBe(
+      "default-src 'self'; object-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'"
+    );
     expect(signedRes.headers.get("x-content-type-options")).toBe("nosniff");
 
     const tamperedRes = await getSignedStorageRoute(
