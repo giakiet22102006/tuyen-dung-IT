@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
 - **Nhánh đang phát triển:** `v2` *(nhánh `main` giữ nguyên v1 đang chạy live tại `https://vnitjobs.me`)*
-- **Milestone hiện tại:** **M4 — 3-Tier Mini-ATS, Panel Self-Scheduling, Blind Scorecard, Realtime 1-1 Chat & Timed Offer** (`done`) → Sẵn sàng chuyển sang **M5 — Full AI Suite, Admin Ops, Agent Readiness & Cutover**
+- **Milestone hiện tại:** **M5 — Full AI Suite, Admin Ops, PDPL Purge, Agent Readiness v2 & Cutover Readiness** (`done` — 5/5 Milestones Phase 1 hoàn tất trên `v2`) → Sẵn sàng bước sang **Cổng Thanh tra Red Team chéo họ model** & **`web-production-audit`** trước khi Cutover `vnitjobs.me`
 - **Môi trường DB mặc định:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + tương thích sẵn Supabase Pooler (`6543`) / Direct (`5432`)
 
 ## Tiến Độ Milestone 1
@@ -130,3 +130,40 @@
   - `POST /api/cron/interview-reminders` (không secret): `503` (guard hoạt động đúng)
   - `GET /search`: `200`
   - `docker stop -t 10`: exit code **`0`** (`State.ExitCode = 0`, clean `SIGTERM` Postgres drain)
+
+## Tiến Độ Milestone 5
+
+| Giai đoạn | Task | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Pre-Wave | Task 1 (`m5-core`) — AI Security, M5 Constants, Rate Limits, CSP/Link Headers & i18n | `done` | `src/lib/ai-security.ts` (Layer-1 Pre-Router, `detectPiiHarvestAttempt`, `scrubAiOutput`), 5 rate-limit buckets, `vi.json`, `renderAccountDeletedEmail`, `vercel.json` (`X-Frame-Options: SAMEORIGIN` + CSP), `proxy.ts` RFC 8288 `Link` header, `301 /feedback -> /contact`, version `2.0.0` |
+| Wave 1 · Track A | Task 2 (`ai-screening-jd-copilot`) — Full Gemini AI Suite | `done` | AI Screening Summary (`gemini-3.5-flash-lite`, `low`) + exact 5Q Interview Kit (`gemini-3.8-flash`, `medium`, `ai_analysis_cache` + `requireJobAccess`), AI JD Assistant + deterministic Quality Linter (`hiring_manager` 403), 3-Layer Domain-Locked Career Copilot (`POST /api/ai/copilot`, `steps` tool loop capped at 3 turns, `activeJobWhere`) |
+| Wave 1 · Track B | Task 3 (`admin-ops-pdpl-purge`) — Admin Ops, PDPL 30d Purge & Candidate Data Rights | `done` | Atomic Skill Merge (`ORDER BY id ASC FOR UPDATE`, `must_have` upgrade, aliases merge, `audit_logs`), Org Quota Override (`0..500`), Searchable Audit Logs, Reports Triage + Contact Feedback, PM-004 PDPL 30-day CV Auto-Purge wired into `/api/cron/daily`, `GET /api/candidate/export-data` (`private, no-store`), `deleteCandidateAccount` (`"XOA TAI KHOAN"`, `409 SOLE_ORG_OWNER`) |
+| Wave 1 · Track C | Task 4 (`agent-readiness-v2`) — Agent Discovery v2, MCP, OpenAPI 3.1 & PWA Icons | `done` | RFC 9727 `/.well-known/api-catalog`, ARD `/.well-known/ai-catalog.json` + `ard.json`, Agent Skills v0.2.0 (`sha256:` digests), `/.well-known/search` Markdown/JSON, SEP-1649 `/.well-known/mcp/server-card.json`, `/mcp` JSON-RPC 2.0 (6 read-only tools), `/api/v1/{jobs/search,salary/gross-net}`, rewritten `llms.txt`/`openapi.json`/`manifest.webmanifest` + 4 PNG icons |
+| Wave 2 · Track D | Task 5 (`ui-ai-copilot-ats-jd`) — Copilot Drawer, ATS Screening/5Q Card & JD Panel UI | `done` | Live `CopilotDrawer` (`⌘K` Sheet, off-topic 2 quick actions, inline job/salary/trust cards), footer `/about`/`/contact`/`/docs`/`/privacy`, `AtsAiScreeningCard` (HR + `hiring_manager`), `AiJdAssistantPanel` inside `JobForm` |
+| Wave 2 · Track E | Task 6 (`ui-salary-static-pages`) — Interactive `/salary` 2026 & Editorial Pages | `done` | Interactive `/salary` (Gross↔Net, VND/USD, NĐ 161/2026 `46.8M → 50.6M` cap toggle, Regions I–IV, 5-bracket PIT, Employer Total Cost), `/about`, `/contact` (`ContactFeedbackForm`), `/privacy` (Luật 91/2025/QH15), `/docs` (all with explicit canonicals per PM-001) |
+| Wave 2 · Track F | Task 7 (`ui-admin-ops-pdpl`) — Admin Ops UI & Candidate PDPL Controls UI | `done` | Admin nav + Org Quota Override UI, `/admin/skills` (`SkillsManager` + Merge dialog), `/admin/reports` (`ReportsTriageList`), `/admin/audit-logs` (`AuditLogsTable`), `PdplAccountControls` on `/candidate/settings/privacy` |
+| Wave 3 Final Gate | Task 8 (`qa-m5-gate`) — M5 E2E (25/25), Fix-the-Class Sweep, Bounded Gemini Timeout & Docker Smoke | `done` | Fixed class-wide Gemini 10s bounded timeout + fail-fast retry across all 6 callers (`afc2b1a`), 25/25 Playwright E2E (0 flaky), Fix-the-Class sweep 0 issues, Docker `vn-itjobs-v2:m5` smoke PASS |
+
+## Bằng Chứng Nghiệm Thu Milestone 5 (Verified Gate)
+
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **35/35 test files**, **237/237 tests** unit + PostgreSQL 16 integration + concurrency)
+- `pnpm build` (`next build`): **PASS** (exit `0`, **82 App Router routes**, standalone output, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **25/25 flows, 0 retries, 0 flaky** — M1–M4 20/20 + M5 5/5: Domain-Locked Copilot & `/salary` 2026 Decree 161 cap shift, ATS AI Screening 30s + exact 5Q Kit & JD Assistant/Linter, Admin Skill Merge/Org Quota/Reports/Audit Logs, PDPL 30d Daily Purge Cron + Export JSON + Delete Account session revoke, Agent Readiness v2 / MCP / Static Pages / RFC 8288 `Link` header / PM-001 canonicals)
+- Fix-the-Class Sweep (`git grep` trên toàn bộ `src/` & `public/`):
+  - `activeOrganizationId` trong guards/actions: **0**
+  - `vn-itjobs.com` trong `src/` & `public/`: **0**
+  - `thinking_level: "minimal"` trên `gemini-3.8-flash`: **0** (`low` cho Copilot, `medium` cho Interview Kit)
+  - `dangerouslySetInnerHTML`: **4/4** vị trí chỉ nhận `sanitizeRichHtml(...)` hoặc `serializeJsonLdSafe(...)`
+  - `activeJobWhere`: **100%** truy vấn công khai (Search, SEO, Sitemaps, Alerts, Copilot, MCP, `/.well-known/search`, `/api/v1/jobs/search`)
+  - `redactCvPii`: **100%** áp dụng trước mọi lời gọi Gemini xử lý CV & Copilot prompt
+  - `vercel.json`: `X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'`; `src/app/layout.tsx`: **0** `alternates.canonical` (canonical khai báo riêng trên từng public route theo PM-001)
+  - Unawaited `sendEmail` / `broadcastRealtimeEvent` / `deletePrivateObject`: **0**
+  - Bounded Gemini timeout (`10_000ms`, `attempts: 1`) áp dụng đồng bộ trên toàn bộ 6 caller Gemini (`afc2b1a`)
+- Docker Production Smoke (`docker build -t vn-itjobs-v2:m5 .` chạy trên network `tuyen-dung-it_default`, port `3005:3000`):
+  - `GET /api/healthz`: `200` `{"status":"ok","version":"2.0.0"}`
+  - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `GET /salary`, `GET /.well-known/api-catalog`, `GET /manifest.webmanifest`, `GET /icons/icon-192.png`: `200`
+  - `POST /mcp` (`tools/list`): `200` (đủ 6 read-only tools)
+  - `docker stop -t 10`: exit code **`0`** (`State.ExitCode = 0`, smoke container đã dọn sạch)
