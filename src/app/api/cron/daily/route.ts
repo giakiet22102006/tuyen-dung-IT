@@ -11,6 +11,7 @@ import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function isValidCronBearer(authHeader: string | null, expectedSecret: string): boolean {
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -51,12 +52,14 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
   const now = new Date();
 
   try {
-    // Run sequentially and await every DB side effect before responding on Vercel Serverless
+    // Run sequentially and await every DB side effect before responding on Vercel Serverless.
+    // PDPL 30-day purge runs BEFORE job alert email dispatch so legal retention compliance
+    // is never starved by email I/O or timeouts.
     const expiredJobs = await autoCloseExpiredJobs(now);
     const trustMetrics = await recomputeCompanyTrustMetrics({ now });
     const skillCounts = await refreshSkillJobCounts(now);
-    const jobAlerts = await dispatchDueJobAlerts(now);
     const pdplPurge = await purgeExpiredRejectedCvs(now);
+    const jobAlerts = await dispatchDueJobAlerts(now);
 
     logger.info(
       {

@@ -1,4 +1,4 @@
-import { APP_DOMAIN } from "@/lib/constants";
+import { APP_DOMAIN, JOB_ALERT_CONFIRM_TTL_HOURS } from "@/lib/constants";
 
 export interface RenderedEmail {
   subject: string;
@@ -333,6 +333,47 @@ export interface JobAlertDigestItem {
   salarySummary: string;
   locationLabel: string;
   url: string;
+}
+
+export function renderJobAlertConfirmEmail(params: {
+  confirmUrl: string;
+  frequencyLabel: string;
+}): RenderedEmail {
+  const safeFreq = escapeHtml(params.frequencyLabel);
+  const cleanUrl = sanitizeEmailUrl(params.confirmUrl);
+  const safeConfirmUrl = escapeHtml(cleanUrl);
+  const ttlHours = JOB_ALERT_CONFIRM_TTL_HOURS;
+
+  const subject = `[VN.ITJobs] Xác nhận đăng ký thông báo việc làm IT (${params.frequencyLabel})`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#111827;">Xác nhận đăng ký Job Alert</h1>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
+      Bạn vừa đăng ký nhận thông báo việc làm IT (<strong>${safeFreq}</strong>) trên <strong>VN.ITJobs</strong>. Vui lòng bấm nút bên dưới để xác nhận địa chỉ email và kích hoạt Job Alert.
+    </p>
+    <p style="margin:24px 0;">
+      <a href="${safeConfirmUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xác nhận kích hoạt Job Alert
+      </a>
+    </p>
+    <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#4b5563;">
+      Liên kết xác nhận có hiệu lực trong <strong>${ttlHours} giờ</strong>. Nếu bạn không thực hiện đăng ký này, vui lòng bỏ qua email — Job Alert sẽ không được kích hoạt.
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">
+      Hoặc mở liên kết: ${safeConfirmUrl}
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN}) — Xác nhận đăng ký Job Alert (${params.frequencyLabel})`,
+    `Vui lòng mở liên kết sau trong vòng ${ttlHours} giờ để kích hoạt thông báo việc làm IT:`,
+    cleanUrl,
+    `Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
 }
 
 export function renderJobAlertDigestEmail(params: {

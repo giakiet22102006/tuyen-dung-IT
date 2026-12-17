@@ -25,7 +25,7 @@ export interface PdplPurgeResult {
 /**
  * PDPL 91/2025/QH15 Article 25 Auto-Purge (PM-004 compliant):
  * - Bounded batch (`LIMIT PDPL_PURGE_BATCH_SIZE = 100`) ordered deterministically by `(closed_at ASC, id ASC)`.
- * - Selects rejected/withdrawn applications older than 30 days without `cv_retention_consent`.
+ * - Selects rejected/withdrawn/offer_declined applications older than 30 days without `cv_retention_consent`.
  * - Deletes private storage object per row (catching storage errors per row so one failure never
  *   starves remaining eligible rows in the batch).
  * - Atomically scrubs CV fields (`WHERE id = $id AND cv_purged_at IS NULL`), removes linked
@@ -56,14 +56,16 @@ export async function purgeExpiredRejectedCvs(
     .from(applications)
     .where(
       and(
-        inArray(applications.lifecycleState, ["rejected", "withdrawn"]),
+        inArray(applications.lifecycleState, ["rejected", "withdrawn", "offer_declined"]),
         eq(applications.cvRetentionConsent, false),
         isNull(applications.cvPurgedAt),
         isNotNull(applications.closedAt),
         lte(applications.closedAt, cutoff),
         or(
           isNotNull(applications.cvSnapshotStorageKey),
-          isNotNull(applications.cvExtractedTextSnapshot)
+          isNotNull(applications.cvExtractedTextSnapshot),
+          isNotNull(applications.coverLetter),
+          isNotNull(applications.screeningAnswersJson)
         )
       )
     )
@@ -104,6 +106,8 @@ export async function purgeExpiredRejectedCvs(
           cvSnapshotFilename: null,
           cvSnapshotSha256: null,
           cvExtractedTextSnapshot: null,
+          coverLetter: null,
+          screeningAnswersJson: null,
           cvPurgedAt: now,
           updatedAt: now,
         })

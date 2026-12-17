@@ -12,10 +12,57 @@ import {
   handleMcpJsonRpcPayload,
   MCP_MAX_BATCH_SIZE,
 } from "@/features/agent-readiness/mcp-service";
-import { APP_VERSION } from "@/lib/constants";
+import { APP_VERSION, PUBLIC_AGENT_MAX_BODY_BYTES } from "@/lib/constants";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const MCP_NO_STORE_HEADERS: Readonly<Record<string, string>> = {
+  "Cache-Control": "private, no-store",
+  "Content-Signal": CONTENT_SIGNAL_HEADER,
+};
+
+async function readBodyWithByteLimit(
+  request: Request,
+  maxBytes: number
+): Promise<{ ok: true; text: string } | { ok: false }> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader !== null) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      return { ok: false };
+    }
+  }
+
+  if (!request.body) {
+    const text = await request.text();
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      return { ok: false };
+    }
+    return { ok: true, text };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value) {
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+  }
+
+  return { ok: true, text: Buffer.concat(chunks).toString("utf8") };
+}
 
 export function GET() {
   const origin = resolvePublicOrigin();
@@ -58,16 +105,34 @@ export async function POST(request: Request) {
       {
         status: 429,
         headers: {
+          ...MCP_NO_STORE_HEADERS,
           "Retry-After": String(retryAfter),
-          "Content-Signal": CONTENT_SIGNAL_HEADER,
         },
+      }
+    );
+  }
+
+  const bodyRead = await readBodyWithByteLimit(request, PUBLIC_AGENT_MAX_BODY_BYTES);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          code: -32600,
+          message: `Payload too large. Maximum allowed body size is ${PUBLIC_AGENT_MAX_BODY_BYTES} bytes.`,
+        },
+      },
+      {
+        status: 413,
+        headers: MCP_NO_STORE_HEADERS,
       }
     );
   }
 
   let payload: unknown;
   try {
-    payload = await request.json();
+    payload = JSON.parse(bodyRead.text);
   } catch {
     return NextResponse.json(
       {
@@ -80,9 +145,7 @@ export async function POST(request: Request) {
       },
       {
         status: 400,
-        headers: {
-          "Content-Signal": CONTENT_SIGNAL_HEADER,
-        },
+        headers: MCP_NO_STORE_HEADERS,
       }
     );
   }
@@ -91,16 +154,12 @@ export async function POST(request: Request) {
   if (dispatch.status === 202 || dispatch.body === null) {
     return new NextResponse(null, {
       status: 202,
-      headers: {
-        "Content-Signal": CONTENT_SIGNAL_HEADER,
-      },
+      headers: MCP_NO_STORE_HEADERS,
     });
   }
 
   return NextResponse.json(dispatch.body, {
     status: dispatch.status,
-    headers: {
-      "Content-Signal": CONTENT_SIGNAL_HEADER,
-    },
+    headers: MCP_NO_STORE_HEADERS,
   });
 }

@@ -7,16 +7,67 @@ import {
   computeSalary2026,
   salary2026InputSchema,
 } from "@/features/agent-readiness/mcp-service";
+import { PUBLIC_AGENT_MAX_BODY_BYTES } from "@/lib/constants";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const SALARY_HEADERS: Readonly<Record<string, string>> = {
+const SALARY_PUBLIC_CACHE_HEADERS: Readonly<Record<string, string>> = {
   "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
   "Content-Signal": CONTENT_SIGNAL_HEADER,
 };
 
-function handleSalaryPayload(raw: Record<string, unknown>) {
+const SALARY_NO_STORE_HEADERS: Readonly<Record<string, string>> = {
+  "Cache-Control": "private, no-store",
+  "Content-Signal": CONTENT_SIGNAL_HEADER,
+};
+
+async function readBodyWithByteLimit(
+  request: Request,
+  maxBytes: number
+): Promise<{ ok: true; text: string } | { ok: false }> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader !== null) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      return { ok: false };
+    }
+  }
+
+  if (!request.body) {
+    const text = await request.text();
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      return { ok: false };
+    }
+    return { ok: true, text };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value) {
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+  }
+
+  return { ok: true, text: Buffer.concat(chunks).toString("utf8") };
+}
+
+function handleSalaryPayload(
+  raw: Record<string, unknown>,
+  options: { cacheable: boolean }
+) {
   const normalized: Record<string, unknown> = { ...raw };
   if (normalized.amount === undefined) {
     if (normalized.grossVnd !== undefined) {
@@ -39,7 +90,7 @@ function handleSalaryPayload(raw: Record<string, unknown>) {
           message: issue.message,
         })),
       },
-      { status: 400, headers: SALARY_HEADERS }
+      { status: 400, headers: SALARY_NO_STORE_HEADERS }
     );
   }
 
@@ -49,7 +100,10 @@ function handleSalaryPayload(raw: Record<string, unknown>) {
       success: true,
       ...result,
     },
-    { status: 200, headers: SALARY_HEADERS }
+    {
+      status: 200,
+      headers: options.cacheable ? SALARY_PUBLIC_CACHE_HEADERS : SALARY_NO_STORE_HEADERS,
+    }
   );
 }
 
@@ -63,8 +117,8 @@ async function enforcePublicAgentRateLimit(request: Request) {
       {
         status: 429,
         headers: {
+          ...SALARY_NO_STORE_HEADERS,
           "Retry-After": String(retryAfter),
-          "Content-Signal": CONTENT_SIGNAL_HEADER,
         },
       }
     );
@@ -86,7 +140,7 @@ export async function GET(request: Request) {
     }
   }
 
-  return handleSalaryPayload(raw);
+  return handleSalaryPayload(raw, { cacheable: true });
 }
 
 export async function POST(request: Request) {
@@ -95,22 +149,33 @@ export async function POST(request: Request) {
     return rateLimited;
   }
 
+  const bodyRead = await readBodyWithByteLimit(request, PUBLIC_AGENT_MAX_BODY_BYTES);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `Payload too large. Maximum allowed body size is ${PUBLIC_AGENT_MAX_BODY_BYTES} bytes.`,
+      },
+      { status: 413, headers: SALARY_NO_STORE_HEADERS }
+    );
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(bodyRead.text);
   } catch {
     return NextResponse.json(
       { success: false, error: "Invalid JSON payload." },
-      { status: 400, headers: SALARY_HEADERS }
+      { status: 400, headers: SALARY_NO_STORE_HEADERS }
     );
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json(
       { success: false, error: "JSON body must be an object." },
-      { status: 400, headers: SALARY_HEADERS }
+      { status: 400, headers: SALARY_NO_STORE_HEADERS }
     );
   }
 
-  return handleSalaryPayload(body as Record<string, unknown>);
+  return handleSalaryPayload(body as Record<string, unknown>, { cacheable: false });
 }

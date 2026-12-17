@@ -37,8 +37,18 @@ export type ToggleCompanyFollowActionResult =
   | { ok: true; data: ToggleCompanyFollowResult }
   | EngagementActionErrorResult;
 
+export interface PublicJobAlertResult {
+  id: string;
+  email: string;
+  frequency: CreateJobAlertResult["frequency"];
+  filters: CreateJobAlertResult["filters"];
+  isActive: boolean;
+  requiresEmailConfirmation: boolean;
+  createdAt: Date;
+}
+
 export type CreateJobAlertActionResult =
-  | { ok: true; data: Omit<CreateJobAlertResult, "unsubscribeToken"> & { unsubscribeToken: string } }
+  | { ok: true; data: PublicJobAlertResult }
   | EngagementActionErrorResult;
 
 export type ToggleJobAlertActionResult =
@@ -49,15 +59,7 @@ export type DeleteJobAlertActionResult =
   | { ok: true; data: { id: string; deleted: true } }
   | EngagementActionErrorResult;
 
-export interface EngagementActionOptions {
-  headers?: Headers;
-  clientKey?: string;
-}
-
-async function resolveOptionalHeaders(override?: Headers): Promise<Headers | undefined> {
-  if (override) {
-    return override;
-  }
+async function resolveRequestHeaders(): Promise<Headers | undefined> {
   try {
     return await headers();
   } catch {
@@ -118,11 +120,10 @@ function handleEngagementError(
 }
 
 export async function toggleSavedJobAction(
-  jobId: string,
-  options?: EngagementActionOptions
+  jobId: string
 ): Promise<ToggleSavedJobActionResult> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requireSession({ headers: reqHeaders });
     const data = await toggleSavedJob(session.user.id, jobId);
     safeRevalidatePath("/candidate");
@@ -135,11 +136,10 @@ export async function toggleSavedJobAction(
 }
 
 export async function toggleCompanyFollowAction(
-  organizationId: string,
-  options?: EngagementActionOptions
+  organizationId: string
 ): Promise<ToggleCompanyFollowActionResult> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requireSession({ headers: reqHeaders });
     const data = await toggleCompanyFollow(session.user.id, organizationId);
     safeRevalidatePath("/candidate");
@@ -153,20 +153,22 @@ export async function toggleCompanyFollowAction(
 
 /**
  * Creates a Job Alert for either a signed-in user or a guest (by email).
+ * Never returns secret `unsubscribeToken` or `confirmToken` to the client.
  */
 export async function createJobAlertAction(
-  input: CreateJobAlertInput,
-  options?: EngagementActionOptions
+  input: CreateJobAlertInput
 ): Promise<CreateJobAlertActionResult> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     let userId: string | null = null;
+    let userEmailVerified = false;
     let fallbackEmail: string | null = null;
 
     if (reqHeaders) {
       try {
         const session = await requireSession({ headers: reqHeaders });
         userId = session.user.id;
+        userEmailVerified = Boolean(session.user.emailVerified);
         fallbackEmail = session.user.email;
       } catch (authError) {
         if (!(authError instanceof UnauthorizedError)) {
@@ -175,25 +177,36 @@ export async function createJobAlertAction(
       }
     }
 
-    const data = await createJobAlert(input, {
+    const created = await createJobAlert(input, {
       userId,
+      userEmailVerified,
       fallbackEmail,
-      clientKey: options?.clientKey ?? extractClientIp(reqHeaders),
+      clientKey: extractClientIp(reqHeaders),
     });
 
     safeRevalidatePath("/candidate/alerts");
-    return { ok: true, data };
+    return {
+      ok: true,
+      data: {
+        id: created.id,
+        email: created.email,
+        frequency: created.frequency,
+        filters: created.filters,
+        isActive: created.isActive,
+        requiresEmailConfirmation: created.requiresEmailConfirmation,
+        createdAt: created.createdAt,
+      },
+    };
   } catch (error) {
     return handleEngagementError(error, "createJobAlertAction");
   }
 }
 
 export async function toggleJobAlertAction(
-  alertId: string,
-  options?: EngagementActionOptions
+  alertId: string
 ): Promise<ToggleJobAlertActionResult> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requireSession({ headers: reqHeaders });
     const data = await toggleJobAlert(session.user.id, alertId);
     safeRevalidatePath("/candidate/alerts");
@@ -204,11 +217,10 @@ export async function toggleJobAlertAction(
 }
 
 export async function deleteJobAlertAction(
-  alertId: string,
-  options?: EngagementActionOptions
+  alertId: string
 ): Promise<DeleteJobAlertActionResult> {
   try {
-    const reqHeaders = await resolveOptionalHeaders(options?.headers);
+    const reqHeaders = await resolveRequestHeaders();
     const session = await requireSession({ headers: reqHeaders });
     const data = await deleteJobAlert(session.user.id, alertId);
     safeRevalidatePath("/candidate/alerts");

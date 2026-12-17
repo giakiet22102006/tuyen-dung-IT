@@ -11,7 +11,7 @@ export const MCP_PROTOCOL_VERSION = "2025-03-26" as const;
 export const AGENT_SKILLS_SCHEMA_URL =
   "https://schemas.agentskills.io/discovery/0.2.0/schema.json" as const;
 export const CONTENT_SIGNAL_HEADER =
-  "ai-train=yes, search=yes, ai-input=yes" as const;
+  "ai-train=no, search=yes, ai-input=yes" as const;
 
 export const PUBLIC_AGENT_CACHE_HEADERS: Readonly<Record<string, string>> = {
   "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
@@ -500,7 +500,7 @@ export function buildAiCatalog(baseUrl?: string): Record<string, unknown> {
       windowSeconds: 60,
     },
     contentSignal: {
-      aiTrain: "yes",
+      aiTrain: "no",
       search: "yes",
       aiInput: "yes",
     },

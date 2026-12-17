@@ -4,13 +4,12 @@
 // (SSR pages embed per-request CSRF tokens and user-specific state).
 // Only precaches the offline fallback shell so installability & offline UX work safely.
 
-const CACHE_NAME = "vnitjobs-shell-v3";
+const CACHE_NAME = "vnitjobs-shell-v4";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   OFFLINE_URL,
-  "/assets/images/pwa-icon-192.png?v=20261215",
-  "/assets/images/favicon.svg?v=20261215",
-  "/assets/images/logo.svg?v=20261215",
+  "/icons/icon-192.png",
+  "/favicon.ico",
 ];
 
 self.addEventListener("install", (event) => {

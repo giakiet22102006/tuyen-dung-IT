@@ -5,6 +5,7 @@ import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function isValidCronBearer(authHeader: string | null, expectedSecret: string): boolean {
   if (!authHeader || !authHeader.startsWith("Bearer ")) {

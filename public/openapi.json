@@ -296,7 +296,6 @@
           "content": {
             "text/plain": { "schema": { "type": "string" } },
             "application/json": {
-              "type": "object",
               "schema": {
                 "type": "object",
                 "properties": {

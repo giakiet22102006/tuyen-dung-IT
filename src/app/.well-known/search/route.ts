@@ -11,15 +11,26 @@ import {
   parseJobSearchParams,
   type JobSearchFilters,
 } from "@/features/jobs/schemas";
+import { PUBLIC_AGENT_MAX_BODY_BYTES } from "@/lib/constants";
+import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const SEARCH_BASE_HEADERS: Readonly<Record<string, string>> = {
+const SEARCH_COMMON_HEADERS: Readonly<Record<string, string>> = {
   "Accept-Query": "text/plain, application/json",
   Vary: "Accept",
-  "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
   "Content-Signal": CONTENT_SIGNAL_HEADER,
+};
+
+const SEARCH_PUBLIC_CACHE_HEADERS: Readonly<Record<string, string>> = {
+  ...SEARCH_COMMON_HEADERS,
+  "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
+};
+
+const SEARCH_NO_STORE_HEADERS: Readonly<Record<string, string>> = {
+  ...SEARCH_COMMON_HEADERS,
+  "Cache-Control": "private, no-store",
 };
 
 function prefersJson(request: Request, url: URL): boolean {
@@ -52,6 +63,48 @@ function searchParamsToRecord(
     record[key] = all.length > 1 ? all : all[0];
   }
   return record;
+}
+
+async function readBodyWithByteLimit(
+  request: Request,
+  maxBytes: number
+): Promise<{ ok: true; text: string } | { ok: false }> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader !== null) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      return { ok: false };
+    }
+  }
+
+  if (!request.body) {
+    const text = await request.text();
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      return { ok: false };
+    }
+    return { ok: true, text };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value) {
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+  }
+
+  return { ok: true, text: Buffer.concat(chunks).toString("utf8") };
 }
 
 function renderSearchMarkdown(result: SearchPublicJobsResult, origin: string): string {
@@ -88,7 +141,7 @@ function renderSearchMarkdown(result: SearchPublicJobsResult, origin: string): s
   return `${lines.join("\n")}\n`;
 }
 
-async function executeAgentSearch(request: Request, filters: JobSearchFilters) {
+async function enforceAgentRateLimit(request: Request): Promise<NextResponse | null> {
   const ip = extractClientIp(request);
   const limit = await checkRateLimit("public_agent", ip);
   if (!limit.allowed) {
@@ -98,53 +151,92 @@ async function executeAgentSearch(request: Request, filters: JobSearchFilters) {
       {
         status: 429,
         headers: {
-          ...SEARCH_BASE_HEADERS,
+          ...SEARCH_NO_STORE_HEADERS,
           "Retry-After": String(retryAfter),
         },
       }
     );
   }
+  return null;
+}
 
-  const origin = resolvePublicOrigin();
-  const result = await searchPublicJobs(filters);
-  const url = new URL(request.url);
-
-  if (prefersJson(request, url)) {
-    return NextResponse.json(
-      {
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        totalPages: result.totalPages,
-        appliedFilters: result.appliedFilters,
-        items: result.items.map((item) => formatPublicJobForAgent(item, origin)),
-      },
-      {
-        status: 200,
-        headers: SEARCH_BASE_HEADERS,
-      }
-    );
+async function executeAgentSearch(
+  request: Request,
+  filters: JobSearchFilters,
+  options: { cacheable: boolean; skipRateLimit?: boolean }
+) {
+  if (!options.skipRateLimit) {
+    const rateLimited = await enforceAgentRateLimit(request);
+    if (rateLimited) {
+      return rateLimited;
+    }
   }
 
-  const markdown = renderSearchMarkdown(result, origin);
-  return new NextResponse(markdown, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/markdown; charset=utf-8",
-      ...SEARCH_BASE_HEADERS,
-    },
-  });
+  const responseHeaders = options.cacheable
+    ? SEARCH_PUBLIC_CACHE_HEADERS
+    : SEARCH_NO_STORE_HEADERS;
+
+  try {
+    const origin = resolvePublicOrigin();
+    const result = await searchPublicJobs(filters);
+    const url = new URL(request.url);
+
+    if (prefersJson(request, url)) {
+      return NextResponse.json(
+        {
+          total: result.total,
+          page: result.page,
+          pageSize: result.pageSize,
+          totalPages: result.totalPages,
+          appliedFilters: result.appliedFilters,
+          items: result.items.map((item) => formatPublicJobForAgent(item, origin)),
+        },
+        {
+          status: 200,
+          headers: responseHeaders,
+        }
+      );
+    }
+
+    const markdown = renderSearchMarkdown(result, origin);
+    return new NextResponse(markdown, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        ...responseHeaders,
+      },
+    });
+  } catch (error) {
+    logger.error({ err: error }, "Public agent search failed");
+    return NextResponse.json(
+      { error: "Internal server error during agent search." },
+      { status: 500, headers: SEARCH_NO_STORE_HEADERS }
+    );
+  }
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const filters = parseJobSearchParams(searchParamsToRecord(url.searchParams));
-  return executeAgentSearch(request, filters);
+  return executeAgentSearch(request, filters, { cacheable: true });
 }
 
 export async function POST(request: Request) {
+  const rateLimited = await enforceAgentRateLimit(request);
+  if (rateLimited) {
+    return rateLimited;
+  }
+
+  const bodyRead = await readBodyWithByteLimit(request, PUBLIC_AGENT_MAX_BODY_BYTES);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      { error: `Payload too large. Maximum allowed body size is ${PUBLIC_AGENT_MAX_BODY_BYTES} bytes.` },
+      { status: 413, headers: SEARCH_NO_STORE_HEADERS }
+    );
+  }
+
   const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
-  const rawBody = await request.text();
+  const rawBody = bodyRead.text;
 
   if (contentType.includes("application/json")) {
     let parsed: unknown;
@@ -153,14 +245,14 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON payload." },
-        { status: 400, headers: SEARCH_BASE_HEADERS }
+        { status: 400, headers: SEARCH_NO_STORE_HEADERS }
       );
     }
 
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return NextResponse.json(
         { error: "JSON body must be an object." },
-        { status: 400, headers: SEARCH_BASE_HEADERS }
+        { status: 400, headers: SEARCH_NO_STORE_HEADERS }
       );
     }
 
@@ -175,11 +267,11 @@ export async function POST(request: Request) {
     }
 
     const filters = parseJobSearchParams(rawParams);
-    return executeAgentSearch(request, filters);
+    return executeAgentSearch(request, filters, { cacheable: false, skipRateLimit: true });
   }
 
   const filters = normalizeJobSearchFilters({
     q: rawBody.trim(),
   });
-  return executeAgentSearch(request, filters);
+  return executeAgentSearch(request, filters, { cacheable: false, skipRateLimit: true });
 }

@@ -9,6 +9,11 @@ import { GET as unsubscribeAlertGet } from "@/app/api/alerts/unsubscribe/route";
 import { POST as authPost } from "@/app/api/auth/[...all]/route";
 import { GET as getApplicationCvRoute } from "@/app/api/candidate/applications/[applicationId]/cv/route";
 import { GET as cronDailyGet } from "@/app/api/cron/daily/route";
+import { GET as confirmAlertGet } from "@/app/api/job-alerts/confirm/route";
+
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => new Headers({ "x-forwarded-for": "203.113.10.99" })),
+}));
 import { closeDb, db } from "@/db";
 import {
   aiAnalysisCache,
@@ -31,6 +36,7 @@ import {
   offers,
   organizations,
   users,
+  verifications,
 } from "@/db/schema";
 import { runSeed } from "@/db/seed";
 import { SEED_JOB_IDS } from "@/db/seed/jobs.seed";
@@ -297,6 +303,14 @@ afterAll(async () => {
         .where(inArray(aiAnalysisCache.cacheKey, createdCacheKeys));
     }
     if (createdAlertIds.length > 0) {
+      await db
+        .delete(verifications)
+        .where(
+          inArray(
+            verifications.identifier,
+            createdAlertIds.map((id) => `job_alert_confirm:${id}`)
+          )
+        );
       await db.delete(jobAlerts).where(inArray(jobAlerts.id, createdAlertIds));
     }
     if (createdJobIds.length > 0) {
@@ -1098,39 +1112,86 @@ describe("Saved Jobs, Company Follows, Guest/User Job Alerts, Daily Cron & Unsub
     ).toBe(false);
   });
 
-  it("creates guest & user job alerts with SHA-256 token hashes, enforces cap=5, dispatches via daily cron, and unsubscribes via GET route", async () => {
+  it("enforces guest double opt-in without leaking secrets, enforces cap=5, dispatches only newly published jobs, and unsubscribes via GET route", async () => {
     resetInMemoryRateLimitStore();
     const guestEmail = `guest-alert-${TEST_RUN_ID}@example.com`;
 
-    // 1. Guest creates job alert via Server Action
-    const actionRes = await createJobAlertAction(
-      {
-        email: guestEmail,
-        frequency: "daily",
-        filters: { skills: ["typescript"] },
-      },
-      { clientKey: `guest-${TEST_RUN_ID}` }
-    );
+    // 1. Guest creates job alert via Server Action -> inactive until double opt-in, zero secret tokens leaked
+    const actionRes = await createJobAlertAction({
+      email: guestEmail,
+      frequency: "daily",
+      filters: { skills: ["typescript"] },
+    });
     expect(actionRes.ok).toBe(true);
     if (!actionRes.ok) {
       throw new Error("Expected guest alert creation to succeed");
     }
     const guestAlertId = actionRes.data.id;
-    const rawToken = actionRes.data.unsubscribeToken;
     createdAlertIds.push(guestAlertId);
 
-    // DB stores ONLY SHA-256 hash — NEVER raw token
+    expect(actionRes.data.isActive).toBe(false);
+    expect(actionRes.data.requiresEmailConfirmation).toBe(true);
+    expect("unsubscribeToken" in actionRes.data).toBe(false);
+    expect("confirmToken" in actionRes.data).toBe(false);
+
+    // DB stores inactive guest alert + SHA-256 verification hash in `verifications`
     const [dbAlert] = await db
       .select()
       .from(jobAlerts)
       .where(eq(jobAlerts.id, guestAlertId));
     expect(dbAlert?.userId).toBeNull();
-    expect(dbAlert?.isActive).toBe(true);
+    expect(dbAlert?.isActive).toBe(false);
     expect(dbAlert?.lastSentAt).toBeNull();
-    expect(dbAlert?.unsubscribeTokenHash).toBe(hashJobAlertUnsubscribeToken(rawToken));
-    expect(dbAlert?.unsubscribeTokenHash).not.toBe(rawToken);
 
-    // 2. Active alert cap = 5 per email
+    const [confirmVerification] = await db
+      .select()
+      .from(verifications)
+      .where(eq(verifications.identifier, `job_alert_confirm:${guestAlertId}`));
+    expect(confirmVerification).toBeDefined();
+
+    // 1b. Service-level guest double opt-in flow -> GET /api/job-alerts/confirm activates alert
+    const guestEmail2 = `guest-confirm-${TEST_RUN_ID}@example.com`;
+    const serviceGuest = await createJobAlert(
+      {
+        email: guestEmail2,
+        frequency: "daily",
+        filters: { skills: ["typescript"] },
+      },
+      { skipRateLimit: true }
+    );
+    createdAlertIds.push(serviceGuest.id);
+    expect(serviceGuest.isActive).toBe(false);
+    expect(serviceGuest.requiresEmailConfirmation).toBe(true);
+    expect(serviceGuest.confirmToken).toBeTruthy();
+
+    const invalidConfirmRes = await confirmAlertGet(
+      new Request("http://localhost:3000/api/job-alerts/confirm?token=invalid-token", {
+        headers: { accept: "application/json" },
+      })
+    );
+    expect(invalidConfirmRes.status).toBe(400);
+    expect(invalidConfirmRes.headers.get("cache-control")).toBe("private, no-store");
+
+    const validConfirmRes = await confirmAlertGet(
+      new Request(
+        `http://localhost:3000/api/job-alerts/confirm?token=${encodeURIComponent(serviceGuest.confirmToken!)}`,
+        { headers: { accept: "application/json" } }
+      )
+    );
+    expect(validConfirmRes.status).toBe(200);
+    expect(validConfirmRes.headers.get("cache-control")).toBe("private, no-store");
+
+    const [confirmedAlert] = await db
+      .select({ isActive: jobAlerts.isActive, unsubscribeTokenHash: jobAlerts.unsubscribeTokenHash })
+      .from(jobAlerts)
+      .where(eq(jobAlerts.id, serviceGuest.id));
+    expect(confirmedAlert?.isActive).toBe(true);
+    expect(confirmedAlert?.unsubscribeTokenHash).toBe(
+      hashJobAlertUnsubscribeToken(serviceGuest.unsubscribeToken)
+    );
+    expect(confirmedAlert?.unsubscribeTokenHash).not.toBe(serviceGuest.unsubscribeToken);
+
+    // 2. Active alert cap = 5 per email (verified user alerts activate immediately)
     const user = await signUpCandidate("alert-cap", "Hoàng Anh Tuấn");
     for (let i = 0; i < 5; i += 1) {
       const created = await createJobAlert(
@@ -1139,8 +1200,10 @@ describe("Saved Jobs, Company Follows, Guest/User Job Alerts, Daily Cron & Unsub
           frequency: i % 2 === 0 ? "daily" : "weekly",
           filters: { q: `stack-${i}` },
         },
-        { userId: user.user.id, skipRateLimit: true }
+        { userId: user.user.id, userEmailVerified: true, skipRateLimit: true }
       );
+      expect(created.isActive).toBe(true);
+      expect(created.requiresEmailConfirmation).toBe(false);
       createdAlertIds.push(created.id);
     }
 
@@ -1151,7 +1214,7 @@ describe("Saved Jobs, Company Follows, Guest/User Job Alerts, Daily Cron & Unsub
           frequency: "daily",
           filters: { q: "sixth-alert" },
         },
-        { userId: user.user.id, skipRateLimit: true }
+        { userId: user.user.id, userEmailVerified: true, skipRateLimit: true }
       )
     ).rejects.toMatchObject({ code: "JOB_ALERT_LIMIT_REACHED", statusCode: 409 });
 
@@ -1164,7 +1227,24 @@ describe("Saved Jobs, Company Follows, Guest/User Job Alerts, Daily Cron & Unsub
     const deleted = await deleteJobAlert(user.user.id, userAlerts[0]!.id);
     expect(deleted.deleted).toBe(true);
 
-    // 3. Dispatch due job alerts via service & verify lastSentAt updated
+    // 3. Dispatch due job alerts ONLY for jobs published AFTER (lastSentAt ?? createdAt)
+    const alertBaseline = new Date("2026-06-19T00:00:00Z");
+    await db
+      .update(jobAlerts)
+      .set({ createdAt: alertBaseline, lastSentAt: null })
+      .where(eq(jobAlerts.id, serviceGuest.id));
+
+    const freshJob = await createActiveTestJob({
+      organizationId: TEST_ORG_ID,
+      title: `Fresh Alert TS Job ${TEST_RUN_ID}`,
+      slugSuffix: "fresh-alert-ts",
+      skillSlugs: [["typescript", "must_have"]],
+    });
+    await db
+      .update(jobs)
+      .set({ publishedAt: new Date("2026-06-19T12:00:00Z") })
+      .where(eq(jobs.id, freshJob.jobId));
+
     const dispatchNow = new Date("2026-06-20T02:00:00Z");
     const dispatchRes = await dispatchDueJobAlerts(dispatchNow);
     expect(dispatchRes.sentCount).toBeGreaterThanOrEqual(1);
@@ -1173,10 +1253,19 @@ describe("Saved Jobs, Company Follows, Guest/User Job Alerts, Daily Cron & Unsub
     const [afterDispatch] = await db
       .select({ lastSentAt: jobAlerts.lastSentAt })
       .from(jobAlerts)
-      .where(eq(jobAlerts.id, guestAlertId));
+      .where(eq(jobAlerts.id, serviceGuest.id));
     expect(afterDispatch?.lastSentAt?.toISOString()).toBe(dispatchNow.toISOString());
 
-    // Calling daily cron route includes `jobAlerts` summary in 200 JSON response
+    // Next day with NO newly published jobs -> old jobs are NEVER resent (lastSentAt stays dispatchNow)
+    const nextDay = new Date("2026-06-21T03:00:00Z");
+    await dispatchDueJobAlerts(nextDay);
+    const [afterNextDay] = await db
+      .select({ lastSentAt: jobAlerts.lastSentAt })
+      .from(jobAlerts)
+      .where(eq(jobAlerts.id, serviceGuest.id));
+    expect(afterNextDay?.lastSentAt?.toISOString()).toBe(dispatchNow.toISOString());
+
+    // Calling daily cron route includes `jobAlerts` & `pdplPurge` summary in 200 JSON response
     const cronSecret = `cron-secret-m3-${TEST_RUN_ID}-abcdef`;
     vi.stubEnv("CRON_SECRET", cronSecret);
     const cronRes = await cronDailyGet(
@@ -1209,7 +1298,7 @@ describe("Saved Jobs, Company Follows, Guest/User Job Alerts, Daily Cron & Unsub
 
     const validUnsubRes = await unsubscribeAlertGet(
       new Request(
-        `http://localhost:3000/api/alerts/unsubscribe?token=${encodeURIComponent(rawToken)}`
+        `http://localhost:3000/api/alerts/unsubscribe?token=${encodeURIComponent(serviceGuest.unsubscribeToken)}`
       )
     );
     expect(validUnsubRes.status).toBe(302);
@@ -1220,7 +1309,7 @@ describe("Saved Jobs, Company Follows, Guest/User Job Alerts, Daily Cron & Unsub
     const [afterUnsub] = await db
       .select({ isActive: jobAlerts.isActive })
       .from(jobAlerts)
-      .where(eq(jobAlerts.id, guestAlertId));
+      .where(eq(jobAlerts.id, serviceGuest.id));
     expect(afterUnsub?.isActive).toBe(false);
   });
 });

@@ -163,10 +163,19 @@ describe("M5 Agent Readiness v2 — Discovery & Catalog Routes", () => {
       domain: string;
       version: string;
       contact: { email: string };
+      contentSignal: { aiTrain: string; search: string; aiInput: string };
     };
     expect(aiJson.domain).toBe("vnitjobs.me");
     expect(aiJson.version).toBe("2.0.0");
     expect(aiJson.contact.email).toBe("contact@vnitjobs.me");
+    expect(aiJson.contentSignal).toEqual({
+      aiTrain: "no",
+      search: "yes",
+      aiInput: "yes",
+    });
+    expect(aiRes.headers.get("content-signal")).toBe(
+      "ai-train=no, search=yes, ai-input=yes"
+    );
 
     const ardRes = ardGet();
     expect(ardRes.status).toBe(200);
@@ -249,6 +258,12 @@ describe("M5 Agent Readiness v2 — /.well-known/search & Public v1 REST", () =>
     expect(mdRes.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
     expect(mdRes.headers.get("accept-query")).toBe("text/plain, application/json");
     expect(mdRes.headers.get("vary")).toBe("Accept");
+    expect(mdRes.headers.get("content-signal")).toBe(
+      "ai-train=no, search=yes, ai-input=yes"
+    );
+    expect(mdRes.headers.get("cache-control")).toBe(
+      "public, s-maxage=60, stale-while-revalidate=120"
+    );
 
     const mdText = await mdRes.text();
     expect(mdText).toContain(FIXTURE.activeJobTitle);
@@ -266,12 +281,54 @@ describe("M5 Agent Readiness v2 — /.well-known/search & Public v1 REST", () =>
     );
     expect(jsonRes.status).toBe(200);
     expect(jsonRes.headers.get("content-type")).toContain("application/json");
+    expect(jsonRes.headers.get("cache-control")).toBe("private, no-store");
     const jsonData = (await jsonRes.json()) as {
       total: number;
       items: Array<{ slug: string }>;
     };
     expect(jsonData.total).toBe(1);
     expect(jsonData.items.map((item) => item.slug)).toEqual([FIXTURE.activeJobSlug]);
+
+    // Bad JSON on POST returns 400 with private, no-store (never CDN-cacheable)
+    const badPostRes = await wellKnownSearchPost(
+      new Request("https://vnitjobs.me/.well-known/search", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{not-valid-json",
+      })
+    );
+    expect(badPostRes.status).toBe(400);
+    expect(badPostRes.headers.get("cache-control")).toBe("private, no-store");
+
+    // Oversized body (> 16 KB) returns 413 with private, no-store
+    const oversizedSearchRes = await wellKnownSearchPost(
+      new Request("https://vnitjobs.me/.well-known/search", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ q: "a".repeat(20_000) }),
+      })
+    );
+    expect(oversizedSearchRes.status).toBe(413);
+    expect(oversizedSearchRes.headers.get("cache-control")).toBe("private, no-store");
+
+    // Rate-limited (429) on /.well-known/search returns private, no-store
+    const floodIp = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
+    let lastStatus = 200;
+    let lastCacheControl: string | null = null;
+    for (let i = 0; i < 65; i += 1) {
+      const res = await wellKnownSearchGet(
+        new Request(`https://vnitjobs.me/.well-known/search?q=${encodeURIComponent(TEST_RUN_ID)}`, {
+          headers: { "x-forwarded-for": floodIp },
+        })
+      );
+      lastStatus = res.status;
+      lastCacheControl = res.headers.get("cache-control");
+      if (lastStatus === 429) {
+        break;
+      }
+    }
+    expect(lastStatus).toBe(429);
+    expect(lastCacheControl).toBe("private, no-store");
   });
 
   it("serves GET /api/v1/jobs/search respecting activeJobWhere", async () => {
@@ -297,6 +354,9 @@ describe("M5 Agent Readiness v2 — /.well-known/search & Public v1 REST", () =>
       )
     );
     expect(h1Res.status).toBe(200);
+    expect(h1Res.headers.get("cache-control")).toBe(
+      "public, s-maxage=300, stale-while-revalidate=600"
+    );
     const h1Data = (await h1Res.json()) as {
       success: boolean;
       breakdown: { grossVnd: number; netVnd: number; policy: { policyCode: string; siHiCap: number } };
@@ -319,6 +379,7 @@ describe("M5 Agent Readiness v2 — /.well-known/search & Public v1 REST", () =>
       })
     );
     expect(h2Res.status).toBe(200);
+    expect(h2Res.headers.get("cache-control")).toBe("private, no-store");
     const h2Data = (await h2Res.json()) as {
       success: boolean;
       breakdown: { grossVnd: number; netVnd: number; policy: { policyCode: string; siHiCap: number } };
@@ -331,6 +392,17 @@ describe("M5 Agent Readiness v2 — /.well-known/search & Public v1 REST", () =>
       new Request("https://vnitjobs.me/api/v1/salary/gross-net?amount=-100")
     );
     expect(badRes.status).toBe(400);
+    expect(badRes.headers.get("cache-control")).toBe("private, no-store");
+
+    const oversizedSalaryRes = await v1SalaryPost(
+      new Request("https://vnitjobs.me/api/v1/salary/gross-net", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ amount: 50_000_000, pad: "x".repeat(20_000) }),
+      })
+    );
+    expect(oversizedSalaryRes.status).toBe(413);
+    expect(oversizedSalaryRes.headers.get("cache-control")).toBe("private, no-store");
   });
 });
 
@@ -350,6 +422,10 @@ describe("M5 Agent Readiness v2 — MCP Streamable HTTP (/mcp)", () => {
       })
     );
     expect(initRes.status).toBe(200);
+    expect(initRes.headers.get("cache-control")).toBe("private, no-store");
+    expect(initRes.headers.get("content-signal")).toBe(
+      "ai-train=no, search=yes, ai-input=yes"
+    );
     const initJson = (await initRes.json()) as {
       result: { protocolVersion: string; serverInfo: { name: string } };
     };
@@ -389,8 +465,25 @@ describe("M5 Agent Readiness v2 — MCP Streamable HTTP (/mcp)", () => {
       })
     );
     expect(batchErrRes.status).toBe(400);
+    expect(batchErrRes.headers.get("cache-control")).toBe("private, no-store");
     const batchErr = (await batchErrRes.json()) as { error: { code: number } };
     expect(batchErr.error.code).toBe(-32600);
+
+    // Oversized MCP POST (> 16 KB) returns 413 with private, no-store
+    const oversizedMcpRes = await mcpPost(
+      new Request("https://vnitjobs.me/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "ping",
+          params: { padding: "p".repeat(20_000) },
+        }),
+      })
+    );
+    expect(oversizedMcpRes.status).toBe(413);
+    expect(oversizedMcpRes.headers.get("cache-control")).toBe("private, no-store");
   });
 
   it("executes tools/call for search_jobs, get_company_details (with 90d trust metrics), and calculate_salary_2026", async () => {
@@ -516,7 +609,19 @@ describe("M5 Agent Readiness v2 — Sitemap, Public Assets & PWA Icons", () => {
 
     const openapi = JSON.parse(
       readFileSync(path.join(root, "public/openapi.json"), "utf8")
-    ) as { openapi: string; paths: Record<string, unknown> };
+    ) as {
+      openapi: string;
+      paths: Record<
+        string,
+        {
+          post?: {
+            requestBody?: {
+              content?: Record<string, Record<string, unknown>>;
+            };
+          };
+        }
+      >;
+    };
     expect(openapi.openapi).toBe("3.1.0");
     expect(Object.keys(openapi.paths)).toEqual(
       expect.arrayContaining([
@@ -528,6 +633,12 @@ describe("M5 Agent Readiness v2 — Sitemap, Public Assets & PWA Icons", () => {
         "/mcp",
       ])
     );
+    // OpenAPI 3.1 MediaTypeObject must NOT have a top-level "type" key
+    const searchPostJsonMedia =
+      openapi.paths["/.well-known/search"]?.post?.requestBody?.content?.["application/json"];
+    expect(searchPostJsonMedia).toBeDefined();
+    expect("type" in (searchPostJsonMedia ?? {})).toBe(false);
+    expect(searchPostJsonMedia?.schema).toBeDefined();
   });
 
   it("verifies public/manifest.webmanifest uses v2 DESIGN colors and all icon files are valid PNGs", () => {

@@ -20,6 +20,7 @@ const jetBrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://vnitjobs.me"),
+  manifest: "/manifest.webmanifest",
   title: {
     default: `${t("common.brand")} — ${t("common.tagline")}`,
     template: `%s | ${t("common.brand")}`,

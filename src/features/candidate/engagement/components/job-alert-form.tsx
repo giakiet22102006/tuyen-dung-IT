@@ -114,7 +114,9 @@ export function JobAlertForm({
 
       setStatusMessage({
         type: "success",
-        text: t("engagement.createAlertSuccess"),
+        text: result.data.requiresEmailConfirmation
+          ? t("jobAlerts.guestConfirmationSent")
+          : t("engagement.createAlertSuccess"),
       });
       if (!compact) {
         setKeyword("");

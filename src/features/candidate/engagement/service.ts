@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { and, count, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -7,6 +7,7 @@ import {
   jobs,
   organizations,
   savedJobs,
+  verifications,
   type JobAlertFrequency,
 } from "@/db/schema";
 import {
@@ -22,8 +23,13 @@ import {
   type JobSearchFilters,
 } from "@/features/jobs/schemas";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
-import { MAX_ACTIVE_JOB_ALERTS_PER_EMAIL } from "@/lib/constants";
 import {
+  JOB_ALERT_CONFIRM_TTL_HOURS,
+  MAX_ACTIVE_JOB_ALERTS_PER_EMAIL,
+  MAX_DAILY_JOB_ALERT_EMAILS,
+} from "@/lib/constants";
+import {
+  renderJobAlertConfirmEmail,
   renderJobAlertDigestEmail,
   type JobAlertDigestItem,
 } from "@/lib/email-templates";
@@ -34,8 +40,10 @@ import { sendEmail } from "@/lib/mail";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const ONE_HOUR_MS = 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * ONE_DAY_MS;
 const MAX_DIGEST_JOBS_PER_ALERT = 10;
+const JOB_ALERT_CONFIRM_IDENTIFIER_PREFIX = "job_alert_confirm:";
 
 export class EngagementServiceError extends Error {
   readonly statusCode: number;
@@ -65,9 +73,15 @@ export interface CreateJobAlertResult {
   frequency: JobAlertFrequency;
   filters: JobSearchFilters;
   isActive: boolean;
+  requiresEmailConfirmation: boolean;
   unsubscribeToken: string;
+  confirmToken?: string;
   createdAt: Date;
 }
+
+export type ConfirmJobAlertResult =
+  | { ok: true; alertId: string; email: string }
+  | { ok: false; reason: "invalid" | "expired" | "limit_reached" };
 
 export interface ToggleJobAlertResult {
   id: string;
@@ -260,6 +274,7 @@ export async function toggleCompanyFollow(
 
 export interface CreateJobAlertOptions {
   userId?: string | null;
+  userEmailVerified?: boolean;
   fallbackEmail?: string | null;
   clientKey?: string;
   skipRateLimit?: boolean;
@@ -328,6 +343,7 @@ export async function createJobAlert(
   const alertId = randomUUID();
   const rawToken = deriveJobAlertUnsubscribeToken(alertId);
   const tokenHash = hashJobAlertUnsubscribeToken(rawToken);
+  const requiresEmailConfirmation = !options.userId || !options.userEmailVerified;
 
   const [inserted] = await db
     .insert(jobAlerts)
@@ -338,7 +354,7 @@ export async function createJobAlert(
       filtersJson: extractCanonicalFiltersForStorage(normalizedFilters),
       frequency: parsed.data.frequency,
       unsubscribeTokenHash: tokenHash,
-      isActive: true,
+      isActive: !requiresEmailConfirmation,
     })
     .returning({
       id: jobAlerts.id,
@@ -356,15 +372,124 @@ export async function createJobAlert(
     );
   }
 
+  let rawConfirmToken: string | undefined;
+  if (requiresEmailConfirmation) {
+    rawConfirmToken = randomBytes(24).toString("base64url");
+    const confirmTokenHash = hashJobAlertUnsubscribeToken(rawConfirmToken);
+    const expiresAt = new Date(Date.now() + JOB_ALERT_CONFIRM_TTL_HOURS * ONE_HOUR_MS);
+
+    await db.insert(verifications).values({
+      identifier: `${JOB_ALERT_CONFIRM_IDENTIFIER_PREFIX}${inserted.id}`,
+      value: confirmTokenHash,
+      expiresAt,
+    });
+
+    const appUrl = getServerEnv().APP_URL.replace(/\/+$/, "");
+    const confirmUrl = `${appUrl}/api/job-alerts/confirm?token=${encodeURIComponent(rawConfirmToken)}`;
+    const rendered = renderJobAlertConfirmEmail({
+      confirmUrl,
+      frequencyLabel: inserted.frequency === "weekly" ? "Hàng tuần" : "Hàng ngày",
+    });
+
+    await sendEmail({
+      to: inserted.email,
+      ...rendered,
+    });
+  }
+
   return {
     id: inserted.id,
     email: inserted.email,
     frequency: inserted.frequency,
     filters: normalizedFilters,
     isActive: inserted.isActive,
+    requiresEmailConfirmation,
     unsubscribeToken: rawToken,
+    ...(rawConfirmToken ? { confirmToken: rawConfirmToken } : {}),
     createdAt: inserted.createdAt,
   };
+}
+
+/**
+ * Confirms a guest/unverified Job Alert double opt-in token (SHA-256 hash stored in `verifications`).
+ * Validates expiry, enforces `MAX_ACTIVE_JOB_ALERTS_PER_EMAIL`, activates the alert, and deletes the token.
+ */
+export async function confirmJobAlertByToken(
+  rawToken: string
+): Promise<ConfirmJobAlertResult> {
+  const trimmed = rawToken.trim();
+  if (!trimmed || trimmed.length > 256) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  const tokenHash = hashJobAlertUnsubscribeToken(trimmed);
+  const [verification] = await db
+    .select({
+      id: verifications.id,
+      identifier: verifications.identifier,
+      expiresAt: verifications.expiresAt,
+    })
+    .from(verifications)
+    .where(eq(verifications.value, tokenHash))
+    .limit(1);
+
+  if (
+    !verification ||
+    !verification.identifier.startsWith(JOB_ALERT_CONFIRM_IDENTIFIER_PREFIX)
+  ) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  if (verification.expiresAt.getTime() <= Date.now()) {
+    await db.delete(verifications).where(eq(verifications.id, verification.id));
+    return { ok: false, reason: "expired" };
+  }
+
+  const alertId = verification.identifier.slice(JOB_ALERT_CONFIRM_IDENTIFIER_PREFIX.length);
+  const parsedAlertId = jobAlertIdSchema.safeParse(alertId);
+  if (!parsedAlertId.success) {
+    await db.delete(verifications).where(eq(verifications.id, verification.id));
+    return { ok: false, reason: "invalid" };
+  }
+
+  const [alert] = await db
+    .select({
+      id: jobAlerts.id,
+      email: jobAlerts.email,
+      isActive: jobAlerts.isActive,
+    })
+    .from(jobAlerts)
+    .where(eq(jobAlerts.id, parsedAlertId.data))
+    .limit(1);
+
+  if (!alert) {
+    await db.delete(verifications).where(eq(verifications.id, verification.id));
+    return { ok: false, reason: "invalid" };
+  }
+
+  if (!alert.isActive) {
+    const [activeCountRow] = await db
+      .select({ total: count() })
+      .from(jobAlerts)
+      .where(
+        and(
+          sql`lower(${jobAlerts.email}) = ${alert.email.toLowerCase()}`,
+          eq(jobAlerts.isActive, true)
+        )
+      );
+
+    if ((activeCountRow?.total ?? 0) >= MAX_ACTIVE_JOB_ALERTS_PER_EMAIL) {
+      return { ok: false, reason: "limit_reached" };
+    }
+
+    await db
+      .update(jobAlerts)
+      .set({ isActive: true })
+      .where(eq(jobAlerts.id, alert.id));
+  }
+
+  await db.delete(verifications).where(eq(verifications.id, verification.id));
+  return { ok: true, alertId: alert.id, email: alert.email };
 }
 
 /**
@@ -496,6 +621,7 @@ export async function dispatchDueJobAlerts(
       frequency: jobAlerts.frequency,
       unsubscribeTokenHash: jobAlerts.unsubscribeTokenHash,
       lastSentAt: jobAlerts.lastSentAt,
+      createdAt: jobAlerts.createdAt,
     })
     .from(jobAlerts)
     .where(
@@ -515,6 +641,11 @@ export async function dispatchDueJobAlerts(
   let failedCount = 0;
 
   for (const alert of dueAlerts) {
+    // Protect Resend Free 100/day quota for transactional OTP & ATS emails
+    if (sentCount >= MAX_DAILY_JOB_ALERT_EMAILS) {
+      break;
+    }
+
     try {
       const normalizedFilters = normalizeJobSearchFilters({
         ...(alert.filtersJson as Partial<JobSearchFilters>),
@@ -524,12 +655,17 @@ export async function dispatchDueJobAlerts(
       });
 
       const searchResult = await searchPublicJobs(normalizedFilters, now);
-      if (searchResult.items.length === 0) {
+      const sinceMs = (alert.lastSentAt ?? alert.createdAt).getTime();
+      const newMatchedJobs = searchResult.items.filter(
+        (job) => job.publishedAt !== null && new Date(job.publishedAt).getTime() > sinceMs
+      );
+
+      if (newMatchedJobs.length === 0) {
         skippedNoMatchesCount += 1;
         continue;
       }
 
-      const digestItems: JobAlertDigestItem[] = searchResult.items.map((job) => {
+      const digestItems: JobAlertDigestItem[] = newMatchedJobs.map((job) => {
         const salary = formatSalaryDisplay({
           salaryCurrency: job.salaryCurrency,
           salaryType: job.salaryType,
