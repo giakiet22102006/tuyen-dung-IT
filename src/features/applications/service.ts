@@ -165,8 +165,7 @@ function validateAndEvaluateScreeningQuestions(
   for (const question of questions) {
     const rawValue = rawAnswers[question.id];
     const isEmpty =
-      rawValue === undefined ||
-      (typeof rawValue === "string" && rawValue.trim().length === 0);
+      rawValue === undefined || (typeof rawValue === "string" && rawValue.trim().length === 0);
 
     if (isEmpty) {
       if (question.isRequired) {
@@ -196,8 +195,7 @@ function validateAndEvaluateScreeningQuestions(
       }
       normalizedAnswer = yn;
     } else if (question.answerType === "number") {
-      const numericVal =
-        typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());
+      const numericVal = typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());
       if (!Number.isFinite(numericVal)) {
         throw new ApplicationServiceError(
           `Câu trả lời cho "${question.questionText}" phải là số hợp lệ.`,
@@ -234,8 +232,7 @@ function validateAndEvaluateScreeningQuestions(
         passedKnockout = String(normalizedAnswer).toLowerCase() === expectedYn;
       } else if (question.answerType === "number") {
         const expectedNum = Number(expectedRaw);
-        passedKnockout =
-          Number.isFinite(expectedNum) && Number(normalizedAnswer) >= expectedNum;
+        passedKnockout = Number.isFinite(expectedNum) && Number(normalizedAnswer) >= expectedNum;
       } else {
         passedKnockout =
           String(normalizedAnswer).trim().toLowerCase() === expectedRaw.toLowerCase();
@@ -359,50 +356,44 @@ export async function submitDirectApplication(
   }
 
   // 2. Verify candidate user, Vault CV ownership, and profile completeness
-  const [[candidateUser], [cvRow], [profileRow], screeningRows, blockCheck] =
-    await Promise.all([
-      db
-        .select({ id: users.id, name: users.name, email: users.email })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1),
-      db
-        .select({
-          id: candidateCvs.id,
-          label: candidateCvs.label,
-          storageKey: candidateCvs.storageKey,
-          originalFilename: candidateCvs.originalFilename,
-          sha256Hash: candidateCvs.sha256Hash,
-          extractedText: candidateCvs.extractedText,
-        })
-        .from(candidateCvs)
-        .where(
-          and(
-            eq(candidateCvs.id, input.cvId),
-            eq(candidateCvs.candidateUserId, userId)
-          )
-        )
-        .limit(1),
-      db
-        .select({ profileCompletenessScore: candidateProfiles.profileCompletenessScore })
-        .from(candidateProfiles)
-        .where(eq(candidateProfiles.userId, userId))
-        .limit(1),
-      db
-        .select({
-          id: jobScreeningQuestions.id,
-          questionText: jobScreeningQuestions.questionText,
-          answerType: jobScreeningQuestions.answerType,
-          optionsJson: jobScreeningQuestions.optionsJson,
-          isRequired: jobScreeningQuestions.isRequired,
-          isKnockout: jobScreeningQuestions.isKnockout,
-          knockoutExpectedAnswer: jobScreeningQuestions.knockoutExpectedAnswer,
-        })
-        .from(jobScreeningQuestions)
-        .where(eq(jobScreeningQuestions.jobId, jobRow.id))
-        .orderBy(asc(jobScreeningQuestions.sortOrder)),
-      checkCandidateBlocksOrganization(userId, jobRow.organizationId),
-    ]);
+  const [[candidateUser], [cvRow], [profileRow], screeningRows, blockCheck] = await Promise.all([
+    db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
+    db
+      .select({
+        id: candidateCvs.id,
+        label: candidateCvs.label,
+        storageKey: candidateCvs.storageKey,
+        originalFilename: candidateCvs.originalFilename,
+        sha256Hash: candidateCvs.sha256Hash,
+        extractedText: candidateCvs.extractedText,
+      })
+      .from(candidateCvs)
+      .where(and(eq(candidateCvs.id, input.cvId), eq(candidateCvs.candidateUserId, userId)))
+      .limit(1),
+    db
+      .select({ profileCompletenessScore: candidateProfiles.profileCompletenessScore })
+      .from(candidateProfiles)
+      .where(eq(candidateProfiles.userId, userId))
+      .limit(1),
+    db
+      .select({
+        id: jobScreeningQuestions.id,
+        questionText: jobScreeningQuestions.questionText,
+        answerType: jobScreeningQuestions.answerType,
+        optionsJson: jobScreeningQuestions.optionsJson,
+        isRequired: jobScreeningQuestions.isRequired,
+        isKnockout: jobScreeningQuestions.isKnockout,
+        knockoutExpectedAnswer: jobScreeningQuestions.knockoutExpectedAnswer,
+      })
+      .from(jobScreeningQuestions)
+      .where(eq(jobScreeningQuestions.jobId, jobRow.id))
+      .orderBy(asc(jobScreeningQuestions.sortOrder)),
+    checkCandidateBlocksOrganization(userId, jobRow.organizationId),
+  ]);
 
   if (!candidateUser) {
     throw new ApplicationServiceError("Không tìm thấy tài khoản ứng viên.", 404, "USER_NOT_FOUND");
@@ -546,10 +537,7 @@ export async function submitDirectApplication(
         .select({ id: jobPipelineStages.id })
         .from(jobPipelineStages)
         .where(
-          and(
-            eq(jobPipelineStages.jobId, jobRow.id),
-            eq(jobPipelineStages.stageType, "applied")
-          )
+          and(eq(jobPipelineStages.jobId, jobRow.id), eq(jobPipelineStages.stageType, "applied"))
         )
         .orderBy(asc(jobPipelineStages.sortOrder))
         .limit(1);
@@ -569,8 +557,7 @@ export async function submitDirectApplication(
         cvSnapshotSha256: cvRow.sha256Hash,
         cvExtractedTextSnapshot: cvRow.extractedText,
         coverLetter: input.coverLetter ?? null,
-        screeningAnswersJson:
-          Object.keys(answersJson).length > 0 ? answersJson : null,
+        screeningAnswersJson: Object.keys(answersJson).length > 0 ? answersJson : null,
         knockoutFailed,
         cvRetentionConsent: input.cvRetentionConsent,
         createdAt: now,
@@ -740,12 +727,7 @@ export async function swapApplicationCv(
         extractedText: candidateCvs.extractedText,
       })
       .from(candidateCvs)
-      .where(
-        and(
-          eq(candidateCvs.id, input.cvId),
-          eq(candidateCvs.candidateUserId, userId)
-        )
-      )
+      .where(and(eq(candidateCvs.id, input.cvId), eq(candidateCvs.candidateUserId, userId)))
       .limit(1),
     db
       .select({
@@ -757,10 +739,7 @@ export async function swapApplicationCv(
       .from(applications)
       .leftJoin(jobPipelineStages, eq(applications.currentStageId, jobPipelineStages.id))
       .where(
-        and(
-          eq(applications.id, input.applicationId),
-          eq(applications.candidateUserId, userId)
-        )
+        and(eq(applications.id, input.applicationId), eq(applications.candidateUserId, userId))
       )
       .limit(1),
   ]);
@@ -807,10 +786,7 @@ export async function swapApplicationCv(
         })
         .from(applications)
         .where(
-          and(
-            eq(applications.id, input.applicationId),
-            eq(applications.candidateUserId, userId)
-          )
+          and(eq(applications.id, input.applicationId), eq(applications.candidateUserId, userId))
         )
         .for("update");
 
@@ -861,9 +837,7 @@ export async function swapApplicationCv(
         .where(eq(applications.id, lockedApp.id));
 
       // Invalidate ALL stale AI analysis cache rows linked to this application
-      await tx
-        .delete(aiAnalysisCache)
-        .where(eq(aiAnalysisCache.applicationId, lockedApp.id));
+      await tx.delete(aiAnalysisCache).where(eq(aiAnalysisCache.applicationId, lockedApp.id));
 
       await tx.insert(applicationEvents).values({
         applicationId: lockedApp.id,
@@ -932,10 +906,7 @@ export async function withdrawApplication(
       })
       .from(applications)
       .where(
-        and(
-          eq(applications.id, input.applicationId),
-          eq(applications.candidateUserId, userId)
-        )
+        and(eq(applications.id, input.applicationId), eq(applications.candidateUserId, userId))
       )
       .for("update");
 
@@ -955,35 +926,35 @@ export async function withdrawApplication(
       );
     }
 
-    const [[withdrawnStage], [jobMeta], [candidateUser]] = await Promise.all([
-      tx
-        .select({ id: jobPipelineStages.id })
-        .from(jobPipelineStages)
-        .where(
-          and(
-            eq(jobPipelineStages.jobId, lockedApp.jobId),
-            eq(jobPipelineStages.stageType, "withdrawn")
-          )
+    const [withdrawnStage] = await tx
+      .select({ id: jobPipelineStages.id })
+      .from(jobPipelineStages)
+      .where(
+        and(
+          eq(jobPipelineStages.jobId, lockedApp.jobId),
+          eq(jobPipelineStages.stageType, "withdrawn")
         )
-        .orderBy(asc(jobPipelineStages.sortOrder))
-        .limit(1),
-      tx
-        .select({
-          jobTitle: jobs.title,
-          createdByUserId: jobs.createdByUserId,
-          orgName: organizations.name,
-          orgSlug: organizations.slug,
-        })
-        .from(jobs)
-        .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
-        .where(eq(jobs.id, lockedApp.jobId))
-        .limit(1),
-      tx
-        .select({ name: users.name, email: users.email })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1),
-    ]);
+      )
+      .orderBy(asc(jobPipelineStages.sortOrder))
+      .limit(1);
+
+    const [jobMeta] = await tx
+      .select({
+        jobTitle: jobs.title,
+        createdByUserId: jobs.createdByUserId,
+        orgName: organizations.name,
+        orgSlug: organizations.slug,
+      })
+      .from(jobs)
+      .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
+      .where(eq(jobs.id, lockedApp.jobId))
+      .limit(1);
+
+    const [candidateUser] = await tx
+      .select({ name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
 
     await tx
       .update(applications)

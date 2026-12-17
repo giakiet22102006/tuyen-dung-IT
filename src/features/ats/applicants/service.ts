@@ -513,36 +513,36 @@ export async function rejectApplication(
       );
     }
 
-    const [[rejectedStage], [jobMeta], [candidateUser]] = await Promise.all([
-      tx
-        .select({ id: jobPipelineStages.id })
-        .from(jobPipelineStages)
-        .where(
-          and(
-            eq(jobPipelineStages.jobId, lockedApp.jobId),
-            eq(jobPipelineStages.stageType, "rejected")
-          )
+    const [rejectedStage] = await tx
+      .select({ id: jobPipelineStages.id })
+      .from(jobPipelineStages)
+      .where(
+        and(
+          eq(jobPipelineStages.jobId, lockedApp.jobId),
+          eq(jobPipelineStages.stageType, "rejected")
         )
-        .orderBy(asc(jobPipelineStages.sortOrder))
-        .limit(1),
-      tx
-        .select({
-          title: jobs.title,
-          orgName: organizations.name,
-        })
-        .from(jobs)
-        .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
-        .where(eq(jobs.id, lockedApp.jobId))
-        .limit(1),
-      tx
-        .select({
-          name: users.name,
-          email: users.email,
-        })
-        .from(users)
-        .where(eq(users.id, lockedApp.candidateUserId))
-        .limit(1),
-    ]);
+      )
+      .orderBy(asc(jobPipelineStages.sortOrder))
+      .limit(1);
+
+    const [jobMeta] = await tx
+      .select({
+        title: jobs.title,
+        orgName: organizations.name,
+      })
+      .from(jobs)
+      .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
+      .where(eq(jobs.id, lockedApp.jobId))
+      .limit(1);
+
+    const [candidateUser] = await tx
+      .select({
+        name: users.name,
+        email: users.email,
+      })
+      .from(users)
+      .where(eq(users.id, lockedApp.candidateUserId))
+      .limit(1);
 
     const [updatedApp] = await tx
       .update(applications)
