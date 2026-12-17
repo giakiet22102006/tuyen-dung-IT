@@ -1,0 +1,413 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Save,
+  Send,
+  ShieldAlert,
+} from "lucide-react";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  COMPANY_MODELS,
+  COMPANY_SIZES,
+  type CompanyModel,
+  type CompanySize,
+  type OrgVerificationStatus,
+} from "@/db/schema/workspace";
+import {
+  submitOrgForVerificationAction,
+  updateCompanyProfileAction,
+} from "@/features/workspace/verification/actions";
+import { t, type MessageKey } from "@/lib/i18n";
+import { VN_LOCATIONS } from "@/lib/locations";
+import { cn } from "@/lib/utils";
+
+export interface CompanySettingsInitialData {
+  id: string;
+  slug: string;
+  name: string;
+  websiteUrl: string | null;
+  citySlug: string | null;
+  address: string | null;
+  googleMapsUrl: string | null;
+  companyModel: CompanyModel | null;
+  companySize: CompanySize | null;
+  workingTime: string | null;
+  overtimePolicy: string | null;
+  taxCode: string | null;
+  descriptionHtml: string | null;
+  verificationStatus: OrgVerificationStatus;
+}
+
+export interface CompanySettingsFormProps {
+  orgSlug: string;
+  organization: CompanySettingsInitialData;
+}
+
+const VERIFICATION_LABEL_KEYS: Record<OrgVerificationStatus, MessageKey> = {
+  unverified: "verification.statuses.unverified",
+  pending: "verification.statuses.pending",
+  verified: "verification.statuses.verified",
+  rejected: "verification.statuses.rejected",
+  suspended: "verification.statuses.suspended",
+};
+
+const VERIFICATION_BADGE_VARIANT: Record<OrgVerificationStatus, BadgeProps["variant"]> = {
+  unverified: "outline",
+  pending: "warning",
+  verified: "success",
+  rejected: "danger",
+  suspended: "danger",
+};
+
+const MODEL_LABEL_KEYS: Record<CompanyModel, MessageKey> = {
+  product: "companies.models.product",
+  outsourcing: "companies.models.outsourcing",
+  startup: "companies.models.startup",
+  enterprise: "companies.models.enterprise",
+};
+
+const SIZE_LABEL_KEYS: Record<CompanySize, MessageKey> = {
+  "1_49": "companies.sizes.1_49",
+  "50_149": "companies.sizes.50_149",
+  "150_499": "companies.sizes.150_499",
+  "500_999": "companies.sizes.500_999",
+  "1000_plus": "companies.sizes.1000_plus",
+};
+
+const SELECT_CLASS =
+  "flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
+
+const TEXTAREA_CLASS =
+  "flex w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
+
+function renderStatusIcon(status: OrgVerificationStatus) {
+  if (status === "verified") {
+    return <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />;
+  }
+  if (status === "pending") {
+    return <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />;
+  }
+  if (status === "rejected" || status === "suspended") {
+    return <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />;
+  }
+  return <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />;
+}
+
+export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFormProps) {
+  const router = useRouter();
+
+  const [verificationStatus, setVerificationStatus] = React.useState<OrgVerificationStatus>(
+    organization.verificationStatus
+  );
+  const [name, setName] = React.useState(organization.name);
+  const [websiteUrl, setWebsiteUrl] = React.useState(organization.websiteUrl ?? "");
+  const [citySlug, setCitySlug] = React.useState(organization.citySlug ?? "");
+  const [address, setAddress] = React.useState(organization.address ?? "");
+  const [googleMapsUrl, setGoogleMapsUrl] = React.useState(organization.googleMapsUrl ?? "");
+  const [companyModel, setCompanyModel] = React.useState<string>(organization.companyModel ?? "");
+  const [companySize, setCompanySize] = React.useState<string>(organization.companySize ?? "");
+  const [workingTime, setWorkingTime] = React.useState(organization.workingTime ?? "");
+  const [overtimePolicy, setOvertimePolicy] = React.useState(organization.overtimePolicy ?? "");
+  const [taxCode, setTaxCode] = React.useState(organization.taxCode ?? "");
+  const [descriptionHtml, setDescriptionHtml] = React.useState(organization.descriptionHtml ?? "");
+
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [isSubmittingVerification, setIsSubmittingVerification] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
+
+  const canSubmitForVerification =
+    verificationStatus === "unverified" || verificationStatus === "rejected";
+
+  const handleProfileSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsSaving(true);
+
+    try {
+      const result = await updateCompanyProfileAction(orgSlug, {
+        name: name.trim(),
+        websiteUrl: websiteUrl.trim() || null,
+        citySlug: citySlug || null,
+        address: address.trim() || null,
+        googleMapsUrl: googleMapsUrl.trim() || null,
+        companyModel: (companyModel || null) as CompanyModel | null,
+        companySize: (companySize || null) as CompanySize | null,
+        workingTime: workingTime.trim() || null,
+        overtimePolicy: overtimePolicy.trim() || null,
+        taxCode: taxCode.trim() || null,
+        descriptionHtml: descriptionHtml.trim() || null,
+      });
+
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+
+      setSuccessMessage("Đã lưu thông tin hồ sơ công ty thành công.");
+      router.refresh();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSubmitVerification = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsSubmittingVerification(true);
+
+    try {
+      const result = await submitOrgForVerificationAction(orgSlug);
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+      setVerificationStatus(result.verificationStatus);
+      setSuccessMessage(t("verification.submittedSuccess"));
+      router.refresh();
+    } finally {
+      setIsSubmittingVerification(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>{t("verification.companyProfileSection")}</CardTitle>
+            <Badge variant={VERIFICATION_BADGE_VARIANT[verificationStatus]} className="gap-1">
+              {renderStatusIcon(verificationStatus)}
+              <span>{t(VERIFICATION_LABEL_KEYS[verificationStatus])}</span>
+            </Badge>
+          </div>
+          <CardDescription className="mt-1">
+            {t("verification.verifiedTrustNote")}
+          </CardDescription>
+        </div>
+
+        {canSubmitForVerification ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isSubmittingVerification}
+            onClick={() => void handleSubmitVerification()}
+          >
+            <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {isSubmittingVerification
+                ? "Đang gửi yêu cầu..."
+                : "Gửi yêu cầu Admin xác minh công ty"}
+            </span>
+          </Button>
+        ) : null}
+      </CardHeader>
+
+      <CardContent>
+        <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4" noValidate>
+          {errorMessage ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-[var(--status-danger)]/30 bg-[var(--status-danger-soft)] p-3.5 text-sm text-[var(--status-danger-text)]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{errorMessage}</span>
+            </div>
+          ) : null}
+
+          {successMessage ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] p-3.5 text-sm text-[var(--status-success-text)]"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{successMessage}</span>
+            </div>
+          ) : null}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor="company-name">Tên công ty *</Label>
+              <Input
+                id="company-name"
+                name="name"
+                required
+                minLength={2}
+                maxLength={120}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="user-invalid:border-[var(--status-danger)]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-website">{t("companies.websiteLabel")}</Label>
+              <Input
+                id="company-website"
+                name="websiteUrl"
+                type="url"
+                value={websiteUrl}
+                onChange={(e) => setWebsiteUrl(e.target.value)}
+                placeholder="https://congty.vn"
+                spellCheck={false}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-tax-code">{t("verification.taxCodeOptionalLabel")}</Label>
+              <Input
+                id="company-tax-code"
+                name="taxCode"
+                value={taxCode}
+                onChange={(e) => setTaxCode(e.target.value)}
+                placeholder="0101234567"
+                className="font-mono tabular-nums"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-city">{t("jobs.cityLabel")}</Label>
+              <select
+                id="company-city"
+                name="citySlug"
+                value={citySlug}
+                onChange={(e) => setCitySlug(e.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">-- Chọn thành phố --</option>
+                {VN_LOCATIONS.map((loc) => (
+                  <option key={loc.slug} value={loc.slug}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-address">{t("companies.addressLabel")}</Label>
+              <Input
+                id="company-address"
+                name="address"
+                maxLength={240}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Số nhà, đường, quận/huyện"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-model">{t("companies.modelLabel")}</Label>
+              <select
+                id="company-model"
+                name="companyModel"
+                value={companyModel}
+                onChange={(e) => setCompanyModel(e.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">-- Chọn mô hình --</option>
+                {COMPANY_MODELS.map((m) => (
+                  <option key={m} value={m}>
+                    {t(MODEL_LABEL_KEYS[m])}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-size">{t("companies.sizeLabel")}</Label>
+              <select
+                id="company-size"
+                name="companySize"
+                value={companySize}
+                onChange={(e) => setCompanySize(e.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">-- Chọn quy mô --</option>
+                {COMPANY_SIZES.map((s) => (
+                  <option key={s} value={s}>
+                    {t(SIZE_LABEL_KEYS[s])}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-working-time">{t("companies.workingTimeLabel")}</Label>
+              <Input
+                id="company-working-time"
+                name="workingTime"
+                maxLength={160}
+                value={workingTime}
+                onChange={(e) => setWorkingTime(e.target.value)}
+                placeholder="Thứ 2 – Thứ 6 (8:30 – 17:30)"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company-overtime">{t("companies.overtimePolicyLabel")}</Label>
+              <Input
+                id="company-overtime"
+                name="overtimePolicy"
+                maxLength={300}
+                value={overtimePolicy}
+                onChange={(e) => setOvertimePolicy(e.target.value)}
+                placeholder="Không OT / Có phụ cấp OT theo luật"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor="company-maps">Liên kết Google Maps (không bắt buộc)</Label>
+              <Input
+                id="company-maps"
+                name="googleMapsUrl"
+                type="url"
+                value={googleMapsUrl}
+                onChange={(e) => setGoogleMapsUrl(e.target.value)}
+                placeholder="https://maps.google.com/..."
+                spellCheck={false}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor="company-description">Giới thiệu công ty</Label>
+              <textarea
+                id="company-description"
+                name="descriptionHtml"
+                rows={6}
+                value={descriptionHtml}
+                onChange={(e) => setDescriptionHtml(e.target.value)}
+                placeholder="<p>Giới thiệu sản phẩm, đội ngũ kỹ thuật và văn hóa công ty...</p>"
+                className={cn(TEXTAREA_CLASS)}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button type="submit" disabled={isSaving}>
+              <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{isSaving ? "Đang lưu..." : t("common.save")}</span>
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
