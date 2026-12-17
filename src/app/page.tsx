@@ -34,6 +34,19 @@ export const metadata: Metadata = {
   alternates: {
     canonical: APP_URL_DEFAULT,
   },
+  openGraph: {
+    title: t("seo.homeTitle"),
+    description: t("seo.homeDescription"),
+    siteName: t("common.brand"),
+    locale: "vi_VN",
+    type: "website",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: t("seo.homeTitle"),
+    description: t("seo.homeDescription"),
+  },
 };
 
 function formatNumberTrimmed(value: number): string {

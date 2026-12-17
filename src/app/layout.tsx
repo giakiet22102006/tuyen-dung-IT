@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import "./globals.css";
 
@@ -18,14 +19,46 @@ const jetBrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+function resolveMetadataBase(): URL {
+  const candidates = [process.env.NEXT_PUBLIC_APP_URL, process.env.APP_URL, APP_URL_DEFAULT];
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (!trimmed) {
+      continue;
+    }
+    try {
+      return new URL(trimmed);
+    } catch {
+      continue;
+    }
+  }
+  return new URL(APP_URL_DEFAULT);
+}
+
+const defaultTitle = `${t("common.brand")} — ${t("common.tagline")}`;
+const defaultDescription = t("common.tagline");
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://vnitjobs.me"),
+  metadataBase: resolveMetadataBase(),
   manifest: "/manifest.webmanifest",
   title: {
-    default: `${t("common.brand")} — ${t("common.tagline")}`,
+    default: defaultTitle,
     template: `%s | ${t("common.brand")}`,
   },
-  description: t("common.tagline"),
+  description: defaultDescription,
+  openGraph: {
+    title: defaultTitle,
+    description: defaultDescription,
+    siteName: t("common.brand"),
+    locale: "vi_VN",
+    type: "website",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: defaultTitle,
+    description: defaultDescription,
+  },
 };
 
 export default function RootLayout({
