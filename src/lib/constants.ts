@@ -1,0 +1,105 @@
+export const APP_DOMAIN = "vnitjobs.me" as const;
+export const APP_URL_DEFAULT = "https://vnitjobs.me" as const;
+export const APP_VERSION = "2.0.0" as const;
+export const CONTACT_EMAIL = "contact@vnitjobs.me" as const;
+
+export const PDPL_CV_PURGE_DAYS = 30;
+export const PDPL_PURGE_BATCH_SIZE = 100;
+export const COPILOT_MAX_MESSAGE_CHARS = 1_000;
+export const COPILOT_MAX_TOOL_TURNS = 3;
+export const AI_SCREENING_CACHE_TTL_DAYS = 30;
+export const AI_JD_LINTER_MIN_DESCRIPTION_CHARS = 120;
+export const GEMINI_INTERACTION_TIMEOUT_MS = 10_000;
+export const ADMIN_MAX_QUOTA_LIMIT = 500;
+export const DEV_DEFAULT_BETTER_AUTH_SECRET =
+  "dev-only-replace-with-at-least-32-character-random-secret" as const;
+export const MAX_DAILY_JOB_ALERT_EMAILS = 40;
+export const JOB_ALERT_CONFIRM_TTL_HOURS = 24;
+export const PUBLIC_AGENT_MAX_BODY_BYTES = 16 * 1024;
+export const DOMAIN_OTP_MAX_FAILED_ATTEMPTS = 5;
+export const PDF_INLINE_CSP_HEADER =
+  "default-src 'self'; object-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'" as const;
+
+export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024;
+export const MAX_CV_COUNT_PER_CANDIDATE = 5;
+export const MAX_CV_EXTRACTED_TEXT_BYTES = 30 * 1024;
+
+export const PROFILE_COMPLETENESS_HIGH_TIER = 60;
+export const APPLY_LIMIT_HIGH_24H = 10;
+export const APPLY_LIMIT_HIGH_7D = 30;
+export const APPLY_LIMIT_LOW_24H = 3;
+
+export const PDPL_POLICY_VERSION = "2026-01-pdpl-v1" as const;
+export const CV_SIGNED_URL_TTL_SECONDS = 120;
+export const DEFAULT_CV_BUCKET = "private-cvs" as const;
+export const MAX_ACTIVE_JOB_ALERTS_PER_EMAIL = 5;
+
+export const FREE_ACTIVE_JOB_LIMIT = 5;
+export const FREE_MONTHLY_PUBLISH_CAP = 10;
+export const DAILY_TALENT_INVITE_CAP = 10;
+
+export const COOLDOWN_DAYS = 30;
+export const TALENT_INVITE_EXPIRY_DAYS = 14;
+
+export const DEFAULT_USD_TO_VND_RATE = 25_500;
+export const SEO_INDEX_MIN_JOBS = 3;
+export const JOB_ROLE_EDIT_LOCK_HOURS = 48;
+export const SITEMAP_JOBS_PAGE_SIZE = 1_000;
+
+export const TRUST_METRICS_MIN_SAMPLE = 5;
+export const TRUST_METRICS_WINDOW_DAYS = 90;
+export const TRUST_METRICS_RESPONSE_SLA_DAYS = 14;
+
+export const ATS_CHAT_MAX_LENGTH = 2_000;
+export const ATS_CHAT_READONLY_DAYS_AFTER_CLOSE = 14;
+export const DEFAULT_OFFER_EXPIRY_DAYS = 7;
+export const MAX_OFFER_EXPIRY_DAYS = 30;
+export const DEFAULT_INTERVIEW_MIN_NOTICE_HOURS = 4;
+export const DEFAULT_INTERVIEW_INVITE_EXPIRY_DAYS = 7;
+
+export const REJECTION_REASON_CODES = [
+  "skills_mismatch",
+  "experience_gap",
+  "culture_fit",
+  "salary_mismatch",
+  "position_filled",
+  "knockout_failed",
+  "other",
+] as const;
+
+export type RejectionReasonCode = (typeof REJECTION_REASON_CODES)[number];
+
+export const REJECTION_REASON_LABELS: Readonly<Record<RejectionReasonCode, string>> = {
+  skills_mismatch: "Kỹ năng chuyên môn chưa phù hợp",
+  experience_gap: "Kinh nghiệm chưa đáp ứng yêu cầu vị trí",
+  culture_fit: "Mức độ phù hợp văn hóa làm việc",
+  salary_mismatch: "Mức lương kỳ vọng vượt ngân sách",
+  position_filled: "Vị trí đã tuyển đủ nhân sự",
+  knockout_failed: "Chưa đạt câu hỏi sàng lọc bắt buộc",
+  other: "Lý do khác",
+};
+
+export const FREE_WEBMAIL_DOMAINS: ReadonlySet<string> = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "yahoo.com.vn",
+  "ymail.com",
+  "outlook.com",
+  "outlook.com.vn",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "proton.me",
+  "protonmail.com",
+  "zoho.com",
+  "aol.com",
+  "gmx.com",
+  "mail.com",
+  "yandex.com",
+  "tutanota.com",
+  "fastmail.com",
+]);

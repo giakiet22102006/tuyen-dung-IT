@@ -1,32 +1,32 @@
-# VN.ITJobs — Workspace Engineering & Anti-Regression Rules
+# VN.ITJobs v2 — Workspace Engineering & Anti-Regression Rules
 
-Project-specific guardrails for `Tuyen-dung-IT` (Express + Pug + Mongoose + Vercel Serverless + GitHub Actions CI). Apply these on every bugfix, refactor, and new feature in this repo.
+Project-specific guardrails for **VN.ITJobs v2** on branch `v2` (Next.js 16 App Router + React 19 + TypeScript `strict` + Drizzle ORM + PostgreSQL 16 / Supabase + Better Auth + Upstash Redis + Resend + Vercel Hobby + GitHub Actions CI). Apply these on every bugfix, refactor, and new feature in this repo.
+
+> **Branch Protection:** NEVER modify or commit to `main` (v1 live at `https://vnitjobs.me`). All v2 development lives on `v2`.
 
 ## 1. Single Source of Truth Invariants
-- **Active Job Visibility Filter:** Every public/candidate/analytics/talent-pool query that displays or counts active jobs MUST share a single helper filter (e.g., `status: "active"`, `isDraft: { $ne: true }`, `employerActive: { $ne: false }`, and non-expired `deadline`). Never hand-roll partial filters in individual controllers (`saved-jobs`, `followed-companies`, `analytics`, `salary`, `talent-pool`).
-- **Upload Limits Sync:** File size limits (e.g., CV max `4MB` for Vercel serverless body limits) must come from one shared config constant used by both Multer middleware and `res.locals` passed to Pug/client JS. Never hardcode conflicting limits in `public/assets/js/*`.
-- **HTML Sanitize vs Escape Contract:** Never double-escape content between services and templates. Decide explicitly per field:
-  - Plain-text fields (rejection notes, interview notes rendered in emails): store plain text or decode to plain text once, and let `emailTemplates.js` run `escapeHtml()` once.
-  - Rich HTML fields: sanitize once with `sanitizeHtml()` and do NOT pass through `escapeHtml()` again.
-- **Employer Reactivation Safety:** Admin actions (`approve`, `unban`, `restore`) must NOT blindly reactivate jobs that the employer manually paused or whose `deadline` has already passed.
+- **Git SSOT (`docs/v2/*`):** Keep `SPEC.md`, `ARCHITECTURE.md`, `DESIGN.md`, `ROADMAP.md`, `STATUS.md`, and `LEAD_PLAYBOOK.md` synchronized with code decisions.
+- **Active Job Visibility Filter (`activeJobWhere`):** Every public/candidate/SEO/sitemap/alerts/AI/analytics query that displays or counts active jobs MUST use the single shared helper `activeJobWhere(now)` in `src/db/queries/active-job-where.ts` (`jobs.status = 'published'`, `jobs.deleted_at IS NULL`, non-expired `deadline_at`, `hired_count < headcount`, `organizations.verification_status = 'verified'`, `organizations.banned_at IS NULL`, `organizations.deleted_at IS NULL`). Never hand-roll partial filters in individual features or route handlers.
+- **Constants & Upload Limits Sync (`src/lib/constants.ts`):** All shared limits (`APP_DOMAIN = "vnitjobs.me"`, `MAX_CV_SIZE_BYTES = 4 * 1024 * 1024`, `FREE_ACTIVE_JOB_LIMIT = 5`, `FREE_MONTHLY_PUBLISH_CAP = 10`, `DAILY_TALENT_INVITE_CAP = 10`, `COOLDOWN_DAYS = 30`, `TALENT_INVITE_EXPIRY_DAYS = 14`, `FREE_WEBMAIL_DOMAINS`) must come from `src/lib/constants.ts`. Never hardcode conflicting limits in UI forms or route handlers, and never hardcode legacy `vn-itjobs.com`.
+- **HTML Sanitize vs Escape Contract:** Never double-escape content between services, emails, and UI.
+  - Plain-text fields (rejection notes, interview notes, chat messages, email templates): store plain text and run `escapeHtml()` once at render time (`src/lib/email-templates.ts`).
+  - Rich HTML fields (`description_html`): sanitize once before render/storage and do NOT pass through `escapeHtml()` again.
+- **Employer Reactivation Safety:** Admin actions (`approve`, `unban`, `restore`) must NOT blindly reactivate jobs where `paused_by_employer = true`, `hired_count >= headcount`, or `deadline_at <= now`.
 
-## 2. Security, RBAC & Serverless Guardrails
-- **Cross-Router RBAC Check:** Whenever adding or modifying an Employer/Admin endpoint—even under shared routers like `src/routes/ai.route.js` or `src/routes/api.route.js`—verify `requireEmployerAdmin` (not just `requireEmployerAuth`), CSRF protection, and rate limiting.
-- **No Unawaited Side Effects on Vercel Serverless:** Never fire-and-forget async I/O (`deleteFile`, `deleteOldJobImages`, `viewsCount`, Sentry flush) in serverless request handlers; always `await` (or `Promise.allSettled`) before responding so Vercel does not freeze/kill the lambda mid-flight.
-- **Storage Cleanup Parity:** Any file deletion helper must clean up both local/MongoDB `StoredFile` and Cloudinary assets when `STORAGE_DRIVER=cloudinary`.
+## 2. Security, Multi-Tenant RBAC & Serverless Guardrails
+- **URL-Scoped Tenant Isolation (Never Trust `activeOrganizationId`):** Every `/workspace/[orgSlug]/*` page, Server Action, and API handler MUST verify `(userId, orgSlug)` directly against `organizations JOIN members` via `requireOrgMember(orgSlug, allowedRoles)` (and `requireJobAccess` via `job_collaborators` for `hiring_manager`). Never derive authorization from `session.activeOrganizationId`.
+- **Platform Admin 2FA Gate:** Every `/admin/*` route and admin Server Action/API MUST call `requirePlatformAdmin()`, enforcing both `platformRole IN ('admin', 'superadmin')` AND `twoFactorEnabled === true`.
+- **Safe Redirects & SEO Robots Hygiene:** Always pass `?next=` through `sanitizeNextPath()`. Never attach global `X-Robots-Tag: noindex, nofollow` in `vercel.json`; apply `noindex, nofollow` only to `/admin/*`, `/workspace/*`, `/candidate/*`, `/auth/*` (and filtered/empty search pages).
+- **No Unawaited Side Effects on Vercel Serverless:** Never fire-and-forget async I/O (`sendEmail`, Redis writes, Realtime broadcast, audit logs, storage cleanup) in Route Handlers or Server Actions; always `await` (or `Promise.allSettled`) before responding.
+- **Database Pooler & RLS Discipline:** Runtime Drizzle queries use `postgres(url, { prepare: false })` for Supavisor Transaction Pooler (`:6543`); migrations run over Direct Connection (`:5432`). All 39 public tables must keep `ENABLE ROW LEVEL SECURITY` enabled (default-deny for PostgREST).
+- **Zero-Deadlock Lock Ordering:**
+  - Self-scheduling locks `interviewer_availability_slots` with `ORDER BY id ASC FOR UPDATE`.
+  - Offer acceptance locks strictly in order `jobs` → `applications` → `offers`.
 
-## 3. Schema & UI Contract Guardrails
-- **Round-Trip Payload Verification:** Because this codebase is plain JS + Pug (no TypeScript), any change to a form or client JS payload (`candidate-it-profile.js`, `create-jobs.pug`, `edit-jobs.pug`, `feedback-widget.js`) MUST be checked end-to-end across:
-  1. Client JS / Pug field names & submit button `name/value` (watch `data-disable-on-submit` dropping `saveMode`),
-  2. Controller mapping & Zod validation,
-  3. Mongoose schema & downstream consumers (PDFKit, `searchText` index rebuild on skill rename, Gemini `chatHistory` turn structure).
+## 3. Clean Code, Design System & i18n Guardrails
+- **TypeScript & Linter Floor:** `strict: true`, ESLint flat config enforcing `no-empty`, `max-depth: ["error", 4]`, `no-console: ["warn", { allow: ["warn", "error"] }]` (exempt only in `src/db/seed/**`).
+- **UI & Anti-Slop Floor (`docs/v2/DESIGN.md`):** Light Mode default (`#FAFAF8` canvas, `#FFFFFF` surface, `#E7E5E4` border, `#1D4ED8` Cobalt, `#059669` Emerald), `Be Vietnam Pro` + `JetBrains Mono` (`tabular-nums`), 100% `lucide-react` icons (no emoji icons, no purple gradients/neon glows), respect `prefers-reduced-motion: reduce`, route UI strings through `src/messages/vi.json` (`t()`).
 
 ## 4. Verification & Release Freeze Gate
-- **Fix-the-Class Before Committing:** After fixing any defect, grep the entire repo for the same pattern (`deleteFile(`, `/jobs?`, `requireEmployerAuth`, `escapeHtml`, `deadline`, etc.) and close sibling occurrences in the same PR.
-- **Minimum Core E2E Flows (`npm run test:e2e`):** Keep real browser Playwright coverage on the 5 critical user journeys:
-  1. Guest job search by skill → job detail → job alert subscribe.
-  2. Candidate IT Profile save (with work experience dates) → reload persistence → PDF download.
-  3. Employer create job (`draft` & `publish` `saveMode`) → review CV & schedule interview.
-  4. Admin rename skill (verify link & search) + ban/unban employer (verify paused/expired jobs stay inactive).
-  5. AI Chatbot multi-turn conversation (verify no duplicate `role: "user"` payload).
-- **Release Gate:** Before declaring a wave done, run `npm run lint:ci`, `npm test`, and relevant E2E tests. Once `P0 = 0`, `P1 = 0`, and CI (`lint`, `coverage`, `e2e`, `docker`) is green, freeze the release and stop broad re-audits until new features or real user/Sentry issues arrive.
+- **Fix-the-Class Before Committing:** After fixing any defect, grep the entire repo for sibling occurrences of the same pattern (`activeOrganizationId`, `escapeHtml`, `sanitizeNextPath`, `requireOrgMember`, `activeJobWhere`, etc.) and close them in the same PR.
+- **Release Gate:** Before declaring a wave/milestone done, run `pnpm lint:ci`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build`, and `pnpm test:e2e` (for milestone acceptance). Once all gates are green with zero P0/P1 defects, update `docs/v2/STATUS.md` and `docs/v2/ROADMAP.md` with evidence.

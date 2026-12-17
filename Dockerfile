@@ -1,53 +1,47 @@
 # syntax=docker/dockerfile:1
 
-# ==============================================================================
-# Stage 1: Install once, build Tailwind CSS, then prune devDependencies
-# ==============================================================================
-FROM node:22-bookworm-slim AS builder
+FROM node:22-alpine AS base
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
 
+FROM base AS deps
 WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
-COPY package.json package-lock.json ./
-RUN npm ci
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN mkdir -p public && pnpm build
 
-COPY src/styles ./src/styles
-COPY views ./views
-COPY public ./public
-
-RUN npm run build:css \
-  && npm prune --omit=dev \
-  && npm cache clean --force
-
-# ==============================================================================
-# Stage 2: Minimal production runtime (non-root user, exec-form PID 1)
-# ==============================================================================
-FROM node:22-bookworm-slim AS runner
+FROM node:22-alpine AS runner
+WORKDIR /app
 
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_MANUAL_SIG_HANDLE=true
 ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
 
-WORKDIR /app
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 nextjs
 
-# Copy pruned production dependencies & application source owned by non-root 'node' user
-COPY --from=builder --chown=node:node /app/node_modules ./node_modules
-COPY --chown=node:node package.json ./
-COPY --chown=node:node src ./src
-COPY --chown=node:node views ./views
-COPY --chown=node:node public ./public
-COPY --from=builder --chown=node:node /app/public/assets/css/tailwind.css ./public/assets/css/tailwind.css
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/src/assets/fonts ./src/assets/fonts
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+RUN mkdir -p /app/storage/private/cv && chown -R nextjs:nodejs /app/storage
 
-# Ensure dev-only scripts are absent and runtime writable directories exist
-RUN rm -f /app/src/scripts/seed.js /app/src/scripts/benchmark.js /app/src/scripts/vnitjobs-show.js /app/src/scripts/generate-og-image.js \
-  && mkdir -p /app/public/uploads /app/storage/private/cv \
-  && chown -R node:node /app/public/uploads /app/storage
-
-USER node
+USER nextjs
 
 EXPOSE 3000
 
-# Use Node's built-in fetch for liveness check (no curl/wget needed in image)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+  CMD node -e "fetch('http://127.0.0.1:3000/api/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-# Exec form ensures node receives SIGTERM directly as PID 1 (no shell wrapper)
-CMD ["node", "src/server.js"]
+STOPSIGNAL SIGTERM
+
+CMD ["node", "server.js"]

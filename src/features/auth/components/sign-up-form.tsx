@@ -1,0 +1,343 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Check, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { signUpSchema } from "@/features/auth/schemas";
+import { authClient } from "@/lib/auth-client";
+import { t } from "@/lib/i18n";
+import { sanitizeNextPath } from "@/lib/safe-redirect";
+import { cn } from "@/lib/utils";
+
+export interface SignUpFormProps {
+  nextPath?: string;
+}
+
+type FieldKey = "name" | "email" | "password";
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
+export function SignUpForm({ nextPath }: SignUpFormProps) {
+  const router = useRouter();
+  const safeNext = sanitizeNextPath(nextPath, "/candidate");
+
+  const nameId = React.useId();
+  const emailId = React.useId();
+  const passwordId = React.useId();
+  const passwordHintId = React.useId();
+  const nameErrorId = React.useId();
+  const emailErrorId = React.useId();
+  const passwordErrorId = React.useId();
+
+  const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isSocialLoading, setIsSocialLoading] = React.useState(false);
+
+  const hasMinLength = password.length >= 8;
+  const hasLetterAndNumber = /[A-Za-z]/.test(password) && /\d/.test(password);
+
+  function validateField(field: FieldKey, value: string) {
+    const schema = signUpSchema.shape[field];
+    const result = schema.safeParse(value);
+    setFieldErrors((prev) => ({
+      ...prev,
+      [field]: result.success ? undefined : result.error.issues[0]?.message,
+    }));
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+
+    const parsed = signUpSchema.safeParse({ name, email, password });
+    if (!parsed.success) {
+      const nextErrors: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key === "name" || key === "email" || key === "password") {
+          nextErrors[key] ??= issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
+    setIsSubmitting(true);
+    try {
+      const result = await authClient.signUp.email({
+        name: parsed.data.name,
+        email: parsed.data.email,
+        password: parsed.data.password,
+        callbackURL: safeNext,
+      });
+
+      if (result.error) {
+        const message = result.error.message || "Không thể tạo tài khoản. Vui lòng kiểm tra lại.";
+        setFormError(message);
+        toast.error(message);
+        return;
+      }
+
+      toast.success("Tạo tài khoản thành công.");
+      router.push(safeNext);
+      router.refresh();
+    } catch {
+      const message = "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.";
+      setFormError(message);
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSignUp() {
+    setFormError(null);
+    setIsSocialLoading(true);
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: safeNext,
+      });
+      if (result.error) {
+        const message =
+          result.error.message || "Đăng ký bằng Google chưa khả dụng trong môi trường này.";
+        setFormError(message);
+        toast.error(message);
+      }
+    } catch {
+      const message = "Không thể khởi tạo đăng ký Google. Vui lòng thử lại.";
+      setFormError(message);
+      toast.error(message);
+    } finally {
+      setIsSocialLoading(false);
+    }
+  }
+
+  const signInHref =
+    safeNext && safeNext !== "/candidate"
+      ? `/auth/sign-in?next=${encodeURIComponent(safeNext)}`
+      : "/auth/sign-in";
+
+  const passwordDescribedBy = fieldErrors.password
+    ? `${passwordHintId} ${passwordErrorId}`
+    : passwordHintId;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        {formError ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] px-3 py-2.5 text-sm text-[var(--status-danger-text)]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={nameId}>{t("auth.nameLabel")}</Label>
+          <Input
+            id={nameId}
+            name="name"
+            type="text"
+            autoComplete="name"
+            required
+            placeholder="Nguyễn Văn Minh"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (fieldErrors.name) {
+                validateField("name", event.target.value);
+              }
+            }}
+            onBlur={(event) => validateField("name", event.target.value)}
+            aria-invalid={fieldErrors.name ? "true" : "false"}
+            aria-describedby={fieldErrors.name ? nameErrorId : undefined}
+          />
+          {fieldErrors.name ? (
+            <p
+              id={nameErrorId}
+              className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{fieldErrors.name}</span>
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={emailId}>{t("auth.emailLabel")}</Label>
+          <Input
+            id={emailId}
+            name="email"
+            type="email"
+            autoComplete="username"
+            spellCheck={false}
+            required
+            placeholder="ban@congty.vn"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (fieldErrors.email) {
+                validateField("email", event.target.value);
+              }
+            }}
+            onBlur={(event) => validateField("email", event.target.value)}
+            aria-invalid={fieldErrors.email ? "true" : "false"}
+            aria-describedby={fieldErrors.email ? emailErrorId : undefined}
+          />
+          {fieldErrors.email ? (
+            <p
+              id={emailErrorId}
+              className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{fieldErrors.email}</span>
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={passwordId}>{t("auth.passwordLabel")}</Label>
+          <ul
+            id={passwordHintId}
+            className="flex flex-col gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+          >
+            <li
+              className={cn(
+                "flex items-center gap-1.5",
+                hasMinLength && "text-[var(--status-success-text)]",
+              )}
+            >
+              <Check
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  hasMinLength ? "text-[var(--status-success)]" : "text-[var(--text-muted)]",
+                )}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Tối thiểu 8 ký tự</span>
+            </li>
+            <li
+              className={cn(
+                "flex items-center gap-1.5",
+                hasLetterAndNumber && "text-[var(--status-success-text)]",
+              )}
+            >
+              <Check
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  hasLetterAndNumber ? "text-[var(--status-success)]" : "text-[var(--text-muted)]",
+                )}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Bao gồm ít nhất 1 chữ cái và 1 chữ số</span>
+            </li>
+          </ul>
+          <div className="relative">
+            <Input
+              id={passwordId}
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              placeholder="Tạo mật khẩu mới"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (fieldErrors.password) {
+                  validateField("password", event.target.value);
+                }
+              }}
+              onBlur={(event) => validateField("password", event.target.value)}
+              aria-invalid={fieldErrors.password ? "true" : "false"}
+              aria-describedby={passwordDescribedBy}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-pressed={showPassword}
+              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {fieldErrors.password ? (
+            <p
+              id={passwordErrorId}
+              className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{fieldErrors.password}</span>
+            </p>
+          ) : null}
+        </div>
+
+        <Button type="submit" disabled={isSubmitting} className="mt-1 w-full">
+          {isSubmitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <span>{isSubmitting ? t("common.loading") : t("common.signUp")}</span>
+        </Button>
+      </form>
+
+      <div className="relative flex items-center gap-3">
+        <Separator className="flex-1" />
+        <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
+        <Separator className="flex-1" />
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={handleGoogleSignUp}
+        disabled={isSocialLoading || isSubmitting}
+        className="w-full"
+      >
+        {isSocialLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--border-strong)] font-mono text-[11px] font-semibold text-[var(--text-primary)]"
+          >
+            G
+          </span>
+        )}
+        <span>{t("auth.continueWithGoogle")}</span>
+      </Button>
+
+      <p className="text-center text-sm text-[var(--text-secondary)]">
+        Đã có tài khoản?{" "}
+        <Link
+          href={signInHref}
+          className="font-semibold text-[var(--accent-primary)] hover:underline"
+        >
+          {t("common.signIn")}
+        </Link>
+      </p>
+    </div>
+  );
+}

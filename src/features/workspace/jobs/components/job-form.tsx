@@ -1,0 +1,1348 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  Calculator,
+  Check,
+  CheckCircle2,
+  Lock,
+  Plus,
+  Search,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  JOB_LEVELS,
+  SALARY_CURRENCIES,
+  SALARY_TYPES,
+  SCREENING_ANSWER_TYPES,
+  WORKING_FORMS,
+  type JobLevel,
+  type SalaryCurrency,
+  type SalaryType,
+  type ScreeningAnswerType,
+  type SkillCategory,
+  type WorkingForm,
+} from "@/db/schema/jobs";
+import {
+  grossToNet2026,
+  netToGross2026,
+  normalizeJobSalaryToVndGrossEquiv,
+} from "@/features/salary/calculator-2026";
+import {
+  createWorkspaceJobAction,
+  publishWorkspaceJobAction,
+  updateWorkspaceJobAction,
+} from "@/features/workspace/jobs/actions";
+import {
+  AiJdAssistantPanel,
+  type AiJdApplyPayload,
+} from "@/features/workspace/jobs/components/ai-jd-assistant-panel";
+import type { ScreeningQuestionInput } from "@/features/workspace/jobs/schemas";
+import type { WorkspaceJobDetail } from "@/features/workspace/jobs/service";
+import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
+import { t, type MessageKey } from "@/lib/i18n";
+import { getLocationBySlug, VN_LOCATIONS } from "@/lib/locations";
+import { cn } from "@/lib/utils";
+
+export interface SkillOption {
+  id: string;
+  name: string;
+  canonicalSlug: string;
+  category: SkillCategory;
+}
+
+export interface JobFormProps {
+  orgSlug: string;
+  mode: "create" | "edit";
+  skillsCatalog: readonly SkillOption[];
+  initialJob?: WorkspaceJobDetail | null;
+  usdToVndRate?: number;
+}
+
+interface ScreeningQuestionDraft {
+  clientId: string;
+  questionText: string;
+  answerType: ScreeningAnswerType;
+  optionsText: string;
+  isRequired: boolean;
+  isKnockout: boolean;
+  knockoutExpectedAnswer: string;
+}
+
+const LEVEL_LABEL_KEYS: Record<JobLevel, MessageKey> = {
+  intern: "jobs.levels.intern",
+  fresher: "jobs.levels.fresher",
+  junior: "jobs.levels.junior",
+  middle: "jobs.levels.middle",
+  senior: "jobs.levels.senior",
+  lead: "jobs.levels.lead",
+  manager: "jobs.levels.manager",
+};
+
+const WORKING_FORM_LABEL_KEYS: Record<WorkingForm, MessageKey> = {
+  onsite: "jobs.workingForms.onsite",
+  hybrid: "jobs.workingForms.hybrid",
+  remote: "jobs.workingForms.remote",
+};
+
+const SCREENING_TYPE_LABELS: Record<ScreeningAnswerType, string> = {
+  yes_no: "Có / Không",
+  single_choice: "Chọn 1 đáp án",
+  short_text: "Văn bản ngắn",
+  number: "Số",
+};
+
+const SELECT_CLASS =
+  "flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
+
+const TEXTAREA_CLASS =
+  "flex w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
+
+const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
+
+function formatVnd(amount: number): string {
+  return `${VND_FORMATTER.format(Math.round(amount))} ₫`;
+}
+
+function parsePositiveInt(raw: string): number | null {
+  const cleaned = raw.replace(/[.,\s_]/g, "");
+  if (!cleaned) {
+    return null;
+  }
+  const parsed = Number.parseInt(cleaned, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
+
+function formatDateInputValue(date: Date | string | null | undefined): string {
+  if (!date) {
+    return "";
+  }
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) {
+    return "";
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+function toInitialQuestions(job: WorkspaceJobDetail | null | undefined): ScreeningQuestionDraft[] {
+  if (!job || job.screeningQuestions.length === 0) {
+    return [];
+  }
+  return job.screeningQuestions.map((q, index) => ({
+    clientId: q.id || `q-${index}`,
+    questionText: q.questionText,
+    answerType: q.answerType,
+    optionsText: (q.options ?? []).join("\n"),
+    isRequired: q.isRequired,
+    isKnockout: q.isKnockout,
+    knockoutExpectedAnswer: q.knockoutExpectedAnswer ?? (q.answerType === "yes_no" ? "yes" : ""),
+  }));
+}
+
+function parseOptionsLines(optionsText: string): string[] {
+  return optionsText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+function buildSalaryPreview(params: {
+  isNegotiable: boolean;
+  salaryCurrency: SalaryCurrency;
+  salaryType: SalaryType;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  citySlug: string;
+  usdToVndRate: number;
+}) {
+  if (params.isNegotiable || (params.salaryMin === null && params.salaryMax === null)) {
+    return null;
+  }
+
+  const region = getLocationBySlug(params.citySlug)?.region ?? 1;
+  const toVnd = (val: number) =>
+    params.salaryCurrency === "USD" ? Math.round(val * params.usdToVndRate) : val;
+
+  const minVnd = params.salaryMin !== null ? toVnd(params.salaryMin) : null;
+  const maxVnd = params.salaryMax !== null ? toVnd(params.salaryMax) : null;
+
+  const compute = (vnd: number) =>
+    params.salaryType === "gross"
+      ? grossToNet2026({ grossVnd: vnd, dependents: 0, region })
+      : netToGross2026({ netVnd: vnd, dependents: 0, region });
+
+  const minBreakdown = minVnd !== null ? compute(minVnd) : null;
+  const maxBreakdown = maxVnd !== null ? compute(maxVnd) : null;
+
+  const normalizedGross = normalizeJobSalaryToVndGrossEquiv({
+    salaryCurrency: params.salaryCurrency,
+    salaryType: params.salaryType,
+    salaryMin: params.salaryMin,
+    salaryMax: params.salaryMax,
+    isNegotiable: false,
+    usdToVndRate: params.usdToVndRate,
+    region,
+  });
+
+  return {
+    minBreakdown,
+    maxBreakdown,
+    normalizedGross,
+    region,
+  };
+}
+
+export function JobForm({
+  orgSlug,
+  mode,
+  skillsCatalog,
+  initialJob = null,
+  usdToVndRate = DEFAULT_USD_TO_VND_RATE,
+}: JobFormProps) {
+  const router = useRouter();
+  const roleEditLocked = mode === "edit" && Boolean(initialJob?.roleEditLocked);
+  const canPublishFromForm =
+    mode === "create" ||
+    initialJob?.status === "draft" ||
+    initialJob?.status === "rejected_moderation";
+
+  const [title, setTitle] = React.useState(initialJob?.title ?? "");
+  const [level, setLevel] = React.useState<JobLevel>(initialJob?.level ?? "senior");
+  const [workingForm, setWorkingForm] = React.useState<WorkingForm>(
+    initialJob?.workingForm ?? "hybrid"
+  );
+  const [citySlug, setCitySlug] = React.useState(initialJob?.citySlug ?? "ho-chi-minh");
+  const [address, setAddress] = React.useState(initialJob?.address ?? "");
+  const [headcount, setHeadcount] = React.useState(String(initialJob?.headcount ?? 1));
+  const [deadlineAt, setDeadlineAt] = React.useState(formatDateInputValue(initialJob?.deadlineAt));
+
+  const [isNegotiable, setIsNegotiable] = React.useState(initialJob?.isNegotiable ?? false);
+  const [salaryCurrency, setSalaryCurrency] = React.useState<SalaryCurrency>(
+    initialJob?.salaryCurrency ?? "VND"
+  );
+  const [salaryType, setSalaryType] = React.useState<SalaryType>(
+    initialJob?.salaryType ?? "gross"
+  );
+  const [salaryMinText, setSalaryMinText] = React.useState(
+    initialJob?.salaryMin != null ? String(initialJob.salaryMin) : ""
+  );
+  const [salaryMaxText, setSalaryMaxText] = React.useState(
+    initialJob?.salaryMax != null ? String(initialJob.salaryMax) : ""
+  );
+
+  const [mustHaveSkillIds, setMustHaveSkillIds] = React.useState<string[]>(
+    initialJob?.mustHaveSkillIds ?? []
+  );
+  const [niceToHaveSkillIds, setNiceToHaveSkillIds] = React.useState<string[]>(
+    initialJob?.niceToHaveSkillIds ?? []
+  );
+  const [skillQuery, setSkillQuery] = React.useState("");
+
+  const [benefitsText, setBenefitsText] = React.useState((initialJob?.benefits ?? []).join("\n"));
+  const [descriptionHtml, setDescriptionHtml] = React.useState(initialJob?.descriptionHtml ?? "");
+
+  const [questions, setQuestions] = React.useState<ScreeningQuestionDraft[]>(() =>
+    toInitialQuestions(initialJob)
+  );
+  const nextQuestionIdRef = React.useRef(questions.length + 1);
+
+  const [touchedFields, setTouchedFields] = React.useState<Record<string, boolean>>({});
+  const [submitIntent, setSubmitIntent] = React.useState<"save" | "publish" | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
+
+  const parsedSalaryMin = parsePositiveInt(salaryMinText);
+  const parsedSalaryMax = parsePositiveInt(salaryMaxText);
+
+  const salaryPreview = React.useMemo(
+    () =>
+      buildSalaryPreview({
+        isNegotiable,
+        salaryCurrency,
+        salaryType,
+        salaryMin: parsedSalaryMin,
+        salaryMax: parsedSalaryMax,
+        citySlug,
+        usdToVndRate,
+      }),
+    [isNegotiable, salaryCurrency, salaryType, parsedSalaryMin, parsedSalaryMax, citySlug, usdToVndRate]
+  );
+
+  const skillById = React.useMemo(
+    () => new Map(skillsCatalog.map((skill) => [skill.id, skill])),
+    [skillsCatalog]
+  );
+
+  const filteredSkills = React.useMemo(() => {
+    const query = skillQuery.trim().toLowerCase();
+    if (!query) {
+      return skillsCatalog;
+    }
+    return skillsCatalog.filter(
+      (skill) =>
+        skill.name.toLowerCase().includes(query) ||
+        skill.canonicalSlug.toLowerCase().includes(query)
+    );
+  }, [skillsCatalog, skillQuery]);
+
+  const markTouched = (field: string) => {
+    setTouchedFields((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  };
+
+  const toggleMustHaveSkill = (skillId: string) => {
+    if (mustHaveSkillIds.includes(skillId)) {
+      setMustHaveSkillIds((prev) => prev.filter((id) => id !== skillId));
+      return;
+    }
+    if (mustHaveSkillIds.length >= 15) {
+      return;
+    }
+    setMustHaveSkillIds((prev) => [...prev, skillId]);
+    setNiceToHaveSkillIds((prev) => prev.filter((id) => id !== skillId));
+  };
+
+  const toggleNiceToHaveSkill = (skillId: string) => {
+    if (niceToHaveSkillIds.includes(skillId)) {
+      setNiceToHaveSkillIds((prev) => prev.filter((id) => id !== skillId));
+      return;
+    }
+    if (niceToHaveSkillIds.length >= 15) {
+      return;
+    }
+    setNiceToHaveSkillIds((prev) => [...prev, skillId]);
+    setMustHaveSkillIds((prev) => prev.filter((id) => id !== skillId));
+  };
+
+  const addScreeningQuestion = () => {
+    if (questions.length >= 15) {
+      return;
+    }
+    const clientId = `q-${nextQuestionIdRef.current}`;
+    nextQuestionIdRef.current += 1;
+    setQuestions((prev) => [
+      ...prev,
+      {
+        clientId,
+        questionText: "",
+        answerType: "yes_no",
+        optionsText: "",
+        isRequired: true,
+        isKnockout: false,
+        knockoutExpectedAnswer: "yes",
+      },
+    ]);
+  };
+
+  const updateQuestion = (clientId: string, patch: Partial<ScreeningQuestionDraft>) => {
+    setQuestions((prev) =>
+      prev.map((item) => {
+        if (item.clientId !== clientId) {
+          return item;
+        }
+        const next = { ...item, ...patch };
+        if (patch.answerType === "yes_no" && next.knockoutExpectedAnswer !== "no") {
+          next.knockoutExpectedAnswer = "yes";
+        }
+        if (patch.isKnockout === true && next.answerType === "yes_no" && !next.knockoutExpectedAnswer) {
+          next.knockoutExpectedAnswer = "yes";
+        }
+        return next;
+      })
+    );
+  };
+
+  const removeQuestion = (clientId: string) => {
+    setQuestions((prev) => prev.filter((item) => item.clientId !== clientId));
+  };
+
+  const handleApplyAiJd = (generated: AiJdApplyPayload) => {
+    setDescriptionHtml(generated.descriptionHtml);
+
+    const validSkillIds = new Set(skillsCatalog.map((skill) => skill.id));
+    const mergedMust: string[] = [];
+    for (const id of [...mustHaveSkillIds, ...generated.mustHaveSkillIds]) {
+      if (validSkillIds.has(id) && !mergedMust.includes(id) && mergedMust.length < 15) {
+        mergedMust.push(id);
+      }
+    }
+
+    const mustSet = new Set(mergedMust);
+    const mergedNice: string[] = [];
+    for (const id of [...niceToHaveSkillIds, ...generated.niceToHaveSkillIds]) {
+      if (
+        validSkillIds.has(id) &&
+        !mustSet.has(id) &&
+        !mergedNice.includes(id) &&
+        mergedNice.length < 15
+      ) {
+        mergedNice.push(id);
+      }
+    }
+
+    setMustHaveSkillIds(mergedMust);
+    setNiceToHaveSkillIds(mergedNice);
+
+    if (generated.benefits.length > 0) {
+      const existingLines = benefitsText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      const mergedBenefits = Array.from(new Set([...existingLines, ...generated.benefits]));
+      setBenefitsText(mergedBenefits.join("\n"));
+    }
+  };
+
+  const buildPayload = () => {
+    const benefits = benefitsText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+
+    const parsedHeadcount = Number.parseInt(headcount, 10);
+
+    const screeningQuestions: ScreeningQuestionInput[] = questions.map((q) => {
+      const options = q.answerType === "single_choice" ? parseOptionsLines(q.optionsText) : null;
+      return {
+        questionText: q.questionText.trim(),
+        answerType: q.answerType,
+        options,
+        isRequired: q.isRequired,
+        isKnockout: q.isKnockout,
+        knockoutExpectedAnswer: q.isKnockout ? q.knockoutExpectedAnswer.trim() || null : null,
+      };
+    });
+
+    return {
+      title: title.trim(),
+      level,
+      workingForm,
+      citySlug,
+      address: address.trim() || null,
+      salaryCurrency,
+      salaryType,
+      salaryMin: isNegotiable ? null : parsedSalaryMin,
+      salaryMax: isNegotiable ? null : parsedSalaryMax,
+      isNegotiable,
+      benefits,
+      descriptionHtml: descriptionHtml.trim(),
+      headcount: Number.isFinite(parsedHeadcount) && parsedHeadcount >= 1 ? parsedHeadcount : 1,
+      deadlineAt: deadlineAt ? new Date(`${deadlineAt}T23:59:59+07:00`) : null,
+      mustHaveSkillIds,
+      niceToHaveSkillIds,
+      screeningQuestions,
+    };
+  };
+
+  const handleSave = async (shouldPublish: boolean) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setSubmitIntent(shouldPublish ? "publish" : "save");
+
+    try {
+      const payload = buildPayload();
+
+      if (mode === "create") {
+        const created = await createWorkspaceJobAction(orgSlug, payload);
+        if (!created.ok) {
+          setErrorMessage(created.error);
+          return;
+        }
+        if (shouldPublish) {
+          const published = await publishWorkspaceJobAction(orgSlug, created.job.id);
+          if (!published.ok) {
+            setErrorMessage(
+              `Đã lưu bản nháp nhưng chưa thể xuất bản: ${published.error}`
+            );
+            return;
+          }
+          setSuccessMessage(
+            published.result.status === "published"
+              ? "Đã tạo và xuất bản tin tuyển dụng thành công."
+              : "Đã tạo tin và chuyển sang hàng đợi kiểm duyệt Admin."
+          );
+        } else {
+          setSuccessMessage("Đã lưu bản nháp tin tuyển dụng.");
+        }
+        router.push(`/workspace/${orgSlug}/jobs`);
+        router.refresh();
+        return;
+      }
+
+      if (!initialJob) {
+        setErrorMessage("Không tìm thấy dữ liệu tin tuyển dụng để cập nhật.");
+        return;
+      }
+
+      const updatePayload = roleEditLocked
+        ? {
+            workingForm: payload.workingForm,
+            citySlug: payload.citySlug,
+            address: payload.address,
+            salaryCurrency: payload.salaryCurrency,
+            salaryType: payload.salaryType,
+            salaryMin: payload.salaryMin,
+            salaryMax: payload.salaryMax,
+            isNegotiable: payload.isNegotiable,
+            benefits: payload.benefits,
+            descriptionHtml: payload.descriptionHtml,
+            headcount: payload.headcount,
+            deadlineAt: payload.deadlineAt,
+            mustHaveSkillIds: payload.mustHaveSkillIds,
+            niceToHaveSkillIds: payload.niceToHaveSkillIds,
+            screeningQuestions: payload.screeningQuestions,
+          }
+        : payload;
+
+      const updated = await updateWorkspaceJobAction(orgSlug, initialJob.id, updatePayload);
+      if (!updated.ok) {
+        setErrorMessage(updated.error);
+        return;
+      }
+
+      if (shouldPublish) {
+        const published = await publishWorkspaceJobAction(orgSlug, initialJob.id);
+        if (!published.ok) {
+          setErrorMessage(`Đã lưu thay đổi nhưng chưa thể xuất bản: ${published.error}`);
+          return;
+        }
+        setSuccessMessage(
+          published.result.status === "published"
+            ? "Đã lưu và xuất bản tin tuyển dụng thành công."
+            : "Đã lưu và chuyển tin sang hàng đợi kiểm duyệt Admin."
+        );
+        router.push(`/workspace/${orgSlug}/jobs`);
+        router.refresh();
+        return;
+      }
+
+      setSuccessMessage("Đã cập nhật tin tuyển dụng thành công.");
+      router.refresh();
+    } finally {
+      setSubmitIntent(null);
+    }
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void handleSave(false);
+  };
+
+  const titleInvalid = Boolean(touchedFields.title) && title.trim().length < 5;
+  const descriptionInvalid = Boolean(touchedFields.descriptionHtml) && descriptionHtml.trim().length < 10;
+  const salaryRangeInvalid =
+    !isNegotiable &&
+    parsedSalaryMin !== null &&
+    parsedSalaryMax !== null &&
+    parsedSalaryMax < parsedSalaryMin;
+
+  const isSubmitting = submitIntent !== null;
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+      {roleEditLocked ? (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-4 text-sm text-[var(--status-warning-text)]"
+        >
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div>
+            <p className="font-semibold">Tiêu đề và cấp bậc đã được khóa</p>
+            <p className="mt-0.5 leading-relaxed">{t("jobs.roleLockNotice")}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--status-danger)]/30 bg-[var(--status-danger-soft)] p-4 text-sm text-[var(--status-danger-text)]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{errorMessage}</span>
+        </div>
+      ) : null}
+
+      {successMessage ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] p-4 text-sm text-[var(--status-success-text)]"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{successMessage}</span>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Thông tin vị trí tuyển dụng</CardTitle>
+          <CardDescription>
+            Cung cấp tiêu đề rõ ràng, cấp bậc và địa điểm để ứng viên lọc tìm chính xác.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <Label htmlFor="job-title">Tiêu đề công việc *</Label>
+            <Input
+              id="job-title"
+              name="title"
+              required
+              minLength={5}
+              maxLength={160}
+              disabled={roleEditLocked}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => markTouched("title")}
+              aria-invalid={titleInvalid}
+              placeholder="VD: Senior Full-stack Engineer (TypeScript / Next.js)"
+              className="user-invalid:border-[var(--status-danger)]"
+            />
+            {titleInvalid ? (
+              <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Tiêu đề công việc cần tối thiểu 5 ký tự.</span>
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-level">{t("jobs.levelLabel")} *</Label>
+            <select
+              id="job-level"
+              name="level"
+              disabled={roleEditLocked}
+              value={level}
+              onChange={(e) => setLevel(e.target.value as JobLevel)}
+              className={SELECT_CLASS}
+            >
+              {JOB_LEVELS.map((lv) => (
+                <option key={lv} value={lv}>
+                  {t(LEVEL_LABEL_KEYS[lv])}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-working-form">{t("jobs.workingFormLabel")} *</Label>
+            <select
+              id="job-working-form"
+              name="workingForm"
+              value={workingForm}
+              onChange={(e) => setWorkingForm(e.target.value as WorkingForm)}
+              className={SELECT_CLASS}
+            >
+              {WORKING_FORMS.map((form) => (
+                <option key={form} value={form}>
+                  {t(WORKING_FORM_LABEL_KEYS[form])}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-city">{t("jobs.cityLabel")} *</Label>
+            <select
+              id="job-city"
+              name="citySlug"
+              value={citySlug}
+              onChange={(e) => setCitySlug(e.target.value)}
+              className={SELECT_CLASS}
+            >
+              {VN_LOCATIONS.map((loc) => (
+                <option key={loc.slug} value={loc.slug}>
+                  {loc.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-address">Địa chỉ văn phòng (không bắt buộc)</Label>
+            <Input
+              id="job-address"
+              name="address"
+              maxLength={240}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="VD: Quận 1, TP. Hồ Chí Minh"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-headcount">{t("jobs.headcountLabel")} *</Label>
+            <Input
+              id="job-headcount"
+              name="headcount"
+              type="number"
+              min={1}
+              max={500}
+              value={headcount}
+              onChange={(e) => setHeadcount(e.target.value)}
+              className="font-mono tabular-nums"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-deadline">{t("jobs.deadlineLabel")}</Label>
+            <Input
+              id="job-deadline"
+              name="deadlineAt"
+              type="date"
+              value={deadlineAt}
+              onChange={(e) => setDeadlineAt(e.target.value)}
+              className="font-mono tabular-nums"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Mức lương &amp; Quy đổi Gross ↔ Net 2026</CardTitle>
+          <CardDescription>
+            Công khai khoảng lương giúp tăng tỷ lệ ứng tuyển phù hợp. Hệ thống tự động quy đổi chuẩn
+            Luật Thuế TNCN 2026.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              checked={isNegotiable}
+              onChange={(e) => setIsNegotiable(e.target.checked)}
+              className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
+            />
+            <span>{t("jobs.salaryNegotiable")} (không công khai con số cụ thể)</span>
+          </label>
+
+          {!isNegotiable ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="salary-currency">Đơn vị tiền tệ</Label>
+                <select
+                  id="salary-currency"
+                  name="salaryCurrency"
+                  value={salaryCurrency}
+                  onChange={(e) => setSalaryCurrency(e.target.value as SalaryCurrency)}
+                  className={SELECT_CLASS}
+                >
+                  {SALARY_CURRENCIES.map((cur) => (
+                    <option key={cur} value={cur}>
+                      {cur}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="salary-type">Loại lương</Label>
+                <select
+                  id="salary-type"
+                  name="salaryType"
+                  value={salaryType}
+                  onChange={(e) => setSalaryType(e.target.value as SalaryType)}
+                  className={SELECT_CLASS}
+                >
+                  {SALARY_TYPES.map((st) => (
+                    <option key={st} value={st}>
+                      {st === "gross" ? "Gross (Trước thuế)" : "Net (Thực nhận)"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="salary-min">Lương tối thiểu ({salaryCurrency})</Label>
+                <Input
+                  id="salary-min"
+                  name="salaryMin"
+                  inputMode="numeric"
+                  value={salaryMinText}
+                  onChange={(e) => setSalaryMinText(e.target.value)}
+                  placeholder={salaryCurrency === "VND" ? "35000000" : "2000"}
+                  className="font-mono tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="salary-max">Lương tối đa ({salaryCurrency})</Label>
+                <Input
+                  id="salary-max"
+                  name="salaryMax"
+                  inputMode="numeric"
+                  value={salaryMaxText}
+                  onChange={(e) => setSalaryMaxText(e.target.value)}
+                  aria-invalid={salaryRangeInvalid}
+                  placeholder={salaryCurrency === "VND" ? "55000000" : "3500"}
+                  className="font-mono tabular-nums"
+                />
+                {salaryRangeInvalid ? (
+                  <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Lương tối đa phải lớn hơn hoặc bằng lương tối thiểu.</span>
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {salaryPreview ? (
+            <div
+              data-testid="salary-preview-2026"
+              className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4"
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                <Calculator
+                  className="h-4 w-4 text-[var(--accent-primary)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  {salaryType === "gross"
+                    ? "Ước tính thực nhận (Net 2026)"
+                    : "Ước tính Gross tương đương (2026)"}
+                </span>
+                <Badge variant="outline" className="ml-auto font-mono">
+                  Vùng {salaryPreview.region}
+                </Badge>
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {salaryPreview.minBreakdown ? (
+                  <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
+                    <p className="text-xs text-[var(--text-muted)]">Mức tối thiểu</p>
+                    <p className="mt-1 font-mono text-base font-semibold text-[var(--status-success-text)] tabular-nums">
+                      {salaryType === "gross"
+                        ? formatVnd(salaryPreview.minBreakdown.netVnd)
+                        : formatVnd(salaryPreview.minBreakdown.grossVnd)}
+                    </p>
+                    <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                      BH: {formatVnd(salaryPreview.minBreakdown.totalInsuranceVnd)} · TNCN:{" "}
+                      {formatVnd(salaryPreview.minBreakdown.pitVnd)}
+                    </p>
+                  </div>
+                ) : null}
+
+                {salaryPreview.maxBreakdown ? (
+                  <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
+                    <p className="text-xs text-[var(--text-muted)]">Mức tối đa</p>
+                    <p className="mt-1 font-mono text-base font-semibold text-[var(--status-success-text)] tabular-nums">
+                      {salaryType === "gross"
+                        ? formatVnd(salaryPreview.maxBreakdown.netVnd)
+                        : formatVnd(salaryPreview.maxBreakdown.grossVnd)}
+                    </p>
+                    <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                      BH: {formatVnd(salaryPreview.maxBreakdown.totalInsuranceVnd)} · TNCN:{" "}
+                      {formatVnd(salaryPreview.maxBreakdown.pitVnd)}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+
+              {salaryCurrency === "USD" &&
+              (salaryPreview.normalizedGross.minVndGrossEquiv !== null ||
+                salaryPreview.normalizedGross.maxVndGrossEquiv !== null) ? (
+                <p className="mt-2.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                  Chuẩn lọc tìm kiếm (VND Gross, tỷ giá {VND_FORMATTER.format(usdToVndRate)}):{" "}
+                  {salaryPreview.normalizedGross.minVndGrossEquiv !== null
+                    ? formatVnd(salaryPreview.normalizedGross.minVndGrossEquiv)
+                    : "—"}
+                  {" – "}
+                  {salaryPreview.normalizedGross.maxVndGrossEquiv !== null
+                    ? formatVnd(salaryPreview.normalizedGross.maxVndGrossEquiv)
+                    : "—"}
+                </p>
+              ) : null}
+
+              <p className="mt-2 text-xs text-[var(--text-muted)]">
+                {t("jobs.salaryEstimateNote")}
+              </p>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Kỹ năng yêu cầu (Must-have &amp; Nice-to-have)</CardTitle>
+          <CardDescription>
+            Một kỹ năng chỉ thuộc một trong hai nhóm. Tối đa 15 kỹ năng mỗi nhóm.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
+                <span>{t("jobs.mustHaveSkills")}</span>
+                <span className="font-mono text-[var(--text-muted)] tabular-nums">
+                  {mustHaveSkillIds.length}/15
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {mustHaveSkillIds.length === 0 ? (
+                  <span className="text-xs text-[var(--text-muted)]">Chưa chọn kỹ năng bắt buộc.</span>
+                ) : (
+                  mustHaveSkillIds.map((id) => {
+                    const skill = skillById.get(id);
+                    if (!skill) return null;
+                    return (
+                      <Badge key={id} variant="default" className="gap-1 pr-1">
+                        <span>{skill.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleMustHaveSkill(id)}
+                          aria-label={`Bỏ kỹ năng bắt buộc ${skill.name}`}
+                          className="rounded-full p-0.5 hover:bg-[var(--accent-primary)]/15"
+                        >
+                          <X className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      </Badge>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
+                <span>{t("jobs.niceToHaveSkills")}</span>
+                <span className="font-mono text-[var(--text-muted)] tabular-nums">
+                  {niceToHaveSkillIds.length}/15
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {niceToHaveSkillIds.length === 0 ? (
+                  <span className="text-xs text-[var(--text-muted)]">Chưa chọn kỹ năng ưu tiên.</span>
+                ) : (
+                  niceToHaveSkillIds.map((id) => {
+                    const skill = skillById.get(id);
+                    if (!skill) return null;
+                    return (
+                      <Badge key={id} variant="secondary" className="gap-1 pr-1">
+                        <span>{skill.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleNiceToHaveSkill(id)}
+                          aria-label={`Bỏ kỹ năng ưu tiên ${skill.name}`}
+                          className="rounded-full p-0.5 hover:bg-[var(--border-default)]"
+                        >
+                          <X className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      </Badge>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <Input
+              aria-label="Tìm kỹ năng trong danh mục"
+              value={skillQuery}
+              onChange={(e) => setSkillQuery(e.target.value)}
+              placeholder="Lọc nhanh kỹ năng (TypeScript, Go, PostgreSQL, AWS...)"
+              className="pl-9"
+            />
+          </div>
+
+          <div className="grid max-h-56 gap-2 overflow-y-auto rounded-lg border border-[var(--border-default)] p-2 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredSkills.length === 0 ? (
+              <p className="col-span-full py-4 text-center text-xs text-[var(--text-muted)]">
+                Không tìm thấy kỹ năng phù hợp.
+              </p>
+            ) : (
+              filteredSkills.map((skill) => {
+                const isMust = mustHaveSkillIds.includes(skill.id);
+                const isNice = niceToHaveSkillIds.includes(skill.id);
+                return (
+                  <div
+                    key={skill.id}
+                    className={cn(
+                      "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-150",
+                      isMust
+                        ? "border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)]/50"
+                        : isNice
+                          ? "border-[var(--border-strong)] bg-[var(--bg-subtle)]"
+                          : "border-[var(--border-default)] bg-[var(--bg-surface)]"
+                    )}
+                  >
+                    <span className="truncate font-medium text-[var(--text-primary)]">
+                      {skill.name}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleMustHaveSkill(skill.id)}
+                        aria-pressed={isMust}
+                        className={cn(
+                          "cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors duration-150",
+                          isMust
+                            ? "bg-[var(--accent-primary)] text-[var(--on-primary)]"
+                            : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--border-default)]"
+                        )}
+                      >
+                        {isMust ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Check className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                            Bắt buộc
+                          </span>
+                        ) : (
+                          "Bắt buộc"
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleNiceToHaveSkill(skill.id)}
+                        aria-pressed={isNice}
+                        className={cn(
+                          "cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors duration-150",
+                          isNice
+                            ? "bg-[var(--text-primary)] text-[var(--on-primary)]"
+                            : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--border-default)]"
+                        )}
+                      >
+                        Ưu tiên
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <AiJdAssistantPanel
+        orgSlug={orgSlug}
+        currentFormValues={{
+          title,
+          level,
+          workingForm,
+          citySlug,
+          descriptionHtml,
+          salaryCurrency,
+          salaryType,
+          salaryMin: isNegotiable ? null : parsedSalaryMin,
+          salaryMax: isNegotiable ? null : parsedSalaryMax,
+          isNegotiable,
+          mustHaveSkillIds,
+          niceToHaveSkillIds,
+          benefits: benefitsText
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0),
+        }}
+        onApplyGenerated={handleApplyAiJd}
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Mô tả công việc &amp; Phúc lợi</CardTitle>
+          <CardDescription>
+            Hỗ trợ HTML cơ bản (&lt;p&gt;, &lt;ul&gt;, &lt;li&gt;, &lt;strong&gt;, &lt;a&gt;). Nội
+            dung sẽ được làm sạch an toàn trước khi hiển thị.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-description">{t("jobs.descriptionTitle")} *</Label>
+            <textarea
+              id="job-description"
+              name="descriptionHtml"
+              required
+              minLength={10}
+              rows={8}
+              value={descriptionHtml}
+              onChange={(e) => setDescriptionHtml(e.target.value)}
+              onBlur={() => markTouched("descriptionHtml")}
+              aria-invalid={descriptionInvalid}
+              placeholder="<p>Mô tả trách nhiệm công việc, yêu cầu kỹ thuật và quy trình phỏng vấn...</p>"
+              className={cn(TEXTAREA_CLASS, "user-invalid:border-[var(--status-danger)]")}
+            />
+            {descriptionInvalid ? (
+              <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Mô tả công việc cần tối thiểu 10 ký tự.</span>
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-benefits">{t("jobs.benefitsTitle")} (mỗi dòng 1 mục)</Label>
+            <textarea
+              id="job-benefits"
+              name="benefits"
+              rows={4}
+              value={benefitsText}
+              onChange={(e) => setBenefitsText(e.target.value)}
+              placeholder={"Thưởng tháng 13 & hiệu suất\nMacBook Pro cấp phát riêng\nBảo hiểm sức khỏe PVI"}
+              className={TEXTAREA_CLASS}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div>
+            <CardTitle>{t("jobs.screeningBuilderTitle")}</CardTitle>
+            <CardDescription>
+              Thiết lập câu hỏi sàng lọc nhanh khi ứng viên nộp CV. Bật Knockout để đánh dấu tiêu
+              chí loại trực tiếp.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addScreeningQuestion}
+            disabled={questions.length >= 15}
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("jobs.addQuestion")}</span>
+          </Button>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {questions.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--text-muted)]">
+              Chưa có câu hỏi sàng lọc nào. Nhấn &ldquo;{t("jobs.addQuestion")}&rdquo; để bắt đầu.
+            </div>
+          ) : (
+            questions.map((question, index) => {
+              const parsedOptions = parseOptionsLines(question.optionsText);
+              return (
+                <div
+                  key={question.clientId}
+                  className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-[var(--text-muted)] tabular-nums">
+                        Câu hỏi #{index + 1}
+                      </span>
+                      {question.isKnockout ? (
+                        <Badge variant="danger" className="gap-1">
+                          <AlertTriangle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("jobs.knockoutBadge")}</span>
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeQuestion(question.clientId)}
+                      aria-label={`Xóa câu hỏi ${index + 1}`}
+                      className="text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger-text)]"
+                    >
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Xóa</span>
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                      <Label htmlFor={`q-text-${question.clientId}`}>Nội dung câu hỏi *</Label>
+                      <Input
+                        id={`q-text-${question.clientId}`}
+                        value={question.questionText}
+                        onChange={(e) =>
+                          updateQuestion(question.clientId, { questionText: e.target.value })
+                        }
+                        placeholder="VD: Bạn có tối thiểu 3 năm kinh nghiệm TypeScript production không?"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor={`q-type-${question.clientId}`}>Loại câu trả lời</Label>
+                      <select
+                        id={`q-type-${question.clientId}`}
+                        value={question.answerType}
+                        onChange={(e) =>
+                          updateQuestion(question.clientId, {
+                            answerType: e.target.value as ScreeningAnswerType,
+                          })
+                        }
+                        className={SELECT_CLASS}
+                      >
+                        {SCREENING_ANSWER_TYPES.map((typeOption) => (
+                          <option key={typeOption} value={typeOption}>
+                            {SCREENING_TYPE_LABELS[typeOption]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {question.answerType === "single_choice" ? (
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor={`q-options-${question.clientId}`}>
+                        Danh sách lựa chọn (mỗi dòng 1 phương án, tối thiểu 2)
+                      </Label>
+                      <textarea
+                        id={`q-options-${question.clientId}`}
+                        rows={3}
+                        value={question.optionsText}
+                        onChange={(e) =>
+                          updateQuestion(question.clientId, { optionsText: e.target.value })
+                        }
+                        placeholder={"Dưới 1 năm\n1 - 3 năm\nTrên 3 năm"}
+                        className={TEXTAREA_CLASS}
+                      />
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-wrap items-center gap-5 pt-1">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={question.isRequired}
+                        onChange={(e) =>
+                          updateQuestion(question.clientId, { isRequired: e.target.checked })
+                        }
+                        className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
+                      />
+                      <span>Bắt buộc trả lời</span>
+                    </label>
+
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={question.isKnockout}
+                        onChange={(e) =>
+                          updateQuestion(question.clientId, { isKnockout: e.target.checked })
+                        }
+                        className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--status-danger)]"
+                      />
+                      <span>Bật Knockout (loại nếu không khớp)</span>
+                    </label>
+                  </div>
+
+                  {question.isKnockout ? (
+                    <div className="flex flex-col gap-1.5 rounded-lg border border-[var(--status-danger)]/20 bg-[var(--bg-surface)] p-3">
+                      <Label htmlFor={`q-knockout-${question.clientId}`}>
+                        Đáp án kỳ vọng (Knockout) *
+                      </Label>
+                      {question.answerType === "yes_no" ? (
+                        <select
+                          id={`q-knockout-${question.clientId}`}
+                          value={question.knockoutExpectedAnswer || "yes"}
+                          onChange={(e) =>
+                            updateQuestion(question.clientId, {
+                              knockoutExpectedAnswer: e.target.value,
+                            })
+                          }
+                          className={SELECT_CLASS}
+                        >
+                          <option value="yes">Có (yes)</option>
+                          <option value="no">Không (no)</option>
+                        </select>
+                      ) : question.answerType === "single_choice" && parsedOptions.length > 0 ? (
+                        <select
+                          id={`q-knockout-${question.clientId}`}
+                          value={question.knockoutExpectedAnswer}
+                          onChange={(e) =>
+                            updateQuestion(question.clientId, {
+                              knockoutExpectedAnswer: e.target.value,
+                            })
+                          }
+                          className={SELECT_CLASS}
+                        >
+                          <option value="">-- Chọn đáp án kỳ vọng --</option>
+                          {parsedOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <Input
+                          id={`q-knockout-${question.clientId}`}
+                          value={question.knockoutExpectedAnswer}
+                          onChange={(e) =>
+                            updateQuestion(question.clientId, {
+                              knockoutExpectedAnswer: e.target.value,
+                            })
+                          }
+                          placeholder={
+                            question.answerType === "number"
+                              ? "VD: 3"
+                              : "Nhập đáp án kỳ vọng để vượt qua sàng lọc"
+                          }
+                        />
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-default)] pt-4">
+        <Link
+          href={`/workspace/${orgSlug}/jobs`}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>Quay lại danh sách tin</span>
+        </Link>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button type="submit" variant={canPublishFromForm ? "outline" : "default"} disabled={isSubmitting}>
+            <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {submitIntent === "save"
+                ? "Đang lưu..."
+                : mode === "create"
+                  ? "Lưu bản nháp"
+                  : t("common.save")}
+            </span>
+          </Button>
+
+          {canPublishFromForm ? (
+            <Button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => void handleSave(true)}
+            >
+              <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                {submitIntent === "publish" ? "Đang xuất bản..." : "Lưu & Xuất bản"}
+              </span>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </form>
+  );
+}

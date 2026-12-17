@@ -1,0 +1,223 @@
+# VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
+
+- **Nhánh đang phát triển:** `v2` *(nhánh `main` giữ nguyên v1 đang chạy live tại `https://vnitjobs.me`)*
+- **Milestone hiện tại:** **Pre-Cutover Gate 3 (Full Cloud Staging on Vercel + Supabase + `web-production-audit`)** (`done — GO FOR PRODUCTION CUTOVER`) → Sẵn sàng **Cutover `v2` → `main` (`https://vnitjobs.me`)** sau khi duyệt đóng công tắc & dọn dữ liệu demo Staging
+- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor Transaction Pooler `:6543` + Direct `:5432`, 39/39 RLS, Private Storage, Custom OIDC Realtime)**
+
+## Tiến Độ Milestone 1
+
+| Giai đoạn | Task | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Pre-Wave | Task 1 — Branch `v2`, `docs/v2/*` & Next.js 16 Scaffold | `done` | Git SSOT, Next.js 16.5.2, TypeScript strict, Tailwind v4, core lib & constants |
+| Wave 1 · Track A | Task 2 — 39-Table Drizzle Schema, SQL Migrations & RLS | `done` | 39 bảng PostgreSQL 16, `f_unaccent_vn`, `btree_gist`, verified-domain trigger & RLS bật 39/39 bảng |
+| Wave 1 · Track B | Task 3 — Upstash Redis, Resend Mail, Healthchecks, Docker & CI | `done` | `/api/healthz`, `/api/health`, multi-stage `Dockerfile`, graceful `SIGTERM` (`src/instrumentation.ts`), GitHub Actions CI |
+| Wave 1 · Track C | Task 4 — `DESIGN.md` Tokens, Fonts, shadcn/ui & App Shells | `done` | Warm canvas `#FAFAF8`, Cobalt `#1D4ED8`, Emerald `#059669`, `Be Vietnam Pro` + `JetBrains Mono`, Copilot drawer `Ctrl+K` |
+| Wave 2 · Track D | Task 5 — Better Auth (`uuid`, 2FA, Org 3-Role, `ES256` JWKS), `proxy.ts` & RBAC Guards | `done` | URL-scoped `requireOrgMember`, `requirePlatformAdmin` (2FA enforced), private `X-Robots-Tag: noindex, nofollow` |
+| Wave 2 · Track E | Task 6 — Idempotent Vietnamese IT Seed Data | `done` | 44 skills, 6 users, 6 accounts, 1 2FA admin, 3 orgs, 4 members, 10 jobs, 70 pipeline stages, 5 collaborators |
+| Wave 3 | Task 7 — Auth UI, 2FA Setup, Workspace Switcher & Team Invite UI | `done` | `/auth/sign-in`, `/auth/sign-up`, `/auth/2fa`, `/candidate/settings/security`, `/workspace/[orgSlug]/team` & invite accept |
+| Wave 3 Final Gate | Task 8 — Playwright E2E, Full Verification & M1 Acceptance | `done` | Tất cả gate M1 & Docker smoke test đạt exit `0` |
+
+## Bằng Chứng Nghiệm Thu Milestone 1 (Verified Gate)
+
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm db:migrate` (`drizzle-kit migrate`): **PASS** (exit `0`)
+- `pnpm db:seed` (chạy 2 lần liên tiếp): **PASS** (exit `0`, idempotent tuyệt đối: `skills: 44, users: 6, accounts: 6, twoFactors: 1, organizations: 3, members: 4, companyTrustMetrics: 2, candidateProfiles: 2, jobs: 10, jobSkills: 41, jobScreeningQuestions: 5, jobPipelineStages: 70, jobCollaborators: 5`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **7/7 test files**, **33/33 tests** unit + PostgreSQL 16 integration)
+- `pnpm build` (`next build`): **PASS** (exit `0`, 13/13 static pages, standalone output, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **5/5 flows**: Landing/SEO/Copilot/Redirects, Auth Sign-Up/Reload/Sign-Out/Sign-In, 2FA TOTP Setup & Challenge, Admin 2FA Guard & `noindex`, Employer Team Invite & Multi-Tenant URL Isolation)
+- Docker Production Smoke (`docker build -t vn-itjobs-v2:m1 .` on network `tuyen-dung-it_default`, port `3001:3000`):
+  - `GET /api/healthz`: `200` `{"status":"ok","version":"2.0.0-m1"}`
+  - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `docker stop -t 10`: graceful `SIGTERM` exit code **`0`**
+
+## Tiến Độ Milestone 2
+
+| Giai đoạn | Task | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Pre-Wave | Task 1 — Deps, Locations, HTML Sanitizer & 2026 VN Salary Engine | `done` | `sanitize-html`, `@google/genai`, Luật Thuế TNCN 2026 (ranh giới `2026-06-30` vs `2026-07-01`), `grossToNet2026`/`netToGross2026` |
+| Wave 1 · Track A | Task 2 — Vietnamese FTS/Trigram Search, Companies, Trust Metrics & Daily Cron | `done` | `f_unaccent_vn` + `pg_trgm`, skill aliases, Gross/Net salary filter, 90d SLA `PERCENTILE_CONT`, `/api/cron/daily` |
+| Wave 1 · Track B | Task 3 — AI/Deterministic Scam Moderation, Job Posting/Quota & Verified Domain OTP | `done` | `organizations FOR UPDATE` (`5 active / 10 publish/30d`), 48h/applicant role lock, zero-width deterministic scam override, domain anti-squatting (`23505`) |
+| Wave 1 · Track C | Task 4 — Admin 2FA Moderation, Reactivation Safety, JSON-LD & Sitemaps | `done` | `requirePlatformAdmin()`, Employer Reactivation Safety (`paused_by_employer`/`headcount`/`deadline`), `JobPosting` JSON-LD (`\u003c` escape), dynamic `/sitemap.xml` + `/sitemaps/[file]` + `/robots.txt` (`Content-Signal`) |
+| Wave 2 · Track D | Task 5 — Public Discovery UI, Search FilterBar, Companies & Programmatic SEO | `done` | `JobCard`, `FilterBar` + Active Filter Tokens `×`, `/search`, `/jobs/[slug]`, `/companies/*`, `/viec-lam-it/*` (`>= 3` index threshold), `/blog` |
+| Wave 2 · Track E | Task 6 — Workspace Jobs UI, Screening Builder & Verified Domain Settings UI | `done` | `JobForm` (live 2026 salary preview + Knockout builder + 48h lock), `WorkspaceJobsTable` (quota progress), `VerifiedDomainCard`, `hiring_manager` 403 guard |
+| Wave 2 · Track F | Task 7 — Admin Console Navigation, Organization & Job Moderation Queues UI | `done` | `/admin` (real `audit_logs`), `/admin/organizations`, `/admin/jobs` (scam badges + reactivation safety notices) |
+| Wave 3 Final Gate | Task 8 — M2 Playwright E2E, Fix-the-Class Sweep, Full Gate & Docker Smoke | `done` | 10/10 Playwright flows (M1 + M2), Fix-the-Class sweep 0 issues, Docker `vn-itjobs-v2:m2` smoke PASS |
+
+## Bằng Chứng Nghiệm Thu Milestone 2 (Verified Gate)
+
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **14/14 test files**, **88/88 tests** unit + PostgreSQL 16 integration)
+- `pnpm build` (`next build`): **PASS** (exit `0`, 11/11 static pages, standalone output, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **10/10 flows** — M1 5/5 + M2 5/5: Vietnamese FTS/Typo/Alias/Salary Filter/JSON-LD/90d SLA, Programmatic SEO/Sitemaps/`robots.txt`/`/blog`, Employer Draft/Knockout/5-of-5 Free Quota/Pause-Swap/Hiring Manager 403, Verified Domain Anti-Squatting + Scam Queue, Admin 2FA Moderation + `audit_logs`)
+- Fix-the-Class Sweep (`git grep` trên toàn bộ `src/`):
+  - `activeOrganizationId`: **0** sử dụng trong guards/actions (chỉ có khai báo cột schema + comments)
+  - `vn-itjobs.com`: **0** kết quả
+  - `dangerouslySetInnerHTML`: **3/3** vị trí chỉ nhận `sanitizeRichHtml(...)` hoặc `serializeJsonLdSafe(...)`
+  - `activeJobWhere`: **100%** truy vấn liệt kê/đếm/sitemap/SEO tin công khai sử dụng helper dùng chung
+- Docker Production Smoke (`docker build -t vn-itjobs-v2:m2 .` không DB lúc build, chạy trên network `tuyen-dung-it_default`, port `3002:3000`):
+  - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `GET /sitemap.xml`: `200` (chứa `https://vnitjobs.me/sitemaps/jobs-1.xml` & `seo-landings.xml`, 0 `vn-itjobs.com`)
+  - `GET /robots.txt`: `200` (chứa `Content-Signal: ai-train=no, search=yes, ai-input=yes`, `Disallow: /admin`, `Disallow: /workspace`)
+  - `GET /search`: `200`
+  - `docker stop -t 10`: graceful `SIGTERM` exit code **`0`**
+
+## Tiến Độ Milestone 3
+
+| Giai đoạn | Task | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Pre-Wave | Task 1 — PDF Pipeline, PII Redactor, Private Storage & M3 Core | `done` | `unpdf@^3.1.0`, `pdfkit@^0.21.0` + Roboto VN fonts, O(N) `pdf-scanner.ts` (`/JavaScript`, `/ObjStm` zip-bomb, `/EmbeddedFile`), `redactCvPii()`, dual-mode Private CV Storage (Supabase REST + local HMAC signed URLs), `privacy/matcher.ts`, `vi.json` & shells |
+| Wave 1 · Track A | Task 2 — Smart Profile, Multi-CV Vault (≤ 5) & Privacy Block Auto-Cancel | `done` | `computeProfileCompleteness` (`>= 60%` high tier), storage-before-lock `FOR UPDATE` 5-CV race guard, private download ownership/IDOR route (`Cache-Control: private, no-store`), atomic `cancelled_by_block` |
+| Wave 1 · Track B | Task 3 — Opt-In Talent Pool Search, Daily Cap (10/ngày) & Accept ACID TX | `done` | URL-scoped `requireOrgMember` (`hiring_manager` 403), zero-PII anonymized cards, `NOT EXISTS` privacy exclusion + Anti-Oracle 404, `Asia/Ho_Chi_Minh` daily quota lock, post-accept contact reveal gate |
+| Wave 1 · Track C | Task 4 — Pre-Apply JD–CV Fit AI, 1-Click Apply, Timeline, Swap/Withdraw & Engagement | `done` | `gemini-3.5-flash-lite` + `redactCvPii()` + deterministic hybrid score ceiling + 3 fixes, anti-spam sliding window (`3/24h` vs `10/24h`), `candidate_visible` timeline guard, in-place CV swap (`applied` only + AI cache invalidation), soft withdraw + 30d cooldown, Saved/Follow/Alerts + Daily Cron |
+| Wave 2 · Track D | Task 5 — Candidate Dashboard, Profile Editor, Multi-CV Vault & Privacy UI | `done` | `/candidate`, `/candidate/profile`, `/candidate/cvs`, `/candidate/settings/privacy` |
+| Wave 2 · Track E | Task 6 — Apply Drawer, JD–CV Fit UI, Application Timeline & Engagement UI | `done` | `JdCvFitPanel`, `ApplyJobDrawer`, `ApplicationTimelineView`, `/candidate/applications/*`, `/candidate/saved`, `/candidate/alerts`, `/candidate/following`, `/alerts/unsubscribed` |
+| Wave 2 · Track F | Task 7 — Workspace Opt-In Talent Pool & Candidate Invites UI | `done` | `/workspace/[orgSlug]/talent` (anonymized browse + Sent Invites table + quota meter), `/candidate/invites` (Accept/Decline dialogs + PDPL consent) |
+| Wave 3 Final Gate | Task 8 — M3 Playwright E2E, Fix-the-Class Sweep, Full Gate & Docker Smoke | `done` | 15/15 Playwright flows (M1 + M2 + M3, 0 flaky), Fix-the-Class sweep 0 issues, Docker `vn-itjobs-v2:m3` smoke PASS |
+
+## Bằng Chứng Nghiệm Thu Milestone 3 (Verified Gate)
+
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **21/21 test files**, **135/135 tests** unit + PostgreSQL 16 integration)
+- `pnpm build` (`next build`): **PASS** (exit `0`, **53 App Router routes**, 10/10 static pages, standalone output, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **15/15 flows, 0 flaky** — M1 5/5 + M2 5/5 + M3 5/5: Profile ≥60%/Multi-CV Vault/Malicious PDF 400/Generated PDF/Private Download IDOR, Pre-Apply JD–CV Fit/1-Click Apply/Timeline/In-Place CV Swap `v1→v2`/Soft Withdraw/30d Cooldown, HR Anonymized Talent Pool/Opt-In Invite/Domain Block `techviet.vn` Auto-Cancel, Opt-In Invite Post-Accept Contact Reveal, Saved Jobs/Company Follow/Guest Job Alert/Unsubscribe)
+- Fix-the-Class Sweep (`git grep` trên toàn bộ `src/`):
+  - `activeOrganizationId`: **0** sử dụng trong guards/actions (chỉ có khai báo cột schema + comments)
+  - `vn-itjobs.com`: **0** kết quả
+  - `dangerouslySetInnerHTML`: **3/3** vị trí chỉ nhận `sanitizeRichHtml(...)` hoặc `serializeJsonLdSafe(...)`
+  - `activeJobWhere`: **100%** truy vấn public/apply/alert/invite-job/JD–CV fit sử dụng helper dùng chung
+  - `internal_only` leakage trong truy vấn timeline ứng viên: **0** (mọi query ứng viên lọc cứng `visibility = 'candidate_visible'`)
+  - `redactCvPii`: **100%** áp dụng trước khi gọi Gemini AI & trong Talent Pool card sanitization
+  - Unawaited `sendEmail(...)`: **0** (mọi lời gọi đều `await` trực tiếp hoặc qua `await Promise.allSettled(...)`)
+- Docker Production Smoke (`docker build -t vn-itjobs-v2:m3 .` không DB lúc build, chạy trên network `tuyen-dung-it_default`, port `3003:3000`):
+  - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `GET /search`: `200`
+  - `GET /robots.txt`: `200` (`Content-Signal: ai-train=no, search=yes, ai-input=yes`, `Disallow: /admin`, `/workspace`, `/candidate`)
+  - `docker stop -t 10`: exit code **`0`** (clean SIGTERM shutdown)
+
+## Tiến Độ Milestone 4
+
+| Giai đoạn | Task | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Pre-Wave | Task 1 (`m4-core`) — ICS, OWASP CSV, Realtime Dual-Mode, Mail Attachments & M4 Core | `done` | `@supabase/supabase-js`, `src/lib/ics.ts` (RFC 5545), `src/lib/csv.ts` (UTF-8 BOM + OWASP Formula Injection guard), `realtime.ts`/`realtime-client.ts`/`use-realtime-channel.ts`, `docs/v2/supabase-realtime-rls.sql`, 8 email templates M4, `vi.json` & `WorkspaceShell` |
+| Wave 1 · Track A | Task 2 (`ats-pipeline-core`) — Custom Pipeline, Collaborators, 3-Tier RBAC, Applicants & CSV Export | `done` | `job_pipeline_stages` (`isSystemLocked` guard, `STAGE_IN_USE`), `job_collaborators` same-org guard, URL-scoped `requireJobAccess`, private CV snapshot route (`Cache-Control: private, no-store`), formula-safe CSV export (`owner`/`company_admin` only + `audit_logs`) |
+| Wave 1 · Track B | Task 3 (`ats-scheduling-cron`) — Panel Self-Scheduling, GiST Slots, `.ics` & 30m Reminders Cron | `done` | `interviewer_availability_slots` (`23P01` overlap), Panel `ORDER BY id ASC FOR UPDATE` zero-deadlock booking (`taken_by_other`/`superseded`), committed lazy expiry, `/api/interviews/[roundId]/ics`, PM-004 atomic-claim `/api/cron/interview-reminders` + `.github/workflows/interview-reminders.yml` |
+| Wave 1 · Track C | Task 4 (`ats-scorecard-chat-offer`) — Anti-Anchoring Blind Scorecard, Realtime 1-1 Chat & Timed Offers | `done` | Immutable submit-once Blind Scorecard (`EXISTS` lock guard + `internal_only` event), 1-1 Realtime Chat (`hiring_manager` read-only + `closed_at + 14d` archive lock), Timed Offers (`jobs → applications → offers FOR UPDATE`, `offer_declined` vs `rejected`, auto-close `closed_filled` on headcount) |
+| Wave 2 · Track D | Task 5 (`ats-3pane-workspace-ui`) — Employer 3-Pane Mini-ATS UI | `done` | `/workspace/[orgSlug]/applicants`, `/workspace/[orgSlug]/jobs/[jobId]/ats`, 3-Pane desktop `100dvh` + Tablet `Sheet` + Mobile Master-Detail, `AtsApplicantList`, `AtsCvPane`, `AtsRightRail` (5 tabs), `PipelineCollaboratorsDialog` |
+| Wave 2 · Track E | Task 6 (`ats-availability-ui`) — Interviewer Availability Manager UI | `done` | `/workspace/[orgSlug]/availability`, single & batch slot creation (`Asia/Ho_Chi_Minh`), overlap `409` feedback, open/booked/cancelled filters, `.ics` download for booked rounds |
+| Wave 2 · Track F | Task 7 (`candidate-ats-portal-ui`) — Candidate ATS Portal Upgrade | `done` | `/candidate/applications/[applicationId]` upgraded with `CandidateInterviewPicker` (self-scheduling + `taken_by_other` + `.ics` + reschedule), `CandidateOfferCard` (countdown + accept/decline), `CandidateChatPanel` (1-1 Realtime + 14d read-only lock) |
+| Wave 3 Final Gate | Task 8 (`qa-m4-gate`) — M4 Playwright E2E, Fix-the-Class Sweep, Full Gate & Docker Smoke | `done` | 20/20 Playwright flows (M1–M4, 0 flaky), Fix-the-Class sweep 0 issues, fixed ATS realtime event/timeline labels/revalidation & `NEXT_MANUAL_SIG_HANDLE`, Docker `vn-itjobs-v2:m4` smoke PASS |
+
+## Bằng Chứng Nghiệm Thu Milestone 4 (Verified Gate)
+
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **28/28 test files**, **179/179 tests** unit + PostgreSQL 16 integration + true `Promise.all` Panel scheduling & Offer headcount concurrency tests)
+- `pnpm build` (`next build`): **PASS** (exit `0`, **61 App Router routes**, 10/10 static pages, standalone output, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **20/20 flows, 0 flaky** — M1 5/5 + M2 5/5 + M3 5/5 + M4 5/5: 3-Pane Mini-ATS/Custom Pipeline/Collaborators/Tech Lead Job-Scoped Isolation/Formula-Safe CSV Export, Panel Self-Scheduling & Anti-Double-Booking `.ics` `200 text/calendar` + `taken_by_other`, Anti-Anchoring Blind Scorecard zero peer DOM leakage + instant unlock, Realtime 1-1 Chat & Reject with Reason, Timed Offer `offer_declined` vs `rejected` & Auto-Close Headcount `headcount = 1`)
+- Fix-the-Class Sweep (`git grep` trên toàn bộ `src/`):
+  - `activeOrganizationId`: **0** sử dụng trong guards/actions (chỉ có khai báo cột schema + comments)
+  - `vn-itjobs.com`: **0** kết quả
+  - `dangerouslySetInnerHTML`: **3/3** vị trí chỉ nhận `sanitizeRichHtml(...)` hoặc `serializeJsonLdSafe(...)`
+  - `activeJobWhere`: **100%** truy vấn public/apply/alert/invite-job/JD–CV fit sử dụng helper dùng chung
+  - `internal_only` leakage trong truy vấn timeline ứng viên: **0** (mọi query ứng viên lọc cứng `visibility = 'candidate_visible'`; `scorecard_submitted` & `internal_note` đều `internal_only`)
+  - Unawaited `sendEmail(...)` / `broadcastRealtimeEvent(...)`: **0** (100% `await` trực tiếp hoặc qua `await Promise.allSettled(...)`)
+  - Zero-Deadlock Lock Ordering: `interviewer_availability_slots` sử dụng `orderBy(asc(interviewerAvailabilitySlots.id)).for("update")`; mọi Offer mutation khóa cứng đúng thứ tự `jobs` → `applications` → `offers` (`FOR UPDATE`)
+- Docker Production Smoke (`docker build -t vn-itjobs-v2:m4 .` không DB lúc build, có `ENV NEXT_MANUAL_SIG_HANDLE=true`, chạy trên network `tuyen-dung-it_default`, port `3004:3000`):
+  - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `POST /api/cron/interview-reminders` (không secret): `503` (guard hoạt động đúng)
+  - `GET /search`: `200`
+  - `docker stop -t 10`: exit code **`0`** (`State.ExitCode = 0`, clean `SIGTERM` Postgres drain)
+
+## Tiến Độ Milestone 5
+
+| Giai đoạn | Task | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Pre-Wave | Task 1 (`m5-core`) — AI Security, M5 Constants, Rate Limits, CSP/Link Headers & i18n | `done` | `src/lib/ai-security.ts` (Layer-1 Pre-Router, `detectPiiHarvestAttempt`, `scrubAiOutput`), 5 rate-limit buckets, `vi.json`, `renderAccountDeletedEmail`, `vercel.json` (`X-Frame-Options: SAMEORIGIN` + CSP), `proxy.ts` RFC 8288 `Link` header, `301 /feedback -> /contact`, version `2.0.0` |
+| Wave 1 · Track A | Task 2 (`ai-screening-jd-copilot`) — Full Gemini AI Suite | `done` | AI Screening Summary (`gemini-3.5-flash-lite`, `low`) + exact 5Q Interview Kit (`gemini-3.8-flash`, `medium`, `ai_analysis_cache` + `requireJobAccess`), AI JD Assistant + deterministic Quality Linter (`hiring_manager` 403), 3-Layer Domain-Locked Career Copilot (`POST /api/ai/copilot`, `steps` tool loop capped at 3 turns, `activeJobWhere`) |
+| Wave 1 · Track B | Task 3 (`admin-ops-pdpl-purge`) — Admin Ops, PDPL 30d Purge & Candidate Data Rights | `done` | Atomic Skill Merge (`ORDER BY id ASC FOR UPDATE`, `must_have` upgrade, aliases merge, `audit_logs`), Org Quota Override (`0..500`), Searchable Audit Logs, Reports Triage + Contact Feedback, PM-004 PDPL 30-day CV Auto-Purge wired into `/api/cron/daily`, `GET /api/candidate/export-data` (`private, no-store`), `deleteCandidateAccount` (`"XOA TAI KHOAN"`, `409 SOLE_ORG_OWNER`) |
+| Wave 1 · Track C | Task 4 (`agent-readiness-v2`) — Agent Discovery v2, MCP, OpenAPI 3.1 & PWA Icons | `done` | RFC 9727 `/.well-known/api-catalog`, ARD `/.well-known/ai-catalog.json` + `ard.json`, Agent Skills v0.2.0 (`sha256:` digests), `/.well-known/search` Markdown/JSON, SEP-1649 `/.well-known/mcp/server-card.json`, `/mcp` JSON-RPC 2.0 (6 read-only tools), `/api/v1/{jobs/search,salary/gross-net}`, rewritten `llms.txt`/`openapi.json`/`manifest.webmanifest` + 4 PNG icons |
+| Wave 2 · Track D | Task 5 (`ui-ai-copilot-ats-jd`) — Copilot Drawer, ATS Screening/5Q Card & JD Panel UI | `done` | Live `CopilotDrawer` (`⌘K` Sheet, off-topic 2 quick actions, inline job/salary/trust cards), footer `/about`/`/contact`/`/docs`/`/privacy`, `AtsAiScreeningCard` (HR + `hiring_manager`), `AiJdAssistantPanel` inside `JobForm` |
+| Wave 2 · Track E | Task 6 (`ui-salary-static-pages`) — Interactive `/salary` 2026 & Editorial Pages | `done` | Interactive `/salary` (Gross↔Net, VND/USD, NĐ 161/2026 `46.8M → 50.6M` cap toggle, Regions I–IV, 5-bracket PIT, Employer Total Cost), `/about`, `/contact` (`ContactFeedbackForm`), `/privacy` (Luật 91/2025/QH15), `/docs` (all with explicit canonicals per PM-001) |
+| Wave 2 · Track F | Task 7 (`ui-admin-ops-pdpl`) — Admin Ops UI & Candidate PDPL Controls UI | `done` | Admin nav + Org Quota Override UI, `/admin/skills` (`SkillsManager` + Merge dialog), `/admin/reports` (`ReportsTriageList`), `/admin/audit-logs` (`AuditLogsTable`), `PdplAccountControls` on `/candidate/settings/privacy` |
+| Wave 3 Final Gate | Task 8 (`qa-m5-gate`) — M5 E2E (25/25), Fix-the-Class Sweep, Bounded Gemini Timeout & Docker Smoke | `done` | Fixed class-wide Gemini 10s bounded timeout + fail-fast retry across all 6 callers (`afc2b1a`), 25/25 Playwright E2E (0 flaky), Fix-the-Class sweep 0 issues, Docker `vn-itjobs-v2:m5` smoke PASS |
+
+## Bằng Chứng Nghiệm Thu Milestone 5 (Verified Gate)
+
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **35/35 test files**, **237/237 tests** unit + PostgreSQL 16 integration + concurrency)
+- `pnpm build` (`next build`): **PASS** (exit `0`, **82 App Router routes**, standalone output, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **25/25 flows, 0 retries, 0 flaky** — M1–M4 20/20 + M5 5/5: Domain-Locked Copilot & `/salary` 2026 Decree 161 cap shift, ATS AI Screening 30s + exact 5Q Kit & JD Assistant/Linter, Admin Skill Merge/Org Quota/Reports/Audit Logs, PDPL 30d Daily Purge Cron + Export JSON + Delete Account session revoke, Agent Readiness v2 / MCP / Static Pages / RFC 8288 `Link` header / PM-001 canonicals)
+- Fix-the-Class Sweep (`git grep` trên toàn bộ `src/` & `public/`):
+  - `activeOrganizationId` trong guards/actions: **0**
+  - `vn-itjobs.com` trong `src/` & `public/`: **0**
+  - `thinking_level: "minimal"` trên `gemini-3.8-flash`: **0** (`low` cho Copilot, `medium` cho Interview Kit)
+  - `dangerouslySetInnerHTML`: **4/4** vị trí chỉ nhận `sanitizeRichHtml(...)` hoặc `serializeJsonLdSafe(...)`
+  - `activeJobWhere`: **100%** truy vấn công khai (Search, SEO, Sitemaps, Alerts, Copilot, MCP, `/.well-known/search`, `/api/v1/jobs/search`)
+  - `redactCvPii`: **100%** áp dụng trước mọi lời gọi Gemini xử lý CV & Copilot prompt
+  - `vercel.json`: `X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'`; `src/app/layout.tsx`: **0** `alternates.canonical` (canonical khai báo riêng trên từng public route theo PM-001)
+  - Unawaited `sendEmail` / `broadcastRealtimeEvent` / `deletePrivateObject`: **0**
+  - Bounded Gemini timeout (`10_000ms`, `attempts: 1`) áp dụng đồng bộ trên toàn bộ 6 caller Gemini (`afc2b1a`)
+- Docker Production Smoke (`docker build -t vn-itjobs-v2:m5 .` chạy trên network `tuyen-dung-it_default`, port `3005:3000`):
+  - `GET /api/healthz`: `200` `{"status":"ok","version":"2.0.0"}`
+  - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `GET /salary`, `GET /.well-known/api-catalog`, `GET /manifest.webmanifest`, `GET /icons/icon-192.png`: `200`
+  - `POST /mcp` (`tools/list`): `200` (đủ 6 read-only tools)
+  - `docker stop -t 10`: exit code **`0`** (`State.ExitCode = 0`, smoke container đã dọn sạch)
+
+---
+
+## Pre-Cutover Red Team Remediation (Option A — 21/21 Hạng Mục)
+
+Sau phiên Thanh tra Độc lập Red Team trên `v2 @ 0e65f64`, toàn bộ **7 P0 Blocker + 10 P1 Pre-Cutover + 4 P2 Quick-Win (`P2-01`, `P2-02`, `P2-05`, `P2-08`)** đã được vá dứt điểm qua 9 atomic commits (`2c4a616` → `908f898`) trên nhánh `v2`:
+
+| Nhóm | Commit | Phạm vi đã vá & kiểm chứng |
+|---|---|---|
+| Wave 0 Foundation | `2c4a616` | Thêm hằng số bảo mật (`DEV_DEFAULT_BETTER_AUTH_SECRET`, `MAX_DAILY_JOB_ALERT_EMAILS`, `PUBLIC_AGENT_MAX_BODY_BYTES`, `DOMAIN_OTP_MAX_FAILED_ATTEMPTS`, `PDF_INLINE_CSP_HEADER`) và chuỗi `vi.json` |
+| Track 1 · DB / Realtime / Pool | `a6a7f96`, `653049b` | `P0-07` (`0000` & `0002` tự dò schema `extensions`/`public` cho `unaccent` & `pg_trgm`), `P0-01` (`/.well-known/openid-configuration` + `private.can_subscribe_realtime_topic` `SECURITY DEFINER` chặn cựu nhân viên), `P1-06` (`env.ts` prod fail-fast loại trừ `phase-production-build`), `P1-07` (`/api/health` singleton + cache 5s), `P1-10` (`DATABASE_POOL_MAX`, prod mặc định `5`) |
+| Track 2 · Auth / Invite / XSS | `4b99ff2` | `P0-01` (JWT `iss`/`aud`), `P0-04` (`disableOrganizationDeletion` + `404` toàn bộ `/api/auth/organization/*`), `P0-06` (ẩn `pendingInvitations` khỏi `hiring_manager`/`recruiter`, xóa fallback `invitations.id`, ẩn email đích), `P1-02` (`toSafeHttpUrl` + chặn `javascript:` `websiteUrl`), `P1-06` (`revokeUserSecondarySessions` trên Redis + chặn `/api/auth/token` & `/get-session` cho user đã xóa/ban), `P2-08` (rate-limit `data_export` + hủy Domain OTP sau 5 lần sai) |
+| Track 3 · Server Actions RPC | `b13f3da` | `P1-01` (gỡ tham số `options` trên 9 module `"use server"`, dùng `next/headers` thật), `P1-06` (`auth.api.signOut` khi xóa tài khoản) |
+| Track 4 · PDF / AI / ATS | `8e8d636` | `P0-02` (tắt auto Vision OCR khi chưa có consent `ai_cv_processing` + ATS Screening/5Q Kit fallback deterministic cục bộ), `P0-03` (vá 3 bypass `pdf-scanner.ts`), `P1-01` (4 module AI/Scorecard `"use server"`), `P1-03` (`evaluateJobForScam` khi edit/resume + `contentHash` + `headcount >= hiredCount`), `P1-05` (khóa Blind Scorecard trên Timeline + kiểm tra trạng thái vòng & panelist), `P1-08` (CSP PDF `<iframe>` + `?download=1` Supabase), `P2-01` (lock order `applications → interview_rounds`), `P2-02` (looped `stripUntrustedTag`, che handle `github`/`gitlab`/`t.me`/tên đảo, Copilot `store: false`), `P2-08` (`Origin` guard `POST /api/candidate/cvs`) |
+| Track 5 · Cron / PWA / Edge | `47f92ae` | `P0-05` (`public/sw.js` v4 + `offline.html` v2 + `manifest` trong `layout.tsx`), `P1-01` (guest Job Alert double opt-in qua `verifications` + `/api/job-alerts/confirm`), `P1-04` (`offer_declined` PDPL purge + `maxDuration = 60` + lọc `publishedAt > lastSentAt` & trần `40` email/ngày Resend), `P1-09` (`private, no-store` trên `429`/`400`/`POST`), `P2-05` (`ai-train=no`, `openapi.json` fix, `16 KB` body cap) |
+| Wave 2 · QA Gate | `35e3b78`, `908f898` | Đồng bộ legacy tests & E2E M3/M5 theo double opt-in & PDPL AI consent; chạy trọn bộ 7/7 cổng kiểm chứng |
+
+### Bằng Chứng Nghiệm Thu Red Team Remediation (Verified Gate)
+- `pnpm lint:ci`: **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck`: **PASS** (exit `0`)
+- `pnpm test:ci`: **PASS** (exit `0`, **40/40 test files, 267/267 tests** — bao gồm 5 bộ test Red Team mới & test `private.can_subscribe_realtime_topic` dưới role `NOBYPASSRLS`)
+- **Supabase `extensions` Schema Simulation:** **PASS** (`0000` + `0001` + `0002` chạy xanh trên DB giả lập `unaccent`/`pg_trgm`/`btree_gist` trong schema `extensions`, 39/39 bảng RLS, `f_unaccent_vn` chuẩn, DB tạm đã xóa)
+- **Fix-the-Class Sweep:** **0 vi phạm** (`use server` sensitive options = 0, `eq(invitations.id` lookup = 0, `default-src 'none'; sandbox` = 0, `/assets/images/` trong `public/` = 0, `ai-train=yes` = 0, root `layout.tsx` canonical = 0)
+- `pnpm build`: **PASS** (exit `0`, không cần prod secrets ở `phase-production-build`)
+- `pnpm test:e2e`: **PASS** (exit `0`, **25/25 flows M1–M5**, 0 failures)
+- **Docker Production Smoke (`vn-itjobs-v2:rt-fix`):** **PASS** (fail-fast chặn default `BETTER_AUTH_SECRET`, 7/7 GET `200`, `POST /api/auth/organization/delete|update` `404`, `POST /.well-known/search` & `/api/v1/salary/gross-net` trả `Cache-Control: private, no-store`, `docker stop -t 10` exit `0`, container tạm đã dọn sạch)
+
+---
+
+## Pre-Cutover Gate 3 — Cloud Staging & `web-production-audit` (`GO`)
+
+Triển khai Staging độc lập trên **Vercel (`sin1`) + Supabase Cloud (`ap-southeast-1`) + Upstash Redis + Resend** (giữ nguyên 100% v1 trên nhánh `main` và domain production `https://vnitjobs.me`). Quá trình kiểm chứng thực tế trên cloud đã phát hiện & đóng dứt điểm toàn bộ lỗi tương thích cloud qua 6 atomic commits (`aec1292` → `3176768`):
+
+- `aec1292`: Guard `DO $$ IF NOT EXISTS (... relrowsecurity = true)` cho `realtime.messages` trên Supabase Cloud (`supabase_realtime_admin` ownership) & khóa `SET search_path = ''` cho các hàm DB (0 Security Advisor warnings).
+- `0281282`: Helper `buildSupabaseServerHeaders()` (`src/lib/supabase-headers.ts`) áp dụng đồng bộ cho toàn bộ 5 thao tác `storage.ts` & `realtime.ts` — hỗ trợ chuẩn cả key `sb_secret_...` (chỉ gửi `apikey`, không gắn `Authorization: Bearer`) lẫn legacy 3-segment JWT (`apikey` + `Bearer`), kèm thông báo lỗi gọn ≤ 200 ký tự không lộ secret.
+- `0187271`: Nâng `--text-muted` từ `#64748b` → `#526074` đồng bộ `globals.css` & `docs/v2/DESIGN.md` (tương phản ~5.76:1 trên `#f3f2ee`, đạt chuẩn WCAG AA).
+- `800cf5d`: Bổ sung `src/app/opengraph-image.tsx` (`1200×630` PNG, font `Roboto` bundled nội bộ hiển thị dấu tiếng Việt sắc nét) + đầy đủ `openGraph` & `twitter` metadata + `resolveMetadataBase()`.
+- `5f99ef0`: Bổ sung `ServiceWorkerRegistrar` (`src/components/pwa/sw-registrar.tsx`) đăng ký `/sw.js` với `updateViaCache: "none"` để nâng cấp an toàn user v1 → `vnitjobs-shell-v4`.
+- `3176768`: Đồng bộ regex split marker trong `tests/integration/rt-db-realtime-infra.test.ts`.
+
+### Bằng Chứng Nghiệm Thu Gate 3 (Cloud Live Verification)
+- **Local CI Gates (`3176768`):** `pnpm lint:ci` (0w), `pnpm typecheck`, `pnpm test:ci` (**42/42 test files, 276/276 tests PASS**), `pnpm build` (**83 routes**, `/opengraph-image` prerendered `60.5 KB` PNG) — exit `0`.
+- **Supabase Cloud (`ap-southeast-1`, PostgreSQL 17):** `39/39` bảng bật RLS (default-deny), `f_unaccent_vn` chuẩn tiếng Việt, private bucket `private-cvs` (`4 MB`, `application/pdf`), Custom OIDC Provider hoạt động với `/.well-known/openid-configuration` & `/.well-known/jwks.json` (`ES256`), 0 Security Advisor function warnings.
+- **HTTP & Security Headers Smoke (`17/17 PASS`):** `/api/health` `200` (`database: connected`, `redis: upstash`), `POST /api/auth/organization/{delete,update}` `404`, `POST /.well-known/search` & `/api/v1/salary/gross-net` & `/mcp` trả `Cache-Control: private, no-store` & `Content-Signal: ai-train=no, search=yes, ai-input=yes`, đủ 19 thẻ OG/Twitter, `/opengraph-image` `200 image/png`, `/sw.js` `200` (`vnitjobs-shell-v4`).
+- **4-Pillar `web-production-audit`:**
+  - **PageSpeed Insights Mobile:** **100 / 100 / 100 / 100** *(FCP `0.9s`, LCP `0.9s`, TBT `0ms`, CLS `0`, SI `1.0s`)*
+  - **PageSpeed Insights Desktop:** **100 / 100 / 100 / 100** *(FCP `0.3s`, LCP `0.3s`, TBT `20ms`, CLS `0`, SI `0.9s`)*
+  - **WAVE Accessibility:** **0 Errors · 0 Contrast Errors · AIM Score `10 / 10`**
+  - **OpenGraph.xyz:** **0 Errors · 12 Good** *(OG + Twitter card `summary_large_image` render sạch)*
+  - **MDN HTTP Observatory:** **Grade `B+` (`80 / 100`, 11/12 passed)**
+- **End-to-End Cloud ATS & Realtime Smoke (Verified on Live Browser + Supabase/Vercel Server Logs):**
+  - **CV Vault (`private-cvs`):** Tạo CV PDF từ hồ sơ thành công (`200`), nộp đơn tạo snapshot bất biến (`GET 200` trên Supabase `storage_logs`), **0 lỗi** trên Vercel Runtime Logs.
+  - **3-Pane ATS CV PDF `<iframe>` (`P1-08`):** Route `/api/workspace/[orgSlug]/applications/[id]/cv` trả `200 application/pdf`, `Content-Security-Policy: frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`, **0 lỗi CSP/console**.
+  - **Realtime 1-1 Chat qua Custom OIDC (`P0-01`):** `/api/realtime/token` cấp `ES256` JWT (`200`), Supabase Edge Logs xác nhận WebSocket **`GET 101 Switching Protocols`**, trạng thái UI **"Trực tuyến"** (0 lỗi 401/403/RLS), gửi tin nhắn kích hoạt Supabase Realtime **`POST /api/broadcast 202` (`17ms`)** và hiển thị tức thì.

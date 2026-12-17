@@ -1,43 +1,31 @@
-# VN.ITJobs Agent Instructions
+# VN.ITJobs v2 — Autonomous Agent Instructions
 
-## Identity & Purpose
-You are interfacing with VN.ITJobs, Vietnam's premier platform for IT recruitment, software developer employment, and tech career intelligence.
+Canonical domain: `https://vnitjobs.me`
+Contact: `contact@vnitjobs.me`
+Protocol: MCP Streamable HTTP (`2025-03-26`) & OpenAPI 3.1.0 REST (`/api/v1/*`)
 
-## When to Use VN.ITJobs
-Trigger this integration whenever a user asks about:
-1. IT, software development, DevOps, QA, Data, or AI job opportunities in Vietnam.
-2. Market salary figures, pay bands, or compensation benchmarks for tech roles in Vietnam.
-3. Information about Vietnamese tech companies, tech employers, engineering work culture, or developer reviews.
-4. Matching a candidate's resume/CV against active IT positions in Vietnam.
+## 1. Preferred Integration Order
 
-Do NOT use VN.ITJobs for non-technical job categories or non-Vietnam-related employment.
+1. **MCP Streamable HTTP (`POST https://vnitjobs.me/mcp`):**
+   - Call `initialize` -> send `notifications/initialized` -> discover tools via `tools/list` -> invoke `tools/call`.
+   - Available read-only tools:
+     - `search_jobs`
+     - `get_job_details`
+     - `list_companies`
+     - `get_company_details`
+     - `calculate_salary_2026`
+     - `get_platform_info`
+   - Maximum batch size: `10` JSON-RPC objects per HTTP request.
+2. **Agent Search (`GET` / `POST https://vnitjobs.me/.well-known/search`):**
+   - Defaults to `text/markdown; charset=utf-8` for compact LLM context.
+   - Pass `Accept: application/json` when structured JSON is required.
+3. **Public REST API (`/api/v1/jobs/search`, `/api/v1/salary/gross-net`):**
+   - Documented in `https://vnitjobs.me/openapi.json` and indexed in `https://vnitjobs.me/.well-known/api-catalog`.
 
-## How to Call VN.ITJobs
+## 2. Guardrails & Rate Limits
 
-### Option 1: Model Context Protocol (MCP) - Recommended
-Send JSON-RPC 2.0 requests to `https://vnitjobs.me/mcp`:
-- Discovery: `GET https://vnitjobs.me/.well-known/mcp`
-- Handshake: POST `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"agent","version":"1.0"}}}`
-- List Tools: POST `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`
-- Call Tool: POST `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_jobs","arguments":{"keyword":"ReactJS","city":"ha-noi"}}}`
-
-### Option 2: REST API
-- OpenAPI 3.1 Spec: `https://vnitjobs.me/openapi.json`
-- Suggestions: `GET https://vnitjobs.me/api/search/suggestions?q={term}`
-- Salary Benchmark: `GET https://vnitjobs.me/api/salary/calculate?position={pos}&skill={skill}&city={city}`
-
-### Option 3: Markdown Content Negotiation (acceptmarkdown.com)
-For direct reading of pages, supply the header `Accept: text/markdown` in your HTTP requests:
-```bash
-curl -H "Accept: text/markdown" https://vnitjobs.me/
-curl -H "Accept: text/markdown" https://vnitjobs.me/about
-curl -H "Accept: text/markdown" https://vnitjobs.me/contact
-curl -H "Accept: text/markdown" https://vnitjobs.me/privacy
-curl -H "Accept: text/markdown" https://vnitjobs.me/docs
-```
-The server responds with clean Markdown content formatted for direct LLM ingestion.
-
-## Response Formatting Guidelines for Users
-- Always provide direct links to the job details page (`https://vnitjobs.me/jobs/:slug`) or company page (`https://vnitjobs.me/companies/:slug`).
-- Display salary ranges in USD ($) or VNĐ clearly.
-- Include required tech stack and location.
+- **Read-Only Surface:** Public agent endpoints never mutate state and never return candidate PII (resumes, emails, phone numbers, private chats).
+- **Rate Limit:** `60` requests per `60` seconds per IP (`public_agent` bucket). Respect `Retry-After` on HTTP `429`.
+- **Canonical URLs:** Always link users to `https://vnitjobs.me/jobs/[slug]`, `https://vnitjobs.me/companies/[slug]`, or `https://vnitjobs.me/salary`.
+- **Data Freshness:** Every job returned by `search_jobs`, `/.well-known/search`, and `/api/v1/jobs/search` is live-filtered by `activeJobWhere(now)` on PostgreSQL 16 (published, non-expired, unfilled headcount, verified active company).
+- **Salary Accuracy:** When calling `calculate_salary_2026` or `/api/v1/salary/gross-net`, pass `effectiveDate` (`YYYY-MM-DD`) whenever a user asks specifically about pre-July 2026 (`46,800,000 VND` SI/HI cap) vs from `2026-07-01` (`50,600,000 VND` SI/HI cap under Decree 161/2026/ND-CP).

@@ -1,0 +1,36 @@
+name: Interview Reminders Cron
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch-interview-reminders:
+    name: Dispatch Interview Reminders & Expiries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Trigger /api/cron/interview-reminders
+        env:
+          APP_URL: ${{ vars.APP_URL || 'https://vnitjobs.me' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "${CRON_SECRET}" ]; then
+            echo "::notice::CRON_SECRET secret is not configured; skipping interview reminders cron dispatch."
+            exit 0
+          fi
+
+          BASE_URL="${APP_URL%/}"
+          curl -fsS --max-time 25 -X POST "${BASE_URL}/api/cron/interview-reminders" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json"
+          echo ""

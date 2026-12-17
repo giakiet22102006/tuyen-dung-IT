@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { FileText } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { requireSession } from "@/features/auth/guards";
+import { CvVaultManager } from "@/features/candidate/cvs/components/cv-vault-manager";
+import { listCandidateCvs } from "@/features/candidate/cvs/service";
+import { t } from "@/lib/i18n";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: t("cvVault.title"),
+};
+
+export default async function CandidateCvsPage() {
+  const session = await requireSession();
+  const cvs = await listCandidateCvs(session.user.id);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            {t("cvVault.title")}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {t("cvVault.subtitle")}
+          </p>
+        </div>
+
+        <Link
+          href="/candidate/profile"
+          className={buttonVariants({ variant: "outline", size: "default" })}
+        >
+          <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("candidate.profileAndCv")}</span>
+        </Link>
+      </div>
+
+      <CvVaultManager initialCvs={cvs} />
+    </div>
+  );
+}

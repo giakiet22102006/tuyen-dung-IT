@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { TwoFactorChallengeForm } from "@/features/auth/components/two-factor-challenge-form";
+import { t } from "@/lib/i18n";
+import { sanitizeNextPath } from "@/lib/safe-redirect";
+
+export const metadata: Metadata = {
+  title: t("auth.twoFactorTitle"),
+};
+
+interface TwoFactorPageProps {
+  searchParams: Promise<{ next?: string | string[] }>;
+}
+
+export default async function TwoFactorPage({ searchParams }: TwoFactorPageProps) {
+  const params = await searchParams;
+  const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
+  const nextPath = sanitizeNextPath(rawNext, "/candidate");
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl tracking-[-0.02em]">{t("auth.twoFactorTitle")}</CardTitle>
+        <CardDescription>
+          Mở ứng dụng Authenticator trên điện thoại và nhập mã 6 chữ số để hoàn tất đăng nhập.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <TwoFactorChallengeForm nextPath={nextPath} />
+      </CardContent>
+    </Card>
+  );
+}

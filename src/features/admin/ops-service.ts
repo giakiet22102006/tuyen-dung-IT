@@ -1,0 +1,1149 @@
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { db } from "@/db";
+import { activeJobWhere } from "@/db/queries/active-job-where";
+import {
+  auditLogs,
+  jobSkills,
+  jobs,
+  organizations,
+  reportsFeedbacks,
+  skills,
+  users,
+  type ReportFeedbackStatus,
+  type ReportFeedbackType,
+  type SkillCategory,
+} from "@/db/schema";
+import {
+  createSkillSchema,
+  deduplicateStringsCaseInsensitive,
+  deleteSkillSchema,
+  listReportsAdminFilterSchema,
+  listSkillsAdminFilterSchema,
+  mergeSkillsSchema,
+  queryAuditLogsSchema,
+  submitContactFeedbackSchema,
+  updateOrganizationQuotaSchema,
+  updateReportStatusSchema,
+  updateSkillSchema,
+  type CreateSkillInput,
+  type DeleteSkillInput,
+  type ListReportsAdminFilterInput,
+  type ListSkillsAdminFilterInput,
+  type MergeSkillsInput,
+  type QueryAuditLogsInput,
+  type SubmitContactFeedbackInput,
+  type UpdateOrganizationQuotaInput,
+  type UpdateReportStatusInput,
+  type UpdateSkillInput,
+} from "@/features/admin/ops-schemas";
+import type { AdminAuditLogItem } from "@/features/admin/queries";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type AdminOpsResult<T extends object = object> =
+  | ({ ok: true } & T)
+  | { ok: false; error: string; code: string; statusCode: number };
+
+export interface AdminAuditContext {
+  ipHash?: string | null;
+  userAgent?: string | null;
+}
+
+export interface AdminSkillItem {
+  id: string;
+  name: string;
+  canonicalSlug: string;
+  category: SkillCategory;
+  aliases: string[];
+  isFeaturedSeo: boolean;
+  jobsCountCached: number;
+  jobReferencesCount: number;
+}
+
+export interface MergeSkillsStats {
+  migratedJobCount: number;
+  deduplicatedJobCount: number;
+  upgradedMustHaveCount: number;
+  jobsCountCached: number;
+}
+
+export interface OrganizationQuotaSnapshot {
+  freeActiveJobLimit: number;
+  freeMonthlyPublishCap: number;
+  dailyTalentInviteCap: number;
+}
+
+export interface PaginatedAuditLogsResult {
+  items: AdminAuditLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminReportFeedbackItem {
+  id: string;
+  reporterUserId: string | null;
+  reporterName: string | null;
+  reporterEmail: string | null;
+  type: ReportFeedbackType;
+  targetType: string | null;
+  targetId: string | null;
+  descriptionPlain: string;
+  status: ReportFeedbackStatus;
+  resolvedByUserId: string | null;
+  resolvedByName: string | null;
+  resolvedByEmail: string | null;
+  resolutionNotePlain: string | null;
+  resolvedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface PaginatedReportsResult {
+  items: AdminReportFeedbackItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+function escapeIlikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, (match) => `\\${match}`);
+}
+
+export async function listSkillsForAdmin(
+  rawFilter: ListSkillsAdminFilterInput = {}
+): Promise<AdminSkillItem[]> {
+  const parsed = listSkillsAdminFilterSchema.safeParse(rawFilter);
+  const filter = parsed.success
+    ? parsed.data
+    : { query: undefined, category: undefined, limit: 200 };
+
+  const conditions: SQL[] = [];
+
+  if (filter.category && filter.category !== "all") {
+    conditions.push(eq(skills.category, filter.category));
+  }
+
+  if (filter.query) {
+    const pattern = `%${escapeIlikePattern(filter.query)}%`;
+    const searchCondition = or(
+      ilike(skills.name, pattern),
+      ilike(skills.canonicalSlug, pattern),
+      sql`array_to_string(${skills.aliases}, ' ') ILIKE ${pattern}`
+    );
+    if (searchCondition) {
+      conditions.push(searchCondition);
+    }
+  }
+
+  const rows = await db
+    .select({
+      id: skills.id,
+      name: skills.name,
+      canonicalSlug: skills.canonicalSlug,
+      category: skills.category,
+      aliases: skills.aliases,
+      isFeaturedSeo: skills.isFeaturedSeo,
+      jobsCountCached: skills.jobsCountCached,
+    })
+    .from(skills)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(skills.jobsCountCached), asc(skills.name))
+    .limit(filter.limit);
+
+  if (rows.length === 0) {
+    return [];
+  }
+
+  const skillIds = rows.map((row) => row.id);
+  const refCounts = await db
+    .select({
+      skillId: jobSkills.skillId,
+      total: count(),
+    })
+    .from(jobSkills)
+    .where(inArray(jobSkills.skillId, skillIds))
+    .groupBy(jobSkills.skillId);
+
+  const refCountBySkill = new Map(refCounts.map((row) => [row.skillId, row.total]));
+
+  return rows.map((row) => ({
+    ...row,
+    jobReferencesCount: refCountBySkill.get(row.id) ?? 0,
+  }));
+}
+
+export async function createSkill(
+  params: CreateSkillInput & { actorUserId: string } & AdminAuditContext
+): Promise<AdminOpsResult<{ skill: AdminSkillItem }>> {
+  const parsed = createSkillSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu kỹ năng không hợp lệ.",
+    };
+  }
+
+  const input = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const [existingSlug] = await tx
+      .select({ id: skills.id })
+      .from(skills)
+      .where(eq(skills.canonicalSlug, input.canonicalSlug))
+      .limit(1);
+
+    if (existingSlug) {
+      return {
+        ok: false,
+        code: "DUPLICATE_SLUG",
+        statusCode: 409,
+        error: `Canonical slug "${input.canonicalSlug}" đã tồn tại.`,
+      };
+    }
+
+    const [created] = await tx
+      .insert(skills)
+      .values({
+        name: input.name,
+        canonicalSlug: input.canonicalSlug,
+        category: input.category,
+        aliases: input.aliases,
+        isFeaturedSeo: input.isFeaturedSeo,
+        jobsCountCached: 0,
+      })
+      .returning();
+
+    if (!created) {
+      return {
+        ok: false,
+        code: "CREATE_FAILED",
+        statusCode: 500,
+        error: "Không thể tạo kỹ năng mới.",
+      };
+    }
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      action: "skill.created",
+      targetType: "skill",
+      targetId: created.id,
+      ipHash: params.ipHash ?? null,
+      userAgent: params.userAgent ?? null,
+      metadataJson: {
+        name: created.name,
+        canonicalSlug: created.canonicalSlug,
+        category: created.category,
+        aliases: created.aliases,
+        isFeaturedSeo: created.isFeaturedSeo,
+      },
+    });
+
+    return {
+      ok: true,
+      skill: {
+        ...created,
+        jobReferencesCount: 0,
+      },
+    };
+  });
+}
+
+export async function updateSkill(
+  params: UpdateSkillInput & { actorUserId: string } & AdminAuditContext
+): Promise<AdminOpsResult<{ skill: AdminSkillItem }>> {
+  const parsed = updateSkillSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu cập nhật kỹ năng không hợp lệ.",
+    };
+  }
+
+  const input = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(skills)
+      .where(eq(skills.id, input.skillId))
+      .for("update");
+
+    if (!existing) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        statusCode: 404,
+        error: "Không tìm thấy kỹ năng cần cập nhật.",
+      };
+    }
+
+    if (input.canonicalSlug && input.canonicalSlug !== existing.canonicalSlug) {
+      const [duplicate] = await tx
+        .select({ id: skills.id })
+        .from(skills)
+        .where(
+          and(
+            eq(skills.canonicalSlug, input.canonicalSlug),
+            ne(skills.id, existing.id)
+          )
+        )
+        .limit(1);
+
+      if (duplicate) {
+        return {
+          ok: false,
+          code: "DUPLICATE_SLUG",
+          statusCode: 409,
+          error: `Canonical slug "${input.canonicalSlug}" đã được dùng bởi kỹ năng khác.`,
+        };
+      }
+    }
+
+    const nextName = input.name ?? existing.name;
+    const nextSlug = input.canonicalSlug ?? existing.canonicalSlug;
+    const nextCategory = input.category ?? existing.category;
+    const nextAliases = input.aliases ?? existing.aliases;
+    const nextFeatured = input.isFeaturedSeo ?? existing.isFeaturedSeo;
+
+    const [updated] = await tx
+      .update(skills)
+      .set({
+        name: nextName,
+        canonicalSlug: nextSlug,
+        category: nextCategory,
+        aliases: nextAliases,
+        isFeaturedSeo: nextFeatured,
+      })
+      .where(eq(skills.id, existing.id))
+      .returning();
+
+    if (!updated) {
+      return {
+        ok: false,
+        code: "UPDATE_FAILED",
+        statusCode: 500,
+        error: "Không thể cập nhật kỹ năng.",
+      };
+    }
+
+    const [refRow] = await tx
+      .select({ total: count() })
+      .from(jobSkills)
+      .where(eq(jobSkills.skillId, existing.id));
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      action: "skill.updated",
+      targetType: "skill",
+      targetId: updated.id,
+      ipHash: params.ipHash ?? null,
+      userAgent: params.userAgent ?? null,
+      metadataJson: {
+        before: {
+          name: existing.name,
+          canonicalSlug: existing.canonicalSlug,
+          category: existing.category,
+          aliases: existing.aliases,
+          isFeaturedSeo: existing.isFeaturedSeo,
+        },
+        after: {
+          name: updated.name,
+          canonicalSlug: updated.canonicalSlug,
+          category: updated.category,
+          aliases: updated.aliases,
+          isFeaturedSeo: updated.isFeaturedSeo,
+        },
+      },
+    });
+
+    return {
+      ok: true,
+      skill: {
+        ...updated,
+        jobReferencesCount: refRow?.total ?? 0,
+      },
+    };
+  });
+}
+
+export async function deleteSkill(
+  params: DeleteSkillInput & { actorUserId: string } & AdminAuditContext
+): Promise<AdminOpsResult<{ deletedSkillId: string }>> {
+  const parsed = deleteSkillSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "ID kỹ năng không hợp lệ.",
+    };
+  }
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(skills)
+      .where(eq(skills.id, parsed.data.skillId))
+      .for("update");
+
+    if (!existing) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        statusCode: 404,
+        error: "Không tìm thấy kỹ năng cần xóa.",
+      };
+    }
+
+    const [refRow] = await tx
+      .select({ total: count() })
+      .from(jobSkills)
+      .where(eq(jobSkills.skillId, existing.id));
+
+    if ((refRow?.total ?? 0) > 0) {
+      return {
+        ok: false,
+        code: "SKILL_IN_USE",
+        statusCode: 409,
+        error:
+          "Kỹ năng này đang được gắn trên tin tuyển dụng. Vui lòng dùng Gộp kỹ năng (Atomic Merge) trước khi xóa.",
+      };
+    }
+
+    await tx.delete(skills).where(eq(skills.id, existing.id));
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      action: "skill.deleted",
+      targetType: "skill",
+      targetId: existing.id,
+      ipHash: params.ipHash ?? null,
+      userAgent: params.userAgent ?? null,
+      metadataJson: {
+        name: existing.name,
+        canonicalSlug: existing.canonicalSlug,
+        category: existing.category,
+        aliases: existing.aliases,
+      },
+    });
+
+    return {
+      ok: true,
+      deletedSkillId: existing.id,
+    };
+  });
+}
+
+/**
+ * Atomically merges `sourceSkillId` into `targetSkillId`:
+ * 1. Rejects self-merge (400).
+ * 2. Locks both skill rows in deterministic `ORDER BY id ASC FOR UPDATE` (zero deadlock).
+ * 3. Deduplicates overlapping `job_skills` (upgrading target to `must_have` if either row is
+ *    `must_have`) and re-points non-overlapping `job_skills` from source to target.
+ * 4. Merges `source.name`, `source.canonicalSlug`, and `source.aliases` (case-insensitive dedup)
+ *    into `target.aliases`.
+ * 5. Deletes `sourceSkillId`, recomputes `target.jobsCountCached` via `activeJobWhere(now)`,
+ *    and appends `audit_logs("skill.merged")` inside the same ACID transaction.
+ */
+export async function mergeSkills(
+  params: MergeSkillsInput & {
+    actorUserId: string;
+    now?: Date;
+  } & AdminAuditContext
+): Promise<AdminOpsResult<{ targetSkill: AdminSkillItem; stats: MergeSkillsStats }>> {
+  const parsed = mergeSkillsSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu gộp kỹ năng không hợp lệ.",
+    };
+  }
+
+  const { sourceSkillId, targetSkillId } = parsed.data;
+  if (sourceSkillId === targetSkillId) {
+    return {
+      ok: false,
+      code: "SAME_SKILL",
+      statusCode: 400,
+      error: "Không thể gộp một kỹ năng vào chính nó.",
+    };
+  }
+
+  const now = params.now ?? new Date();
+
+  return db.transaction(async (tx) => {
+    // Deterministic lock ordering by UUID ASC guarantees zero deadlock under concurrent merges.
+    const lockedRows = await tx
+      .select()
+      .from(skills)
+      .where(inArray(skills.id, [sourceSkillId, targetSkillId]))
+      .orderBy(asc(skills.id))
+      .for("update");
+
+    const source = lockedRows.find((row) => row.id === sourceSkillId);
+    const target = lockedRows.find((row) => row.id === targetSkillId);
+
+    if (!source || !target) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        statusCode: 404,
+        error: "Không tìm thấy kỹ năng nguồn hoặc kỹ năng đích.",
+      };
+    }
+
+    const [sourceJobLinks, targetJobLinks] = await Promise.all([
+      tx
+        .select({
+          jobId: jobSkills.jobId,
+          requirementType: jobSkills.requirementType,
+        })
+        .from(jobSkills)
+        .where(eq(jobSkills.skillId, source.id)),
+      tx
+        .select({
+          jobId: jobSkills.jobId,
+          requirementType: jobSkills.requirementType,
+        })
+        .from(jobSkills)
+        .where(eq(jobSkills.skillId, target.id)),
+    ]);
+
+    const targetReqByJob = new Map(
+      targetJobLinks.map((row) => [row.jobId, row.requirementType])
+    );
+
+    const overlappingJobIds: string[] = [];
+    const upgradeToMustHaveJobIds: string[] = [];
+    const migrateOnlyJobIds: string[] = [];
+
+    for (const link of sourceJobLinks) {
+      const targetReq = targetReqByJob.get(link.jobId);
+      if (targetReq !== undefined) {
+        overlappingJobIds.push(link.jobId);
+        if (link.requirementType === "must_have" && targetReq !== "must_have") {
+          upgradeToMustHaveJobIds.push(link.jobId);
+        }
+      } else {
+        migrateOnlyJobIds.push(link.jobId);
+      }
+    }
+
+    if (upgradeToMustHaveJobIds.length > 0) {
+      await tx
+        .update(jobSkills)
+        .set({ requirementType: "must_have" })
+        .where(
+          and(
+            eq(jobSkills.skillId, target.id),
+            inArray(jobSkills.jobId, upgradeToMustHaveJobIds)
+          )
+        );
+    }
+
+    if (overlappingJobIds.length > 0) {
+      await tx
+        .delete(jobSkills)
+        .where(
+          and(
+            eq(jobSkills.skillId, source.id),
+            inArray(jobSkills.jobId, overlappingJobIds)
+          )
+        );
+    }
+
+    if (migrateOnlyJobIds.length > 0) {
+      await tx
+        .update(jobSkills)
+        .set({ skillId: target.id })
+        .where(
+          and(
+            eq(jobSkills.skillId, source.id),
+            inArray(jobSkills.jobId, migrateOnlyJobIds)
+          )
+        );
+    }
+
+    const mergedAliases = deduplicateStringsCaseInsensitive([
+      ...target.aliases,
+      source.name,
+      source.canonicalSlug,
+      ...source.aliases,
+    ]);
+
+    await tx.delete(skills).where(eq(skills.id, source.id));
+
+    const [[activeCountRow], [totalRefsRow]] = await Promise.all([
+      tx
+        .select({ cnt: sql<number>`count(distinct ${jobSkills.jobId})::int` })
+        .from(jobSkills)
+        .innerJoin(jobs, eq(jobSkills.jobId, jobs.id))
+        .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
+        .where(and(eq(jobSkills.skillId, target.id), activeJobWhere(now))),
+      tx
+        .select({ total: count() })
+        .from(jobSkills)
+        .where(eq(jobSkills.skillId, target.id)),
+    ]);
+
+    const jobsCountCached = activeCountRow?.cnt ?? 0;
+
+    const [updatedTarget] = await tx
+      .update(skills)
+      .set({
+        aliases: mergedAliases,
+        jobsCountCached,
+      })
+      .where(eq(skills.id, target.id))
+      .returning();
+
+    if (!updatedTarget) {
+      return {
+        ok: false,
+        code: "MERGE_FAILED",
+        statusCode: 500,
+        error: "Không thể cập nhật kỹ năng đích sau khi gộp.",
+      };
+    }
+
+    const stats: MergeSkillsStats = {
+      migratedJobCount: migrateOnlyJobIds.length,
+      deduplicatedJobCount: overlappingJobIds.length,
+      upgradedMustHaveCount: upgradeToMustHaveJobIds.length,
+      jobsCountCached,
+    };
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      action: "skill.merged",
+      targetType: "skill",
+      targetId: target.id,
+      ipHash: params.ipHash ?? null,
+      userAgent: params.userAgent ?? null,
+      metadataJson: {
+        sourceSkillId: source.id,
+        sourceName: source.name,
+        sourceCanonicalSlug: source.canonicalSlug,
+        targetSkillId: target.id,
+        targetName: target.name,
+        targetCanonicalSlug: target.canonicalSlug,
+        mergedAliases,
+        ...stats,
+      },
+    });
+
+    return {
+      ok: true,
+      targetSkill: {
+        ...updatedTarget,
+        jobReferencesCount: totalRefsRow?.total ?? 0,
+      },
+      stats,
+    };
+  });
+}
+
+export async function updateOrganizationQuota(
+  params: UpdateOrganizationQuotaInput & {
+    actorUserId: string;
+    now?: Date;
+  } & AdminAuditContext
+): Promise<
+  AdminOpsResult<{
+    organizationId: string;
+    orgSlug: string;
+    before: OrganizationQuotaSnapshot;
+    after: OrganizationQuotaSnapshot;
+  }>
+> {
+  const parsed = updateOrganizationQuotaSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu hạn mức doanh nghiệp không hợp lệ.",
+    };
+  }
+
+  const input = parsed.data;
+  const now = params.now ?? new Date();
+
+  return db.transaction(async (tx) => {
+    const [org] = await tx
+      .select({
+        id: organizations.id,
+        slug: organizations.slug,
+        name: organizations.name,
+        freeActiveJobLimit: organizations.freeActiveJobLimit,
+        freeMonthlyPublishCap: organizations.freeMonthlyPublishCap,
+        dailyTalentInviteCap: organizations.dailyTalentInviteCap,
+        deletedAt: organizations.deletedAt,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, input.organizationId))
+      .for("update");
+
+    if (!org || org.deletedAt !== null) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        statusCode: 404,
+        error: "Không tìm thấy doanh nghiệp.",
+      };
+    }
+
+    const before: OrganizationQuotaSnapshot = {
+      freeActiveJobLimit: org.freeActiveJobLimit,
+      freeMonthlyPublishCap: org.freeMonthlyPublishCap,
+      dailyTalentInviteCap: org.dailyTalentInviteCap,
+    };
+
+    const after: OrganizationQuotaSnapshot = {
+      freeActiveJobLimit: input.freeActiveJobLimit,
+      freeMonthlyPublishCap: input.freeMonthlyPublishCap,
+      dailyTalentInviteCap: input.dailyTalentInviteCap,
+    };
+
+    await tx
+      .update(organizations)
+      .set({
+        freeActiveJobLimit: after.freeActiveJobLimit,
+        freeMonthlyPublishCap: after.freeMonthlyPublishCap,
+        dailyTalentInviteCap: after.dailyTalentInviteCap,
+        updatedAt: now,
+      })
+      .where(eq(organizations.id, org.id));
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      organizationId: org.id,
+      action: "organization.quota_updated",
+      targetType: "organization",
+      targetId: org.id,
+      ipHash: params.ipHash ?? null,
+      userAgent: params.userAgent ?? null,
+      metadataJson: {
+        organizationName: org.name,
+        before,
+        after,
+        reason: input.reason,
+      },
+    });
+
+    return {
+      ok: true,
+      organizationId: org.id,
+      orgSlug: org.slug,
+      before,
+      after,
+    };
+  });
+}
+
+export async function queryAuditLogs(
+  rawFilter: QueryAuditLogsInput = {}
+): Promise<PaginatedAuditLogsResult> {
+  const parsed = queryAuditLogsSchema.safeParse(rawFilter);
+  const filter = parsed.success
+    ? parsed.data
+    : {
+        action: undefined,
+        targetType: undefined,
+        actorQuery: undefined,
+        dateFrom: undefined,
+        dateTo: undefined,
+        page: 1,
+        pageSize: 25,
+      };
+
+  const conditions: SQL[] = [];
+
+  if (filter.action) {
+    conditions.push(ilike(auditLogs.action, `%${escapeIlikePattern(filter.action)}%`));
+  }
+  if (filter.targetType) {
+    conditions.push(eq(auditLogs.targetType, filter.targetType));
+  }
+  if (filter.dateFrom) {
+    conditions.push(gte(auditLogs.createdAt, filter.dateFrom));
+  }
+  if (filter.dateTo) {
+    conditions.push(lte(auditLogs.createdAt, filter.dateTo));
+  }
+  if (filter.actorQuery) {
+    const pattern = `%${escapeIlikePattern(filter.actorQuery)}%`;
+    const actorMatchers: SQL[] = [
+      ilike(users.email, pattern),
+      ilike(users.name, pattern),
+    ];
+    if (UUID_REGEX.test(filter.actorQuery)) {
+      actorMatchers.push(eq(auditLogs.actorUserId, filter.actorQuery));
+    }
+    const actorCondition = or(...actorMatchers);
+    if (actorCondition) {
+      conditions.push(actorCondition);
+    }
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const offset = (filter.page - 1) * filter.pageSize;
+
+  const [[countRow], rows] = await Promise.all([
+    db
+      .select({ total: count() })
+      .from(auditLogs)
+      .leftJoin(users, eq(users.id, auditLogs.actorUserId))
+      .where(whereClause),
+    db
+      .select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        targetType: auditLogs.targetType,
+        targetId: auditLogs.targetId,
+        organizationId: auditLogs.organizationId,
+        organizationName: organizations.name,
+        organizationSlug: organizations.slug,
+        actorUserId: auditLogs.actorUserId,
+        actorName: users.name,
+        actorEmail: users.email,
+        metadataJson: auditLogs.metadataJson,
+        createdAt: auditLogs.createdAt,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(users.id, auditLogs.actorUserId))
+      .leftJoin(organizations, eq(organizations.id, auditLogs.organizationId))
+      .where(whereClause)
+      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+      .limit(filter.pageSize)
+      .offset(offset),
+  ]);
+
+  return {
+    items: rows,
+    total: countRow?.total ?? 0,
+    page: filter.page,
+    pageSize: filter.pageSize,
+  };
+}
+
+export async function getOpenReportsCount(): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(reportsFeedbacks)
+    .where(eq(reportsFeedbacks.status, "open"));
+
+  return row?.total ?? 0;
+}
+
+export async function listReportsForAdmin(
+  rawFilter: ListReportsAdminFilterInput = {}
+): Promise<PaginatedReportsResult> {
+  const parsed = listReportsAdminFilterSchema.safeParse(rawFilter);
+  const filter = parsed.success
+    ? parsed.data
+    : { status: undefined, type: undefined, page: 1, pageSize: 25 };
+
+  const conditions: SQL[] = [];
+
+  if (filter.status && filter.status !== "all") {
+    conditions.push(eq(reportsFeedbacks.status, filter.status));
+  }
+  if (filter.type && filter.type !== "all") {
+    conditions.push(eq(reportsFeedbacks.type, filter.type));
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const offset = (filter.page - 1) * filter.pageSize;
+
+  const [[countRow], rows] = await Promise.all([
+    db
+      .select({ total: count() })
+      .from(reportsFeedbacks)
+      .where(whereClause),
+    db
+      .select({
+        id: reportsFeedbacks.id,
+        reporterUserId: reportsFeedbacks.reporterUserId,
+        reporterName: users.name,
+        reporterUserEmail: users.email,
+        reporterEmail: reportsFeedbacks.reporterEmail,
+        type: reportsFeedbacks.type,
+        targetType: reportsFeedbacks.targetType,
+        targetId: reportsFeedbacks.targetId,
+        descriptionPlain: reportsFeedbacks.descriptionPlain,
+        status: reportsFeedbacks.status,
+        resolvedByUserId: reportsFeedbacks.resolvedByUserId,
+        resolutionNotePlain: reportsFeedbacks.resolutionNotePlain,
+        resolvedAt: reportsFeedbacks.resolvedAt,
+        createdAt: reportsFeedbacks.createdAt,
+      })
+      .from(reportsFeedbacks)
+      .leftJoin(users, eq(users.id, reportsFeedbacks.reporterUserId))
+      .where(whereClause)
+      .orderBy(
+        sql`CASE ${reportsFeedbacks.status} WHEN 'open' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END`,
+        desc(reportsFeedbacks.createdAt)
+      )
+      .limit(filter.pageSize)
+      .offset(offset),
+  ]);
+
+  const resolverIds = Array.from(
+    new Set(
+      rows
+        .map((row) => row.resolvedByUserId)
+        .filter((id): id is string => id !== null)
+    )
+  );
+
+  const resolverMap = new Map<string, { name: string; email: string }>();
+  if (resolverIds.length > 0) {
+    const resolverRows = await db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+      })
+      .from(users)
+      .where(inArray(users.id, resolverIds));
+
+    for (const resolver of resolverRows) {
+      resolverMap.set(resolver.id, { name: resolver.name, email: resolver.email });
+    }
+  }
+
+  const items: AdminReportFeedbackItem[] = rows.map((row) => {
+    const resolver = row.resolvedByUserId
+      ? resolverMap.get(row.resolvedByUserId)
+      : undefined;
+
+    return {
+      id: row.id,
+      reporterUserId: row.reporterUserId,
+      reporterName: row.reporterName,
+      reporterEmail: row.reporterEmail ?? row.reporterUserEmail ?? null,
+      type: row.type,
+      targetType: row.targetType,
+      targetId: row.targetId,
+      descriptionPlain: row.descriptionPlain,
+      status: row.status,
+      resolvedByUserId: row.resolvedByUserId,
+      resolvedByName: resolver?.name ?? null,
+      resolvedByEmail: resolver?.email ?? null,
+      resolutionNotePlain: row.resolutionNotePlain,
+      resolvedAt: row.resolvedAt,
+      createdAt: row.createdAt,
+    };
+  });
+
+  return {
+    items,
+    total: countRow?.total ?? 0,
+    page: filter.page,
+    pageSize: filter.pageSize,
+  };
+}
+
+export async function updateReportStatus(
+  params: UpdateReportStatusInput & {
+    actorUserId: string;
+    now?: Date;
+  } & AdminAuditContext
+): Promise<
+  AdminOpsResult<{
+    reportId: string;
+    status: ReportFeedbackStatus;
+    resolutionNotePlain: string | null;
+    resolvedByUserId: string | null;
+    resolvedAt: Date | null;
+  }>
+> {
+  const parsed = updateReportStatusSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu cập nhật báo cáo không hợp lệ.",
+    };
+  }
+
+  const input = parsed.data;
+  const now = params.now ?? new Date();
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(reportsFeedbacks)
+      .where(eq(reportsFeedbacks.id, input.reportId))
+      .for("update");
+
+    if (!existing) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        statusCode: 404,
+        error: "Không tìm thấy báo cáo hoặc góp ý.",
+      };
+    }
+
+    const isTerminal = input.status === "resolved" || input.status === "dismissed";
+    const nextNote =
+      input.resolutionNotePlain !== undefined
+        ? input.resolutionNotePlain
+        : existing.resolutionNotePlain;
+    const nextResolvedBy = isTerminal ? params.actorUserId : null;
+    const nextResolvedAt = isTerminal ? now : null;
+
+    await tx
+      .update(reportsFeedbacks)
+      .set({
+        status: input.status,
+        resolutionNotePlain: nextNote,
+        resolvedByUserId: nextResolvedBy,
+        resolvedAt: nextResolvedAt,
+      })
+      .where(eq(reportsFeedbacks.id, existing.id));
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      action: "report.status_updated",
+      targetType: "report_feedback",
+      targetId: existing.id,
+      ipHash: params.ipHash ?? null,
+      userAgent: params.userAgent ?? null,
+      metadataJson: {
+        reportType: existing.type,
+        previousStatus: existing.status,
+        nextStatus: input.status,
+        resolutionNotePlain: nextNote,
+      },
+    });
+
+    return {
+      ok: true,
+      reportId: existing.id,
+      status: input.status,
+      resolutionNotePlain: nextNote,
+      resolvedByUserId: nextResolvedBy,
+      resolvedAt: nextResolvedAt,
+    };
+  });
+}
+
+export async function submitContactFeedback(
+  rawInput: SubmitContactFeedbackInput,
+  options: {
+    userId?: string | null;
+    fallbackEmail?: string | null;
+    clientKey?: string;
+    now?: Date;
+  } = {}
+): Promise<
+  AdminOpsResult<{
+    reportId: string;
+    status: ReportFeedbackStatus;
+    createdAt: Date;
+  }>
+> {
+  const parsed = submitContactFeedbackSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu phản hồi không hợp lệ.",
+    };
+  }
+
+  const input = parsed.data;
+  const userId = options.userId ?? null;
+  const effectiveEmail =
+    input.reporterEmail ?? options.fallbackEmail?.trim().toLowerCase() ?? null;
+
+  if (!userId && !effectiveEmail) {
+    return {
+      ok: false,
+      code: "EMAIL_REQUIRED",
+      statusCode: 400,
+      error: "Vui lòng nhập email liên hệ hoặc đăng nhập để gửi phản hồi.",
+    };
+  }
+
+  const rateLimitKey = userId
+    ? `user:${userId}`
+    : `guest:${options.clientKey ?? effectiveEmail ?? "anonymous"}`;
+  const limitResult = await checkRateLimit("contact_feedback", rateLimitKey);
+  if (!limitResult.allowed) {
+    return {
+      ok: false,
+      code: "RATE_LIMITED",
+      statusCode: 429,
+      error: "Bạn đã gửi quá nhiều phản hồi trong giờ qua. Vui lòng thử lại sau.",
+    };
+  }
+
+  // Plain-text storage contract: store raw plain text, escape once at render time.
+  const combinedDescription = input.title
+    ? `[${input.title}]\n${input.descriptionPlain}`
+    : input.descriptionPlain;
+
+  const now = options.now ?? new Date();
+
+  const [created] = await db
+    .insert(reportsFeedbacks)
+    .values({
+      reporterUserId: userId,
+      reporterEmail: effectiveEmail,
+      type: input.type,
+      targetType: input.targetType ?? null,
+      targetId: input.targetId ?? null,
+      descriptionPlain: combinedDescription,
+      status: "open",
+      createdAt: now,
+    })
+    .returning({
+      id: reportsFeedbacks.id,
+      status: reportsFeedbacks.status,
+      createdAt: reportsFeedbacks.createdAt,
+    });
+
+  if (!created) {
+    return {
+      ok: false,
+      code: "INSERT_FAILED",
+      statusCode: 500,
+      error: "Không thể lưu phản hồi lúc này. Vui lòng thử lại.",
+    };
+  }
+
+  return {
+    ok: true,
+    reportId: created.id,
+    status: created.status,
+    createdAt: created.createdAt,
+  };
+}

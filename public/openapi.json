@@ -1,12 +1,12 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "VN.ITJobs API & AI Agent Integration",
-    "version": "1.0.0",
-    "description": "Official public REST and Model Context Protocol (MCP) APIs for VN.ITJobs - Vietnam's Leading IT Job Board & Developer Career Platform.\n\n### API Versioning Strategy\n- **URL Path Versioning:** All endpoints are versioned under `/api/v1/` (e.g., `/api/v1/search/suggestions`, `/api/v1/salary/calculate`). Root aliases (e.g., `/api/search/suggestions`) are maintained for backward compatibility.\n- **Header Versioning:** Clients can specify the required version via `API-Version: 1.0.0` or `X-API-Version: 1.0.0`.\n- **Deprecation Policy (RFC 8594):** Deprecated endpoints will emit `Deprecation: @<timestamp>` and `Sunset: <HTTP-date>` headers with a minimum 180-day deprecation notice prior to retirement.\n\n### CLI Tool\nInstall the official CLI via npm: `npm install -g vn-itjobs` or run directly with `npx vn-itjobs`.",
+    "title": "VN.ITJobs v2 Public & AI Agent API",
+    "version": "2.0.0",
+    "description": "Official public read-only REST, Agent Search, and Model Context Protocol (MCP) Streamable HTTP APIs for VN.ITJobs v2 (https://vnitjobs.me) — Vietnam's community IT job board & Mini-ATS backed by PostgreSQL 16.\n\n### Rate Limiting\nPublic agent and v1 endpoints enforce a sliding-window limit of **60 requests / 60 seconds** per client IP (`public_agent` bucket) and emit `Retry-After` on `429 Too Many Requests`.",
     "contact": {
-      "name": "VN.ITJobs Engineering & AI Integrations",
-      "email": "contact@vn-itjobs.com",
+      "name": "VN.ITJobs Engineering",
+      "email": "contact@vnitjobs.me",
       "url": "https://vnitjobs.me/docs"
     },
     "license": {
@@ -17,32 +17,27 @@
   "servers": [
     {
       "url": "https://vnitjobs.me",
-      "description": "Production Server (supports both /api/* and versioned /api/v1/* aliases)"
+      "description": "VN.ITJobs v2 Production Server"
     }
   ],
   "paths": {
-    "/healthz": {
+    "/api/healthz": {
       "get": {
-        "summary": "Liveness healthcheck endpoint",
-        "operationId": "getHealthcheck",
-        "description": "Verifies that the API process is alive and not shutting down.",
+        "summary": "Liveness healthcheck",
+        "operationId": "getHealthz",
+        "description": "Verifies the Next.js server process is alive.",
         "responses": {
           "200": {
             "description": "Server is alive",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthcheckResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Server is shutting down",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthcheckResponse"
+                  "type": "object",
+                  "required": ["status", "version"],
+                  "properties": {
+                    "status": { "type": "string", "const": "ok" },
+                    "version": { "type": "string", "example": "2.0.0" }
+                  }
                 }
               }
             }
@@ -50,285 +45,333 @@
         }
       }
     },
-    "/health": {
+    "/api/health": {
       "get": {
-        "summary": "Readiness healthcheck endpoint",
-        "operationId": "getReadinessHealthcheck",
-        "description": "Verifies that the API service and MongoDB database connection are ready to serve traffic.",
+        "summary": "Readiness healthcheck",
+        "operationId": "getHealth",
+        "description": "Verifies PostgreSQL 16 database connectivity and Redis limiter mode.",
         "responses": {
           "200": {
-            "description": "Service and database are ready",
+            "description": "Service and PostgreSQL database are ready",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
+                  "type": "object",
+                  "required": ["status", "database", "redis"],
+                  "properties": {
+                    "status": { "type": "string", "enum": ["ok", "degraded"] },
+                    "database": { "type": "string", "enum": ["connected", "error"] },
+                    "redis": { "type": "string" }
+                  }
                 }
               }
             }
           },
           "503": {
-            "description": "Service is degraded or shutting down",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            }
+            "description": "Database unreachable"
           }
         }
       }
     },
-    "/api/search/suggestions": {
+    "/api/v1/jobs/search": {
       "get": {
-        "summary": "Search Autocomplete & Did-You-Mean Suggestions",
-        "operationId": "getSearchSuggestions",
-        "description": "Returns autocomplete suggestions and typo-tolerant suggestions ('Did you mean...') for IT job titles and technologies.",
+        "summary": "Search active verified IT jobs",
+        "operationId": "searchJobsV1",
+        "description": "Searches active IT jobs in Vietnam strictly filtered through `activeJobWhere(now)` on PostgreSQL 16.",
         "parameters": [
           {
             "name": "q",
             "in": "query",
-            "required": true,
-            "description": "Search keyword query string (e.g. 'react', 'pythn')",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Suggestions retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchSuggestionsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitError"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerError"
-          }
-        }
-      }
-    },
-    "/api/salary/calculate": {
-      "get": {
-        "summary": "VN.ITJobs Salary Benchmarking Calculator",
-        "operationId": "calculateSalaryBenchmark",
-        "description": "Calculates realistic IT salary benchmarks (min, median, max) in Vietnam based on level, skill multiplier, and city.",
-        "parameters": [
-          {
-            "name": "position",
-            "in": "query",
-            "required": false,
-            "description": "Position level (intern, fresher, junior, middle, senior, manager)",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "intern",
-                "fresher",
-                "junior",
-                "middle",
-                "senior",
-                "manager"
-              ],
-              "default": "junior"
-            }
+            "description": "Vietnamese FTS & trigram search query (title, skill, company).",
+            "schema": { "type": "string", "maxLength": 120 }
           },
           {
-            "name": "skill",
+            "name": "skills",
             "in": "query",
-            "required": false,
-            "description": "Skill multiplier keyword (e.g. golang, rust, python, ai, reactjs, devops)",
-            "schema": {
-              "type": "string"
-            }
+            "description": "Comma-separated canonical skill slugs (AND intersection), e.g. `typescript,nextjs`.",
+            "schema": { "type": "string" }
           },
           {
             "name": "city",
             "in": "query",
-            "required": false,
-            "description": "City location (ha-noi, ho-chi-minh, da-nang, khac)",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ha-noi",
-                "ho-chi-minh",
-                "da-nang",
-                "khac"
-              ]
-            }
+            "description": "City slug (`ho-chi-minh`, `ha-noi`, `da-nang`, `can-tho`, `hai-phong`, `binh-duong`, `hue`, `nha-trang`, `toan-quoc`).",
+            "schema": { "type": "string" }
           },
           {
-            "name": "salary",
+            "name": "level",
             "in": "query",
-            "required": false,
-            "description": "Mức lương hiện tại của bạn (VNĐ/tháng, số nguyên dương, VD: 18500000) để nhận phân vị so với thị trường. Số âm hoặc không hợp lệ trả về 400.",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "example": 18500000
-            }
+            "description": "Comma-separated levels (`intern`, `fresher`, `junior`, `middle`, `senior`, `lead`, `manager`).",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "workingForm",
+            "in": "query",
+            "description": "Comma-separated working forms (`onsite`, `hybrid`, `remote`).",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "salaryMinVnd",
+            "in": "query",
+            "description": "Minimum monthly Gross-equivalent salary in VND.",
+            "schema": { "type": "integer", "minimum": 0 }
+          },
+          {
+            "name": "salaryMaxVnd",
+            "in": "query",
+            "description": "Maximum monthly Gross-equivalent salary in VND.",
+            "schema": { "type": "integer", "minimum": 0 }
+          },
+          {
+            "name": "verifiedDomainOnly",
+            "in": "query",
+            "description": "Filter to companies with verified corporate email domains (`1` or `true`).",
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "companySlug",
+            "in": "query",
+            "description": "Filter by verified company slug.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["relevance", "newest", "salary_desc"] }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
           }
         ],
         "responses": {
           "200": {
-            "description": "Salary benchmark calculated successfully",
+            "description": "Paginated active IT jobs",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SalaryCalculateResponse"
+                  "$ref": "#/components/schemas/JobSearchResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/v1/salary/gross-net": {
+      "get": {
+        "summary": "Convert Vietnam 2026 Gross <-> Net salary (GET)",
+        "operationId": "calculateSalary2026Get",
+        "description": "Calculates Vietnam 2026 Gross <-> Net IT salary using Law 109/2025/QH15 (5-bracket PIT, 15.5M/6.2M deductions), Decree 293/2025 regional wages, and Decree 161/2026 SI/HI cap boundary (2026-07-01).",
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "description": "Monthly salary amount.",
+            "schema": { "type": "number", "minimum": 0 }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["gross_to_net", "net_to_gross"], "default": "gross_to_net" }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["VND", "USD"], "default": "VND" }
+          },
+          {
+            "name": "usdToVndRate",
+            "in": "query",
+            "schema": { "type": "number", "minimum": 1, "default": 25500 }
+          },
+          {
+            "name": "dependents",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 0, "maximum": 20, "default": 0 }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "schema": { "type": "integer", "enum": [1, 2, 3, 4], "default": 1 }
+          },
+          {
+            "name": "effectiveDate",
+            "in": "query",
+            "description": "ISO date `YYYY-MM-DD` (before `2026-07-01` uses 46.8M SI/HI cap; on/after `2026-07-01` uses 50.6M).",
+            "schema": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detailed 2026 salary breakdown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salary2026Response"
                 }
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequestError"
+            "description": "Invalid input parameters"
           },
           "429": {
-            "$ref": "#/components/responses/RateLimitError"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Rate limit exceeded"
           }
         }
-      }
-    },
-    "/api/feedback": {
+      },
       "post": {
-        "summary": "Submit User Feedback or Bug Report",
-        "operationId": "submitFeedback",
-        "description": "Allows candidates and recruiters to submit feedback, report platform bugs, or contact support. Protected by Double-Submit Cookie CSRF protection: clients must supply a valid CSRF cookie and matching `x-csrf-token` header (or `_csrf` body field).",
-        "parameters": [
-          {
-            "name": "x-csrf-token",
-            "in": "header",
-            "required": true,
-            "description": "Double-Submit CSRF token obtained from meta[name='csrf-token'] paired with the session CSRF cookie.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "summary": "Convert Vietnam 2026 Gross <-> Net salary (POST)",
+        "operationId": "calculateSalary2026Post",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FeedbackSubmitRequest"
+                "$ref": "#/components/schemas/Salary2026Request"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Feedback received successfully",
+            "description": "Detailed 2026 salary breakdown",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FeedbackSubmitResponse"
+                  "$ref": "#/components/schemas/Salary2026Response"
                 }
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "403": {
-            "description": "Forbidden - Missing or invalid CSRF token (`x-csrf-token` header or CSRF cookie)"
+            "description": "Invalid input parameters"
           },
           "429": {
-            "$ref": "#/components/responses/RateLimitError"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerError"
+            "description": "Rate limit exceeded"
           }
+        }
+      }
+    },
+    "/.well-known/search": {
+      "get": {
+        "summary": "Agent-friendly IT job search (Markdown or JSON)",
+        "operationId": "wellKnownSearchGet",
+        "description": "Returns active IT jobs as `text/markdown` by default, or `application/json` when `Accept: application/json` is sent.",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "city", "in": "query", "schema": { "type": "string" } },
+          { "name": "skills", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search results in Markdown or JSON",
+            "content": {
+              "text/markdown": { "schema": { "type": "string" } },
+              "application/json": { "schema": { "$ref": "#/components/schemas/JobSearchResponse" } }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "Agent-friendly IT job search via POST (`text/plain` or `application/json`)",
+        "operationId": "wellKnownSearchPost",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "text/plain": { "schema": { "type": "string" } },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": { "type": "string" },
+                  "city": { "type": "string" },
+                  "skills": { "type": "array", "items": { "type": "string" } },
+                  "page": { "type": "integer", "minimum": 1 },
+                  "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search results in Markdown or JSON",
+            "content": {
+              "text/markdown": { "schema": { "type": "string" } },
+              "application/json": { "schema": { "$ref": "#/components/schemas/JobSearchResponse" } }
+            }
+          },
+          "400": { "description": "Invalid request payload" },
+          "429": { "description": "Rate limit exceeded" }
         }
       }
     },
     "/mcp": {
+      "get": {
+        "summary": "MCP Streamable HTTP server metadata",
+        "operationId": "getMcpMetadata",
+        "responses": {
+          "200": {
+            "description": "MCP server metadata and tool names",
+            "content": {
+              "application/json": { "schema": { "type": "object" } }
+            }
+          }
+        }
+      },
       "post": {
-        "summary": "Model Context Protocol (MCP) JSON-RPC Transport",
-        "operationId": "postMcpRpc",
-        "description": "Execute Model Context Protocol JSON-RPC 2.0 requests (methods: initialize, tools/list, tools/call, ping). JSON-RPC notifications (no id, e.g. notifications/initialized) return 202 Accepted with an empty body.",
+        "summary": "MCP Streamable HTTP JSON-RPC 2.0 endpoint",
+        "operationId": "postMcpJsonRpc",
+        "description": "Read-only Model Context Protocol server (`protocolVersion: 2025-03-26`). Supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, and `tools/call` (batch cap `<= 10`).",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/McpRpcRequest"
+                "oneOf": [
+                  { "$ref": "#/components/schemas/JsonRpcRequest" },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": { "$ref": "#/components/schemas/JsonRpcRequest" }
+                  }
+                ]
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "MCP JSON-RPC response",
+            "description": "JSON-RPC 2.0 response or batch response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/McpRpcResponse"
-                }
-              }
+              "application/json": { "schema": { "type": "object" } }
             }
           },
           "202": {
-            "description": "Notification accepted (no response body)"
+            "description": "Accepted JSON-RPC notification"
           },
           "400": {
-            "$ref": "#/components/responses/BadRequestError"
+            "description": "Parse error or invalid request"
           },
           "429": {
-            "$ref": "#/components/responses/RateLimitError"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerError"
-          }
-        }
-      },
-      "get": {
-        "summary": "MCP Server Handshake & Streamable HTTP Info",
-        "operationId": "getMcpHandshake",
-        "description": "Returns MCP server handshake status or starts a Server-Sent Events (SSE) stream if Accept: text/event-stream is requested.",
-        "responses": {
-          "200": {
-            "description": "MCP Handshake details",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/McpServerHandshakeResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitError"
-          }
-        }
-      }
-    },
-    "/.well-known/mcp": {
-      "get": {
-        "summary": "MCP Server Discovery Manifest",
-        "operationId": "getMcpDiscoveryManifest",
-        "description": "Returns standard Model Context Protocol server discovery manifest containing transport capabilities and endpoint URLs.",
-        "responses": {
-          "200": {
-            "description": "MCP Manifest JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/McpManifestResponse"
-                }
-              }
-            }
+            "description": "Rate limit exceeded"
           }
         }
       }
@@ -336,565 +379,51 @@
   },
   "components": {
     "schemas": {
-      "ProblemDetails": {
+      "JsonRpcRequest": {
         "type": "object",
-        "required": [
-          "type",
-          "title",
-          "status",
-          "detail",
-          "code"
-        ],
+        "required": ["jsonrpc", "method"],
         "properties": {
-          "type": {
-            "type": "string",
-            "format": "uri",
-            "description": "A URI reference identifying the problem type",
-            "example": "https://vnitjobs.me/docs#errors"
-          },
-          "title": {
-            "type": "string",
-            "description": "A short, human-readable summary of the problem",
-            "example": "Bad Request"
-          },
-          "status": {
-            "type": "integer",
-            "description": "The HTTP status code generated by the origin server",
-            "example": 400
-          },
-          "detail": {
-            "type": "string",
-            "description": "A human-readable explanation specific to this occurrence of the problem",
-            "example": "Tham số tìm kiếm không hợp lệ."
-          },
-          "code": {
-            "type": "string",
-            "description": "A machine-readable error code for agent decision trees",
-            "example": "INVALID_PARAMS"
-          },
-          "instance": {
-            "type": "string",
-            "description": "A URI reference identifying the specific occurrence of the problem",
-            "example": "/api/v1/search/suggestions?q="
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-10-28T07:30:00Z"
-          }
+          "jsonrpc": { "type": "string", "const": "2.0" },
+          "id": { "oneOf": [{ "type": "string" }, { "type": "integer" }, { "type": "null" }] },
+          "method": { "type": "string" },
+          "params": { "type": "object" }
         }
       },
-      "HealthcheckResponse": {
+      "JobSearchResponse": {
         "type": "object",
-        "required": [
-          "status"
-        ],
         "properties": {
-          "status": {
-            "type": "string",
-            "example": "ok"
-          }
-        }
-      },
-      "ReadinessResponse": {
-        "type": "object",
-        "required": [
-          "status",
-          "uptime",
-          "timestamp",
-          "checks"
-        ],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "ok"
-          },
-          "uptime": {
-            "type": "integer",
-            "example": 120
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "checks": {
-            "type": "object",
-            "required": [
-              "database"
-            ],
-            "properties": {
-              "database": {
-                "type": "string",
-                "example": "connected"
-              }
-            }
-          }
-        }
-      },
-      "SearchSuggestionsResponse": {
-        "type": "object",
-        "required": [
-          "suggestions"
-        ],
-        "properties": {
-          "suggestions": {
+          "success": { "type": "boolean" },
+          "total": { "type": "integer" },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "totalPages": { "type": "integer" },
+          "items": {
             "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "text",
-                "type"
-              ],
-              "properties": {
-                "text": {
-                  "type": "string",
-                  "example": "ReactJS"
-                },
-                "type": {
-                  "type": "string",
-                  "example": "skill"
-                }
-              }
-            }
-          },
-          "didYouMean": {
-            "type": "object",
-            "nullable": true,
-            "properties": {
-              "suggestion": {
-                "type": "string",
-                "example": "python"
-              }
-            }
+            "items": { "type": "object" }
           }
         }
       },
-      "SalaryCalculateResponse": {
+      "Salary2026Request": {
         "type": "object",
-        "required": [
-          "success",
-          "stats"
-        ],
+        "required": ["amount"],
         "properties": {
-          "success": {
-            "type": "boolean",
-            "example": true
-          },
-          "stats": {
-            "type": "object",
-            "required": [
-              "salaryMin",
-              "salaryMedian",
-              "salaryMax"
-            ],
-            "properties": {
-              "position": {
-                "type": "string",
-                "example": "Junior"
-              },
-              "skill": {
-                "type": "string",
-                "example": "Tất cả công nghệ"
-              },
-              "city": {
-                "type": "string",
-                "example": "Toàn quốc"
-              },
-              "salaryMin": {
-                "type": "number",
-                "description": "Mức lương thấp nhất (VNĐ/tháng)",
-                "example": 14000000
-              },
-              "salaryMedian": {
-                "type": "number",
-                "description": "Mức trung vị (VNĐ/tháng)",
-                "example": 20000000
-              },
-              "salaryMax": {
-                "type": "number",
-                "description": "Mức cao nhất (VNĐ/tháng)",
-                "example": 28000000
-              },
-              "multiplier": {
-                "type": "number",
-                "example": 1
-              },
-              "sampleJobs": {
-                "type": "array",
-                "description": "Tối đa 10 tin tuyển dụng mẫu (lương niêm yết bằng USD)",
-                "items": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "evaluation": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "Chỉ có khi truyền tham số salary hợp lệ",
-            "properties": {
-              "amount": {
-                "type": "number",
-                "example": 25000000
-              },
-              "percentile": {
-                "type": "number",
-                "example": 62
-              },
-              "rankLabel": {
-                "type": "string"
-              }
-            }
-          }
+          "amount": { "type": "number", "minimum": 0 },
+          "direction": { "type": "string", "enum": ["gross_to_net", "net_to_gross"], "default": "gross_to_net" },
+          "currency": { "type": "string", "enum": ["VND", "USD"], "default": "VND" },
+          "usdToVndRate": { "type": "number", "minimum": 1, "default": 25500 },
+          "dependents": { "type": "integer", "minimum": 0, "maximum": 20, "default": 0 },
+          "region": { "type": "integer", "enum": [1, 2, 3, 4], "default": 1 },
+          "effectiveDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
         }
       },
-      "FeedbackSubmitRequest": {
+      "Salary2026Response": {
         "type": "object",
-        "required": [
-          "type",
-          "content"
-        ],
         "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "bug",
-              "rating",
-              "suggestion",
-              "contact"
-            ],
-            "example": "bug",
-            "description": "Loại phản hồi (contact = liên hệ Ban quản trị từ trang /contact)"
-          },
-          "title": {
-            "type": "string",
-            "example": "Lỗi hiển thị giao diện",
-            "maxLength": 150
-          },
-          "content": {
-            "type": "string",
-            "example": "Gặp khó khăn khi tìm kiếm việc làm Golang.",
-            "maxLength": 3000
-          },
-          "contactName": {
-            "type": "string",
-            "example": "Nguyễn Văn A"
-          },
-          "contactEmail": {
-            "type": "string",
-            "format": "email",
-            "example": "dev@example.com"
-          },
-          "rating": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 5,
-            "description": "Chỉ dùng cho type=rating"
-          },
-          "url": {
-            "type": "string",
-            "description": "URL trang phát sinh phản hồi"
-          }
-        }
-      },
-      "FeedbackSubmitResponse": {
-        "type": "object",
-        "required": [
-          "success",
-          "message"
-        ],
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "example": true
-          },
-          "message": {
-            "type": "string",
-            "example": "Phản hồi đã được tiếp nhận thành công."
-          }
-        }
-      },
-      "McpRpcRequest": {
-        "type": "object",
-        "required": [
-          "jsonrpc",
-          "method"
-        ],
-        "properties": {
-          "jsonrpc": {
-            "type": "string",
-            "enum": [
-              "2.0"
-            ],
-            "example": "2.0"
-          },
-          "id": {
-            "type": "integer",
-            "example": 1
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "initialize",
-              "tools/list",
-              "tools/call",
-              "ping"
-            ],
-            "example": "tools/list"
-          },
-          "params": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "example": "search_jobs"
-              },
-              "arguments": {
-                "type": "object"
-              },
-              "protocolVersion": {
-                "type": "string",
-                "example": "2024-11-05"
-              }
-            }
-          }
-        }
-      },
-      "McpRpcResponse": {
-        "type": "object",
-        "required": [
-          "jsonrpc"
-        ],
-        "properties": {
-          "jsonrpc": {
-            "type": "string",
-            "example": "2.0"
-          },
-          "id": {
-            "type": "integer",
-            "nullable": true,
-            "example": 1
-          },
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "integer",
-                "example": -32601
-              },
-              "message": {
-                "type": "string",
-                "example": "Method not found"
-              }
-            }
-          }
-        }
-      },
-      "McpServerHandshakeResponse": {
-        "type": "object",
-        "required": [
-          "status",
-          "server",
-          "protocolVersion",
-          "transport"
-        ],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "ok"
-          },
-          "server": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "example": "vn-itjobs-mcp"
-              },
-              "version": {
-                "type": "string",
-                "example": "1.0.0"
-              }
-            }
-          },
-          "protocolVersion": {
-            "type": "string",
-            "example": "2024-11-05"
-          },
-          "transport": {
-            "type": "string",
-            "example": "Streamable HTTP"
-          },
-          "toolsAvailable": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "McpManifestResponse": {
-        "type": "object",
-        "required": [
-          "mcpVersion",
-          "name",
-          "version",
-          "transport",
-          "capabilities"
-        ],
-        "properties": {
-          "mcpVersion": {
-            "type": "string",
-            "example": "2024-11-05"
-          },
-          "name": {
-            "type": "string",
-            "example": "vn-itjobs-mcp"
-          },
-          "version": {
-            "type": "string",
-            "example": "1.0.0"
-          },
-          "description": {
-            "type": "string"
-          },
-          "transport": {
-            "type": "object",
-            "required": [
-              "type",
-              "url"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "example": "http"
-              },
-              "url": {
-                "type": "string",
-                "example": "https://vnitjobs.me/mcp"
-              },
-              "endpoint": {
-                "type": "string",
-                "example": "/mcp"
-              }
-            }
-          },
-          "capabilities": {
-            "type": "object",
-            "properties": {
-              "tools": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    "responses": {
-      "BadRequestError": {
-        "description": "Bad Request - Invalid parameters or malformed syntax",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          },
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          }
-        }
-      },
-      "NotFoundError": {
-        "description": "Not Found - Requested resource or slug does not exist",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          },
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          }
-        }
-      },
-      "RateLimitError": {
-        "description": "Too Many Requests - Rate limit exceeded (RFC draft-7 RateLimit & RateLimit-Policy headers returned)",
-        "headers": {
-          "RateLimit": {
-            "schema": {
-              "type": "string"
-            },
-            "description": "IETF draft-7 combined rate limit status (e.g. limit=120, remaining=119, reset=60)"
-          },
-          "RateLimit-Policy": {
-            "schema": {
-              "type": "string"
-            },
-            "description": "IETF draft-7 rate limit quota policy (e.g. 120;w=60)"
-          },
-          "X-RateLimit-Limit": {
-            "schema": {
-              "type": "integer"
-            },
-            "description": "Legacy compatibility header: maximum allowed requests in window"
-          },
-          "X-RateLimit-Remaining": {
-            "schema": {
-              "type": "integer"
-            },
-            "description": "Legacy compatibility header: remaining requests in current window"
-          },
-          "Retry-After": {
-            "schema": {
-              "type": "integer"
-            },
-            "description": "Seconds to wait before retrying"
-          }
-        },
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          },
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          }
-        }
-      },
-      "InternalServerError": {
-        "description": "Internal Server Error",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          },
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          }
+          "success": { "type": "boolean" },
+          "input": { "type": "object" },
+          "breakdown": { "type": "object" }
         }
       }
     }
-  },
-  "x-mcp-tools": [
-    "search_jobs",
-    "get_job_details",
-    "get_company_details",
-    "calculate_salary",
-    "list_companies",
-    "get_platform_info"
-  ]
+  }
 }
