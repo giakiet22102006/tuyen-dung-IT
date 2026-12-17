@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import "./globals.css";
@@ -70,6 +71,7 @@ export default function RootLayout({
     <html lang="vi" className={`${beVietnamPro.variable} ${jetBrainsMono.variable}`}>
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
         {children}
+        <ServiceWorkerRegistrar />
         <Toaster
           position="top-right"
           toastOptions={{
