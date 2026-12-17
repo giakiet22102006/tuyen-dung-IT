@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
 - **Nhánh đang phát triển:** `v2` *(nhánh `main` giữ nguyên v1 đang chạy live tại `https://vnitjobs.me`)*
-- **Milestone hiện tại:** **M5 — Full AI Suite, Admin Ops, PDPL Purge, Agent Readiness v2 & Cutover Readiness** (`done` — 5/5 Milestones Phase 1 hoàn tất trên `v2`) → Sẵn sàng bước sang **Cổng Thanh tra Red Team chéo họ model** & **`web-production-audit`** trước khi Cutover `vnitjobs.me`
+- **Milestone hiện tại:** **Pre-Cutover Red Team Remediation (Option A: 7 P0 + 10 P1 + 4 P2 = 21 hạng mục)** (`done` — 100% gate PASS) → Sẵn sàng bước sang **Vercel Preview + Supabase Staging & `web-production-audit`** trước khi Cutover `vnitjobs.me`
 - **Môi trường DB mặc định:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + tương thích sẵn Supabase Pooler (`6543`) / Direct (`5432`)
 
 ## Tiến Độ Milestone 1
@@ -167,3 +167,29 @@
   - `GET /salary`, `GET /.well-known/api-catalog`, `GET /manifest.webmanifest`, `GET /icons/icon-192.png`: `200`
   - `POST /mcp` (`tools/list`): `200` (đủ 6 read-only tools)
   - `docker stop -t 10`: exit code **`0`** (`State.ExitCode = 0`, smoke container đã dọn sạch)
+
+---
+
+## Pre-Cutover Red Team Remediation (Option A — 21/21 Hạng Mục)
+
+Sau phiên Thanh tra Độc lập Red Team trên `v2 @ 0e65f64`, toàn bộ **7 P0 Blocker + 10 P1 Pre-Cutover + 4 P2 Quick-Win (`P2-01`, `P2-02`, `P2-05`, `P2-08`)** đã được vá dứt điểm qua 9 atomic commits (`2c4a616` → `908f898`) trên nhánh `v2`:
+
+| Nhóm | Commit | Phạm vi đã vá & kiểm chứng |
+|---|---|---|
+| Wave 0 Foundation | `2c4a616` | Thêm hằng số bảo mật (`DEV_DEFAULT_BETTER_AUTH_SECRET`, `MAX_DAILY_JOB_ALERT_EMAILS`, `PUBLIC_AGENT_MAX_BODY_BYTES`, `DOMAIN_OTP_MAX_FAILED_ATTEMPTS`, `PDF_INLINE_CSP_HEADER`) và chuỗi `vi.json` |
+| Track 1 · DB / Realtime / Pool | `a6a7f96`, `653049b` | `P0-07` (`0000` & `0002` tự dò schema `extensions`/`public` cho `unaccent` & `pg_trgm`), `P0-01` (`/.well-known/openid-configuration` + `private.can_subscribe_realtime_topic` `SECURITY DEFINER` chặn cựu nhân viên), `P1-06` (`env.ts` prod fail-fast loại trừ `phase-production-build`), `P1-07` (`/api/health` singleton + cache 5s), `P1-10` (`DATABASE_POOL_MAX`, prod mặc định `5`) |
+| Track 2 · Auth / Invite / XSS | `4b99ff2` | `P0-01` (JWT `iss`/`aud`), `P0-04` (`disableOrganizationDeletion` + `404` toàn bộ `/api/auth/organization/*`), `P0-06` (ẩn `pendingInvitations` khỏi `hiring_manager`/`recruiter`, xóa fallback `invitations.id`, ẩn email đích), `P1-02` (`toSafeHttpUrl` + chặn `javascript:` `websiteUrl`), `P1-06` (`revokeUserSecondarySessions` trên Redis + chặn `/api/auth/token` & `/get-session` cho user đã xóa/ban), `P2-08` (rate-limit `data_export` + hủy Domain OTP sau 5 lần sai) |
+| Track 3 · Server Actions RPC | `b13f3da` | `P1-01` (gỡ tham số `options` trên 9 module `"use server"`, dùng `next/headers` thật), `P1-06` (`auth.api.signOut` khi xóa tài khoản) |
+| Track 4 · PDF / AI / ATS | `8e8d636` | `P0-02` (tắt auto Vision OCR khi chưa có consent `ai_cv_processing` + ATS Screening/5Q Kit fallback deterministic cục bộ), `P0-03` (vá 3 bypass `pdf-scanner.ts`), `P1-01` (4 module AI/Scorecard `"use server"`), `P1-03` (`evaluateJobForScam` khi edit/resume + `contentHash` + `headcount >= hiredCount`), `P1-05` (khóa Blind Scorecard trên Timeline + kiểm tra trạng thái vòng & panelist), `P1-08` (CSP PDF `<iframe>` + `?download=1` Supabase), `P2-01` (lock order `applications → interview_rounds`), `P2-02` (looped `stripUntrustedTag`, che handle `github`/`gitlab`/`t.me`/tên đảo, Copilot `store: false`), `P2-08` (`Origin` guard `POST /api/candidate/cvs`) |
+| Track 5 · Cron / PWA / Edge | `47f92ae` | `P0-05` (`public/sw.js` v4 + `offline.html` v2 + `manifest` trong `layout.tsx`), `P1-01` (guest Job Alert double opt-in qua `verifications` + `/api/job-alerts/confirm`), `P1-04` (`offer_declined` PDPL purge + `maxDuration = 60` + lọc `publishedAt > lastSentAt` & trần `40` email/ngày Resend), `P1-09` (`private, no-store` trên `429`/`400`/`POST`), `P2-05` (`ai-train=no`, `openapi.json` fix, `16 KB` body cap) |
+| Wave 2 · QA Gate | `35e3b78`, `908f898` | Đồng bộ legacy tests & E2E M3/M5 theo double opt-in & PDPL AI consent; chạy trọn bộ 7/7 cổng kiểm chứng |
+
+### Bằng Chứng Nghiệm Thu Red Team Remediation (Verified Gate)
+- `pnpm lint:ci`: **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck`: **PASS** (exit `0`)
+- `pnpm test:ci`: **PASS** (exit `0`, **40/40 test files, 267/267 tests** — bao gồm 5 bộ test Red Team mới & test `private.can_subscribe_realtime_topic` dưới role `NOBYPASSRLS`)
+- **Supabase `extensions` Schema Simulation:** **PASS** (`0000` + `0001` + `0002` chạy xanh trên DB giả lập `unaccent`/`pg_trgm`/`btree_gist` trong schema `extensions`, 39/39 bảng RLS, `f_unaccent_vn` chuẩn, DB tạm đã xóa)
+- **Fix-the-Class Sweep:** **0 vi phạm** (`use server` sensitive options = 0, `eq(invitations.id` lookup = 0, `default-src 'none'; sandbox` = 0, `/assets/images/` trong `public/` = 0, `ai-train=yes` = 0, root `layout.tsx` canonical = 0)
+- `pnpm build`: **PASS** (exit `0`, không cần prod secrets ở `phase-production-build`)
+- `pnpm test:e2e`: **PASS** (exit `0`, **25/25 flows M1–M5**, 0 failures)
+- **Docker Production Smoke (`vn-itjobs-v2:rt-fix`):** **PASS** (fail-fast chặn default `BETTER_AUTH_SECRET`, 7/7 GET `200`, `POST /api/auth/organization/delete|update` `404`, `POST /.well-known/search` & `/api/v1/salary/gross-net` trả `Cache-Control: private, no-store`, `docker stop -t 10` exit `0`, container tạm đã dọn sạch)
