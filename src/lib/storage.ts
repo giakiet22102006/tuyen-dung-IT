@@ -53,7 +53,10 @@ function getSupabaseConfig(): {
 
 function getLocalStorageRoot(): string {
   const env = getServerEnv();
-  return path.resolve(env.LOCAL_CV_STORAGE_DIR ?? path.join(process.cwd(), "storage/private/cv"));
+  return path.resolve(
+    /*turbopackIgnore: true*/
+    env.LOCAL_CV_STORAGE_DIR ?? path.join(process.cwd(), "storage/private/cv")
+  );
 }
 
 function resolveLocalPath(key: string): string {
@@ -138,7 +141,7 @@ export async function getPrivateObject(key: string): Promise<Buffer | null> {
 
   const filePath = resolveLocalPath(safeKey);
   try {
-    return await fs.readFile(filePath);
+    return await fs.readFile(/*turbopackIgnore: true*/ filePath);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") {
       return null;

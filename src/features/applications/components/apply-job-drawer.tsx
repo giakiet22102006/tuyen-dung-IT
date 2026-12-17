@@ -94,6 +94,7 @@ export function ApplyJobDrawer({
   const [submittedApplicationId, setSubmittedApplicationId] = React.useState<string | null>(
     applyContext.existingActiveApplicationId,
   );
+  const [hasSubmittedNow, setHasSubmittedNow] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
 
   const activeCvId = selectedCvId || defaultCvId;
@@ -179,6 +180,7 @@ export function ApplyJobDrawer({
       }
 
       setSubmittedApplicationId(result.data.applicationId);
+      setHasSubmittedNow(true);
       router.refresh();
     });
   }
@@ -228,7 +230,7 @@ export function ApplyJobDrawer({
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    {submittedApplicationId && !applyContext.existingActiveApplicationId
+                    {hasSubmittedNow
                       ? t("apply.submitSuccess")
                       : t("apply.alreadyAppliedBanner")}
                   </p>

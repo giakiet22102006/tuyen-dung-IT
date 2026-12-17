@@ -248,26 +248,15 @@ export function JobDetailSidebar({
               </Button>
             </div>
           ) : applyContext ? (
-            <>
-              <Button
-                type="button"
-                size="lg"
-                onClick={() => setApplyDrawerOpen(true)}
-                className="min-h-[44px] w-full"
-              >
-                <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>{t("jobs.applyNow")}</span>
-              </Button>
-              <ApplyJobDrawer
-                jobId={job.id}
-                jobTitle={job.title}
-                organizationName={job.organization.name}
-                screeningQuestions={job.screeningQuestions}
-                applyContext={applyContext}
-                open={applyDrawerOpen}
-                onOpenChange={setApplyDrawerOpen}
-              />
-            </>
+            <Button
+              type="button"
+              size="lg"
+              onClick={() => setApplyDrawerOpen(true)}
+              className="min-h-[44px] w-full"
+            >
+              <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("jobs.applyNow")}</span>
+            </Button>
           ) : (
             <Link
               href={signInHref}
@@ -277,6 +266,19 @@ export function JobDetailSidebar({
               <span>{t("jobs.applyNow")}</span>
             </Link>
           )}
+
+          {/* Keep ApplyJobDrawer mounted while open so post-submit router.refresh() does not dismiss its success state */}
+          {isSignedIn && applyContext ? (
+            <ApplyJobDrawer
+              jobId={job.id}
+              jobTitle={job.title}
+              organizationName={job.organization.name}
+              screeningQuestions={job.screeningQuestions}
+              applyContext={applyContext}
+              open={applyDrawerOpen}
+              onOpenChange={setApplyDrawerOpen}
+            />
+          ) : null}
 
           <SaveJobButton
             jobId={job.id}
