@@ -158,6 +158,13 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
       await collectAndDeleteTestUsers(createdUserEmails, storageKeysToDelete);
 
       if (createdGuestAlertEmails.length > 0) {
+        const guestAlerts = await sql<{ id: string }[]>`
+          SELECT id FROM job_alerts WHERE email = ANY(${createdGuestAlertEmails})
+        `;
+        if (guestAlerts.length > 0) {
+          const confirmIds = guestAlerts.map((row) => `job_alert_confirm:${row.id}`);
+          await sql`DELETE FROM verifications WHERE identifier = ANY(${confirmIds})`;
+        }
         await sql`DELETE FROM job_alerts WHERE email = ANY(${createdGuestAlertEmails})`;
       }
 
@@ -671,7 +678,7 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
 
     await candContext.close();
 
-    // 5b. Unauthenticated Guest submits Job Alert on /search
+    // 5b. Unauthenticated Guest submits Job Alert on /search -> double opt-in required
     const guestContext = await browser.newContext();
     const guestPage = await guestContext.newPage();
 
@@ -679,10 +686,14 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
     await guestPage.getByLabel(/Email nhận thông báo/).fill(guestAlertEmail);
     await guestPage.getByRole("button", { name: "Đăng ký nhận tin" }).click();
     await expect(
-      guestPage.getByRole("status").filter({ hasText: /Đã đăng ký Job Alert thành công/ })
+      guestPage
+        .getByRole("status")
+        .filter({ hasText: /Đã gửi email xác nhận/ })
     ).toBeVisible();
 
-    // Verify guest alert row exists in DB and set a known raw unsubscribe token hash
+    // Verify guest alert row starts inactive (pending double opt-in), set known confirm & unsub tokens
+    const rawConfirmToken = `e2e-m3-confirm-token-${RUN_ID}`;
+    const confirmTokenHash = crypto.createHash("sha256").update(rawConfirmToken).digest("hex");
     const rawUnsubToken = `e2e-m3-unsub-token-${RUN_ID}`;
     const tokenHash = crypto.createHash("sha256").update(rawUnsubToken).digest("hex");
 
@@ -693,7 +704,25 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
       RETURNING id, is_active
     `;
     expect(alertRow?.id).toBeTruthy();
-    expect(alertRow?.is_active).toBe(true);
+    expect(alertRow?.is_active).toBe(false);
+
+    const confirmIdentifier = `job_alert_confirm:${alertRow!.id}`;
+    const [verificationRow] = await sql<{ id: string }[]>`
+      UPDATE verifications
+      SET value = ${confirmTokenHash}
+      WHERE identifier = ${confirmIdentifier}
+      RETURNING id
+    `;
+    expect(verificationRow?.id).toBeTruthy();
+
+    // Confirm double opt-in via GET /api/job-alerts/confirm?token=...
+    await guestPage.goto(`/api/job-alerts/confirm?token=${encodeURIComponent(rawConfirmToken)}`);
+    await expect(guestPage.getByText("Đã kích hoạt")).toBeVisible();
+
+    const [confirmedRow] = await sql<{ is_active: boolean }[]>`
+      SELECT is_active FROM job_alerts WHERE id = ${alertRow!.id}
+    `;
+    expect(confirmedRow?.is_active).toBe(true);
 
     // 5c. Invoke /api/cron/daily if CRON_SECRET is configured in the environment
     if (process.env.CRON_SECRET) {

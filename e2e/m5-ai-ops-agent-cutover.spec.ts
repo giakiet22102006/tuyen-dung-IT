@@ -28,6 +28,7 @@ const createdUserEmails: string[] = [];
 const createdOrgIds: string[] = [];
 const createdSkillIds: string[] = [];
 const createdReportIds: string[] = [];
+const createdConsentLogIds: string[] = [];
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const cachedStorageStates = new Map<string, StorageState>();
@@ -330,6 +331,18 @@ test.describe.serial(
       `;
       createdApplicationIds.push(aiAppMinhId);
 
+      // Grant PDPL ai_cv_processing consent for dev.minh so ATS AI screening & cache are permitted
+      const aiConsentId = crypto.randomUUID();
+      await sql`
+        INSERT INTO data_consent_logs (
+          id, user_id, consent_type, target_entity_id, policy_version, granted
+        )
+        VALUES (
+          ${aiConsentId}, ${SEED_USER_IDS.devMinh}, 'ai_cv_processing', ${aiAppMinhId}, '2026.1', true
+        )
+      `;
+      createdConsentLogIds.push(aiConsentId);
+
       // Seed isolated target skill & isolated verified org for Flow 3 Admin Ops
       targetMergeSkillId = crypto.randomUUID();
       targetMergeSkillName = `E2E TargetSkill ${RUN_ID}`;
@@ -359,6 +372,13 @@ test.describe.serial(
 
     test.afterAll(async () => {
       try {
+        if (createdConsentLogIds.length > 0) {
+          await sql`
+            DELETE FROM data_consent_logs
+            WHERE id = ANY(${createdConsentLogIds})
+          `;
+        }
+
         if (createdApplicationIds.length > 0) {
           await sql`
             DELETE FROM ai_analysis_cache
