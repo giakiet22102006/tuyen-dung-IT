@@ -1,0 +1,230 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronRight, ChevronLeft, Info, Briefcase } from "lucide-react";
+import { PublicShellServer } from "@/components/jobs/public-shell-server";
+import { JobCard } from "@/components/jobs/job-card";
+import { Card, CardContent } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { getSkillBySlug, searchPublicJobs } from "@/features/jobs/queries";
+import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
+import { getLocationBySlug } from "@/lib/locations";
+import { t } from "@/lib/i18n";
+
+export const dynamic = "force-dynamic";
+
+type SkillCityParams = Promise<{ slug: string; city: string }>;
+type SkillCitySearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+function parsePage(raw: Record<string, string | string[] | undefined>): number {
+  const value = Array.isArray(raw.page) ? raw.page[0] : raw.page;
+  const parsed = Number.parseInt(value ?? "1", 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+async function resolveSkillAndCity(rawSlug: string, rawCity: string) {
+  const normalizedSlug = rawSlug.trim().toLowerCase();
+  const normalizedCity = rawCity.trim().toLowerCase();
+
+  // Reject `tai-*` prefixes in the 2-segment route
+  if (!normalizedSlug || normalizedSlug.startsWith("tai-")) {
+    return null;
+  }
+
+  const location = getLocationBySlug(normalizedCity);
+  if (!location) {
+    return null;
+  }
+
+  const skill = await getSkillBySlug(normalizedSlug);
+  if (!skill) {
+    return null;
+  }
+
+  return { skill, location };
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: SkillCityParams;
+}): Promise<Metadata> {
+  const { slug, city } = await params;
+  const resolved = await resolveSkillAndCity(slug, city);
+
+  if (!resolved) {
+    return {
+      title: "Không tìm thấy trang",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const result = await searchPublicJobs({
+    skills: [resolved.skill.canonicalSlug],
+    city: resolved.location.slug,
+    page: 1,
+    pageSize: 1,
+  });
+
+  return {
+    title: t("seo.skillCityPageTitle", {
+      skill: resolved.skill.name,
+      city: resolved.location.name,
+    }),
+    description: t("seo.skillCityPageDescription", {
+      skill: resolved.skill.name,
+      city: resolved.location.name,
+      count: result.total,
+    }),
+    alternates: {
+      canonical: `${APP_URL_DEFAULT}/viec-lam-it/${resolved.skill.canonicalSlug}/${resolved.location.slug}`,
+    },
+    robots: {
+      index: result.total >= SEO_INDEX_MIN_JOBS,
+      follow: true,
+    },
+  };
+}
+
+export default async function SkillCitySeoPage({
+  params,
+  searchParams,
+}: {
+  params: SkillCityParams;
+  searchParams: SkillCitySearchParams;
+}) {
+  const [{ slug, city }, rawSearch] = await Promise.all([params, searchParams]);
+  const resolved = await resolveSkillAndCity(slug, city);
+
+  if (!resolved) {
+    notFound();
+  }
+
+  const page = parsePage(rawSearch);
+  const result = await searchPublicJobs({
+    skills: [resolved.skill.canonicalSlug],
+    city: resolved.location.slug,
+    page,
+    pageSize: 20,
+    sort: "newest",
+  });
+
+  const basePath = `/viec-lam-it/${resolved.skill.canonicalSlug}/${resolved.location.slug}`;
+
+  return (
+    <PublicShellServer>
+      <div className="mx-auto max-w-[920px]">
+        <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+          <Link href="/" className="hover:text-[var(--accent-primary)]">
+            {t("seo.breadcrumbHome")}
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <Link
+            href={`/viec-lam-it/${resolved.skill.canonicalSlug}`}
+            className="hover:text-[var(--accent-primary)]"
+          >
+            {resolved.skill.name}
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span className="font-medium text-[var(--text-primary)]">{resolved.location.name}</span>
+        </nav>
+
+        <header className="mb-6">
+          <h1 className="text-3xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+            Việc làm {resolved.skill.name} tại {resolved.location.name}
+          </h1>
+          <p className="mt-2 max-w-[68ch] text-sm text-[var(--text-secondary)]">
+            {t("seo.skillCityPageDescription", {
+              skill: resolved.skill.name,
+              city: resolved.location.name,
+              count: result.total,
+            })}
+          </p>
+        </header>
+
+        {result.total < SEO_INDEX_MIN_JOBS ? (
+          <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 text-sm text-[var(--text-secondary)]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("seo.lowInventoryNotice")}</span>
+          </div>
+        ) : null}
+
+        <div className="mb-4 flex items-center justify-between text-sm">
+          <p className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+            {t("jobs.resultsCount", { count: result.total })}
+          </p>
+          <Link
+            href={`/search?skills=${resolved.skill.canonicalSlug}&city=${resolved.location.slug}`}
+            className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+          >
+            Lọc nâng cao
+          </Link>
+        </div>
+
+        {result.items.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {result.items.map((job) => (
+              <JobCard key={job.id} job={job} />
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+              <Briefcase className="h-8 w-8 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("jobs.emptyTitle")}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Link
+                  href={`/viec-lam-it/${resolved.skill.canonicalSlug}`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Tất cả việc làm {resolved.skill.name}
+                </Link>
+                <Link
+                  href={`/viec-lam-it/tai-${resolved.location.slug}`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Tất cả việc làm IT tại {resolved.location.name}
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {result.totalPages > 1 ? (
+          <nav
+            aria-label="Phân trang"
+            className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
+          >
+            {result.page > 1 ? (
+              <Link
+                href={result.page - 1 === 1 ? basePath : `${basePath}?page=${result.page - 1}`}
+                className={buttonVariants({ variant: "outline", size: "default" })}
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Trang trước</span>
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+              Trang {result.page} / {result.totalPages}
+            </span>
+            {result.page < result.totalPages ? (
+              <Link
+                href={`${basePath}?page=${result.page + 1}`}
+                className={buttonVariants({ variant: "outline", size: "default" })}
+              >
+                <span>Trang sau</span>
+                <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        ) : null}
+      </div>
+    </PublicShellServer>
+  );
+}

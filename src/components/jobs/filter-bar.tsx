@@ -1,0 +1,389 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Search, ShieldCheck, X, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { JOB_LEVELS, WORKING_FORMS, type JobLevel, type WorkingForm } from "@/db/schema/jobs";
+import {
+  JOB_SEARCH_SORTS,
+  normalizeJobSearchFilters,
+  serializeJobSearchParams,
+  type JobSearchFilters,
+  type JobSearchSort,
+} from "@/features/jobs/schemas";
+import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
+import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export interface FilterSkillOption {
+  name: string;
+  canonicalSlug: string;
+  activeJobsCount?: number;
+}
+
+export interface FilterBarProps {
+  filters: JobSearchFilters;
+  skillsOptions: FilterSkillOption[];
+  basePath?: string;
+  onFiltersChange?: (next: JobSearchFilters) => void;
+}
+
+const SALARY_MIN_PRESETS = [
+  { label: "Tất cả mức lương", value: "" },
+  { label: "Từ 15 triệu Gross", value: "15000000" },
+  { label: "Từ 25 triệu Gross", value: "25000000" },
+  { label: "Từ 40 triệu Gross", value: "40000000" },
+  { label: "Từ 60 triệu Gross", value: "60000000" },
+  { label: "Từ 80 triệu Gross", value: "80000000" },
+  { label: "Từ 100 triệu Gross", value: "100000000" },
+] as const;
+
+const SORT_LABELS: Record<JobSearchSort, string> = {
+  relevance: t("jobs.sortRelevance"),
+  newest: t("jobs.sortNewest"),
+  salary_desc: t("jobs.sortSalaryDesc"),
+};
+
+interface ActiveToken {
+  key: string;
+  label: string;
+  onRemove: () => void;
+}
+
+const SELECT_CLASS =
+  "h-10 min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
+
+export function FilterBar({
+  filters,
+  skillsOptions,
+  basePath = "/search",
+  onFiltersChange,
+}: FilterBarProps) {
+  const router = useRouter();
+
+  const skillNameBySlug = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const option of skillsOptions) {
+      map.set(option.canonicalSlug, option.name);
+    }
+    return map;
+  }, [skillsOptions]);
+
+  const applyFilters = React.useCallback(
+    (patch: Partial<JobSearchFilters>) => {
+      const next = normalizeJobSearchFilters({
+        ...filters,
+        ...patch,
+        page: 1,
+      });
+
+      if (onFiltersChange) {
+        onFiltersChange(next);
+        return;
+      }
+
+      const qs = serializeJobSearchParams(next);
+      router.push(qs ? `${basePath}?${qs}` : basePath);
+    },
+    [filters, onFiltersChange, router, basePath],
+  );
+
+  const handleReset = React.useCallback(() => {
+    const reset = normalizeJobSearchFilters({
+      page: 1,
+      pageSize: filters.pageSize,
+    });
+    if (onFiltersChange) {
+      onFiltersChange(reset);
+      return;
+    }
+    router.push(basePath);
+  }, [filters.pageSize, onFiltersChange, router, basePath]);
+
+  const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const rawQ = formData.get("q");
+    applyFilters({ q: typeof rawQ === "string" ? rawQ : "" });
+  };
+
+  const activeTokens: ActiveToken[] = [];
+
+  if (filters.q) {
+    activeTokens.push({
+      key: "q",
+      label: `Từ khóa: ${filters.q}`,
+      onRemove: () => {
+        applyFilters({ q: "" });
+      },
+    });
+  }
+
+  for (const skillSlug of filters.skills) {
+    const displayName = skillNameBySlug.get(skillSlug) ?? skillSlug;
+    activeTokens.push({
+      key: `skill:${skillSlug}`,
+      label: `Kỹ năng: ${displayName}`,
+      onRemove: () =>
+        applyFilters({
+          skills: filters.skills.filter((s) => s !== skillSlug),
+        }),
+    });
+  }
+
+  for (const level of filters.level) {
+    activeTokens.push({
+      key: `level:${level}`,
+      label: `Cấp bậc: ${t(`jobs.levels.${level}`)}`,
+      onRemove: () =>
+        applyFilters({
+          level: filters.level.filter((l) => l !== level),
+        }),
+    });
+  }
+
+  for (const form of filters.workingForm) {
+    activeTokens.push({
+      key: `workingForm:${form}`,
+      label: `Hình thức: ${t(`jobs.workingForms.${form}`)}`,
+      onRemove: () =>
+        applyFilters({
+          workingForm: filters.workingForm.filter((wf) => wf !== form),
+        }),
+    });
+  }
+
+  if (filters.city) {
+    activeTokens.push({
+      key: "city",
+      label: `Thành phố: ${formatCityLabel(filters.city)}`,
+      onRemove: () => applyFilters({ city: null }),
+    });
+  }
+
+  if (filters.salaryMinVnd !== null) {
+    const millions = Math.round(filters.salaryMinVnd / 1_000_000);
+    activeTokens.push({
+      key: "salaryMinVnd",
+      label: `Lương tối thiểu: ${millions} triệu Gross`,
+      onRemove: () => applyFilters({ salaryMinVnd: null }),
+    });
+  }
+
+  if (filters.verifiedDomainOnly) {
+    activeTokens.push({
+      key: "verifiedDomainOnly",
+      label: "Verified Domain",
+      onRemove: () => applyFilters({ verifiedDomainOnly: false }),
+    });
+  }
+
+  if (filters.companySlug) {
+    activeTokens.push({
+      key: "companySlug",
+      label: `Công ty: ${filters.companySlug}`,
+      onRemove: () => applyFilters({ companySlug: null }),
+    });
+  }
+
+  return (
+    <section
+      aria-label={t("jobs.filtersTitle")}
+      className="sticky top-16 z-20 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 p-4 backdrop-blur-xs"
+    >
+      {/* Row 1: Keyword search */}
+      <form onSubmit={handleSearchSubmit} className="flex flex-col gap-2.5 sm:flex-row">
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <Input
+            key={filters.q}
+            type="search"
+            name="q"
+            defaultValue={filters.q}
+            placeholder={t("jobs.searchPlaceholder")}
+            aria-label={t("jobs.searchTitle")}
+            className="min-h-[40px] pl-9"
+          />
+        </div>
+        <Button type="submit" className="min-h-[40px] shrink-0">
+          <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("jobs.searchButton")}</span>
+        </Button>
+      </form>
+
+      {/* Row 2: Horizontal multi-facet controls */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="hidden items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] lg:inline-flex">
+          <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>Lọc:</span>
+        </span>
+
+        {/* Skill picker */}
+        <select
+          aria-label="Chọn kỹ năng"
+          value=""
+          onChange={(event) => {
+            const slug = event.target.value;
+            if (slug && !filters.skills.includes(slug)) {
+              applyFilters({ skills: [...filters.skills, slug] });
+            }
+          }}
+          className={SELECT_CLASS}
+        >
+          <option value="">+ Kỹ năng</option>
+          {skillsOptions.map((skill) => (
+            <option
+              key={skill.canonicalSlug}
+              value={skill.canonicalSlug}
+              disabled={filters.skills.includes(skill.canonicalSlug)}
+            >
+              {skill.name}
+              {skill.activeJobsCount !== undefined ? ` (${skill.activeJobsCount})` : ""}
+            </option>
+          ))}
+        </select>
+
+        {/* Level */}
+        <select
+          aria-label={t("jobs.levelLabel")}
+          value={filters.level[0] ?? ""}
+          onChange={(event) => {
+            const val = event.target.value as JobLevel | "";
+            applyFilters({ level: val ? [val] : [] });
+          }}
+          className={SELECT_CLASS}
+        >
+          <option value="">Tất cả cấp bậc</option>
+          {JOB_LEVELS.map((lvl) => (
+            <option key={lvl} value={lvl}>
+              {t(`jobs.levels.${lvl}`)}
+            </option>
+          ))}
+        </select>
+
+        {/* Working Form */}
+        <select
+          aria-label={t("jobs.workingFormLabel")}
+          value={filters.workingForm[0] ?? ""}
+          onChange={(event) => {
+            const val = event.target.value as WorkingForm | "";
+            applyFilters({ workingForm: val ? [val] : [] });
+          }}
+          className={SELECT_CLASS}
+        >
+          <option value="">Mọi hình thức</option>
+          {WORKING_FORMS.map((wf) => (
+            <option key={wf} value={wf}>
+              {t(`jobs.workingForms.${wf}`)}
+            </option>
+          ))}
+        </select>
+
+        {/* City */}
+        <select
+          aria-label={t("jobs.cityLabel")}
+          value={filters.city ?? ""}
+          onChange={(event) => {
+            applyFilters({ city: event.target.value || null });
+          }}
+          className={SELECT_CLASS}
+        >
+          <option value="">{t("jobs.allCities")}</option>
+          {VN_LOCATIONS.map((loc) => (
+            <option key={loc.slug} value={loc.slug}>
+              {loc.name}
+            </option>
+          ))}
+        </select>
+
+        {/* Min Gross VND Salary */}
+        <select
+          aria-label={t("jobs.salaryMinLabel")}
+          value={filters.salaryMinVnd !== null ? String(filters.salaryMinVnd) : ""}
+          onChange={(event) => {
+            const val = event.target.value;
+            applyFilters({ salaryMinVnd: val ? Number.parseInt(val, 10) : null });
+          }}
+          className={SELECT_CLASS}
+        >
+          {SALARY_MIN_PRESETS.map((preset) => (
+            <option key={preset.value || "all"} value={preset.value}>
+              {preset.label}
+            </option>
+          ))}
+        </select>
+
+        {/* Verified Domain Toggle */}
+        <button
+          type="button"
+          aria-pressed={filters.verifiedDomainOnly}
+          onClick={() => applyFilters({ verifiedDomainOnly: !filters.verifiedDomainOnly })}
+          className={cn(
+            "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+            filters.verifiedDomainOnly
+              ? "border-[var(--status-success)]/40 bg-[var(--status-success-soft)] text-[var(--status-success-text)]"
+              : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]",
+          )}
+        >
+          <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>Verified Domain</span>
+        </button>
+
+        {/* Sort */}
+        <select
+          aria-label={t("jobs.sortLabel")}
+          value={filters.sort}
+          onChange={(event) => {
+            applyFilters({ sort: event.target.value as JobSearchSort });
+          }}
+          className={cn(SELECT_CLASS, "sm:ml-auto")}
+        >
+          {JOB_SEARCH_SORTS.map((sortKey) => (
+            <option key={sortKey} value={sortKey}>
+              {SORT_LABELS[sortKey]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Row 3: Active Filter Tokens */}
+      {activeTokens.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-default)] pt-3">
+          {activeTokens.map((token) => (
+            <span
+              key={token.key}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] pl-3 pr-1 text-xs font-medium text-[var(--text-primary)]"
+            >
+              <span>{token.label}</span>
+              <button
+                type="button"
+                aria-label={`Xóa bộ lọc ${token.label}`}
+                onClick={token.onRemove}
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--border-default)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleReset}
+            className="min-h-[40px] text-xs font-medium text-[var(--text-secondary)]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Đặt lại</span>
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

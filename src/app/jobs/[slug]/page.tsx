@@ -1,0 +1,355 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  ShieldCheck,
+  MapPin,
+  Briefcase,
+  ChevronRight,
+  AlertTriangle,
+  CheckCircle2,
+  HelpCircle,
+} from "lucide-react";
+import { PublicShellServer, getOptionalSessionUser } from "@/components/jobs/public-shell-server";
+import { JobCard } from "@/components/jobs/job-card";
+import { JobDetailSidebar } from "@/components/jobs/job-detail-sidebar";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/queries";
+import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
+import { APP_URL_DEFAULT } from "@/lib/constants";
+import { formatCityLabel } from "@/lib/locations";
+import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
+import { t } from "@/lib/i18n";
+
+export const dynamic = "force-dynamic";
+
+type JobDetailParams = Promise<{ slug: string }>;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: JobDetailParams;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const job = await getPublicJobBySlug(slug);
+
+  if (!job) {
+    return {
+      title: "Không tìm thấy tin tuyển dụng",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const plainExcerpt = stripHtmlToPlainText(job.descriptionHtml).slice(0, 155);
+  const cityLabel = formatCityLabel(job.citySlug);
+
+  return {
+    title: `${job.title} — ${job.organization.name}`,
+    description:
+      plainExcerpt ||
+      `Ứng tuyển vị trí ${job.title} tại ${job.organization.name} (${cityLabel}) trên VN.ITJobs.`,
+    alternates: {
+      canonical: `${APP_URL_DEFAULT}/jobs/${job.slug}`,
+    },
+    robots: job.isAcceptingApplications
+      ? { index: true, follow: true }
+      : { index: false, follow: true },
+  };
+}
+
+function buildMonogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "IT";
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
+}
+
+export default async function JobDetailPage({
+  params,
+}: {
+  params: JobDetailParams;
+}) {
+  const { slug } = await params;
+  const [job, sessionUser] = await Promise.all([
+    getPublicJobBySlug(slug),
+    getOptionalSessionUser(),
+  ]);
+
+  if (!job) {
+    notFound();
+  }
+
+  const relatedJobs = await getRelatedActiveJobs({
+    jobId: job.id,
+    citySlug: job.citySlug,
+    skillIds: job.skills.map((s) => s.id),
+    limit: 4,
+  });
+
+  const mustHaveSkills = job.skills.filter((s) => s.requirementType === "must_have");
+  const niceToHaveSkills = job.skills.filter((s) => s.requirementType === "nice_to_have");
+  const sanitizedDescription = sanitizeRichHtml(job.descriptionHtml);
+  const cityLabel = formatCityLabel(job.citySlug);
+  const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
+  const levelLabel = t(`jobs.levels.${job.level}`);
+
+  const jsonLdScript = job.isAcceptingApplications
+    ? serializeJsonLdSafe(buildJobPostingJsonLd(job))
+    : null;
+
+  return (
+    <PublicShellServer>
+      {jsonLdScript ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdScript }}
+        />
+      ) : null}
+
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+        <Link href="/" className="hover:text-[var(--accent-primary)]">
+          {t("seo.breadcrumbHome")}
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        <Link href="/search" className="hover:text-[var(--accent-primary)]">
+          {t("seo.breadcrumbJobs")}
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        <span className="truncate font-medium text-[var(--text-primary)]">{job.title}</span>
+      </nav>
+
+      {/* Graceful Closed / Paused Banner */}
+      {!job.isAcceptingApplications ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-4 text-sm text-[var(--status-warning-text)]"
+        >
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <div>
+              <p className="font-semibold">{t("jobs.closedNotice")}</p>
+              <p className="text-xs opacity-90">
+                Trạng thái hiện tại: {t(`jobs.statuses.${job.status}`)}. Bạn có thể xem các vị trí
+                tương tự đang mở bên dưới.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/search"
+            className="text-xs font-semibold underline underline-offset-4 hover:opacity-80"
+          >
+            Tìm việc làm đang mở
+          </Link>
+        </div>
+      ) : null}
+
+      {/* 2-Column 8/4 Layout */}
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Left Column (8/12) */}
+        <div className="flex flex-col gap-6 lg:col-span-8">
+          {/* Job Header Card */}
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-start gap-4">
+                <Link
+                  href={`/companies/${job.organization.slug}`}
+                  className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-subtle)] font-mono text-base font-semibold text-[var(--text-primary)]"
+                >
+                  {job.organization.logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={job.organization.logoUrl}
+                      alt={job.organization.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span aria-hidden="true">{buildMonogram(job.organization.name)}</span>
+                  )}
+                </Link>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-2xl font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[28px]">
+                      {job.title}
+                    </h1>
+                    {job.organization.hasVerifiedDomain ? (
+                      <Badge variant="success">
+                        <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        Verified Domain
+                      </Badge>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-[var(--text-secondary)]">
+                    <Link
+                      href={`/companies/${job.organization.slug}`}
+                      className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+                    >
+                      {job.organization.name}
+                    </Link>
+
+                    <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                      <MapPin className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>
+                        {cityLabel}
+                        {job.address ? ` · ${job.address}` : ""}
+                      </span>
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                      <Briefcase className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>
+                        {workingFormLabel} · {levelLabel}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Skills Breakdown */}
+              {(mustHaveSkills.length > 0 || niceToHaveSkills.length > 0) ? (
+                <div className="mt-5 flex flex-col gap-3 border-t border-[var(--border-default)] pt-5">
+                  {mustHaveSkills.length > 0 ? (
+                    <div>
+                      <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
+                        {t("jobs.mustHaveSkills")}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {mustHaveSkills.map((skill) => (
+                          <Link
+                            key={skill.id}
+                            href={`/viec-lam-it/${skill.canonicalSlug}`}
+                            className="rounded-md bg-[var(--accent-primary-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent-primary)] transition-colors duration-150 hover:bg-[var(--accent-primary)] hover:text-[var(--on-primary)]"
+                          >
+                            {skill.name}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {niceToHaveSkills.length > 0 ? (
+                    <div>
+                      <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
+                        {t("jobs.niceToHaveSkills")}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {niceToHaveSkills.map((skill) => (
+                          <Link
+                            key={skill.id}
+                            href={`/viec-lam-it/${skill.canonicalSlug}`}
+                            className="rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--border-default)]"
+                          >
+                            {skill.name}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          {/* Editorial JD Content (max-w-[68ch]) */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">{t("jobs.descriptionTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div
+                className="max-w-[68ch] space-y-3 text-[15px] leading-[1.65] text-[var(--text-secondary)] [&_a]:text-[var(--accent-primary)] [&_a]:underline [&_h2]:mt-5 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-[var(--text-primary)] [&_h3]:mt-4 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-[var(--text-primary)] [&_li]:ml-5 [&_ol]:list-decimal [&_strong]:font-semibold [&_strong]:text-[var(--text-primary)] [&_ul]:list-disc"
+                dangerouslySetInnerHTML={{ __html: sanitizedDescription }}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Benefits */}
+          {job.benefits.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">{t("jobs.benefitsTitle")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="grid gap-2.5 sm:grid-cols-2">
+                  {job.benefits.map((benefit, index) => (
+                    <li
+                      key={`${benefit}-${index}`}
+                      className="flex items-start gap-2 text-sm text-[var(--text-secondary)]"
+                    >
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-success)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>{benefit}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {/* Screening Questions Preview */}
+          {job.screeningQuestions.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <HelpCircle className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("jobs.screeningPreviewTitle")}</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ol className="flex flex-col gap-3">
+                  {job.screeningQuestions.map((question, idx) => (
+                    <li
+                      key={question.id}
+                      className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3.5 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium text-[var(--text-primary)]">
+                          <span className="mr-1.5 font-mono text-xs text-[var(--text-muted)]">
+                            {idx + 1}.
+                          </span>
+                          {question.questionText}
+                        </p>
+                        {question.isRequired ? (
+                          <Badge variant="outline">Bắt buộc</Badge>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+
+        {/* Right Column (4/12): Sticky Sidebar */}
+        <div className="lg:col-span-4">
+          <JobDetailSidebar
+            job={job}
+            isSignedIn={Boolean(sessionUser)}
+            userEmail={sessionUser?.email ?? null}
+          />
+        </div>
+      </div>
+
+      {/* Related Active Jobs */}
+      {relatedJobs.length > 0 ? (
+        <section aria-label={t("jobs.relatedJobs")} className="mt-12">
+          <h2 className="mb-4 text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+            {t("jobs.relatedJobs")}
+          </h2>
+          <div className="flex flex-col gap-3">
+            {relatedJobs.map((related) => (
+              <JobCard key={related.id} job={related} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </PublicShellServer>
+  );
+}
