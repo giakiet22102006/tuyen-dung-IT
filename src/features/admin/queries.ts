@@ -144,82 +144,53 @@ function parseScamAssessment(
 export async function getAdminModerationSummary(
   now: Date = new Date()
 ): Promise<AdminModerationSummary> {
-  const [
-    [pendingOrgs],
-    [verifiedOrgs],
-    [suspendedOrgs],
-    [totalOrgs],
-    [pendingJobs],
-    [activeJobs],
-    [pausedJobs],
-    [totalJobs],
-    [totalUsers],
-    [openReports],
-  ] = await Promise.all([
+  // Collapse 10 count(*) round-trips into 4 concurrent queries (within max: 5 prod pool)
+  // using PostgreSQL COUNT(*) FILTER (WHERE ...) while preserving exact activeJobWhere(now) SSOT.
+  const [[orgStats], [jobStats], [totalUsers], [openReports]] = await Promise.all([
     db
-      .select({ total: count() })
-      .from(organizations)
-      .where(and(eq(organizations.verificationStatus, "pending"), isNull(organizations.deletedAt))),
-    db
-      .select({ total: count() })
-      .from(organizations)
-      .where(
-        and(
+      .select({
+        pendingOrgsCount: sql<number>`count(*) filter (where ${eq(organizations.verificationStatus, "pending")})::int`,
+        verifiedOrgsCount: sql<number>`count(*) filter (where ${and(
           eq(organizations.verificationStatus, "verified"),
-          isNull(organizations.bannedAt),
-          isNull(organizations.deletedAt)
-        )
-      ),
-    db
-      .select({ total: count() })
+          isNull(organizations.bannedAt)
+        )})::int`,
+        suspendedOrgsCount: sql<number>`count(*) filter (where ${or(
+          eq(organizations.verificationStatus, "suspended"),
+          isNotNull(organizations.bannedAt)
+        )})::int`,
+        totalOrgsCount: sql<number>`count(*)::int`,
+      })
       .from(organizations)
-      .where(
-        and(
-          isNull(organizations.deletedAt),
-          or(eq(organizations.verificationStatus, "suspended"), isNotNull(organizations.bannedAt))
-        )
-      ),
-    db.select({ total: count() }).from(organizations).where(isNull(organizations.deletedAt)),
+      .where(isNull(organizations.deletedAt)),
     db
-      .select({ total: count() })
-      .from(jobs)
-      .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
-      .where(
-        and(
+      .select({
+        pendingJobsCount: sql<number>`count(*) filter (where ${and(
           eq(jobs.status, "pending_moderation"),
-          isNull(jobs.deletedAt),
           isNull(organizations.deletedAt)
-        )
-      ),
-    db
-      .select({ total: count() })
+        )})::int`,
+        activeJobsCount: sql<number>`count(*) filter (where ${activeJobWhere(now)})::int`,
+        pausedJobsCount: sql<number>`count(*) filter (where ${and(
+          eq(jobs.status, "paused"),
+          isNull(organizations.deletedAt)
+        )})::int`,
+        totalJobsCount: sql<number>`count(*)::int`,
+      })
       .from(jobs)
       .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
-      .where(activeJobWhere(now)),
-    db
-      .select({ total: count() })
-      .from(jobs)
-      .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
-      .where(
-        and(eq(jobs.status, "paused"), isNull(jobs.deletedAt), isNull(organizations.deletedAt))
-      ),
-    db.select({ total: count() }).from(jobs).where(isNull(jobs.deletedAt)),
+      .where(isNull(jobs.deletedAt)),
     db.select({ total: count() }).from(users).where(isNull(users.deletedAt)),
-    db
-      .select({ total: count() })
-      .from(reportsFeedbacks)
-      .where(eq(reportsFeedbacks.status, "open")),
+    db.select({ total: count() }).from(reportsFeedbacks).where(eq(reportsFeedbacks.status, "open")),
   ]);
 
   return {
-    pendingOrgsCount: pendingOrgs?.total ?? 0,
-    verifiedOrgsCount: verifiedOrgs?.total ?? 0,
-    suspendedOrgsCount: suspendedOrgs?.total ?? 0,
-    totalOrgsCount: totalOrgs?.total ?? 0,
-    pendingJobsCount: pendingJobs?.total ?? 0,
-    activeJobsCount: activeJobs?.total ?? 0,
-    pausedJobsCount: pausedJobs?.total ?? 0,
-    totalJobsCount: totalJobs?.total ?? 0,
+    pendingOrgsCount: orgStats?.pendingOrgsCount ?? 0,
+    verifiedOrgsCount: orgStats?.verifiedOrgsCount ?? 0,
+    suspendedOrgsCount: orgStats?.suspendedOrgsCount ?? 0,
+    totalOrgsCount: orgStats?.totalOrgsCount ?? 0,
+    pendingJobsCount: jobStats?.pendingJobsCount ?? 0,
+    activeJobsCount: jobStats?.activeJobsCount ?? 0,
+    pausedJobsCount: jobStats?.pausedJobsCount ?? 0,
+    totalJobsCount: jobStats?.totalJobsCount ?? 0,
     totalUsersCount: totalUsers?.total ?? 0,
     openReportsCount: openReports?.total ?? 0,
   };
