@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { dispatchDueJobAlerts } from "@/features/candidate/engagement/service";
 import {
   autoCloseExpiredJobs,
   recomputeCompanyTrustMetrics,
@@ -53,6 +54,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
     const expiredJobs = await autoCloseExpiredJobs(now);
     const trustMetrics = await recomputeCompanyTrustMetrics({ now });
     const skillCounts = await refreshSkillJobCounts(now);
+    const jobAlerts = await dispatchDueJobAlerts(now);
 
     logger.info(
       {
@@ -60,6 +62,8 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         trustMetricsUpdated: trustMetrics.updatedCount,
         trustMetricsSkippedZeroApps: trustMetrics.skippedZeroAppsCount,
         skillCountsUpdated: skillCounts.updatedSkillsCount,
+        jobAlertsSent: jobAlerts.sentCount,
+        jobAlertsChecked: jobAlerts.checkedCount,
       },
       "Daily cron completed"
     );
@@ -71,6 +75,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         expiredJobs,
         trustMetrics,
         skillCounts,
+        jobAlerts,
       },
       { status: 200 }
     );
