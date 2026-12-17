@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, KeyRound, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { twoFactorBackupSchema, twoFactorTotpSchema } from "@/features/auth/schemas";
@@ -30,6 +31,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
   const [codeError, setCodeError] = React.useState<string | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [formRef, shake] = useShake<HTMLFormElement>();
 
   function validateCode(value: string, backupMode: boolean) {
     const schema = backupMode ? twoFactorBackupSchema.shape.code : twoFactorTotpSchema.shape.code;
@@ -45,6 +47,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
     const parsed = schema.safeParse({ code });
     if (!parsed.success) {
       setCodeError(parsed.error.issues[0]?.message ?? "Mã xác thực không hợp lệ.");
+      shake();
       return;
     }
 
@@ -65,6 +68,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
         const message = result.error.message || "Mã xác thực không đúng hoặc đã hết hạn.";
         setFormError(message);
         toast.error(message);
+        shake();
         return;
       }
 
@@ -75,6 +79,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
       const message = "Không thể xác thực mã 2FA lúc này. Vui lòng thử lại.";
       setFormError(message);
       toast.error(message);
+      shake();
     } finally {
       setIsSubmitting(false);
     }
@@ -82,7 +87,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
 
   return (
     <div className="flex flex-col gap-5">
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="vn-stagger flex flex-col gap-4">
         {formError ? (
           <div
             role="alert"
@@ -153,7 +158,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div className="vn-rise-late flex flex-wrap items-center justify-between gap-2 text-sm">
         <button
           type="button"
           onClick={() => {

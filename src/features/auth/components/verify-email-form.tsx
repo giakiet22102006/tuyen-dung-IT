@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, MailCheck, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { verifyEmailSchema } from "@/features/auth/schemas";
@@ -36,6 +37,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
   const [otpSent, setOtpSent] = React.useState(false);
   const [isSending, setIsSending] = React.useState(false);
   const [isVerifying, setIsVerifying] = React.useState(false);
+  const [formRef, shake] = useShake<HTMLFormElement>();
 
   function validateField(field: "email" | "otp", value: string) {
     const schema = field === "email" ? verifyEmailSchema.shape.email : verifyEmailSchema.shape.otp;
@@ -94,6 +96,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         }
       }
       setFieldErrors(nextErrors);
+      shake();
       return;
     }
 
@@ -108,6 +111,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         const message = result.error.message || "Mã OTP không đúng hoặc đã hết hạn.";
         setFormError(message);
         toast.error(message);
+        shake();
         return;
       }
       toast.success("Xác thực email thành công.");
@@ -117,6 +121,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
       const message = "Không thể xác thực OTP lúc này. Vui lòng thử lại.";
       setFormError(message);
       toast.error(message);
+      shake();
     } finally {
       setIsVerifying(false);
     }
@@ -124,7 +129,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
 
   return (
     <div className="flex flex-col gap-5">
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="vn-stagger flex flex-col gap-4">
         {formError ? (
           <div
             role="alert"
@@ -238,7 +243,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         </Button>
       </form>
 
-      <p className="text-center text-sm text-[var(--text-secondary)]">
+      <p className="vn-rise-late text-center text-sm text-[var(--text-secondary)]">
         <Link
           href="/auth/sign-in"
           className="font-semibold text-[var(--accent-primary)] hover:underline"
