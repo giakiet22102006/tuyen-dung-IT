@@ -5,6 +5,7 @@ import {
   applicationMessages,
   applications,
   candidateProfiles,
+  interviewRoundInterviewers,
   interviewRounds,
   interviewScorecards,
   jobCollaborators,
@@ -870,20 +871,76 @@ export async function getWorkspaceApplicationDetail(
 
   const roundIds = roundRows.map((r) => r.id);
   const scorecardsCountByRoundId = new Map<string, number>();
+  const viewerAssignedRoundIds = new Set<string>();
+  const viewerSubmittedRoundIds = new Set<string>();
+
   if (roundIds.length > 0) {
-    const scorecardCounts = await db
-      .select({
-        interviewRoundId: interviewScorecards.interviewRoundId,
-        total: count(),
-      })
-      .from(interviewScorecards)
-      .where(inArray(interviewScorecards.interviewRoundId, roundIds))
-      .groupBy(interviewScorecards.interviewRoundId);
+    const [scorecardCounts, assignedPanelRows, selfSubmittedRows] = await Promise.all([
+      db
+        .select({
+          interviewRoundId: interviewScorecards.interviewRoundId,
+          total: count(),
+        })
+        .from(interviewScorecards)
+        .where(inArray(interviewScorecards.interviewRoundId, roundIds))
+        .groupBy(interviewScorecards.interviewRoundId),
+      db
+        .select({
+          interviewRoundId: interviewRoundInterviewers.interviewRoundId,
+        })
+        .from(interviewRoundInterviewers)
+        .where(
+          and(
+            inArray(interviewRoundInterviewers.interviewRoundId, roundIds),
+            eq(interviewRoundInterviewers.interviewerUserId, ctx.session.user.id)
+          )
+        ),
+      db
+        .select({
+          interviewRoundId: interviewScorecards.interviewRoundId,
+        })
+        .from(interviewScorecards)
+        .where(
+          and(
+            inArray(interviewScorecards.interviewRoundId, roundIds),
+            eq(interviewScorecards.evaluatorUserId, ctx.session.user.id)
+          )
+        ),
+    ]);
 
     for (const sc of scorecardCounts) {
       scorecardsCountByRoundId.set(sc.interviewRoundId, Number(sc.total));
     }
+    for (const assigned of assignedPanelRows) {
+      viewerAssignedRoundIds.add(assigned.interviewRoundId);
+    }
+    for (const submitted of selfSubmittedRows) {
+      viewerSubmittedRoundIds.add(submitted.interviewRoundId);
+    }
   }
+
+  const isHiringManagerViewer = ctx.member.role === "hiring_manager";
+  const scrubTimelinePayload = (
+    eventType: string,
+    payloadJson: Record<string, unknown> | null
+  ): Record<string, unknown> | null => {
+    if (eventType !== "scorecard_submitted" || !payloadJson || !("recommendation" in payloadJson)) {
+      return payloadJson;
+    }
+    const evRoundId =
+      typeof payloadJson.interviewRoundId === "string" ? payloadJson.interviewRoundId : null;
+    const blindLocked = evRoundId
+      ? (viewerAssignedRoundIds.has(evRoundId) || isHiringManagerViewer) &&
+        !viewerSubmittedRoundIds.has(evRoundId)
+      : isHiringManagerViewer || viewerAssignedRoundIds.size > viewerSubmittedRoundIds.size;
+
+    if (!blindLocked) {
+      return payloadJson;
+    }
+    const { recommendation: _scrubbed, ...safePayload } = payloadJson;
+    void _scrubbed;
+    return safePayload;
+  };
 
   const storedAnswers = row.screeningAnswersJson ?? {};
   const screeningAnswers: WorkspaceApplicationScreeningAnswer[] = screeningQuestions.map(
@@ -972,7 +1029,7 @@ export async function getWorkspaceApplicationDetail(
       actorUserId: ev.actorUserId,
       actorName: ev.actorName ?? null,
       actorEmail: ev.actorEmail ?? null,
-      payloadJson: ev.payloadJson,
+      payloadJson: scrubTimelinePayload(ev.eventType, ev.payloadJson),
       createdAt: ev.createdAt,
     })),
     interviewRounds: roundRows.map((round) => ({

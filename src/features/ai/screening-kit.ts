@@ -1,11 +1,12 @@
 import { GoogleGenAI } from "@google/genai";
-import { and, asc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   aiAnalysisCache,
   applications,
   candidateProfiles,
+  dataConsentLogs,
   jobScreeningQuestions,
   jobs,
   jobSkills,
@@ -73,6 +74,7 @@ export interface ScreeningSummaryResult {
   redactedPiiApplied: true;
   cvVersionNo: number;
   modelName: string;
+  consentRestricted?: boolean;
 }
 
 export interface InterviewKitQuestion {
@@ -94,6 +96,7 @@ export interface InterviewKitResult {
   redactedPiiApplied: true;
   cvVersionNo: number;
   modelName: string;
+  consentRestricted?: boolean;
 }
 
 export interface CachedScreeningAndKitResult {
@@ -166,6 +169,7 @@ export interface GenerateInterviewKitOptions {
 
 interface LoadedApplicationAiContext {
   jobAccess: JobAccessContext;
+  candidateUserId: string;
   application: {
     id: string;
     jobId: string;
@@ -931,6 +935,7 @@ async function loadAuthorizedApplicationForAi(
 
   return {
     jobAccess,
+    candidateUserId: appRow.candidateUserId,
     application: {
       id: appRow.id,
       jobId: appRow.jobId,
@@ -953,6 +958,22 @@ async function loadAuthorizedApplicationForAi(
     jobSkillsList: jobSkillsRows,
     screeningQuestionsList: screeningQuestionsRows,
   };
+}
+
+async function hasCandidateAiCvConsent(candidateUserId: string): Promise<boolean> {
+  const [latest] = await db
+    .select({ granted: dataConsentLogs.granted })
+    .from(dataConsentLogs)
+    .where(
+      and(
+        eq(dataConsentLogs.userId, candidateUserId),
+        eq(dataConsentLogs.consentType, "ai_cv_processing")
+      )
+    )
+    .orderBy(desc(dataConsentLogs.createdAt))
+    .limit(1);
+
+  return Boolean(latest?.granted);
 }
 
 function assertCvNotPurged(ctx: LoadedApplicationAiContext): string {
@@ -1099,6 +1120,17 @@ export async function getCachedScreeningAndKit(
     };
   }
 
+  const hasAiConsent = await hasCandidateAiCvConsent(ctx.candidateUserId);
+  if (!hasAiConsent) {
+    return {
+      applicationId: ctx.application.id,
+      cvVersionNo: ctx.application.cvVersionNo,
+      cvPurged: false,
+      summary: null,
+      interviewKit: null,
+    };
+  }
+
   const summaryKey = `screening_summary:${ctx.application.id}:v${ctx.application.cvVersionNo}`;
   const kitKey = `interview_kit:${ctx.application.id}:v${ctx.application.cvVersionNo}`;
 
@@ -1118,8 +1150,8 @@ export async function getCachedScreeningAndKit(
 
 /**
  * Generates (or loads from Postgres cache) a 30-second AI Screening Summary for HR / Hiring Manager.
- * Always redacts PII before calling `gemini-3.5-flash-lite` (`thinking_level: "low"`, `store: false`),
- * scrubs all output text, and keys cache by `(applicationId, cvVersionNo)`.
+ * Enforces PDPL candidate `ai_cv_processing` consent before any external Gemini call; if not granted,
+ * skips Gemini completely and returns a safe deterministic fallback with `consentRestricted: true`.
  */
 export async function generateScreeningSummary(
   orgSlug: string,
@@ -1144,11 +1176,13 @@ export async function generateScreeningSummary(
     }
   }
 
+  const hasAiConsent = await hasCandidateAiCvConsent(ctx.candidateUserId);
+
   const cacheKey = `screening_summary:${ctx.application.id}:v${ctx.application.cvVersionNo}`;
-  if (!options.skipCache) {
+  if (hasAiConsent && !options.skipCache) {
     const cached = await readCachedScreeningSummary(cacheKey, now);
     if (cached) {
-      return cached;
+      return { ...cached, consentRestricted: false };
     }
   }
 
@@ -1170,6 +1204,22 @@ export async function generateScreeningSummary(
     redactedCvText,
     now,
   });
+
+  if (!hasAiConsent) {
+    // PDPL fail-closed: zero external Gemini call when candidate has not granted ai_cv_processing consent
+    return {
+      executiveSummary: deterministicFallback.executiveSummary,
+      estimatedYears: deterministicFallback.estimatedYears,
+      matchedHighlights: deterministicFallback.matchedHighlights,
+      redFlags: deterministicFallback.redFlags,
+      verdict: deterministicFallback.verdict,
+      source: "deterministic_fallback",
+      redactedPiiApplied: true,
+      cvVersionNo: ctx.application.cvVersionNo,
+      modelName: "deterministic-screening-v1",
+      consentRestricted: true,
+    };
+  }
 
   const client = resolveScreeningSummaryClient(options.geminiClient);
   let finalData: GeminiScreeningSummaryOutput = deterministicFallback;
@@ -1222,6 +1272,7 @@ export async function generateScreeningSummary(
     redactedPiiApplied: true,
     cvVersionNo: ctx.application.cvVersionNo,
     modelName,
+    consentRestricted: false,
   };
 
   await writeAiApplicationCache({
@@ -1246,8 +1297,8 @@ export async function generateScreeningSummary(
 
 /**
  * Generates (or loads from Postgres cache) an EXACTLY 5-question personalized technical Interview Kit.
- * Always redacts PII before calling `gemini-3.8-flash` (`thinking_level: "medium"`, `store: false`),
- * scrubs all output text, and keys cache by `(applicationId, cvVersionNo)`.
+ * Enforces PDPL candidate `ai_cv_processing` consent before any external Gemini call; if not granted,
+ * skips Gemini completely and returns a deterministic 5-question kit with `consentRestricted: true`.
  */
 export async function generateInterviewKit(
   orgSlug: string,
@@ -1272,11 +1323,13 @@ export async function generateInterviewKit(
     }
   }
 
+  const hasAiConsent = await hasCandidateAiCvConsent(ctx.candidateUserId);
+
   const cacheKey = `interview_kit:${ctx.application.id}:v${ctx.application.cvVersionNo}`;
-  if (!options.skipCache) {
+  if (hasAiConsent && !options.skipCache) {
     const cached = await readCachedInterviewKit(cacheKey, now);
     if (cached) {
-      return cached;
+      return { ...cached, consentRestricted: false };
     }
   }
 
@@ -1295,6 +1348,18 @@ export async function generateInterviewKit(
 
   const matches = evaluateSkillMatches(redactedCvText, ctx.jobSkillsList);
   const fallbackQuestions = buildDeterministicInterviewKit({ ctx, redactedCvText });
+
+  if (!hasAiConsent) {
+    // PDPL fail-closed: zero external Gemini call when candidate has not granted ai_cv_processing consent
+    return {
+      questions: fallbackQuestions,
+      source: "deterministic_fallback",
+      redactedPiiApplied: true,
+      cvVersionNo: ctx.application.cvVersionNo,
+      modelName: "deterministic-interview-kit-v1",
+      consentRestricted: true,
+    };
+  }
 
   const client = resolveInterviewKitClient(options.geminiClient);
   let finalQuestions = fallbackQuestions;
@@ -1337,6 +1402,7 @@ export async function generateInterviewKit(
     redactedPiiApplied: true,
     cvVersionNo: ctx.application.cvVersionNo,
     modelName,
+    consentRestricted: false,
   };
 
   await writeAiApplicationCache({

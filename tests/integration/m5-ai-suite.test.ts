@@ -4,7 +4,16 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const requestHeaderState = {
+  headers: new Headers(),
+};
+
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => requestHeaderState.headers),
+}));
+
 import { POST as copilotPostRoute } from "@/app/api/ai/copilot/route";
 import { POST as authPost } from "@/app/api/auth/[...all]/route";
 import { closeDb, db } from "@/db";
@@ -14,6 +23,7 @@ import {
   applications,
   candidateCvs,
   candidateProfiles,
+  dataConsentLogs,
   jobCollaborators,
   jobPipelineStages,
   jobSkills,
@@ -62,6 +72,7 @@ import {
 } from "@/features/applications/service";
 import { grossToNet2026 } from "@/features/salary/calculator-2026";
 import { DEFAULT_JOB_PIPELINE_STAGES } from "@/features/workspace/jobs/schemas";
+import { PDPL_POLICY_VERSION } from "@/lib/constants";
 import { resetInMemoryRateLimitStore } from "@/lib/rate-limit";
 import { putPrivateObject } from "@/lib/storage";
 
@@ -83,6 +94,10 @@ let previousCopilotStore: string | undefined;
 
 let recruiterHeaders: Headers;
 let techLeadHeaders: Headers;
+
+function setActiveRequestHeaders(headers: Headers): void {
+  requestHeaderState.headers = headers;
+}
 
 function sha256(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
@@ -341,6 +356,14 @@ describe("Milestone 5 — Full Gemini AI Suite (Screening/5Q Kit, JD Assistant+L
         "Nguyễn Văn An"
       );
 
+      // Seed PDPL ai_cv_processing consent so external Gemini screening/kit calls are permitted
+      await db.insert(dataConsentLogs).values({
+        userId: candidate.user.id,
+        consentType: "ai_cv_processing",
+        policyVersion: PDPL_POLICY_VERSION,
+        granted: true,
+      });
+
       const appAssigned = await submitDirectApplication(candidate.user.id, {
         jobId: assignedJobId,
         cvId: candidate.cv1Id,
@@ -362,10 +385,10 @@ describe("Milestone 5 — Full Gemini AI Suite (Screening/5Q Kit, JD Assistant+L
       createdApplicationIds.push(appUnassigned.applicationId);
 
       // (a) Unassigned hiring_manager -> 403 FORBIDDEN on both Summary & Interview Kit
+      setActiveRequestHeaders(techLeadHeaders);
       const deniedSummary = await generateScreeningSummaryAction(
         ORG_SLUG,
-        appUnassigned.applicationId,
-        { headers: techLeadHeaders }
+        appUnassigned.applicationId
       );
       expect(deniedSummary.ok).toBe(false);
       if (!deniedSummary.ok) {
@@ -375,8 +398,7 @@ describe("Milestone 5 — Full Gemini AI Suite (Screening/5Q Kit, JD Assistant+L
 
       const deniedKit = await generateInterviewKitAction(
         ORG_SLUG,
-        appUnassigned.applicationId,
-        { headers: techLeadHeaders }
+        appUnassigned.applicationId
       );
       expect(deniedKit.ok).toBe(false);
       if (!deniedKit.ok) {
@@ -551,10 +573,10 @@ describe("Milestone 5 — Full Gemini AI Suite (Screening/5Q Kit, JD Assistant+L
         })
         .where(eq(applications.id, appUnassigned.applicationId));
 
+      setActiveRequestHeaders(recruiterHeaders);
       const purgedRes = await generateScreeningSummaryAction(
         ORG_SLUG,
-        appUnassigned.applicationId,
-        { headers: recruiterHeaders }
+        appUnassigned.applicationId
       );
       expect(purgedRes.ok).toBe(false);
       if (!purgedRes.ok) {
@@ -585,26 +607,20 @@ describe("Milestone 5 — Full Gemini AI Suite (Screening/5Q Kit, JD Assistant+L
       };
 
       // hiring_manager -> 403
-      const hmGenRes = await generateJdFromBulletsAction(ORG_SLUG, validInput, {
-        headers: techLeadHeaders,
-        skipRateLimit: true,
-      });
+      setActiveRequestHeaders(techLeadHeaders);
+      const hmGenRes = await generateJdFromBulletsAction(ORG_SLUG, validInput);
       expect(hmGenRes.ok).toBe(false);
       if (!hmGenRes.ok) {
         expect(hmGenRes.statusCode).toBe(403);
         expect(hmGenRes.code).toBe("FORBIDDEN");
       }
 
-      const hmLintRes = await lintJdQualityAction(
-        ORG_SLUG,
-        {
-          title: validInput.title,
-          level: "junior",
-          descriptionHtml: "<p>Yêu cầu 6 năm kinh nghiệm backend.</p>",
-          isNegotiable: true,
-        },
-        { headers: techLeadHeaders, skipRateLimit: true }
-      );
+      const hmLintRes = await lintJdQualityAction(ORG_SLUG, {
+        title: validInput.title,
+        level: "junior",
+        descriptionHtml: "<p>Yêu cầu 6 năm kinh nghiệm backend.</p>",
+        isNegotiable: true,
+      });
       expect(hmLintRes.ok).toBe(false);
       if (!hmLintRes.ok) {
         expect(hmLintRes.statusCode).toBe(403);
@@ -612,10 +628,8 @@ describe("Milestone 5 — Full Gemini AI Suite (Screening/5Q Kit, JD Assistant+L
       }
 
       // recruiter -> deterministic fallback works when GEMINI_API_KEY is unset
-      const recGenRes = await generateJdFromBulletsAction(ORG_SLUG, validInput, {
-        headers: recruiterHeaders,
-        skipRateLimit: true,
-      });
+      setActiveRequestHeaders(recruiterHeaders);
+      const recGenRes = await generateJdFromBulletsAction(ORG_SLUG, validInput);
       expect(recGenRes.ok).toBe(true);
       if (recGenRes.ok) {
         expect(recGenRes.data.source).toBe("deterministic_fallback");

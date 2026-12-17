@@ -89,6 +89,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [label, setLabel] = React.useState("");
   const [setAsDefault, setSetAsDefault] = React.useState(false);
+  const [allowAiOcr, setAllowAiOcr] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
   const [isUploading, setIsUploading] = React.useState(false);
   const [busyCvId, setBusyCvId] = React.useState<string | null>(null);
@@ -173,6 +174,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
         formData.append("label", label.trim());
       }
       formData.append("setAsDefault", setAsDefault ? "true" : "false");
+      formData.append("allowAiOcr", allowAiOcr ? "true" : "false");
 
       const response = await fetch("/api/candidate/cvs", {
         method: "POST",
@@ -180,7 +182,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       });
 
       const payload = (await response.json().catch(() => null)) as
-        | { cv?: CandidateCvItem; error?: string }
+        | { cv?: CandidateCvItem; ocrSkippedRequiresConsent?: boolean; error?: string }
         | null;
 
       if (!response.ok || !payload?.cv) {
@@ -204,12 +206,15 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       setSelectedFile(null);
       setLabel("");
       setSetAsDefault(false);
+      setAllowAiOcr(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
       setFeedback({
         type: "success",
-        message: `Đã tải lên "${uploadedCv.label}" thành công sau khi qua bước quét bảo mật PDF.`,
+        message: payload.ocrSkippedRequiresConsent
+          ? `Đã tải lên "${uploadedCv.label}". ${t("cvVault.ocrSkippedNotice")}`
+          : `Đã tải lên "${uploadedCv.label}" thành công sau khi qua bước quét bảo mật PDF.`,
       });
     } catch {
       setFeedback({
@@ -492,6 +497,24 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                   <span>{t("cvVault.setAsDefaultLabel")}</span>
                 </label>
               </div>
+            </div>
+
+            <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3.5 py-3">
+              <label className="inline-flex cursor-pointer items-start gap-2.5 text-sm text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={allowAiOcr}
+                  onChange={(e) => setAllowAiOcr(e.target.checked)}
+                  disabled={isQuotaReached || isUploading}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-medium">{t("cvVault.allowAiOcrLabel")}</span>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {t("cvVault.allowAiOcrHint")}
+                  </span>
+                </span>
+              </label>
             </div>
 
             <div className="flex justify-end">

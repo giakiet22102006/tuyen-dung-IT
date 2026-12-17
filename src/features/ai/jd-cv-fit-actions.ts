@@ -23,8 +23,7 @@ export type AnalyzeJdCvFitActionResult =
   | { ok: false; error: string; code?: string; statusCode?: number };
 
 export async function analyzeJdCvFitAction(
-  input: AnalyzeJdCvFitActionInput,
-  options?: { headers?: Headers }
+  input: AnalyzeJdCvFitActionInput
 ): Promise<AnalyzeJdCvFitActionResult> {
   try {
     const parsed = analyzeJdCvFitInputSchema.safeParse(input);
@@ -37,7 +36,7 @@ export async function analyzeJdCvFitAction(
       };
     }
 
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const session = await requireSession({ headers: reqHeaders });
 
     const data = await analyzeJdCvFit({

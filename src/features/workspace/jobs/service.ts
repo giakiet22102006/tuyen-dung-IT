@@ -681,6 +681,100 @@ export async function updateWorkspaceJob(
   const now = options.now ?? new Date();
   const env = getServerEnv();
 
+  // Pre-load job payload outside the FOR UPDATE lock so any scam evaluation never holds a DB lock
+  const [preJob] = await db
+    .select({
+      id: jobs.id,
+      title: jobs.title,
+      level: jobs.level,
+      workingForm: jobs.workingForm,
+      citySlug: jobs.citySlug,
+      benefits: jobs.benefits,
+      descriptionHtml: jobs.descriptionHtml,
+      status: jobs.status,
+      contentHash: jobs.contentHash,
+    })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.id, jobId),
+        eq(jobs.organizationId, ctx.organization.id),
+        isNull(jobs.deletedAt)
+      )
+    )
+    .limit(1);
+
+  if (!preJob) {
+    throw new WorkspaceJobServiceError(
+      "Không tìm thấy tin tuyển dụng trong workspace này.",
+      404,
+      "JOB_NOT_FOUND"
+    );
+  }
+
+  const preDescriptionHtml =
+    data.descriptionHtml !== undefined
+      ? sanitizeRichHtml(data.descriptionHtml)
+      : preJob.descriptionHtml;
+  const preDescriptionPlain = stripHtmlToPlainText(preDescriptionHtml);
+  if (preDescriptionPlain.length < 10) {
+    throw new WorkspaceJobServiceError(
+      "Mô tả công việc cần chứa ít nhất 10 ký tự văn bản hợp lệ.",
+      400,
+      "EMPTY_DESCRIPTION"
+    );
+  }
+
+  let preScreeningTexts: string[];
+  if (rawInput.screeningQuestions !== undefined && data.screeningQuestions !== undefined) {
+    preScreeningTexts = data.screeningQuestions.map((q) => q.questionText);
+  } else {
+    const existingPreQuestions = await db
+      .select({ questionText: jobScreeningQuestions.questionText })
+      .from(jobScreeningQuestions)
+      .where(eq(jobScreeningQuestions.jobId, preJob.id))
+      .orderBy(jobScreeningQuestions.sortOrder);
+    preScreeningTexts = existingPreQuestions.map((q) => q.questionText);
+  }
+
+  const preNextTitle = data.title ?? preJob.title;
+  const preNextLevel = data.level ?? preJob.level;
+  const preNextWorkingForm = data.workingForm ?? preJob.workingForm;
+  const preNextCitySlug = data.citySlug ?? preJob.citySlug;
+  const preNextBenefits =
+    rawInput.benefits !== undefined ? (data.benefits ?? preJob.benefits) : preJob.benefits;
+  const preNextContentHash = computeJobContentHash({
+    title: preNextTitle,
+    level: preNextLevel,
+    workingForm: preNextWorkingForm,
+    citySlug: preNextCitySlug,
+    descriptionPlain: preDescriptionPlain,
+    benefits: preNextBenefits,
+    screeningQuestions: preScreeningTexts,
+  });
+
+  let preScamEvaluation: ScamEvaluationResult | null = null;
+  if (
+    (preJob.status === "published" || preJob.status === "pending_moderation") &&
+    preNextContentHash !== preJob.contentHash
+  ) {
+    preScamEvaluation = await evaluateJobForScam(
+      {
+        title: preNextTitle,
+        descriptionPlain: preDescriptionPlain,
+        benefits: preNextBenefits,
+        screeningQuestions: preScreeningTexts,
+      },
+      {
+        jobId: preJob.id,
+        contentHash: preNextContentHash,
+        geminiClient: options.geminiClient,
+        skipCache: options.skipScamCache,
+        now,
+      }
+    );
+  }
+
   try {
     return await db.transaction(async (tx) => {
       const [existing] = await tx
@@ -733,9 +827,21 @@ export async function updateWorkspaceJob(
       const nextWorkingForm = data.workingForm ?? existing.workingForm;
       const nextCitySlug = data.citySlug ?? existing.citySlug;
       const nextAddress = data.address !== undefined ? data.address : existing.address;
-      const nextBenefits = data.benefits ?? existing.benefits;
-      const nextHeadcount = data.headcount ?? existing.headcount;
+      const nextBenefits =
+        rawInput.benefits !== undefined ? (data.benefits ?? existing.benefits) : existing.benefits;
+      const nextHeadcount =
+        rawInput.headcount !== undefined
+          ? (data.headcount ?? existing.headcount)
+          : existing.headcount;
       const nextDeadlineAt = data.deadlineAt !== undefined ? data.deadlineAt : existing.deadlineAt;
+
+      if (nextHeadcount < existing.hiredCount) {
+        throw new WorkspaceJobServiceError(
+          `Số lượng cần tuyển (${nextHeadcount}) không thể nhỏ hơn số ứng viên đã tuyển (${existing.hiredCount}).`,
+          409,
+          "HEADCOUNT_BELOW_HIRED"
+        );
+      }
 
       const nextDescriptionHtml =
         data.descriptionHtml !== undefined
@@ -750,9 +856,18 @@ export async function updateWorkspaceJob(
         );
       }
 
-      const nextIsNegotiable = data.isNegotiable ?? existing.isNegotiable;
-      const nextSalaryCurrency = data.salaryCurrency ?? existing.salaryCurrency;
-      const nextSalaryType = data.salaryType ?? existing.salaryType;
+      const nextIsNegotiable =
+        rawInput.isNegotiable !== undefined
+          ? (data.isNegotiable ?? existing.isNegotiable)
+          : existing.isNegotiable;
+      const nextSalaryCurrency =
+        rawInput.salaryCurrency !== undefined
+          ? (data.salaryCurrency ?? existing.salaryCurrency)
+          : existing.salaryCurrency;
+      const nextSalaryType =
+        rawInput.salaryType !== undefined
+          ? (data.salaryType ?? existing.salaryType)
+          : existing.salaryType;
       const nextSalaryMin = nextIsNegotiable
         ? null
         : data.salaryMin !== undefined
@@ -794,7 +909,7 @@ export async function updateWorkspaceJob(
         region: resolveRegionForCity(nextCitySlug),
       });
 
-      if (data.mustHaveSkillIds !== undefined || data.niceToHaveSkillIds !== undefined) {
+      if (rawInput.mustHaveSkillIds !== undefined || rawInput.niceToHaveSkillIds !== undefined) {
         const currentSkills = await tx
           .select({
             skillId: jobSkills.skillId,
@@ -804,15 +919,17 @@ export async function updateWorkspaceJob(
           .where(eq(jobSkills.jobId, existing.id));
 
         const nextMust =
-          data.mustHaveSkillIds ??
-          currentSkills
-            .filter((s) => s.requirementType === "must_have")
-            .map((s) => s.skillId);
+          rawInput.mustHaveSkillIds !== undefined
+            ? (data.mustHaveSkillIds ?? [])
+            : currentSkills
+                .filter((s) => s.requirementType === "must_have")
+                .map((s) => s.skillId);
         const nextNice =
-          data.niceToHaveSkillIds ??
-          currentSkills
-            .filter((s) => s.requirementType === "nice_to_have")
-            .map((s) => s.skillId);
+          rawInput.niceToHaveSkillIds !== undefined
+            ? (data.niceToHaveSkillIds ?? [])
+            : currentSkills
+                .filter((s) => s.requirementType === "nice_to_have")
+                .map((s) => s.skillId);
 
         const skillRows = buildDisjointSkillRows(existing.id, nextMust, nextNice);
         await tx.delete(jobSkills).where(eq(jobSkills.jobId, existing.id));
@@ -822,7 +939,7 @@ export async function updateWorkspaceJob(
       }
 
       let screeningTexts: string[];
-      if (data.screeningQuestions !== undefined) {
+      if (rawInput.screeningQuestions !== undefined && data.screeningQuestions !== undefined) {
         await tx
           .delete(jobScreeningQuestions)
           .where(eq(jobScreeningQuestions.jobId, existing.id));
@@ -850,6 +967,32 @@ export async function updateWorkspaceJob(
         screeningQuestions: screeningTexts,
       });
 
+      const requiresScamCheck =
+        (existing.status === "published" || existing.status === "pending_moderation") &&
+        contentHash !== existing.contentHash;
+
+      if (requiresScamCheck && (!preScamEvaluation || contentHash !== preNextContentHash)) {
+        throw new WorkspaceJobServiceError(
+          "Nội dung tin tuyển dụng đã bị chỉnh sửa đồng thời. Vui lòng thử cập nhật lại.",
+          409,
+          "JOB_CONTENT_CHANGED_CONCURRENTLY"
+        );
+      }
+
+      const scamFlagged =
+        requiresScamCheck &&
+        preScamEvaluation !== null &&
+        preScamEvaluation.decision !== "allow";
+
+      const nextStatus: JobStatus = scamFlagged ? "pending_moderation" : existing.status;
+      const nextModerationReason = scamFlagged
+        ? resolvePendingModerationReason({
+            scamEvaluation: preScamEvaluation!,
+            verificationStatus: "verified",
+            verifiedEmailDomains: ["verified"],
+          })
+        : existing.moderationReason;
+
       const [updated] = await tx
         .update(jobs)
         .set({
@@ -869,6 +1012,8 @@ export async function updateWorkspaceJob(
           descriptionHtml: nextDescriptionHtml,
           headcount: nextHeadcount,
           deadlineAt: nextDeadlineAt,
+          status: nextStatus,
+          moderationReason: nextModerationReason,
           contentHash,
           updatedAt: now,
         })
@@ -893,8 +1038,38 @@ export async function updateWorkspaceJob(
         action: "job.update",
         targetType: "job",
         targetId: updated.id,
-        metadataJson: { contentHash },
+        metadataJson: {
+          contentHash,
+          status: updated.status,
+          ...(scamFlagged
+            ? {
+                downgradedToModeration: true,
+                scamRiskLevel: preScamEvaluation?.riskLevel,
+                scamSource: preScamEvaluation?.source,
+                matchedRules: preScamEvaluation?.matchedRules,
+              }
+            : {}),
+        },
       });
+
+      if (scamFlagged && preScamEvaluation) {
+        await tx.insert(auditLogs).values({
+          actorUserId: ctx.session.user.id,
+          organizationId: ctx.organization.id,
+          action: "job.moderation_downgrade",
+          targetType: "job",
+          targetId: updated.id,
+          metadataJson: {
+            previousStatus: existing.status,
+            status: "pending_moderation",
+            contentHash,
+            scamRiskLevel: preScamEvaluation.riskLevel,
+            scamSource: preScamEvaluation.source,
+            deterministicOverride: preScamEvaluation.deterministicOverride,
+            matchedRules: preScamEvaluation.matchedRules,
+          },
+        });
+      }
 
       return {
         id: updated.id,
@@ -1064,6 +1239,14 @@ export async function publishWorkspaceJob(
         "Tin tuyển dụng đã được xuất bản hoặc không ở trạng thái có thể xuất bản.",
         409,
         "JOB_NOT_PUBLISHABLE"
+      );
+    }
+
+    if (job.contentHash !== preJob.contentHash) {
+      throw new WorkspaceJobServiceError(
+        "Nội dung tin tuyển dụng đã thay đổi đồng thời trong lúc kiểm duyệt. Vui lòng xuất bản lại.",
+        409,
+        "JOB_CONTENT_CHANGED_CONCURRENTLY"
       );
     }
 
@@ -1252,7 +1435,8 @@ export async function pauseWorkspaceJob(
 
 /**
  * Resumes an employer-paused job without consuming a new 30-day firstPublishedAt slot.
- * Locks `organizations FOR UPDATE` to enforce `freeActiveJobLimit` atomically.
+ * Pre-loads and evaluates scam moderation outside the lock, verifies contentHash & org verification
+ * atomically under `FOR UPDATE`, and routes flagged/unverified jobs to `pending_moderation`.
  */
 export async function resumeWorkspaceJob(
   ctx: OrgAccessContext,
@@ -1260,6 +1444,72 @@ export async function resumeWorkspaceJob(
   options: JobServiceExecutionOptions = {}
 ): Promise<JobStatusTransitionResult> {
   const now = options.now ?? new Date();
+
+  const [preJob] = await db
+    .select({
+      id: jobs.id,
+      title: jobs.title,
+      descriptionHtml: jobs.descriptionHtml,
+      benefits: jobs.benefits,
+      status: jobs.status,
+      pausedByEmployer: jobs.pausedByEmployer,
+      contentHash: jobs.contentHash,
+    })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.id, jobId),
+        eq(jobs.organizationId, ctx.organization.id),
+        isNull(jobs.deletedAt)
+      )
+    )
+    .limit(1);
+
+  if (!preJob) {
+    throw new WorkspaceJobServiceError(
+      "Không tìm thấy tin tuyển dụng trong workspace này.",
+      404,
+      "JOB_NOT_FOUND"
+    );
+  }
+
+  if (preJob.status !== "paused") {
+    throw new WorkspaceJobServiceError(
+      "Chỉ có thể mở lại tin đang ở trạng thái tạm dừng.",
+      409,
+      "JOB_NOT_PAUSED"
+    );
+  }
+
+  if (!preJob.pausedByEmployer) {
+    throw new WorkspaceJobServiceError(
+      "Tin tuyển dụng này đang bị quản trị viên tạm ẩn và không thể tự mở lại.",
+      403,
+      "JOB_ADMIN_HIDDEN"
+    );
+  }
+
+  const questionRows = await db
+    .select({ questionText: jobScreeningQuestions.questionText })
+    .from(jobScreeningQuestions)
+    .where(eq(jobScreeningQuestions.jobId, preJob.id))
+    .orderBy(jobScreeningQuestions.sortOrder);
+
+  const scamEvaluation = await evaluateJobForScam(
+    {
+      title: preJob.title,
+      descriptionPlain: stripHtmlToPlainText(preJob.descriptionHtml),
+      benefits: preJob.benefits,
+      screeningQuestions: questionRows.map((q) => q.questionText),
+    },
+    {
+      jobId: preJob.id,
+      contentHash: preJob.contentHash ?? undefined,
+      geminiClient: options.geminiClient,
+      skipCache: options.skipScamCache,
+      now,
+    }
+  );
 
   return await db.transaction(async (tx) => {
     // Lock organizations first to match publishWorkspaceJob lock ordering
@@ -1269,6 +1519,7 @@ export async function resumeWorkspaceJob(
         verificationStatus: organizations.verificationStatus,
         bannedAt: organizations.bannedAt,
         deletedAt: organizations.deletedAt,
+        verifiedEmailDomains: organizations.verifiedEmailDomains,
         freeActiveJobLimit: organizations.freeActiveJobLimit,
       })
       .from(organizations)
@@ -1327,6 +1578,14 @@ export async function resumeWorkspaceJob(
       );
     }
 
+    if (job.contentHash !== preJob.contentHash) {
+      throw new WorkspaceJobServiceError(
+        "Nội dung tin tuyển dụng đã thay đổi đồng thời trong lúc mở lại tin. Vui lòng thử lại.",
+        409,
+        "JOB_CONTENT_CHANGED_CONCURRENTLY"
+      );
+    }
+
     if (job.hiredCount >= job.headcount) {
       throw new WorkspaceJobServiceError(
         "Tin tuyển dụng đã tuyển đủ số lượng headcount nên không thể mở lại.",
@@ -1365,15 +1624,31 @@ export async function resumeWorkspaceJob(
       );
     }
 
+    const orgVerifiedForDirectPublish =
+      org.verificationStatus === "verified" && org.verifiedEmailDomains.length > 0;
+    const canResumePublished =
+      job.firstPublishedAt !== null &&
+      orgVerifiedForDirectPublish &&
+      scamEvaluation.decision === "allow";
+
     // Do NOT modify firstPublishedAt so resuming an already-published job never burns a new monthly slot
-    const nextStatus: JobStatus =
-      job.firstPublishedAt !== null ? "published" : "pending_moderation";
+    const nextStatus: JobStatus = canResumePublished ? "published" : "pending_moderation";
+    const nextModerationReason = canResumePublished
+      ? null
+      : !orgVerifiedForDirectPublish || scamEvaluation.decision !== "allow"
+        ? resolvePendingModerationReason({
+            scamEvaluation,
+            verificationStatus: org.verificationStatus,
+            verifiedEmailDomains: org.verifiedEmailDomains,
+          })
+        : job.moderationReason;
 
     await tx
       .update(jobs)
       .set({
         status: nextStatus,
         pausedByEmployer: false,
+        moderationReason: nextModerationReason,
         updatedAt: now,
       })
       .where(eq(jobs.id, job.id));
@@ -1384,7 +1659,12 @@ export async function resumeWorkspaceJob(
       action: "job.resume",
       targetType: "job",
       targetId: job.id,
-      metadataJson: { status: nextStatus },
+      metadataJson: {
+        status: nextStatus,
+        scamRiskLevel: scamEvaluation.riskLevel,
+        scamSource: scamEvaluation.source,
+        matchedRules: scamEvaluation.matchedRules,
+      },
     });
 
     return {

@@ -9,6 +9,7 @@ import {
   requireJobAccess,
   requireOrgMember,
 } from "@/features/auth/guards";
+import { PDF_INLINE_CSP_HEADER } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { getPrivateObject } from "@/lib/storage";
 
@@ -29,8 +30,8 @@ function buildInlineContentDisposition(filename: string): string {
  * - Enforces URL-scoped `requireOrgMember` + `requireJobAccess(orgSlug, app.jobId)`
  *   (`hiring_manager` receives 403 on unassigned jobs or cross-org IDs).
  * - Idempotently marks `first_viewed_at` when NULL before returning the PDF.
- * - Strictly returns `Cache-Control: private, no-store`, `Content-Security-Policy: default-src 'none'; sandbox`,
- *   and `X-Content-Type-Options: nosniff`.
+ * - Strictly returns `Cache-Control: private, no-store`, inline PDF CSP (`PDF_INLINE_CSP_HEADER`),
+ *   `X-Frame-Options: SAMEORIGIN`, and `X-Content-Type-Options: nosniff`.
  */
 export async function GET(
   request: Request,
@@ -103,8 +104,9 @@ export async function GET(
         "Content-Disposition": buildInlineContentDisposition(filename),
         "Content-Length": String(fileBuffer.byteLength),
         "Cache-Control": "private, no-store",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Security-Policy": PDF_INLINE_CSP_HEADER,
         "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
       },
     });
   } catch (error) {

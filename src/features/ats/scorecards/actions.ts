@@ -150,11 +150,10 @@ async function resolveApplicationJobAccess(
 
 export async function submitInterviewScorecardAction(
   orgSlug: string,
-  input: SubmitInterviewScorecardInput,
-  options?: { headers?: Headers }
+  input: SubmitInterviewScorecardInput
 ): Promise<SubmitInterviewScorecardActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await resolveRoundJobAccess(orgSlug, input.roundId, reqHeaders);
     const data = await submitInterviewScorecard(ctx, input);
     safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
@@ -167,11 +166,10 @@ export async function submitInterviewScorecardAction(
 
 export async function getRoundScorecardsAction(
   orgSlug: string,
-  roundId: string,
-  options?: { headers?: Headers }
+  roundId: string
 ): Promise<GetRoundScorecardsActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await resolveRoundJobAccess(orgSlug, roundId, reqHeaders);
     const data = await getRoundScorecards(ctx, roundId);
     return { ok: true, data };
@@ -182,11 +180,10 @@ export async function getRoundScorecardsAction(
 
 export async function listApplicationScorecardsSummaryAction(
   orgSlug: string,
-  applicationId: string,
-  options?: { headers?: Headers }
+  applicationId: string
 ): Promise<ListApplicationScorecardsSummaryActionResult> {
   try {
-    const reqHeaders = options?.headers ?? (await headers());
+    const reqHeaders = await headers();
     const ctx = await resolveApplicationJobAccess(orgSlug, applicationId, reqHeaders);
     const data = await listApplicationScorecardsSummary(ctx, applicationId);
     return { ok: true, data };

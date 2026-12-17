@@ -65,7 +65,12 @@ export interface UploadCandidateCvInput {
 
 export interface UploadCandidateCvOptions {
   ocrClient?: PdfVisionOcrClient;
+  allowOcrFallback?: boolean;
   onStorageWritten?: (storageKey: string) => void | Promise<void>;
+}
+
+export interface UploadCandidateCvResult extends CandidateCvItem {
+  ocrSkippedRequiresConsent: boolean;
 }
 
 export interface DeleteCvResult {
@@ -214,7 +219,7 @@ export async function uploadCandidateCv(
   userId: string,
   input: UploadCandidateCvInput,
   options?: UploadCandidateCvOptions
-): Promise<CandidateCvItem> {
+): Promise<UploadCandidateCvResult> {
   if (!Buffer.isBuffer(input.buffer) || input.buffer.length === 0) {
     throw new CandidateCvServiceError("Tệp PDF CV không được để trống.", 400, "EMPTY_FILE");
   }
@@ -265,6 +270,7 @@ export async function uploadCandidateCv(
 
   const extracted = await extractPdfText(input.buffer, {
     ocrClient: options?.ocrClient,
+    allowOcrFallback: options?.allowOcrFallback ?? false,
   });
 
   const cvId = crypto.randomUUID();
@@ -325,7 +331,10 @@ export async function uploadCandidateCv(
       return row;
     });
 
-    return toCandidateCvItem(inserted);
+    return {
+      ...toCandidateCvItem(inserted),
+      ocrSkippedRequiresConsent: extracted.ocrSkippedRequiresConsent,
+    };
   } catch (error) {
     try {
       await deletePrivateObject(storageKey);

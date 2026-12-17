@@ -10,6 +10,7 @@ export type PdfScanErrorCode =
   | "PDF_ENCRYPTED"
   | "PDF_EMBEDDED_FILE"
   | "PDF_DANGEROUS_ACTION"
+  | "PDF_MALFORMED_STREAM"
   | "PDF_UNSUPPORTED_OBJSTM"
   | "PDF_OBJSTM_BOMB_OR_CORRUPT";
 
@@ -22,14 +23,20 @@ const PDF_OBJSTM_MAX_BYTES = 2 * 1024 * 1024;
 const PDF_EOF_TAIL_BYTES = 2048;
 const PDF_POLYGLOT_HEAD_BYTES = 1024;
 
+// Matched on structural PDF tokens outside literal strings (where `/` always starts a PDF Name).
 const PDF_DANGEROUS_ACTION_REGEX =
-  /(?:^|[^A-Za-z0-9_])\/(?:JavaScript|JS|Launch|RichMedia|XFA|OpenAction|AA|GoToR|SubmitForm|ImportData)(?=$|[\s<[\](){}>/%])/;
-const PDF_ENCRYPT_REGEX = /(?:^|[^A-Za-z0-9_])\/Encrypt(?=$|[\s<[\](){}>/%])/;
-const PDF_EMBEDDED_FILE_REGEX = /(?:^|[^A-Za-z0-9_])\/EmbeddedFile(?=$|[\s<[\](){}>/%])/;
-const PDF_OBJSTM_REGEX = /(?:^|[^A-Za-z0-9_])\/ObjStm(?=$|[\s<[\](){}>/%])/;
-const PDF_FILTER_REGEX = /(?:^|[^A-Za-z0-9_])\/Filter(?=$|[\s<[\](){}>/%])/;
+  /\/(?:JavaScript|JS|Launch|RichMedia|XFA|OpenAction|AA|GoToR|SubmitForm|ImportData)(?=$|[\s<[\](){}>/%])/;
+const PDF_DANGEROUS_URI_REGEX =
+  /\/URI\s*\(\s*(?:javascript|data|vbscript)\s*:/i;
+const PDF_HEX_URI_REGEX = /\/URI\s*<([0-9a-fA-F\s]+)>/gi;
+const PDF_ENCRYPT_REGEX = /\/Encrypt(?=$|[\s<[\](){}>/%])/;
+const PDF_EMBEDDED_FILE_REGEX = /\/EmbeddedFile(?=$|[\s<[\](){}>/%])/;
+const PDF_OBJSTM_REGEX = /\/ObjStm(?=$|[\s<[\](){}>/%])/;
+const PDF_FILTER_REGEX = /\/Filter(?=$|[\s<[\](){}>/%])/;
 const PDF_FLATE_ONLY_FILTER_REGEX =
-  /(?:^|[^A-Za-z0-9_])\/Filter\s*(?:\/FlateDecode(?=$|[\s<[\](){}>/%])|\[\s*\/FlateDecode\s*\])/;
+  /\/Filter\s*(?:\/FlateDecode(?=$|[\s<[\](){}>/%])|\[\s*\/FlateDecode\s*\])/;
+const PDF_HIDDEN_OBJECT_IN_STREAM_REGEX =
+  /\bendobj\b|(?:^|[\r\n])\s*\d+\s+\d+\s+obj\b/;
 const POLYGLOT_HTML_REGEX = /<(?:script|html|svg|iframe|object|embed)\b/i;
 
 interface ObjStreamRef {
@@ -40,10 +47,12 @@ interface ObjStreamRef {
 
 interface ScanState {
   structuralParts: string[];
+  structuralWithStringsParts: string[];
   objStreams: ObjStreamRef[];
   dictStack: number[];
   lastDictRange: { startPartIdx: number; endPartIdx: number } | null;
   precededByDictEnd: boolean;
+  malformedStream: boolean;
 }
 
 function isPdfWhitespace(code: number): boolean {
@@ -79,11 +88,43 @@ function consumePdfWhitespace(raw: string, startIdx: number): number {
   return i;
 }
 
+function consumePdfLiteralString(
+  raw: string,
+  startIdx: number
+): { endIdx: number; terminated: boolean } {
+  let i = startIdx + 1;
+  let depth = 1;
+  while (i < raw.length && depth > 0) {
+    const c = raw.charCodeAt(i);
+    if (c === 0x5c) {
+      // Skip backslash-escaped character (\\, \(, \), octal/continuation)
+      i += 2;
+      continue;
+    }
+    if (c === 0x28) {
+      depth += 1;
+    } else if (c === 0x29) {
+      depth -= 1;
+    }
+    i += 1;
+  }
+  return { endIdx: Math.min(i, raw.length), terminated: depth === 0 };
+}
+
 function consumePdfToken(raw: string, startIdx: number): number {
   let i = startIdx + 1;
   while (i < raw.length) {
     const c = raw.charCodeAt(i);
-    if (c === 0x25 || c === 0x3c || c === 0x3e || isPdfWhitespace(c)) break;
+    if (
+      c === 0x25 ||
+      c === 0x28 ||
+      c === 0x29 ||
+      c === 0x3c ||
+      c === 0x3e ||
+      isPdfWhitespace(c)
+    ) {
+      break;
+    }
     i += 1;
   }
   return i;
@@ -119,8 +160,15 @@ function tryConsumePdfStream(raw: string, startIdx: number, state: ScanState): n
 
   const endIdx = raw.indexOf("endstream", dataStart);
   if (endIdx !== -1) {
+    // Fail-closed if raw content between stream..endstream swallows indirect object boundaries
+    const rawStreamContent = raw.slice(dataStart, endIdx);
+    if (PDF_HIDDEN_OBJECT_IN_STREAM_REGEX.test(rawStreamContent)) {
+      state.malformedStream = true;
+    }
+
     recordObjStreamIfNeeded(state, dataStart, endIdx);
     state.structuralParts.push(" ");
+    state.structuralWithStringsParts.push(" ");
     state.precededByDictEnd = false;
     state.lastDictRange = null;
     return endIdx + 9;
@@ -128,22 +176,32 @@ function tryConsumePdfStream(raw: string, startIdx: number, state: ScanState): n
 
   // Unterminated stream -> retain remainder so dangerous actions cannot bypass scan
   state.structuralParts.push("stream");
+  state.structuralWithStringsParts.push("stream");
   state.precededByDictEnd = false;
   state.lastDictRange = null;
   return afterIdx;
 }
 
 /**
- * Linear O(N) comment-aware PDF structural scanner (zero backtracking).
+ * Linear O(N) comment- & literal-string-aware PDF structural scanner (zero backtracking).
  * Strips binary stream payloads while tracking /ObjStm blocks for fail-closed inspection.
+ * Never lets `(<<)` or `(stream)` inside literal strings corrupt `dictStack`, and strips
+ * safe `https?://` URLs ONLY inside literal string contents (never across structural tokens).
  */
-function scanPdfStructure(raw: string): { structuralText: string; objStreams: ObjStreamRef[] } {
+function scanPdfStructure(raw: string): {
+  structuralText: string;
+  structuralWithStrings: string;
+  objStreams: ObjStreamRef[];
+  malformedStream: boolean;
+} {
   const state: ScanState = {
     structuralParts: [],
+    structuralWithStringsParts: [],
     objStreams: [],
     dictStack: [],
     lastDictRange: null,
     precededByDictEnd: false,
+    malformedStream: false,
   };
   let i = 0;
   const len = raw.length;
@@ -154,19 +212,41 @@ function scanPdfStructure(raw: string): { structuralText: string; objStreams: Ob
     if (code === 0x25) {
       i = skipPdfComment(raw, i);
       state.structuralParts.push(" ");
+      state.structuralWithStringsParts.push(" ");
       continue;
     }
 
     if (isPdfWhitespace(code)) {
       const next = consumePdfWhitespace(raw, i);
-      state.structuralParts.push(raw.slice(i, next));
+      const ws = raw.slice(i, next);
+      state.structuralParts.push(ws);
+      state.structuralWithStringsParts.push(ws);
       i = next;
+      continue;
+    }
+
+    if (code === 0x28) {
+      const { endIdx, terminated } = consumePdfLiteralString(raw, i);
+      const literal = raw.slice(i, endIdx);
+      if (terminated && literal.length >= 2) {
+        const inner = literal.slice(1, -1);
+        const sanitizedInner = inner.replace(/https?:\/\/[^\s()<>"]+/gi, " ");
+        state.structuralParts.push(" () ");
+        state.structuralWithStringsParts.push(`(${sanitizedInner})`);
+      } else {
+        // Unterminated literal string -> fail-safe by keeping raw content visible to scanner
+        state.structuralParts.push(literal);
+        state.structuralWithStringsParts.push(literal);
+      }
+      state.precededByDictEnd = false;
+      i = endIdx;
       continue;
     }
 
     if (code === 0x3c && i + 1 < len && raw.charCodeAt(i + 1) === 0x3c) {
       state.dictStack.push(state.structuralParts.length);
       state.structuralParts.push("<<");
+      state.structuralWithStringsParts.push("<<");
       state.precededByDictEnd = false;
       i += 2;
       continue;
@@ -174,6 +254,7 @@ function scanPdfStructure(raw: string): { structuralText: string; objStreams: Ob
 
     if (code === 0x3e && i + 1 < len && raw.charCodeAt(i + 1) === 0x3e) {
       state.structuralParts.push(">>");
+      state.structuralWithStringsParts.push(">>");
       const startPartIdx = state.dictStack.pop();
       if (state.dictStack.length === 0 && startPartIdx !== undefined) {
         state.lastDictRange = { startPartIdx, endPartIdx: state.structuralParts.length };
@@ -189,45 +270,74 @@ function scanPdfStructure(raw: string): { structuralText: string; objStreams: Ob
       continue;
     }
 
-    if (code === 0x3c || code === 0x3e) {
-      state.structuralParts.push(raw[i] ?? "");
+    if (code === 0x3c || code === 0x3e || code === 0x29) {
+      const ch = raw[i] ?? "";
+      state.structuralParts.push(ch);
+      state.structuralWithStringsParts.push(ch);
       state.precededByDictEnd = false;
       i += 1;
       continue;
     }
 
     const next = consumePdfToken(raw, i);
-    state.structuralParts.push(raw.slice(i, next));
+    const tok = raw.slice(i, next);
+    state.structuralParts.push(tok);
+    state.structuralWithStringsParts.push(tok);
     state.precededByDictEnd = false;
     i = next;
   }
 
   return {
     structuralText: state.structuralParts.join(""),
+    structuralWithStrings: state.structuralWithStringsParts.join(""),
     objStreams: state.objStreams,
+    malformedStream: state.malformedStream,
   };
 }
 
-function checkNormalizedText(normalizedText: string): PdfScanResult {
-  if (PDF_ENCRYPT_REGEX.test(normalizedText)) {
+function hasDangerousHexUri(normalizedWithStrings: string): boolean {
+  PDF_HEX_URI_REGEX.lastIndex = 0;
+  let match = PDF_HEX_URI_REGEX.exec(normalizedWithStrings);
+  while (match !== null) {
+    const hex = (match[1] ?? "").replace(/\s+/g, "");
+    const padded = hex.length % 2 === 1 ? `${hex}0` : hex;
+    const decoded = Buffer.from(padded, "hex").toString("latin1").trim();
+    if (/^(?:javascript|data|vbscript)\s*:/i.test(decoded)) {
+      return true;
+    }
+    match = PDF_HEX_URI_REGEX.exec(normalizedWithStrings);
+  }
+  return false;
+}
+
+function checkNormalizedText(
+  normalizedStructural: string,
+  normalizedWithStrings: string
+): PdfScanResult {
+  if (PDF_ENCRYPT_REGEX.test(normalizedStructural)) {
     return {
       safe: false,
       code: "PDF_ENCRYPTED",
       reason: "Tệp PDF có mật khẩu hoặc mã hóa (/Encrypt) không được hỗ trợ.",
     };
   }
-  if (PDF_EMBEDDED_FILE_REGEX.test(normalizedText)) {
+  if (PDF_EMBEDDED_FILE_REGEX.test(normalizedStructural)) {
     return {
       safe: false,
       code: "PDF_EMBEDDED_FILE",
       reason: "Tệp PDF chứa tệp đính kèm nhúng (/EmbeddedFile) bị từ chối vì lý do bảo mật.",
     };
   }
-  if (PDF_DANGEROUS_ACTION_REGEX.test(normalizedText)) {
+  if (
+    PDF_DANGEROUS_ACTION_REGEX.test(normalizedStructural) ||
+    PDF_DANGEROUS_URI_REGEX.test(normalizedWithStrings) ||
+    hasDangerousHexUri(normalizedWithStrings)
+  ) {
     return {
       safe: false,
       code: "PDF_DANGEROUS_ACTION",
-      reason: "Tệp PDF chứa mã thực thi hoặc hành động nguy hiểm (/JavaScript, /OpenAction, /Launch...).",
+      reason:
+        "Tệp PDF chứa mã thực thi hoặc hành động nguy hiểm (/JavaScript, /OpenAction, /Launch, /URI độc hại...).",
     };
   }
   return { safe: true };
@@ -272,8 +382,17 @@ function inspectObjStreams(buffer: Buffer, objStreams: ObjStreamRef[]): PdfScanR
     if (!decoded.ok) {
       return { safe: false, code: decoded.code, reason: decoded.reason };
     }
-    const normalized = decodePdfHexNames(decoded.text.replace(/https?:\/\/[^\s()<>"]+/gi, " "));
-    const check = checkNormalizedText(normalized);
+    const scanned = scanPdfStructure(decoded.text);
+    if (scanned.malformedStream) {
+      return {
+        safe: false,
+        code: "PDF_MALFORMED_STREAM",
+        reason: "Phát hiện cấu trúc luồng bất thường bên trong khối /ObjStm.",
+      };
+    }
+    const normalizedStructural = decodePdfHexNames(scanned.structuralText);
+    const normalizedWithStrings = decodePdfHexNames(scanned.structuralWithStrings);
+    const check = checkNormalizedText(normalizedStructural, normalizedWithStrings);
     if (!check.safe) {
       return check;
     }
@@ -327,8 +446,9 @@ function checkPdfEnvelope(buffer: Buffer): PdfScanResult {
 
 /**
  * Fail-closed O(N) PDF security scanner for uploaded & generated CVs.
- * Blocks oversized files, polyglot payloads, /Encrypt, /EmbeddedFile, dangerous actions
- * (including #XX hex obfuscation), and /ObjStm zip-bombs (> 2MB) or hidden actions.
+ * Blocks oversized files, polyglot payloads, malformed/hidden-object streams, /Encrypt,
+ * /EmbeddedFile, dangerous actions & URI schemes (including #XX hex obfuscation),
+ * and /ObjStm zip-bombs (> 2MB) or hidden actions.
  */
 export function scanPdfBuffer(buffer: Buffer): PdfScanResult {
   const envelope = checkPdfEnvelope(buffer);
@@ -336,12 +456,25 @@ export function scanPdfBuffer(buffer: Buffer): PdfScanResult {
     return envelope;
   }
 
-  const { structuralText: rawStructural, objStreams } = scanPdfStructure(buffer.toString("latin1"));
-  const normalizedStructural = decodePdfHexNames(
-    rawStructural.replace(/https?:\/\/[^\s()<>"]+/gi, " ")
-  );
+  const {
+    structuralText: rawStructural,
+    structuralWithStrings: rawWithStrings,
+    objStreams,
+    malformedStream,
+  } = scanPdfStructure(buffer.toString("latin1"));
 
-  const structuralCheck = checkNormalizedText(normalizedStructural);
+  if (malformedStream) {
+    return {
+      safe: false,
+      code: "PDF_MALFORMED_STREAM",
+      reason: "Phát hiện cấu trúc luồng PDF bất thường hoặc đối tượng ẩn giữa stream/endstream.",
+    };
+  }
+
+  const normalizedStructural = decodePdfHexNames(rawStructural);
+  const normalizedWithStrings = decodePdfHexNames(rawWithStrings);
+
+  const structuralCheck = checkNormalizedText(normalizedStructural, normalizedWithStrings);
   if (!structuralCheck.safe) {
     return structuralCheck;
   }

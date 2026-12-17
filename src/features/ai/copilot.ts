@@ -303,11 +303,7 @@ export function shouldStoreCopilotInteractions(override?: boolean): boolean {
   if (typeof override === "boolean") {
     return override;
   }
-  const raw = process.env.COPILOT_STORE_INTERACTIONS?.trim().toLowerCase();
-  if (raw === "false" || raw === "0" || raw === "no") {
-    return false;
-  }
-  return true;
+  return process.env.COPILOT_STORE_INTERACTIONS?.trim().toLowerCase() === "true";
 }
 
 function mapPublicJobToCopilotCard(item: PublicJobCardItem): CopilotJobCard {

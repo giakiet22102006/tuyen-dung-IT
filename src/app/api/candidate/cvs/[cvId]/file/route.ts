@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
 import { getCandidateCvForOwner } from "@/features/candidate/cvs/service";
+import { PDF_INLINE_CSP_HEADER } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { createSignedPrivateUrl, getPrivateObject } from "@/lib/storage";
 
@@ -8,8 +9,9 @@ export const dynamic = "force-dynamic";
 
 const PRIVATE_SECURITY_HEADERS = {
   "Cache-Control": "private, no-store",
-  "Content-Security-Policy": "default-src 'none'; sandbox",
+  "Content-Security-Policy": PDF_INLINE_CSP_HEADER,
   "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
 } as const;
 
 function buildContentDisposition(filename: string, asAttachment: boolean): string {
@@ -35,9 +37,17 @@ export async function GET(
       );
     }
 
+    const asAttachment = request.nextUrl.searchParams.get("download") === "1";
+
     const signed = await createSignedPrivateUrl(cv.storageKey);
     if (signed.mode === "supabase") {
-      return NextResponse.redirect(signed.url, {
+      let redirectUrl = signed.url;
+      if (asAttachment) {
+        const url = new URL(signed.url);
+        url.searchParams.set("download", cv.originalFilename);
+        redirectUrl = url.toString();
+      }
+      return NextResponse.redirect(redirectUrl, {
         status: 307,
         headers: PRIVATE_SECURITY_HEADERS,
       });
@@ -50,8 +60,6 @@ export async function GET(
         { status: 404, headers: PRIVATE_SECURITY_HEADERS }
       );
     }
-
-    const asAttachment = request.nextUrl.searchParams.get("download") === "1";
 
     return new NextResponse(new Uint8Array(bytes), {
       status: 200,

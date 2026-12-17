@@ -3,6 +3,7 @@ import { db } from "@/db";
 import {
   applicationEvents,
   applications,
+  interviewRoundInterviewers,
   interviewRounds,
   interviewScorecards,
   jobs,
@@ -17,6 +18,12 @@ import {
 } from "@/features/ats/scorecards/schemas";
 import type { OrgAccessContext } from "@/features/auth/guards";
 import { broadcastRealtimeEvent } from "@/lib/realtime";
+
+const SCORABLE_ROUND_STATUSES = new Set([
+  "scheduled",
+  "reschedule_requested",
+  "completed",
+]);
 
 function isPgUniqueViolation(error: unknown, constraintName?: string): boolean {
   if (!error || typeof error !== "object") {
@@ -68,6 +75,7 @@ export async function submitInterviewScorecard(
       applicationId: interviewRounds.applicationId,
       roundNumber: interviewRounds.roundNumber,
       roundTitle: interviewRounds.title,
+      roundStatus: interviewRounds.status,
       jobId: applications.jobId,
       candidateUserId: applications.candidateUserId,
     })
@@ -88,6 +96,35 @@ export async function submitInterviewScorecard(
   }
 
   await assertScorecardJobAccess(ctx, roundMeta.jobId, roundMeta.candidateUserId);
+
+  if (!SCORABLE_ROUND_STATUSES.has(roundMeta.roundStatus)) {
+    throw new ScorecardServiceError(
+      "Chỉ có thể nộp scorecard cho vòng phỏng vấn đã lên lịch hoặc đã hoàn thành.",
+      409,
+      "ROUND_NOT_SCORABLE"
+    );
+  }
+
+  if (ctx.member.role === "hiring_manager") {
+    const [panelist] = await db
+      .select({ interviewerUserId: interviewRoundInterviewers.interviewerUserId })
+      .from(interviewRoundInterviewers)
+      .where(
+        and(
+          eq(interviewRoundInterviewers.interviewRoundId, roundMeta.roundId),
+          eq(interviewRoundInterviewers.interviewerUserId, ctx.session.user.id)
+        )
+      )
+      .limit(1);
+
+    if (!panelist) {
+      throw new ScorecardServiceError(
+        "Bạn không nằm trong hội đồng phỏng vấn của vòng này nên không thể nộp scorecard.",
+        403,
+        "NOT_ASSIGNED_INTERVIEWER"
+      );
+    }
+  }
 
   let txResult: {
     scorecard: ScorecardEntryDto;
@@ -121,7 +158,7 @@ export async function submitInterviewScorecard(
         );
       }
 
-      // Strictly internal_only: candidate timeline must NEVER see interview scorecards.
+      // Strictly internal_only and zero recommendation leak to preserve Anti-Anchoring Blind Guard.
       await tx.insert(applicationEvents).values({
         applicationId: roundMeta.applicationId,
         eventType: "scorecard_submitted",
@@ -132,7 +169,6 @@ export async function submitInterviewScorecard(
           roundNumber: roundMeta.roundNumber,
           roundTitle: roundMeta.roundTitle,
           scorecardId: inserted.id,
-          recommendation: inserted.recommendation,
         },
         createdAt: now,
       });

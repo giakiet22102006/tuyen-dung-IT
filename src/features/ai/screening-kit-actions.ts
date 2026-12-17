@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { z } from "zod";
 import {
   AiScreeningError,
@@ -50,8 +51,7 @@ function handleScreeningActionError(
 
 export async function generateScreeningSummaryAction(
   orgSlug: string,
-  applicationId: string,
-  options?: { headers?: Headers; skipCache?: boolean }
+  applicationId: string
 ): Promise<AiScreeningActionResult<ScreeningSummaryResult>> {
   try {
     const parsedId = uuidSchema.safeParse(applicationId);
@@ -64,9 +64,9 @@ export async function generateScreeningSummaryAction(
       };
     }
 
+    const reqHeaders = await headers();
     const data = await generateScreeningSummary(orgSlug, parsedId.data, {
-      headers: options?.headers,
-      skipCache: options?.skipCache,
+      headers: reqHeaders,
     });
     return { ok: true, data };
   } catch (error) {
@@ -76,8 +76,7 @@ export async function generateScreeningSummaryAction(
 
 export async function generateInterviewKitAction(
   orgSlug: string,
-  applicationId: string,
-  options?: { headers?: Headers; skipCache?: boolean }
+  applicationId: string
 ): Promise<AiScreeningActionResult<InterviewKitResult>> {
   try {
     const parsedId = uuidSchema.safeParse(applicationId);
@@ -90,9 +89,9 @@ export async function generateInterviewKitAction(
       };
     }
 
+    const reqHeaders = await headers();
     const data = await generateInterviewKit(orgSlug, parsedId.data, {
-      headers: options?.headers,
-      skipCache: options?.skipCache,
+      headers: reqHeaders,
     });
     return { ok: true, data };
   } catch (error) {
@@ -102,8 +101,7 @@ export async function generateInterviewKitAction(
 
 export async function getCachedScreeningAndKitAction(
   orgSlug: string,
-  applicationId: string,
-  options?: { headers?: Headers }
+  applicationId: string
 ): Promise<AiScreeningActionResult<CachedScreeningAndKitResult>> {
   try {
     const parsedId = uuidSchema.safeParse(applicationId);
@@ -116,8 +114,9 @@ export async function getCachedScreeningAndKitAction(
       };
     }
 
+    const reqHeaders = await headers();
     const data = await getCachedScreeningAndKit(orgSlug, parsedId.data, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
     return { ok: true, data };
   } catch (error) {

@@ -353,6 +353,7 @@ describe("M4 ATS Track C: Blind Scorecards, 1-1 Realtime Chat, and Timed Offers"
         );
       expect(scEvents).toHaveLength(1);
       expect(scEvents[0]?.visibility).toBe("internal_only");
+      expect(scEvents[0]?.payloadJson).not.toHaveProperty("recommendation");
 
       // Realtime broadcast fired on round:${roundId} without leaking scores
       expect(broadcastSpy).toHaveBeenCalledWith(

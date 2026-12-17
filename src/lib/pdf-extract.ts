@@ -16,6 +16,7 @@ export interface PdfExtractionResult {
   sha256Hash: string;
   pageCount: number;
   usedOcr: boolean;
+  ocrSkippedRequiresConsent: boolean;
 }
 
 const OCR_MIN_NON_WHITESPACE_CHARS = 40;
@@ -77,14 +78,55 @@ async function runGeminiVisionOcr(buffer: Buffer, apiKey: string): Promise<strin
   return (interaction.output_text ?? "").trim();
 }
 
+async function tryRunOcrFallback(
+  buffer: Buffer,
+  options?: { ocrClient?: PdfVisionOcrClient; allowOcrFallback?: boolean }
+): Promise<{ text: string; usedOcr: boolean; ocrSkippedRequiresConsent: boolean }> {
+  if (options?.ocrClient && options.allowOcrFallback !== false) {
+    const ocrText = await options.ocrClient({
+      pdfBase64: buffer.toString("base64"),
+      mimeType: "application/pdf",
+    });
+    const normalizedOcr = normalizeExtractedText(ocrText);
+    return {
+      text: normalizedOcr,
+      usedOcr: normalizedOcr.length > 0,
+      ocrSkippedRequiresConsent: false,
+    };
+  }
+
+  if (options?.allowOcrFallback !== true) {
+    return { text: "", usedOcr: false, ocrSkippedRequiresConsent: true };
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return { text: "", usedOcr: false, ocrSkippedRequiresConsent: false };
+  }
+
+  try {
+    const ocrText = await runGeminiVisionOcr(buffer, apiKey);
+    const normalizedOcr = normalizeExtractedText(ocrText);
+    return {
+      text: normalizedOcr,
+      usedOcr: normalizedOcr.length > 0,
+      ocrSkippedRequiresConsent: false,
+    };
+  } catch (err) {
+    console.warn("[pdf-extract] Gemini Vision OCR fallback failed:", err);
+    return { text: "", usedOcr: false, ocrSkippedRequiresConsent: false };
+  }
+}
+
 /**
  * Extracts text from a PDF buffer using `unpdf` with an isolated Uint8Array copy
  * (preventing Node Buffer 8KB slab-pool corruption). Falls back to Gemini Vision OCR
- * when extracted non-whitespace text is < 40 characters and an OCR client or GEMINI_API_KEY is available.
+ * ONLY when `options.allowOcrFallback === true` (strict PDPL opt-in consent) or when
+ * an `ocrClient` is explicitly injected for unit tests (unless `allowOcrFallback: false`).
  */
 export async function extractPdfText(
   buffer: Buffer,
-  options?: { ocrClient?: PdfVisionOcrClient }
+  options?: { ocrClient?: PdfVisionOcrClient; allowOcrFallback?: boolean }
 ): Promise<PdfExtractionResult> {
   const sha256Hash = crypto.createHash("sha256").update(buffer).digest("hex");
 
@@ -106,31 +148,16 @@ export async function extractPdfText(
   }
 
   let usedOcr = false;
+  let ocrSkippedRequiresConsent = false;
   const nonWhitespaceLen = text.replace(/\s+/g, "").length;
+
   if (nonWhitespaceLen < OCR_MIN_NON_WHITESPACE_CHARS) {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (options?.ocrClient) {
-      const ocrText = await options.ocrClient({
-        pdfBase64: buffer.toString("base64"),
-        mimeType: "application/pdf",
-      });
-      const normalizedOcr = normalizeExtractedText(ocrText);
-      if (normalizedOcr.length > 0) {
-        text = normalizedOcr;
-        usedOcr = true;
-      }
-    } else if (apiKey) {
-      try {
-        const ocrText = await runGeminiVisionOcr(buffer, apiKey);
-        const normalizedOcr = normalizeExtractedText(ocrText);
-        if (normalizedOcr.length > 0) {
-          text = normalizedOcr;
-          usedOcr = true;
-        }
-      } catch (err) {
-        console.warn("[pdf-extract] Gemini Vision OCR fallback failed:", err);
-      }
+    const ocrResult = await tryRunOcrFallback(buffer, options);
+    if (ocrResult.usedOcr) {
+      text = ocrResult.text;
     }
+    usedOcr = ocrResult.usedOcr;
+    ocrSkippedRequiresConsent = ocrResult.ocrSkippedRequiresConsent;
   }
 
   return {
@@ -138,5 +165,6 @@ export async function extractPdfText(
     sha256Hash,
     pageCount,
     usedOcr,
+    ocrSkippedRequiresConsent,
   };
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import {
   AI_JD_ALLOWED_ROLES,
   AiJdAssistantError,
@@ -50,13 +51,12 @@ function handleJdActionError(
 
 export async function generateJdFromBulletsAction(
   orgSlug: string,
-  input: JdGenerationInput,
-  options?: { headers?: Headers; skipRateLimit?: boolean }
+  input: JdGenerationInput
 ): Promise<AiJdActionResult<JdGenerationResult>> {
   try {
+    const reqHeaders = await headers();
     const data = await generateJdFromBullets(orgSlug, input, {
-      headers: options?.headers,
-      skipRateLimit: options?.skipRateLimit,
+      headers: reqHeaders,
     });
     return { ok: true, data };
   } catch (error) {
@@ -66,27 +66,25 @@ export async function generateJdFromBulletsAction(
 
 export async function lintJdQualityAction(
   orgSlug: string,
-  input: JdLintInput,
-  options?: { headers?: Headers; skipRateLimit?: boolean }
+  input: JdLintInput
 ): Promise<AiJdActionResult<JdLintResult>> {
   try {
+    const reqHeaders = await headers();
     const orgCtx = await requireOrgMember(orgSlug, AI_JD_ALLOWED_ROLES, {
-      headers: options?.headers,
+      headers: reqHeaders,
     });
 
-    if (!options?.skipRateLimit) {
-      const rate = await checkRateLimit(
-        "ai_jd",
-        `ai-jd:${orgCtx.organization.id}:${orgCtx.session.user.id}`
-      );
-      if (!rate.allowed) {
-        return {
-          ok: false,
-          error: "Bạn đã vượt quá hạn mức kiểm tra JD trong giờ qua. Vui lòng thử lại sau.",
-          code: "AI_JD_RATE_LIMITED",
-          statusCode: 429,
-        };
-      }
+    const rate = await checkRateLimit(
+      "ai_jd",
+      `ai-jd:${orgCtx.organization.id}:${orgCtx.session.user.id}`
+    );
+    if (!rate.allowed) {
+      return {
+        ok: false,
+        error: "Bạn đã vượt quá hạn mức kiểm tra JD trong giờ qua. Vui lòng thử lại sau.",
+        code: "AI_JD_RATE_LIMITED",
+        statusCode: 429,
+      };
     }
 
     const parsed = jdLintInputSchema.safeParse(input);

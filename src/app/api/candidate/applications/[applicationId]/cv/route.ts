@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { applications } from "@/db/schema";
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
+import { PDF_INLINE_CSP_HEADER } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { getPrivateObject } from "@/lib/storage";
 
@@ -68,8 +69,9 @@ export async function GET(
         "Content-Disposition": buildContentDisposition(filename),
         "Content-Length": String(fileBuffer.byteLength),
         "Cache-Control": "private, no-store",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Security-Policy": PDF_INLINE_CSP_HEADER,
         "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
       },
     });
   } catch (error) {

@@ -40,10 +40,14 @@ export function normalizeForGuardrail(value: string): string {
  */
 export function stripUntrustedTag(raw: string, tagName = "untrusted_data"): string {
   const safeTag = escapeRegExp(tagName || "untrusted_data");
-  const tagRegex = new RegExp(`</?${safeTag}\\s*>`, "gi");
-  return String(raw || "")
-    .replace(INVISIBLE_CHARS_REGEX, "")
-    .replace(tagRegex, "");
+  const tagRegex = new RegExp(`</?${safeTag}\\b[^>]*>`, "gi");
+  let current = String(raw || "").replace(INVISIBLE_CHARS_REGEX, "");
+  let next = current.replace(tagRegex, "");
+  while (next !== current) {
+    current = next;
+    next = current.replace(tagRegex, "");
+  }
+  return current;
 }
 
 /**
@@ -61,14 +65,34 @@ function redactCandidateName(text: string, candidateName?: string | null): strin
     return text;
   }
 
-  const variants = new Set<string>([trimmed]);
+  const baseForms = new Set<string>([trimmed]);
   const unaccented = stripVietnameseDiacritics(trimmed);
   if (unaccented.length >= 2) {
-    variants.add(unaccented);
+    baseForms.add(unaccented);
   }
 
+  const variants = new Set<string>();
+  for (const form of baseForms) {
+    variants.add(form);
+    const parts = form.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      const first = parts[0]!;
+      const last = parts[parts.length - 1]!;
+      // Reversed Western / Vietnamese order: e.g. "An Nguyễn", "An Nguyen", "An Văn Nguyễn", "Văn An Nguyễn"
+      variants.add(`${last} ${first}`);
+      variants.add(`${first} ${last}`);
+      variants.add([...parts].reverse().join(" "));
+      if (parts.length > 2) {
+        variants.add(`${parts.slice(1).join(" ")} ${first}`);
+      }
+    }
+  }
+
+  // Sort longest variants first so full-name matches take precedence over shorter 2-token forms
+  const sortedVariants = Array.from(variants).sort((a, b) => b.length - a.length);
+
   let output = text;
-  for (const variant of variants) {
+  for (const variant of sortedVariants) {
     const tokens = variant.split(/\s+/).filter(Boolean).map(escapeRegExp);
     if (tokens.length === 0) continue;
     const regex = new RegExp(tokens.join("\\s+"), "gi");
@@ -111,9 +135,9 @@ export function redactCvPii(
       /((?:địa\s*chỉ(?:\s*nhà|\s*thường\s*trú|\s*liên\s*hệ)?|home\s*address|residential\s*address|address)\s*:\s*)[^\r\n]{6,140}/gi,
       "$1[ADDRESS_REDACTED]"
     )
-    // 7. Personal social profile URLs (LinkedIn, Facebook, Zalo)
+    // 7. Personal social & developer profile URLs (LinkedIn, Facebook, Zalo, GitHub, GitLab, Telegram)
     .replace(
-      /(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/|facebook\.com\/|fb\.com\/|zalo\.me\/)[^\s)<>"']+/gi,
+      /(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/|facebook\.com\/|fb\.com\/|zalo\.me\/|github\.com\/|gitlab\.com\/|t\.me\/)[^\s)<>"']+/gi,
       "[SOCIAL_REDACTED]"
     )
     // 8. Query-string secrets / tokens

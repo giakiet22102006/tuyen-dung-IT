@@ -1026,13 +1026,15 @@ export async function createInterviewRound(
 /**
  * Candidate Self-Scheduling (Zero-Deadlock ACID Transaction).
  *
- * Locking discipline:
- * 1. `interview_rounds WHERE id = roundId FOR UPDATE`
- * 2. Committed lazy expiry if `invitationExpiresAt <= now` (commits BEFORE throwing `409 ROUND_INVITATION_EXPIRED`)
- * 3. `interviewer_availability_slots WHERE id IN (...slotIds) ORDER BY id ASC FOR UPDATE` (breaks circular wait -> 0 deadlocks)
- * 4. Verifies every locked slot is `open` AND `option.startAt >= now + minNoticeHours * 3600_000`
- * 5. Books slots, marks chosen option `selected`, sibling options `superseded`, conflicting options in OTHER rounds `taken_by_other`
- * 6. Post-commit awaits Realtime Broadcast + RFC 5545 `.ics` (`METHOD:REQUEST`) emails.
+ * Locking discipline (strictly aligned with reject/withdraw/delete to eliminate AB-BA deadlocks):
+ * 1. Light lookup of `applicationId` from `interview_rounds` (unlocked)
+ * 2. `applications WHERE id = applicationId FOR UPDATE` FIRST
+ * 3. `interview_rounds WHERE id = roundId FOR UPDATE` SECOND
+ * 4. Committed lazy expiry if `invitationExpiresAt <= now` (commits BEFORE throwing `409 ROUND_INVITATION_EXPIRED`)
+ * 5. `interviewer_availability_slots WHERE id IN (...slotIds) ORDER BY id ASC FOR UPDATE` THIRD
+ * 6. Verifies every locked slot is `open` AND `option.startAt >= now + minNoticeHours * 3600_000`
+ * 7. Books slots, marks chosen option `selected`, sibling options `superseded`, conflicting options in OTHER rounds `taken_by_other`
+ * 8. Post-commit awaits Realtime Broadcast + RFC 5545 `.ics` (`METHOD:REQUEST`) emails.
  */
 export async function selectInterviewSlotOption(
   userId: string,
@@ -1079,6 +1081,51 @@ export async function selectInterviewSlotOption(
       };
 
   const txOutcome: SelectTxOutcome = await db.transaction(async (tx) => {
+    // 1. Light unlocked lookup for parent applicationId so we can lock parent -> child in global order
+    const [roundLookup] = await tx
+      .select({ applicationId: interviewRounds.applicationId })
+      .from(interviewRounds)
+      .where(eq(interviewRounds.id, input.roundId))
+      .limit(1);
+
+    if (!roundLookup) {
+      throw new SchedulingServiceError(
+        "Không tìm thấy vòng phỏng vấn.",
+        404,
+        "ROUND_NOT_FOUND"
+      );
+    }
+
+    // 2. Lock applications FOR UPDATE FIRST (matches reject/withdraw/delete lock order)
+    const [lockedApp] = await tx
+      .select({
+        id: applications.id,
+        jobId: applications.jobId,
+        organizationId: applications.organizationId,
+        candidateUserId: applications.candidateUserId,
+        lifecycleState: applications.lifecycleState,
+      })
+      .from(applications)
+      .where(eq(applications.id, roundLookup.applicationId))
+      .for("update");
+
+    if (!lockedApp || lockedApp.candidateUserId !== userId) {
+      throw new SchedulingServiceError(
+        "Bạn không có quyền chọn lịch cho vòng phỏng vấn này.",
+        403,
+        "FORBIDDEN"
+      );
+    }
+
+    if (lockedApp.lifecycleState !== "active") {
+      throw new SchedulingServiceError(
+        "Đơn ứng tuyển không còn hoạt động nên không thể chọn lịch phỏng vấn.",
+        409,
+        "APPLICATION_NOT_ACTIVE"
+      );
+    }
+
+    // 3. Lock interview_rounds FOR UPDATE SECOND
     const [lockedRound] = await tx
       .select({
         id: interviewRounds.id,
@@ -1097,7 +1144,12 @@ export async function selectInterviewSlotOption(
         createdByUserId: interviewRounds.createdByUserId,
       })
       .from(interviewRounds)
-      .where(eq(interviewRounds.id, input.roundId))
+      .where(
+        and(
+          eq(interviewRounds.id, input.roundId),
+          eq(interviewRounds.applicationId, lockedApp.id)
+        )
+      )
       .for("update");
 
     if (!lockedRound) {
@@ -1108,27 +1160,25 @@ export async function selectInterviewSlotOption(
       );
     }
 
-    const [appMeta] = await tx
-      .select({
-        id: applications.id,
-        jobId: applications.jobId,
-        organizationId: applications.organizationId,
-        candidateUserId: applications.candidateUserId,
-        lifecycleState: applications.lifecycleState,
-        jobTitle: jobs.title,
-        orgName: organizations.name,
-        orgSlug: organizations.slug,
-        candidateName: users.name,
-        candidateEmail: users.email,
-      })
-      .from(applications)
-      .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .innerJoin(organizations, eq(applications.organizationId, organizations.id))
-      .innerJoin(users, eq(applications.candidateUserId, users.id))
-      .where(eq(applications.id, lockedRound.applicationId))
-      .limit(1);
+    const [[jobMeta], [orgMeta], [candidateUser]] = await Promise.all([
+      tx
+        .select({ title: jobs.title })
+        .from(jobs)
+        .where(eq(jobs.id, lockedApp.jobId))
+        .limit(1),
+      tx
+        .select({ name: organizations.name, slug: organizations.slug })
+        .from(organizations)
+        .where(eq(organizations.id, lockedApp.organizationId))
+        .limit(1),
+      tx
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, lockedApp.candidateUserId))
+        .limit(1),
+    ]);
 
-    if (!appMeta || appMeta.candidateUserId !== userId) {
+    if (!jobMeta || !orgMeta || !candidateUser) {
       throw new SchedulingServiceError(
         "Bạn không có quyền chọn lịch cho vòng phỏng vấn này.",
         403,
@@ -1136,13 +1186,18 @@ export async function selectInterviewSlotOption(
       );
     }
 
-    if (appMeta.lifecycleState !== "active") {
-      throw new SchedulingServiceError(
-        "Đơn ứng tuyển không còn hoạt động nên không thể chọn lịch phỏng vấn.",
-        409,
-        "APPLICATION_NOT_ACTIVE"
-      );
-    }
+    const appMeta = {
+      id: lockedApp.id,
+      jobId: lockedApp.jobId,
+      organizationId: lockedApp.organizationId,
+      candidateUserId: lockedApp.candidateUserId,
+      lifecycleState: lockedApp.lifecycleState,
+      jobTitle: jobMeta.title,
+      orgName: orgMeta.name,
+      orgSlug: orgMeta.slug,
+      candidateName: candidateUser.name,
+      candidateEmail: candidateUser.email,
+    };
 
     if (lockedRound.status !== "awaiting_slot_pick") {
       throw new SchedulingServiceError(

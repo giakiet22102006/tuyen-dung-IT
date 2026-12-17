@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { PDF_INLINE_CSP_HEADER } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { getPrivateObject, verifyLocalSignedToken } from "@/lib/storage";
 
@@ -6,8 +7,9 @@ export const dynamic = "force-dynamic";
 
 const PRIVATE_SECURITY_HEADERS = {
   "Cache-Control": "private, no-store",
-  "Content-Security-Policy": "default-src 'none'; sandbox",
+  "Content-Security-Policy": PDF_INLINE_CSP_HEADER,
   "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
 } as const;
 
 /**

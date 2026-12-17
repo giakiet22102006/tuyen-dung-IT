@@ -1,11 +1,19 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { dataConsentLogs } from "@/db/schema";
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
 import {
   CandidateCvServiceError,
   listCandidateCvs,
   uploadCandidateCv,
 } from "@/features/candidate/cvs/service";
-import { MAX_CV_COUNT_PER_CANDIDATE, MAX_CV_SIZE_BYTES } from "@/lib/constants";
+import { extractRequestConsentMeta } from "@/lib/consent-context";
+import {
+  MAX_CV_COUNT_PER_CANDIDATE,
+  MAX_CV_SIZE_BYTES,
+  PDPL_POLICY_VERSION,
+} from "@/lib/constants";
+import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -60,8 +68,35 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 }
 
+function isOriginAllowed(request: NextRequest): boolean {
+  const allowedOrigin = new URL(getServerEnv().APP_URL).origin;
+  const originHeader = request.headers.get("origin")?.trim();
+
+  if (originHeader) {
+    try {
+      return new URL(originHeader).origin === allowedOrigin;
+    } catch {
+      return false;
+    }
+  }
+
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+
+  return true;
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    if (!isOriginAllowed(request)) {
+      return NextResponse.json(
+        { error: "Nguồn yêu cầu (Origin) không hợp lệ.", code: "INVALID_ORIGIN" },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const session = await requireSession({ headers: request.headers });
 
     const rateLimit = await checkRateLimit("cv_upload", session.user.id);
@@ -110,16 +145,38 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const labelRaw = formData.get("label");
     const label = typeof labelRaw === "string" && labelRaw.trim().length > 0 ? labelRaw.trim() : undefined;
     const setAsDefault = parseBooleanFlag(formData.get("setAsDefault"));
+    const allowAiOcr = parseBooleanFlag(formData.get("allowAiOcr"));
     const buffer = Buffer.from(await fileEntry.arrayBuffer());
 
-    const cv = await uploadCandidateCv(session.user.id, {
-      buffer,
-      originalFilename: fileEntry.name || "cv.pdf",
-      label,
-      setAsDefault,
-    });
+    if (allowAiOcr) {
+      const consentMeta = extractRequestConsentMeta(request.headers);
+      await db.insert(dataConsentLogs).values({
+        userId: session.user.id,
+        consentType: "ai_cv_processing",
+        policyVersion: PDPL_POLICY_VERSION,
+        granted: true,
+        ipHash: consentMeta.ipHash,
+        userAgent: consentMeta.userAgent,
+      });
+    }
 
-    return NextResponse.json({ cv }, { status: 201, headers: NO_STORE_HEADERS });
+    const cv = await uploadCandidateCv(
+      session.user.id,
+      {
+        buffer,
+        originalFilename: fileEntry.name || "cv.pdf",
+        label,
+        setAsDefault,
+      },
+      {
+        allowOcrFallback: allowAiOcr,
+      }
+    );
+
+    return NextResponse.json(
+      { cv, ocrSkippedRequiresConsent: cv.ocrSkippedRequiresConsent },
+      { status: 201, headers: NO_STORE_HEADERS }
+    );
   } catch (error) {
     return errorJsonResponse(error, "POST /api/candidate/cvs");
   }
