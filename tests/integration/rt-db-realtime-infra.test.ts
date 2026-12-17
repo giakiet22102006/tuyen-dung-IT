@@ -130,14 +130,19 @@ beforeAll(async () => {
   // Load and execute the private schema + SECURITY DEFINER function directly from docs/v2/supabase-realtime-rls.sql
   const rlsSqlPath = path.resolve(process.cwd(), "docs/v2/supabase-realtime-rls.sql");
   const fullRlsSql = await fs.readFile(rlsSqlPath, "utf8");
-  const splitMarker = "ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;";
-  const splitIdx = fullRlsSql.indexOf(splitMarker);
-  if (splitIdx === -1) {
+  const splitMatch = fullRlsSql.match(
+    /^(?:DO \$\$|ALTER TABLE realtime\.messages ENABLE ROW LEVEL SECURITY;)/m
+  );
+  if (
+    !splitMatch ||
+    splitMatch.index === undefined ||
+    !fullRlsSql.includes("ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY")
+  ) {
     throw new Error("Expected realtime.messages marker in docs/v2/supabase-realtime-rls.sql");
   }
 
   const functionDdl = fullRlsSql
-    .slice(0, splitIdx)
+    .slice(0, splitMatch.index)
     .replaceAll("TO authenticated;", `TO ${TEST_AUTH_ROLE};`);
 
   await rawSql.unsafe(functionDdl);
