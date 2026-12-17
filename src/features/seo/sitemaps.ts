@@ -117,6 +117,10 @@ export function buildStaticSitemapXml(baseUrl?: string): string {
     { loc: `${origin}/companies`, changefreq: "daily", priority: "0.8" },
     { loc: `${origin}/salary`, changefreq: "monthly", priority: "0.7" },
     { loc: `${origin}/blog`, changefreq: "weekly", priority: "0.6" },
+    { loc: `${origin}/about`, changefreq: "monthly", priority: "0.5" },
+    { loc: `${origin}/contact`, changefreq: "monthly", priority: "0.5" },
+    { loc: `${origin}/privacy`, changefreq: "monthly", priority: "0.4" },
+    { loc: `${origin}/docs`, changefreq: "weekly", priority: "0.7" },
   ];
 
   return renderUrlSetXml(staticEntries);

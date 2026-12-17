@@ -1,32 +1,32 @@
 {
   "id": "/",
-  "name": "VN.ITJobs - Tuyển dụng IT Việt Nam",
+  "name": "VN.ITJobs — Tuyển dụng IT Việt Nam",
   "short_name": "VN.ITJobs",
-  "description": "Nền tảng tuyển dụng IT và kết nối lập trình viên hàng đầu Việt Nam — tìm việc làm IT, tra cứu lương và AI khớp CV.",
+  "description": "Nền tảng tuyển dụng IT cộng đồng & Mini-ATS miễn phí tại Việt Nam — tìm việc làm IT minh bạch SLA 90 ngày và tính lương Gross/Net 2026.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "lang": "vi",
   "dir": "ltr",
-  "theme_color": "#000071",
-  "background_color": "#000071",
+  "theme_color": "#1D4ED8",
+  "background_color": "#FAFAF8",
   "categories": ["business", "productivity"],
   "icons": [
     {
-      "src": "/assets/images/pwa-icon-192.png?v=20261215",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/images/pwa-icon-512.png?v=20261215",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/images/pwa-icon-maskable-512.png?v=20261215",
+      "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -39,19 +39,19 @@
       "url": "/search",
       "icons": [
         {
-          "src": "/assets/images/pwa-icon-192.png?v=20261215",
+          "src": "/icons/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
       ]
     },
     {
-      "name": "Công ty IT hàng đầu",
-      "short_name": "Công ty",
-      "url": "/companies",
+      "name": "Tính lương Gross/Net 2026",
+      "short_name": "Lương 2026",
+      "url": "/salary",
       "icons": [
         {
-          "src": "/assets/images/pwa-icon-192.png?v=20261215",
+          "src": "/icons/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }

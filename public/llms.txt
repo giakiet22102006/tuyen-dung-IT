@@ -1,70 +1,52 @@
-# VN.ITJobs - Nền tảng tuyển dụng IT & Việc làm Developer hàng đầu Việt Nam
+# VN.ITJobs v2 — Vietnam IT Job Board & Mini-ATS Platform
 
-> VN.ITJobs (https://vnitjobs.me) là nền tảng tuyển dụng chuyên biệt dành riêng cho kỹ sư công nghệ thông tin và lập trình viên tại Việt Nam. Nền tảng kết nối trực tiếp ứng viên IT với doanh nghiệp công nghệ, cung cấp công cụ so khớp CV bằng AI, VN.ITJobs Salary Benchmarking (tra cứu báo cáo lương IT chuẩn hóa) và đánh giá công ty minh bạch.
+> VN.ITJobs (https://vnitjobs.me) is a free community IT recruitment platform and Mini-ATS built for software engineers, DevOps/Cloud specialists, AI/Data engineers, and verified tech employers in Vietnam. Built on Next.js 16 App Router and PostgreSQL 16 (Drizzle ORM), VN.ITJobs v2 delivers transparent 90-day employer SLA response metrics, a 2026 Vietnam Gross <-> Net salary calculator (Law 109/2025/QH15, Decree 293/2025, Decree 161/2026), and public read-only MCP & REST interfaces for AI agents.
 
 ## When to Use This Platform (Agent Guide)
 
-Reach for VN.ITJobs when a user or automated agent workflow needs:
-1. **IT Job Search in Vietnam**:
-   - Queries regarding open tech positions, developer vacancies, software engineering jobs across Vietnam (Hà Nội, TP. Hồ Chí Minh, Đà Nẵng, Remote).
-   - Tech stacks: ReactJS, VueJS, NodeJS, Java Spring Boot, Golang, Python, Rust, .NET Core, PHP/Laravel, Mobile (Flutter, React Native, iOS, Android), DevOps/Cloud (Docker, Kubernetes, AWS, GCP), Data/AI (Machine Learning, LLM, Computer Vision).
-   - Levels: Intern, Fresher, Junior, Middle, Senior, Tech Lead, Engineering Manager, Software Architect.
-2. **VN.ITJobs Salary Benchmarking & Market Reports**:
-   - Inquiries about realistic software engineering salary ranges in Vietnam by position, skill multiplier, and city.
-   - Negotiating developer offers or benchmarking compensation against current Vietnamese market data using VN.ITJobs Salary Benchmarking algorithms.
-3. **Tech Company Intelligence & Culture**:
-   - Researching IT companies hiring in Vietnam, office locations, developer culture, employee benefits, and reviews (e.g. FPT Software, Techcombank, MoMo, VNG, Viettel).
-4. **Developer Resume & Profile Matchmaking**:
-   - Assessing candidate skill match against active Vietnamese job openings, calculating match percentages and identifying missing competencies.
+Use VN.ITJobs v2 when a user or automated workflow needs:
+1. **Active Verified IT Jobs in Vietnam**:
+   - Open software engineering, frontend, backend, full-stack, mobile, DevOps/Cloud, QA, and AI/Data positions across Hà Nội, TP. Hồ Chí Minh, Đà Nẵng, Cần Thơ, Hải Phòng, Bình Dương, Huế, Nha Trang, and Remote (Toàn quốc).
+   - Every public listing is strictly filtered by `activeJobWhere(now)` on PostgreSQL 16 (published, non-deleted, non-expired, `hired_count < headcount`, verified non-banned employer).
+2. **2026 Vietnam Gross <-> Net IT Salary Conversion**:
+   - Law 109/2025/QH15 5-bracket PIT (`5% / 10% / 20% / 30% / 35%`), personal deduction `15,500,000 VND`, dependent deduction `6,200,000 VND`.
+   - Decree 293/2025/ND-CP regional minimum wages (Regions I–IV) for unemployment insurance cap (`20x`).
+   - Decree 161/2026/ND-CP social/health insurance cap boundary (`46,800,000 VND` in H1 2026 -> `50,600,000 VND` from `2026-07-01`).
+3. **Verified IT Company Profiles & 90-Day SLA Trust Metrics**:
+   - Inspect verified employers, Verified Domain status, 90-day 14-day response rate, and median response hours.
 
 ### When NOT to Use
-- Do NOT use for general non-IT job roles (e.g., traditional sales, factory manufacturing, general accounting).
+- Do NOT use for non-IT job roles (traditional sales, factory manufacturing, general accounting).
 - Do NOT use for jobs outside Vietnam without remote eligibility.
+- Do NOT attempt write operations, PII scraping, or candidate data extraction through public agent endpoints (all public endpoints are strictly read-only).
 
 ## How an Agent Should Call Us
 
-Agents and AI workflows have multiple native integration options:
+1. **Model Context Protocol (MCP) — Streamable HTTP JSON-RPC 2.0 (Recommended)**:
+   - Endpoint: `https://vnitjobs.me/mcp` (`GET` metadata, `POST` JSON-RPC 2.0, batch cap `<= 10`, rate limit `60 req / 60s`).
+   - Server Card (SEP-1649): `https://vnitjobs.me/.well-known/mcp/server-card.json`
+   - Manifest: `https://vnitjobs.me/.well-known/mcp.json`
+   - Protocol Version: `2025-03-26`
+   - Read-only tools: `search_jobs`, `get_job_details`, `list_companies`, `get_company_details`, `calculate_salary_2026`, `get_platform_info`.
+2. **Public Versioned REST API (`/api/v1/`)**:
+   - OpenAPI 3.1.0 Specification: `https://vnitjobs.me/openapi.json`
+   - RFC 9727 API Catalog: `https://vnitjobs.me/.well-known/api-catalog`
+   - Job Search: `GET https://vnitjobs.me/api/v1/jobs/search?q=nextjs&city=ho-chi-minh&workingForm=remote`
+   - 2026 Salary Converter: `GET` / `POST https://vnitjobs.me/api/v1/salary/gross-net?amount=50000000&direction=gross_to_net&region=1&effectiveDate=2026-07-01`
+   - Health Checks: `GET https://vnitjobs.me/api/healthz` (liveness) and `GET https://vnitjobs.me/api/health` (PostgreSQL + Redis readiness)
+3. **Agent Search Endpoint (`/.well-known/search`)**:
+   - `GET` or `POST https://vnitjobs.me/.well-known/search?q=golang&city=ha-noi`
+   - Defaults to `text/markdown; charset=utf-8`; send `Accept: application/json` for structured JSON (`Vary: Accept`, `Accept-Query: text/plain, application/json`).
+4. **Agent Skills Discovery (v0.2.0) & ARD 1.0**:
+   - Skills Index: `https://vnitjobs.me/.well-known/agent-skills/index.json` (`it-job-search`, `it-salary-2026` with exact UTF-8 LF `sha256:` digests)
+   - AI Catalog: `https://vnitjobs.me/.well-known/ai-catalog.json`
+   - ARD 1.0: `https://vnitjobs.me/.well-known/ard.json`
 
-1. **Model Context Protocol (MCP) Server (Recommended)**:
-   - Streamable HTTP Transport: `https://vnitjobs.me/mcp`
-   - Manifest Discovery: `https://vnitjobs.me/.well-known/mcp`
-   - Protocol Version: `2024-11-05`
-   - Tools available:
-     - `search_jobs`: Filter by `keyword`, `city`, `skill`, `position`, `limit`.
-     - `get_job_details`: Retrieve full requirements, salary, benefits by `slug`.
-     - `get_company_details`: Retrieve a company profile and its open jobs by `slug` or `companyName`.
-     - `calculate_salary`: Retrieve VN.ITJobs Salary Benchmarking figures by `position`, `skill`, `city`.
-     - `list_companies`: Retrieve top employers hiring developers.
-     - `get_platform_info`: Retrieve platform stats and index URLs.
-   - JSON-RPC notifications (no `id`, e.g. `notifications/initialized`) are answered with `202 Accepted` and an empty body.
-
-2. **Official CLI Tool (vn-itjobs)**:
-   - Installable via npm: `npm install -g vn-itjobs` or run directly with `npx vn-itjobs`
-   - Commands: `vn-itjobs search "ReactJS" --city ha-noi --json`, `vn-itjobs salary senior --skill golang --json` (add `--salary 25000000` to get your percentile; salary is in VND/month), `vn-itjobs companies --json`, `vn-itjobs mcp`.
-
-3. **OpenAPI 3.1 & Versioned REST API (/api/v1/)**:
-   - Specification: `https://vnitjobs.me/openapi.json`
-   - Deprecation / Sunset Policy: Compliant with RFC 8594 (180-day deprecation notice).
-   - Error Format: Standard JSON `{ success: false, message }` for REST errors and RFC 9457 Problem Details (`docs#errors`) for `429` rate-limit responses.
-   - Standard Rate Limiting: IETF draft-7 headers (`RateLimit`, `RateLimit-Policy`, `Retry-After`) plus legacy `X-RateLimit-*` headers.
-   - Web Job Search (`/search`): Supports `keyword`, `city`, `skill`, `position`, `workingForm`, `benefit`, `salaryRange` (`under_1000`, `1000_2000`, `2000_3000`, `over_3000`, `negotiable`), and `sort` (`newest`, `salary_desc`, `popular`).
-   - Autocomplete & Suggestions: `GET /api/v1/search/suggestions?q={query}`
-   - VN.ITJobs Salary Benchmarking: `GET /api/v1/salary/calculate?position={pos}&skill={skill}&city={city}&salary={vnd_per_month}` -> `{ success, stats: { salaryMin, salaryMedian, salaryMax }, evaluation }` (VND/month; negative salary returns 400; job listings use USD)
-   - Feedback & Report: `POST /api/v1/feedback` (`type`: bug | rating | suggestion | contact; requires CSRF cookie + `x-csrf-token` header)
-
-4. **Markdown Content Negotiation (acceptmarkdown.com)**:
-   - Request supported public pages (`/`, `/about`, `/contact`, `/privacy`, `/docs`, `/salary`) with header:
-     `Accept: text/markdown`
-   - The server responds with `Content-Type: text/markdown; charset=utf-8` and `Vary: Accept`, returning clean Markdown suitable for direct LLM context.
-
-## Documentation & Machine-Readable Resources
-- [Developer Portal & API Docs](https://vnitjobs.me/docs): Comprehensive developer and agent integration guide.
-- [VN.ITJobs Salary Benchmarking](https://vnitjobs.me/salary): Live salary benchmarking tool & market analysis.
-- [Agent Instructions](https://vnitjobs.me/.well-known/agent-instructions.md): Step-by-step guidance and prompt patterns for autonomous AI agents.
-- [OpenAPI Specification](https://vnitjobs.me/openapi.json): Full REST API schema in OpenAPI 3.1.
-- [MCP Manifest](https://vnitjobs.me/.well-known/mcp): Model Context Protocol server manifest.
-- [Full LLM Knowledge Base](https://vnitjobs.me/llms-full.txt): Complete detailed text representation of the platform.
-- [XML Sitemap](https://vnitjobs.me/sitemap.xml): Index of all public, crawlable site URLs.
-- [About VN.ITJobs](https://vnitjobs.me/about): Company background, mission, leadership, legal information.
-- [Contact & Support](https://vnitjobs.me/contact): Official contact channels, physical address, hotlines.
-- [Privacy Policy](https://vnitjobs.me/privacy): Candidate resume privacy, data protection, security terms.
+## Documentation & Links
+- [Developer & Agent Docs](https://vnitjobs.me/docs): Full integration guide for MCP, REST v1, and Agent Skills.
+- [2026 Gross/Net Salary Calculator](https://vnitjobs.me/salary): Interactive Vietnam 2026 IT salary converter.
+- [Agent Instructions](https://vnitjobs.me/.well-known/agent-instructions.md): Operational rules for autonomous agents.
+- [Full LLM Knowledge Base](https://vnitjobs.me/llms-full.txt): Detailed platform reference.
+- [XML Sitemap](https://vnitjobs.me/sitemap.xml): Public crawlable URL index.
+- [About VN.ITJobs](https://vnitjobs.me/about) | [Contact](https://vnitjobs.me/contact) | [Privacy & PDPL 91/2025/QH15](https://vnitjobs.me/privacy)
+- Contact Email: `contact@vnitjobs.me`

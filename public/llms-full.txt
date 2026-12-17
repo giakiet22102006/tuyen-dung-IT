@@ -1,57 +1,86 @@
-# VN.ITJobs - Comprehensive Agent & LLM Knowledge Base
+# VN.ITJobs v2 — Full Platform & AI Agent Knowledge Base
 
-## Overview
-VN.ITJobs (https://vnitjobs.me) is Vietnam's leading IT job recruitment portal, purpose-built for software engineers, tech professionals, and technology recruiters.
+- **Canonical Domain:** `https://vnitjobs.me`
+- **Version:** `2.0.0` (Phase 1 Free Beta — 100% Free Community Platform)
+- **Contact:** `contact@vnitjobs.me`
+- **Architecture:** Next.js 16 App Router, React 19, TypeScript strict, PostgreSQL 16 + Drizzle ORM, Better Auth (UUID + 2FA + Org RBAC), Upstash Redis sliding-window rate limiting, Supabase Private Storage & Realtime, Resend email, Google Gemini Interactions API (PII-redacted).
 
-## Platform Capabilities
-- Active IT & software engineering job vacancies across Vietnam, updated continuously via Employer Portal & ATS.
-- Search and filter on `/search` by keyword, company, 6 standardized tech levels (Intern, Fresher, Junior, Middle, Senior, Manager), working form (`office`, `remote`, `flexible`), benefits, salary range (`salaryRange`: `under_1000`, `1000_2000`, `2000_3000`, `over_3000`, `negotiable`), and sort order (`newest`, `salary_desc`, `popular`).
-- Major tech hubs: Hanoi (Keangnam Landmark, Cau Giay), Ho Chi Minh City (District 1, Tan Binh, District 7), Da Nang, and 100% Remote positions.
-- In-depth salary benchmarking with skill and city multipliers (VND/month; job listings quote USD, reference conversion 25,500 VND/USD).
-- AI Resume and CV match analysis powered by Google Gemini AI.
-- Company profiles with reviews, tech stack tags, and employee ratings.
+---
 
-## Model Context Protocol (MCP) Server
-Endpoint: `https://vnitjobs.me/mcp`
-Manifest: `https://vnitjobs.me/.well-known/mcp`
+## 1. Platform Core Pillars
 
-### Tool: `search_jobs`
-Input Schema:
-- `keyword` (string): Keyword like "React", "Golang", "AI Engineer"
-- `city` (string): "ha-noi", "ho-chi-minh", "da-nang", "khac"
-- `skill` (string): Skill slug like "reactjs", "nodejs", "python"
-- `position` (string): "intern", "fresher", "junior", "middle", "senior", "manager"
-- `limit` (number): 1-20
+1. **IT Job Discovery & Organic SEO**
+   - Full-text Vietnamese search (`f_unaccent_vn`) with `pg_trgm` typo tolerance and canonical skill alias matching.
+   - Multi-dimensional filters: canonical skill slugs (AND intersection), seniority level (`intern`, `fresher`, `junior`, `middle`, `senior`, `lead`, `manager`), working form (`onsite`, `hybrid`, `remote`), city (`ho-chi-minh`, `ha-noi`, `da-nang`, `can-tho`, `hai-phong`, `binh-duong`, `hue`, `nha-trang`, `toan-quoc`), normalized VND Gross-equivalent salary range, and verified email domain filter.
+   - Strict `activeJobWhere(now)` invariant enforced across all public web, SEO, sitemap, search, REST v1, and MCP queries: `status = 'published'`, `deleted_at IS NULL`, non-expired `deadline_at`, `hired_count < headcount`, and organization `verification_status = 'verified'`, `banned_at IS NULL`, `deleted_at IS NULL`.
 
-### Tool: `get_job_details`
-Input Schema:
-- `slug` (string, required): Job slug identifier
+2. **90-Day Employer SLA Trust Metrics**
+   - Publicly computed from real application timestamps over a 90-day rolling window (`sample_qualified = total_apps_90d >= 5`).
+   - Exposes 14-day response rate (`responseRate90d`) and median response time in hours (`medianResponseHours90d`) on job listings and company profiles.
 
-### Tool: `get_company_details`
-Input Schema:
-- `slug` (string): Company slug
-- `companyName` (string): Company name (e.g. "CGV", "Techcombank")
+3. **2026 Vietnam Gross <-> Net Salary Engine**
+   - Personal deduction: `15,500,000 VND/month`.
+   - Dependent deduction: `6,200,000 VND/month` per dependent.
+   - 5-bracket progressive PIT (Law 109/2025/QH15 & Resolution 110/2025/UBTVQH15):
+     - `0 - 10,000,000 VND`: `5%`
+     - `10,000,000 - 30,000,000 VND`: `10%`
+     - `30,000,000 - 60,000,000 VND`: `20%`
+     - `60,000,000 - 100,000,000 VND`: `30%`
+     - `> 100,000,000 VND`: `35%`
+   - Employee insurance rates: SI `8%`, HI `1.5%`, UI `1%`.
+   - Employer insurance rates: SI `17.5%`, HI `3%`, UI `1%`.
+   - Regional minimum wages (Decree 293/2025/ND-CP, UI cap = 20x):
+     - Region 1: `5,310,000 VND` (UI cap `106,200,000 VND`)
+     - Region 2: `4,730,000 VND` (UI cap `94,600,000 VND`)
+     - Region 3: `4,140,000 VND` (UI cap `82,800,000 VND`)
+     - Region 4: `3,700,000 VND` (UI cap `74,000,000 VND`)
+   - SI/HI cap transition (Decree 161/2026/ND-CP):
+     - `2026-01-01` to `2026-06-30`: Base salary `2,340,000 VND` -> SI/HI cap `46,800,000 VND`.
+     - From `2026-07-01`: Base salary `2,530,000 VND` -> SI/HI cap `50,600,000 VND`.
 
-### Tool: `calculate_salary`
-Input Schema:
-- `position` (string): "intern" to "manager"
-- `skill` (string): Skill multiplier keyword
-- `city` (string): Location slug
-Output: `{ stats: { salaryMin, salaryMedian, salaryMax } }` in VND/month. Job listings (`search_jobs`) quote salary in USD.
+4. **Candidate Privacy & Vietnam PDPL Compliance (Law 91/2025/QH15)**
+   - Private CV storage with short-lived signed URLs (`Cache-Control: private, no-store`).
+   - Deterministic `redactCvPii()` before any optional AI analysis.
+   - Automatic 30-day CV purge for rejected/withdrawn applications without explicit retention consent.
+   - Self-service candidate data export (`GET /api/candidate/export-data`) and account deletion.
 
-### Tool: `list_companies`
-Input Schema:
-- `limit` (number): Number of companies to return
+---
 
-### Tool: `get_platform_info`
-No parameters required. Returns platform stats and official URLs.
+## 2. Machine-Readable Discovery Endpoints
 
-### Protocol notes
-- JSON-RPC notifications (no `id`, e.g. `notifications/initialized`) return `202 Accepted` with an empty body.
-- Searching a company name via `search_jobs` `keyword` (e.g. "Techcombank") also returns that company's active jobs.
+| Resource | URL | Format |
+|---|---|---|
+| RFC 9727 API Catalog | `https://vnitjobs.me/.well-known/api-catalog` | `application/linkset+json` |
+| AI Catalog | `https://vnitjobs.me/.well-known/ai-catalog.json` | `application/json` |
+| ARD 1.0 | `https://vnitjobs.me/.well-known/ard.json` | `application/json` |
+| Agent Skills Index v0.2.0 | `https://vnitjobs.me/.well-known/agent-skills/index.json` | `application/json` |
+| Skill: `it-job-search` | `https://vnitjobs.me/.well-known/agent-skills/it-job-search/SKILL.md` | `text/markdown` |
+| Skill: `it-salary-2026` | `https://vnitjobs.me/.well-known/agent-skills/it-salary-2026/SKILL.md` | `text/markdown` |
+| Agent Search | `https://vnitjobs.me/.well-known/search` | `text/markdown` (default) / `application/json` |
+| MCP Server Card (SEP-1649) | `https://vnitjobs.me/.well-known/mcp/server-card.json` | `application/json` |
+| MCP Manifest | `https://vnitjobs.me/.well-known/mcp.json` | `application/json` |
+| MCP Streamable HTTP | `https://vnitjobs.me/mcp` | `application/json` (JSON-RPC 2.0) |
+| OpenAPI 3.1.0 Spec | `https://vnitjobs.me/openapi.json` | `application/openapi+json` |
+| Agent Instructions | `https://vnitjobs.me/.well-known/agent-instructions.md` | `text/markdown` |
 
-## Agent Guidelines & Prompt Patterns
-When a user asks:
-- "Find me a senior Python job in Hanoi": Call `search_jobs` with `keyword: "Python"`, `position: "senior"`, `city: "ha-noi"`. Format results with job title, company name, salary range, and application URL.
-- "What is the average salary of a Middle React developer in HCMC?": Call `calculate_salary` with `position: "middle"`, `skill: "reactjs"`, `city: "ho-chi-minh"`. Present min, median, and max figures clearly.
-- "Tell me about TechCorp": Call `get_company_details` with `companyName: "TechCorp"` (or `list_companies` to browse top employers).
+---
+
+## 3. MCP Tools Reference (`POST https://vnitjobs.me/mcp`, Protocol `2025-03-26`)
+
+All MCP tools are strictly read-only, require no authentication, and enforce `public_agent` rate limiting (`60 req / 60s`) with a JSON-RPC batch limit of `<= 10`.
+
+1. `search_jobs`: Filter active jobs by `q`/`keyword`, `skills[]`, `city`, `level[]`, `workingForm[]`, `salaryMinVnd`, `salaryMaxVnd`, `verifiedDomainOnly`, `companySlug`, `sort`, `page`, `limit`.
+2. `get_job_details`: Retrieve full details for a job by `slug`.
+3. `list_companies`: List verified IT companies by `q`, `city`, `model`, `page`, `limit`.
+4. `get_company_details`: Retrieve a verified company profile, 90-day trust metrics, and active jobs by `slug`.
+5. `calculate_salary_2026`: Convert monthly Gross <-> Net salary (`amount`, `direction`, `currency`, `usdToVndRate`, `dependents`, `region`, `effectiveDate`).
+6. `get_platform_info`: Live platform statistics and canonical discovery links.
+
+---
+
+## 4. Public REST API v1 Reference
+
+- `GET /api/healthz` — Liveness probe (`200 { status: "ok", version: "2.0.0" }`).
+- `GET /api/health` — Readiness probe verifying PostgreSQL 16 and Redis mode.
+- `GET /api/v1/jobs/search` — Search active verified IT jobs (supports `q`, `skills`, `level`, `workingForm`, `city`, `salaryMinVnd`, `salaryMaxVnd`, `verifiedDomainOnly`, `companySlug`, `sort`, `page`, `pageSize`).
+- `GET` / `POST /api/v1/salary/gross-net` — Compute 2026 Gross <-> Net salary breakdown.
