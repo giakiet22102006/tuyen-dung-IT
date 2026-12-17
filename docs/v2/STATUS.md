@@ -1,8 +1,8 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` *(nhánh `main` giữ nguyên v1 đang chạy live tại `https://vnitjobs.me`)*
-- **Milestone hiện tại:** **Pre-Cutover Gate 3 (Full Cloud Staging on Vercel + Supabase + `web-production-audit`)** (`done — GO FOR PRODUCTION CUTOVER`) → Sẵn sàng **Cutover `v2` → `main` (`https://vnitjobs.me`)** sau khi duyệt đóng công tắc & dọn dữ liệu demo Staging
-- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor Transaction Pooler `:6543` + Direct `:5432`, 39/39 RLS, Private Storage, Custom OIDC Realtime)**
+- **Nhánh đang phát triển:** `v2` · **Production Live:** `main` (`3e8a0bc`, deployment `dpl_HEkChjFJnXMErz3ajzNL5cijmHAr`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Phase 1 Free Beta — LIVE IN PRODUCTION (`https://vnitjobs.me`)** (đã hoàn tất M1–M5, Red Team Remediation 21/21, Cloud Staging `web-production-audit`, Production Cutover & hotfix `P0-PROD-01`)
+- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor Transaction Pooler `:6543` qua `pg`/`drizzle-orm/node-postgres` + Direct `:5432`, 39/39 RLS, Private Storage, Custom OIDC Realtime)**
 
 ## Tiến Độ Milestone 1
 
@@ -221,3 +221,27 @@ Triển khai Staging độc lập trên **Vercel (`sin1`) + Supabase Cloud (`ap-
   - **CV Vault (`private-cvs`):** Tạo CV PDF từ hồ sơ thành công (`200`), nộp đơn tạo snapshot bất biến (`GET 200` trên Supabase `storage_logs`), **0 lỗi** trên Vercel Runtime Logs.
   - **3-Pane ATS CV PDF `<iframe>` (`P1-08`):** Route `/api/workspace/[orgSlug]/applications/[id]/cv` trả `200 application/pdf`, `Content-Security-Policy: frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`, **0 lỗi CSP/console**.
   - **Realtime 1-1 Chat qua Custom OIDC (`P0-01`):** `/api/realtime/token` cấp `ES256` JWT (`200`), Supabase Edge Logs xác nhận WebSocket **`GET 101 Switching Protocols`**, trạng thái UI **"Trực tuyến"** (0 lỗi 401/403/RLS), gửi tin nhắn kích hoạt Supabase Realtime **`POST /api/broadcast 202` (`17ms`)** và hiển thị tức thì.
+
+---
+
+## Production Cutover (`v2` → `main` · `https://vnitjobs.me`) — `DONE (LIVE)`
+
+Chính thức chuyển đổi Production **`https://vnitjobs.me`** từ Express v1 sang **VN.ITJobs v2** trên Vercel (`tuyen-dung-it`, `sin1`) + Supabase Cloud (`ap-southeast-1`) + Upstash Redis + Resend (`no-reply@vnitjobs.me`) + GitHub Actions Cron, vẫn giữ sẵn tag **`v1-final`** (`f546511`) và các biến env v1 legacy cho Instant Rollback.
+
+### Các Hạng Mục Đã Hoàn Tất & Kiểm Chứng Live
+- **Dọn DB & Storage Production:** Xóa sạch dữ liệu demo trên 38 bảng (`RESTART IDENTITY CASCADE`, bao gồm `jwks` để Production sinh cặp khóa `ES256` mới với `BETTER_AUTH_SECRET` production) & làm trống bucket `private-cvs` (`0` objects), giữ nguyên **44 IT `skills`**, 39 bảng schema và 39/39 RLS.
+- **Email & Auth Production:**
+  - Domain `vnitjobs.me` trên Resend (`ap-northeast-1`): **Verified** (`4/4` bản ghi DKIM/SPF/DMARC trên Vercel DNS, gửi từ `VN.ITJobs <no-reply@vnitjobs.me>`).
+  - Google Cloud OAuth: đã thêm & xác nhận callback `https://vnitjobs.me/api/auth/callback/google` (giữ nguyên callbacks cũ).
+  - Supabase Third-Party Custom OIDC: đã kích hoạt `https://vnitjobs.me` (`Enabled`), đọc trực tiếp `/.well-known/openid-configuration` & `/api/auth/jwks` (`ES256`).
+  - Superadmin 2FA thật: kích hoạt TOTP 2FA (`two_factor_enabled = true`) + cấp quyền `platform_role = 'superadmin'`.
+- **CI/CD, Cron & Runtime Env:** Đủ `22/22` Production env vars (`sensitive` cho toàn bộ secret), `framework = nextjs`, `nodeVersion = 24.x`, `sin1`; GitHub Actions `CRON_SECRET` đã đồng bộ và chạy thử trực tiếp `interview-reminders.yml` (run `#50075628999`, `success`, `{"ok":true,...}`).
+- **Hotfix `P0-PROD-01` (Supavisor Transaction Pooler `:6543` Stability — `04a45d7`, `c2f5f72`, `eb9f5be` → merged to `main @ 3e8a0bc`):**
+  - Chuyển runtime Drizzle pool từ `postgres@3.4.5` (mặc định `max_pipeline: 100` gây desync protocol & treo `ClientRead` trên Supavisor `:6543` khi vượt `max: 5`) sang **`pg@8.23.1` (`drizzle-orm/node-postgres`)** kèm strip `sslmode`/`uselibpqcompat`, `statement_timeout = 15s`, `query_timeout = 15s`, `pgPool.on("error")`, `0` import `postgres-js` còn sót trong `src/`.
+  - Fix-the-Class: tuần tự hóa 11 khối `Promise.all([tx...])` trên cùng 1 `pg.Client` trong 6 service (bảo toàn 100% zero-deadlock lock ordering).
+  - Tối ưu `getAdminModerationSummary()` từ `10 → 4` query bằng `COUNT(*) FILTER (WHERE ...)::int` (giữ nguyên SSOT `activeJobWhere(now)`).
+  - **Local CI Gates (`eb9f5be`):** `pnpm lint:ci` (0w), `pnpm typecheck`, `pnpm test:ci` (**43/43 test files · 280/280 tests PASS**), `pnpm build` (**82 routes**) — exit `0`.
+- **Bằng Chứng Live Production (`dpl_HEkChjFJnXMErz3ajzNL5cijmHAr`, `main @ 3e8a0bc`):**
+  - **Live 2-Wave Concurrent Stress Probe (`https://vnitjobs.me`):** Wave 1 cold start **12/12 `HTTP 200`** (`946ms–2321ms`), Wave 2 warm pool **8/8 `HTTP 200`** (`124ms–349ms`: `/` `269ms`, `/api/health` `124ms` trả `{"status":"ok","database":"connected","redis":"upstash"}`), **0 timeout, 0 `503`**.
+  - **Live `/admin` Superadmin 2FA:** Trả `HTTP 200`, hiển thị sắc nét `2FA Verified` + `superadmin` + 4 thẻ số liệu kiểm duyệt + Audit Logs, **0 console errors / 0 failed requests**.
+  - **Database & Runtime Logs:** Supabase `pg_stat_activity` (`state <> 'idle'`) = **`0` query treo**; Vercel Runtime Logs (`dpl_HEkChjFJnXMErz3ajzNL5cijmHAr`, `error/warning/fatal`) = **`0` bản ghi lỗi**.
