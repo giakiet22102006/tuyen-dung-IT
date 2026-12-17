@@ -1,8 +1,23 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import type { Redis } from "@upstash/redis";
+import {
+  APPLY_LIMIT_HIGH_24H,
+  APPLY_LIMIT_HIGH_7D,
+  APPLY_LIMIT_LOW_24H,
+} from "@/lib/constants";
 import { getRedisClient } from "@/lib/redis";
 
-export type RateLimitBucket = "auth" | "api" | "apply_verified" | "apply_new";
+export type RateLimitBucket =
+  | "auth"
+  | "api"
+  | "apply_verified"
+  | "apply_new"
+  | "apply_high_24h"
+  | "apply_high_7d"
+  | "apply_low_24h"
+  | "ai_fit"
+  | "cv_upload"
+  | "job_alert";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -21,6 +36,12 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   api: { limit: 120, windowMs: 60_000, upstashWindow: "60 s" },
   apply_verified: { limit: 20, windowMs: 3_600_000, upstashWindow: "3600 s" },
   apply_new: { limit: 5, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  apply_high_24h: { limit: APPLY_LIMIT_HIGH_24H, windowMs: 86_400_000, upstashWindow: "86400 s" },
+  apply_high_7d: { limit: APPLY_LIMIT_HIGH_7D, windowMs: 604_800_000, upstashWindow: "604800 s" },
+  apply_low_24h: { limit: APPLY_LIMIT_LOW_24H, windowMs: 86_400_000, upstashWindow: "86400 s" },
+  ai_fit: { limit: 20, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  cv_upload: { limit: 15, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  job_alert: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
 };
 
 const inMemoryWindows = new Map<string, number[]>();

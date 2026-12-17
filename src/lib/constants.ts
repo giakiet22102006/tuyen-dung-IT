@@ -3,6 +3,17 @@ export const APP_URL_DEFAULT = "https://vnitjobs.me" as const;
 
 export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024;
 export const MAX_CV_COUNT_PER_CANDIDATE = 5;
+export const MAX_CV_EXTRACTED_TEXT_BYTES = 30 * 1024;
+
+export const PROFILE_COMPLETENESS_HIGH_TIER = 60;
+export const APPLY_LIMIT_HIGH_24H = 10;
+export const APPLY_LIMIT_HIGH_7D = 30;
+export const APPLY_LIMIT_LOW_24H = 3;
+
+export const PDPL_POLICY_VERSION = "2026-01-pdpl-v1" as const;
+export const CV_SIGNED_URL_TTL_SECONDS = 120;
+export const DEFAULT_CV_BUCKET = "private-cvs" as const;
+export const MAX_ACTIVE_JOB_ALERTS_PER_EMAIL = 5;
 
 export const FREE_ACTIVE_JOB_LIMIT = 5;
 export const FREE_MONTHLY_PUBLISH_CAP = 10;

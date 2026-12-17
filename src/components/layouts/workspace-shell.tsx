@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Briefcase,
   Users,
+  UserSearch,
   UserPlus,
   Settings,
   Building2,
@@ -62,9 +64,11 @@ export function WorkspaceShell({
   org,
   memberRole,
   userOrgs = [],
-  currentPath = "",
+  currentPath,
 }: WorkspaceShellProps) {
   const [collapsed, setCollapsed] = React.useState(false);
+  const pathname = usePathname();
+  const activePath = currentPath ?? pathname ?? "";
 
   const basePath = `/workspace/${org.slug}`;
   const navItems = [
@@ -76,6 +80,16 @@ export function WorkspaceShell({
       icon: Users,
       exact: false,
     },
+    ...(memberRole !== "hiring_manager"
+      ? [
+          {
+            href: `${basePath}/talent`,
+            labelKey: "workspace.talentPool" as const,
+            icon: UserSearch,
+            exact: false,
+          },
+        ]
+      : []),
     { href: `${basePath}/team`, labelKey: "workspace.team" as const, icon: UserPlus, exact: false },
     {
       href: `${basePath}/settings`,
@@ -129,8 +143,8 @@ export function WorkspaceShell({
           <nav className="flex flex-1 flex-col gap-1 p-2">
             {navItems.map(({ href, labelKey, icon: Icon, exact }) => {
               const isActive = exact
-                ? currentPath === href
-                : currentPath === href || currentPath.startsWith(`${href}/`);
+                ? activePath === href
+                : activePath === href || activePath.startsWith(`${href}/`);
               return (
                 <Link
                   key={href}

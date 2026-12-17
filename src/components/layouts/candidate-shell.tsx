@@ -2,7 +2,17 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { FileText, Briefcase, Mail, ShieldCheck, ArrowLeft } from "lucide-react";
+import { usePathname } from "next/navigation";
+import {
+  FileText,
+  FolderKanban,
+  Briefcase,
+  Mail,
+  Bookmark,
+  EyeOff,
+  ShieldCheck,
+  ArrowLeft,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -19,8 +29,15 @@ export interface CandidateShellProps {
 
 const CANDIDATE_NAV_ITEMS = [
   { href: "/candidate/profile", labelKey: "candidate.profileAndCv" as const, icon: FileText },
+  { href: "/candidate/cvs", labelKey: "candidate.cvVault" as const, icon: FolderKanban },
   { href: "/candidate/applications", labelKey: "candidate.applications" as const, icon: Briefcase },
   { href: "/candidate/invites", labelKey: "candidate.invites" as const, icon: Mail },
+  { href: "/candidate/saved", labelKey: "candidate.saved" as const, icon: Bookmark },
+  {
+    href: "/candidate/settings/privacy",
+    labelKey: "candidate.privacy" as const,
+    icon: EyeOff,
+  },
   {
     href: "/candidate/settings/security",
     labelKey: "candidate.security" as const,
@@ -28,7 +45,9 @@ const CANDIDATE_NAV_ITEMS = [
   },
 ];
 
-export function CandidateShell({ children, user, currentPath = "" }: CandidateShellProps) {
+export function CandidateShell({ children, user, currentPath }: CandidateShellProps) {
+  const pathname = usePathname();
+  const activePath = currentPath ?? pathname ?? "";
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
@@ -65,7 +84,7 @@ export function CandidateShell({ children, user, currentPath = "" }: CandidateSh
             className="mx-auto flex w-full max-w-[1200px] items-center gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8"
           >
             {CANDIDATE_NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
-              const isActive = currentPath === href || currentPath.startsWith(`${href}/`);
+              const isActive = activePath === href || activePath.startsWith(`${href}/`);
               return (
                 <Link
                   key={href}

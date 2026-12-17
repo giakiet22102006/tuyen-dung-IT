@@ -1,0 +1,291 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { CV_SIGNED_URL_TTL_SECONDS } from "@/lib/constants";
+import { getServerEnv } from "@/lib/env";
+
+const SUPABASE_TIMEOUT_MS = 15_000;
+
+export interface SignedPrivateUrlResult {
+  url: string;
+  mode: "supabase" | "local";
+}
+
+function assertSafeStorageKey(rawKey: string): string {
+  const key = rawKey.trim();
+  if (!key || key.length > 512) {
+    throw new Error("Invalid storage key.");
+  }
+  if (
+    key.includes("\0") ||
+    key.includes("\\") ||
+    key.includes(":") ||
+    key.startsWith("/") ||
+    key.endsWith("/")
+  ) {
+    throw new Error("Invalid storage key: path traversal or absolute path is forbidden.");
+  }
+
+  const segments = key.split("/");
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === "..") {
+      throw new Error("Invalid storage key: traversal segments are forbidden.");
+    }
+  }
+  return segments.join("/");
+}
+
+function getSupabaseConfig(): {
+  url: string;
+  serviceRoleKey: string;
+  bucket: string;
+} | null {
+  const env = getServerEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    return null;
+  }
+  return {
+    url: env.SUPABASE_URL.replace(/\/+$/, ""),
+    serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    bucket: env.SUPABASE_CV_BUCKET,
+  };
+}
+
+function getLocalStorageRoot(): string {
+  const env = getServerEnv();
+  return path.resolve(env.LOCAL_CV_STORAGE_DIR ?? path.join(process.cwd(), "storage/private/cv"));
+}
+
+function resolveLocalPath(key: string): string {
+  const safeKey = assertSafeStorageKey(key);
+  const root = getLocalStorageRoot();
+  const target = path.resolve(root, safeKey);
+  if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
+    throw new Error("Storage path escaped private root directory.");
+  }
+  return target;
+}
+
+function encodeStoragePath(key: string): string {
+  return key
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
+function signLocalPayload(key: string, expires: string): string {
+  const secret = getServerEnv().BETTER_AUTH_SECRET;
+  return crypto.createHmac("sha256", secret).update(`${key}:${expires}`).digest("hex");
+}
+
+export async function putPrivateObject(
+  key: string,
+  body: Buffer,
+  contentType: string
+): Promise<void> {
+  const safeKey = assertSafeStorageKey(key);
+  const supabase = getSupabaseConfig();
+
+  if (supabase) {
+    const endpoint = `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${supabase.serviceRoleKey}`,
+        apikey: supabase.serviceRoleKey,
+        "Content-Type": contentType,
+        "x-upsert": "true",
+      },
+      body: new Uint8Array(body),
+      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Supabase storage upload failed (${response.status}).`);
+    }
+    return;
+  }
+
+  const filePath = resolveLocalPath(safeKey);
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, body);
+}
+
+export async function getPrivateObject(key: string): Promise<Buffer | null> {
+  const safeKey = assertSafeStorageKey(key);
+  const supabase = getSupabaseConfig();
+
+  if (supabase) {
+    const endpoint = `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${supabase.serviceRoleKey}`,
+        apikey: supabase.serviceRoleKey,
+      },
+      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
+    });
+
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`Supabase storage read failed (${response.status}).`);
+    }
+    const arrayBuffer = await response.arrayBuffer();
+    return Buffer.from(arrayBuffer);
+  }
+
+  const filePath = resolveLocalPath(safeKey);
+  try {
+    return await fs.readFile(filePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function copyPrivateObject(sourceKey: string, destKey: string): Promise<void> {
+  const safeSource = assertSafeStorageKey(sourceKey);
+  const safeDest = assertSafeStorageKey(destKey);
+  const supabase = getSupabaseConfig();
+
+  if (supabase) {
+    const endpoint = `${supabase.url}/storage/v1/object/copy`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${supabase.serviceRoleKey}`,
+        apikey: supabase.serviceRoleKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        bucketId: supabase.bucket,
+        sourceKey: safeSource,
+        destinationKey: safeDest,
+      }),
+      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Supabase storage copy failed (${response.status}).`);
+    }
+    return;
+  }
+
+  const srcPath = resolveLocalPath(safeSource);
+  const dstPath = resolveLocalPath(safeDest);
+  await fs.mkdir(path.dirname(dstPath), { recursive: true });
+  await fs.copyFile(srcPath, dstPath);
+}
+
+export async function deletePrivateObject(key: string): Promise<void> {
+  const safeKey = assertSafeStorageKey(key);
+  const supabase = getSupabaseConfig();
+
+  if (supabase) {
+    const endpoint = `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
+    const response = await fetch(endpoint, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${supabase.serviceRoleKey}`,
+        apikey: supabase.serviceRoleKey,
+      },
+      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
+    });
+
+    if (response.status === 404) {
+      return;
+    }
+    if (!response.ok) {
+      throw new Error(`Supabase storage delete failed (${response.status}).`);
+    }
+    return;
+  }
+
+  const filePath = resolveLocalPath(safeKey);
+  try {
+    await fs.unlink(filePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return;
+    }
+    throw err;
+  }
+}
+
+export async function createSignedPrivateUrl(
+  key: string,
+  expiresInSeconds: number = CV_SIGNED_URL_TTL_SECONDS
+): Promise<SignedPrivateUrlResult> {
+  const safeKey = assertSafeStorageKey(key);
+  const ttl = Math.max(10, Math.floor(expiresInSeconds));
+  const supabase = getSupabaseConfig();
+
+  if (supabase) {
+    const endpoint = `${supabase.url}/storage/v1/object/sign/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${supabase.serviceRoleKey}`,
+        apikey: supabase.serviceRoleKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expiresIn: ttl }),
+      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Supabase signed URL generation failed (${response.status}).`);
+    }
+
+    const data = (await response.json()) as { signedURL?: string };
+    if (!data.signedURL) {
+      throw new Error("Supabase signed URL response missing signedURL.");
+    }
+
+    const fullUrl = data.signedURL.startsWith("http")
+      ? data.signedURL
+      : `${supabase.url}/storage/v1${data.signedURL.startsWith("/") ? "" : "/"}${data.signedURL}`;
+
+    return { url: fullUrl, mode: "supabase" };
+  }
+
+  const expires = String(Math.floor(Date.now() / 1000) + ttl);
+  const sig = signLocalPayload(safeKey, expires);
+  const url = `/api/storage/signed?key=${encodeURIComponent(safeKey)}&expires=${encodeURIComponent(expires)}&sig=${encodeURIComponent(sig)}`;
+
+  return { url, mode: "local" };
+}
+
+export function verifyLocalSignedToken(key: string, expires: string, sig: string): boolean {
+  if (!key || !expires || !sig) {
+    return false;
+  }
+
+  let safeKey: string;
+  try {
+    safeKey = assertSafeStorageKey(key);
+  } catch {
+    return false;
+  }
+
+  const expiresNum = Number.parseInt(expires, 10);
+  if (!Number.isFinite(expiresNum) || String(expiresNum) !== expires) {
+    return false;
+  }
+  if (expiresNum <= Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+
+  const expected = signLocalPayload(safeKey, expires);
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(sig, "utf8");
+  if (expectedBuf.length !== actualBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
