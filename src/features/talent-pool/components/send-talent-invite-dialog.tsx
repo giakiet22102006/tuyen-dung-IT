@@ -1,0 +1,280 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Briefcase, Loader2, Send, ShieldCheck } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import type { JobLevel, WorkingForm } from "@/db/schema";
+import { sendTalentInviteAction } from "@/features/talent-pool/actions";
+import type {
+  AnonymizedTalentCard,
+  DailyTalentInviteQuota,
+  SendTalentInviteResult,
+} from "@/features/talent-pool/schemas";
+import { t } from "@/lib/i18n";
+import { formatCityLabel } from "@/lib/locations";
+
+const MAX_MESSAGE_LENGTH = 1000;
+const MIN_MESSAGE_LENGTH = 5;
+
+export interface ActiveJobOption {
+  id: string;
+  title: string;
+  level: JobLevel;
+  workingForm: WorkingForm;
+  citySlug: string;
+}
+
+export interface SendTalentInviteDialogProps {
+  orgSlug: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  candidate: AnonymizedTalentCard | null;
+  activeJobs: readonly ActiveJobOption[];
+  dailyQuota: DailyTalentInviteQuota;
+  onSuccess?: (result: SendTalentInviteResult, candidateId: string, jobId: string) => void;
+}
+
+export function SendTalentInviteDialog({
+  orgSlug,
+  open,
+  onOpenChange,
+  candidate,
+  activeJobs,
+  dailyQuota,
+  onSuccess,
+}: SendTalentInviteDialogProps) {
+  const router = useRouter();
+  const [selectedJobId, setSelectedJobId] = React.useState<string>(() => activeJobs[0]?.id ?? "");
+  const [messagePlain, setMessagePlain] = React.useState("");
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [isPending, startTransition] = React.useTransition();
+
+  if (!candidate) {
+    return null;
+  }
+
+  const effectiveJobId = activeJobs.some((job) => job.id === selectedJobId)
+    ? selectedJobId
+    : (activeJobs[0]?.id ?? "");
+  const trimmedLength = messagePlain.trim().length;
+  const quotaExhausted = dailyQuota.remaining <= 0;
+  const hasActiveJobs = activeJobs.length > 0;
+  const canSubmit =
+    !isPending &&
+    hasActiveJobs &&
+    !quotaExhausted &&
+    effectiveJobId.length > 0 &&
+    trimmedLength >= MIN_MESSAGE_LENGTH &&
+    messagePlain.length <= MAX_MESSAGE_LENGTH;
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      setMessagePlain("");
+      setErrorMessage(null);
+    }
+    onOpenChange(nextOpen);
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!candidate) {
+      return;
+    }
+
+    if (!effectiveJobId) {
+      setErrorMessage("Vui lòng chọn tin tuyển dụng đang mở.");
+      return;
+    }
+
+    if (trimmedLength < MIN_MESSAGE_LENGTH) {
+      setErrorMessage("Lời nhắn cần ít nhất 5 ký tự.");
+      return;
+    }
+
+    if (messagePlain.length > MAX_MESSAGE_LENGTH) {
+      setErrorMessage("Lời nhắn tối đa 1.000 ký tự.");
+      return;
+    }
+
+    setErrorMessage(null);
+
+    startTransition(async () => {
+      const response = await sendTalentInviteAction(orgSlug, {
+        candidateUserId: candidate.candidateId,
+        jobId: effectiveJobId,
+        messagePlain: messagePlain.trim(),
+      });
+
+      if (!response.ok) {
+        setErrorMessage(response.error);
+        return;
+      }
+
+      onSuccess?.(response.result, candidate.candidateId, effectiveJobId);
+      handleOpenChange(false);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{t("talentPool.sendInviteTitle")}</DialogTitle>
+          <DialogDescription>
+            Gửi lời mời ẩn danh tới{" "}
+            <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+              {candidate.anonymizedLabel}
+            </span>
+            {candidate.headline ? ` — ${candidate.headline}` : ""}.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="mt-4 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck
+                className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Thông tin liên hệ chỉ hiển thị khi ứng viên chủ động đồng ý.</span>
+            </span>
+            <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+              Còn {dailyQuota.remaining}/{dailyQuota.cap} lượt hôm nay
+            </span>
+          </div>
+
+          {quotaExhausted ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3 text-sm text-[var(--status-danger-text)]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                Workspace đã dùng hết{" "}
+                <span className="font-mono font-semibold tabular-nums">
+                  {dailyQuota.used}/{dailyQuota.cap}
+                </span>{" "}
+                lượt mời trong ngày (giờ Việt Nam). Hạn mức sẽ làm mới vào 00:00 ngày mai.
+              </span>
+            </div>
+          ) : null}
+
+          {!hasActiveJobs ? (
+            <div className="flex flex-col gap-3 rounded-lg border border-[var(--status-warning)]/25 bg-[var(--status-warning-soft)] p-4 text-sm text-[var(--status-warning-text)]">
+              <div className="flex items-start gap-2">
+                <Briefcase className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  Workspace chưa có tin tuyển dụng nào đang mở nhận hồ sơ. Hãy xuất bản ít nhất 1
+                  tin tuyển dụng trước khi gửi lời mời Talent Pool.
+                </span>
+              </div>
+              <div>
+                <Link
+                  href={`/workspace/${orgSlug}/jobs/new`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Đăng tin tuyển dụng mới
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="talent-invite-job">{t("talentPool.selectJobLabel")}</Label>
+                <select
+                  id="talent-invite-job"
+                  value={effectiveJobId}
+                  onChange={(event) => setSelectedJobId(event.target.value)}
+                  disabled={isPending || quotaExhausted}
+                  className="h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none transition-colors duration-150 focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {activeJobs.map((job) => (
+                    <option key={job.id} value={job.id}>
+                      {job.title} · {t(`jobs.levels.${job.level}`)} · {formatCityLabel(job.citySlug)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="talent-invite-message">{t("talentPool.messageLabel")}</Label>
+                  <span
+                    className={`font-mono text-xs tabular-nums ${
+                      messagePlain.length > MAX_MESSAGE_LENGTH
+                        ? "font-semibold text-[var(--status-danger)]"
+                        : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {messagePlain.length}/{MAX_MESSAGE_LENGTH}
+                  </span>
+                </div>
+                <textarea
+                  id="talent-invite-message"
+                  rows={5}
+                  maxLength={MAX_MESSAGE_LENGTH}
+                  value={messagePlain}
+                  onChange={(event) => setMessagePlain(event.target.value)}
+                  disabled={isPending || quotaExhausted}
+                  placeholder={t("talentPool.messagePlaceholder")}
+                  className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors duration-150 focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15 disabled:cursor-not-allowed disabled:opacity-60"
+                />
+                <p className="text-xs text-[var(--text-muted)]">
+                  Lời mời có hiệu lực trong{" "}
+                  <span className="font-mono font-medium tabular-nums">14</span> ngày. Ứng viên có
+                  quyền đồng ý kèm CV hoặc từ chối.
+                </p>
+              </div>
+
+              {errorMessage ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3 text-sm text-[var(--status-danger-text)]"
+                >
+                  <AlertCircle
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{errorMessage}</span>
+                </div>
+              ) : null}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleOpenChange(false)}
+                  disabled={isPending}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" disabled={!canSubmit}>
+                  {isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{t("talentPool.sendInviteSubmit")}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
