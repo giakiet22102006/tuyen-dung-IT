@@ -1,8 +1,8 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
 - **Nhánh đang phát triển:** `v2` *(nhánh `main` giữ nguyên v1 đang chạy live tại `https://vnitjobs.me`)*
-- **Milestone hiện tại:** **Pre-Cutover Red Team Remediation (Option A: 7 P0 + 10 P1 + 4 P2 = 21 hạng mục)** (`done` — 100% gate PASS) → Sẵn sàng bước sang **Vercel Preview + Supabase Staging & `web-production-audit`** trước khi Cutover `vnitjobs.me`
-- **Môi trường DB mặc định:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + tương thích sẵn Supabase Pooler (`6543`) / Direct (`5432`)
+- **Milestone hiện tại:** **Pre-Cutover Gate 3 (Full Cloud Staging on Vercel + Supabase + `web-production-audit`)** (`done — GO FOR PRODUCTION CUTOVER`) → Sẵn sàng **Cutover `v2` → `main` (`https://vnitjobs.me`)** sau khi duyệt đóng công tắc & dọn dữ liệu demo Staging
+- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor Transaction Pooler `:6543` + Direct `:5432`, 39/39 RLS, Private Storage, Custom OIDC Realtime)**
 
 ## Tiến Độ Milestone 1
 
@@ -193,3 +193,31 @@ Sau phiên Thanh tra Độc lập Red Team trên `v2 @ 0e65f64`, toàn bộ **7 
 - `pnpm build`: **PASS** (exit `0`, không cần prod secrets ở `phase-production-build`)
 - `pnpm test:e2e`: **PASS** (exit `0`, **25/25 flows M1–M5**, 0 failures)
 - **Docker Production Smoke (`vn-itjobs-v2:rt-fix`):** **PASS** (fail-fast chặn default `BETTER_AUTH_SECRET`, 7/7 GET `200`, `POST /api/auth/organization/delete|update` `404`, `POST /.well-known/search` & `/api/v1/salary/gross-net` trả `Cache-Control: private, no-store`, `docker stop -t 10` exit `0`, container tạm đã dọn sạch)
+
+---
+
+## Pre-Cutover Gate 3 — Cloud Staging & `web-production-audit` (`GO`)
+
+Triển khai Staging độc lập trên **Vercel (`sin1`) + Supabase Cloud (`ap-southeast-1`) + Upstash Redis + Resend** (giữ nguyên 100% v1 trên nhánh `main` và domain production `https://vnitjobs.me`). Quá trình kiểm chứng thực tế trên cloud đã phát hiện & đóng dứt điểm toàn bộ lỗi tương thích cloud qua 6 atomic commits (`aec1292` → `3176768`):
+
+- `aec1292`: Guard `DO $$ IF NOT EXISTS (... relrowsecurity = true)` cho `realtime.messages` trên Supabase Cloud (`supabase_realtime_admin` ownership) & khóa `SET search_path = ''` cho các hàm DB (0 Security Advisor warnings).
+- `0281282`: Helper `buildSupabaseServerHeaders()` (`src/lib/supabase-headers.ts`) áp dụng đồng bộ cho toàn bộ 5 thao tác `storage.ts` & `realtime.ts` — hỗ trợ chuẩn cả key `sb_secret_...` (chỉ gửi `apikey`, không gắn `Authorization: Bearer`) lẫn legacy 3-segment JWT (`apikey` + `Bearer`), kèm thông báo lỗi gọn ≤ 200 ký tự không lộ secret.
+- `0187271`: Nâng `--text-muted` từ `#64748b` → `#526074` đồng bộ `globals.css` & `docs/v2/DESIGN.md` (tương phản ~5.76:1 trên `#f3f2ee`, đạt chuẩn WCAG AA).
+- `800cf5d`: Bổ sung `src/app/opengraph-image.tsx` (`1200×630` PNG, font `Roboto` bundled nội bộ hiển thị dấu tiếng Việt sắc nét) + đầy đủ `openGraph` & `twitter` metadata + `resolveMetadataBase()`.
+- `5f99ef0`: Bổ sung `ServiceWorkerRegistrar` (`src/components/pwa/sw-registrar.tsx`) đăng ký `/sw.js` với `updateViaCache: "none"` để nâng cấp an toàn user v1 → `vnitjobs-shell-v4`.
+- `3176768`: Đồng bộ regex split marker trong `tests/integration/rt-db-realtime-infra.test.ts`.
+
+### Bằng Chứng Nghiệm Thu Gate 3 (Cloud Live Verification)
+- **Local CI Gates (`3176768`):** `pnpm lint:ci` (0w), `pnpm typecheck`, `pnpm test:ci` (**42/42 test files, 276/276 tests PASS**), `pnpm build` (**83 routes**, `/opengraph-image` prerendered `60.5 KB` PNG) — exit `0`.
+- **Supabase Cloud (`ap-southeast-1`, PostgreSQL 17):** `39/39` bảng bật RLS (default-deny), `f_unaccent_vn` chuẩn tiếng Việt, private bucket `private-cvs` (`4 MB`, `application/pdf`), Custom OIDC Provider hoạt động với `/.well-known/openid-configuration` & `/.well-known/jwks.json` (`ES256`), 0 Security Advisor function warnings.
+- **HTTP & Security Headers Smoke (`17/17 PASS`):** `/api/health` `200` (`database: connected`, `redis: upstash`), `POST /api/auth/organization/{delete,update}` `404`, `POST /.well-known/search` & `/api/v1/salary/gross-net` & `/mcp` trả `Cache-Control: private, no-store` & `Content-Signal: ai-train=no, search=yes, ai-input=yes`, đủ 19 thẻ OG/Twitter, `/opengraph-image` `200 image/png`, `/sw.js` `200` (`vnitjobs-shell-v4`).
+- **4-Pillar `web-production-audit`:**
+  - **PageSpeed Insights Mobile:** **100 / 100 / 100 / 100** *(FCP `0.9s`, LCP `0.9s`, TBT `0ms`, CLS `0`, SI `1.0s`)*
+  - **PageSpeed Insights Desktop:** **100 / 100 / 100 / 100** *(FCP `0.3s`, LCP `0.3s`, TBT `20ms`, CLS `0`, SI `0.9s`)*
+  - **WAVE Accessibility:** **0 Errors · 0 Contrast Errors · AIM Score `10 / 10`**
+  - **OpenGraph.xyz:** **0 Errors · 12 Good** *(OG + Twitter card `summary_large_image` render sạch)*
+  - **MDN HTTP Observatory:** **Grade `B+` (`80 / 100`, 11/12 passed)**
+- **End-to-End Cloud ATS & Realtime Smoke (Verified on Live Browser + Supabase/Vercel Server Logs):**
+  - **CV Vault (`private-cvs`):** Tạo CV PDF từ hồ sơ thành công (`200`), nộp đơn tạo snapshot bất biến (`GET 200` trên Supabase `storage_logs`), **0 lỗi** trên Vercel Runtime Logs.
+  - **3-Pane ATS CV PDF `<iframe>` (`P1-08`):** Route `/api/workspace/[orgSlug]/applications/[id]/cv` trả `200 application/pdf`, `Content-Security-Policy: frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`, **0 lỗi CSP/console**.
+  - **Realtime 1-1 Chat qua Custom OIDC (`P0-01`):** `/api/realtime/token` cấp `ES256` JWT (`200`), Supabase Edge Logs xác nhận WebSocket **`GET 101 Switching Protocols`**, trạng thái UI **"Trực tuyến"** (0 lỗi 401/403/RLS), gửi tin nhắn kích hoạt Supabase Realtime **`POST /api/broadcast 202` (`17ms`)** và hiển thị tức thì.
