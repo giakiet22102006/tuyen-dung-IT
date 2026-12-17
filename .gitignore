@@ -1,10 +1,15 @@
 # Dependencies
 node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
 
 # Environment Variables & Secrets
 .env
-.env.local
-.env.*.local
+.env*.local
+!.env.example
 
 # Storage & Uploads (preserve .gitkeep)
 storage/private/cv/*
@@ -13,7 +18,8 @@ public/uploads/*
 !public/uploads/.gitkeep
 
 # Generated Exports, Dumps & Office Documents
-*.sql
+*.dump
+tmp/*.sql
 *.doc
 *.docx
 ~$*
@@ -22,6 +28,8 @@ public/uploads/*
 .vercel/
 dist/
 build/
+*.tsbuildinfo
+next-env.d.ts
 
 # Testing & Coverage
 coverage/
@@ -35,6 +43,7 @@ logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
 # AI / Agents Artifacts (Local Workspace)
 .agents/

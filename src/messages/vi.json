@@ -1,0 +1,70 @@
+{
+  "common": {
+    "brand": "VN.ITJobs",
+    "tagline": "Nền tảng tuyển dụng IT minh bạch & Mini-ATS cho cộng đồng Việt Nam",
+    "welcome": "Xin chào, {name}",
+    "loading": "Đang tải...",
+    "save": "Lưu thay đổi",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "confirm": "Xác nhận",
+    "back": "Quay lại",
+    "signIn": "Đăng nhập",
+    "signUp": "Đăng ký",
+    "signOut": "Đăng xuất",
+    "freeBeta": "Miễn phí 100% — Phase 1 Free Beta"
+  },
+  "nav": {
+    "jobs": "Việc làm IT",
+    "companies": "Công ty",
+    "salary": "Tính lương 2026",
+    "aiCopilot": "Trợ lý AI",
+    "aiShortcut": "⌘K",
+    "workspace": "Workspace HR",
+    "candidate": "Hồ sơ ứng viên",
+    "admin": "Quản trị hệ thống"
+  },
+  "candidate": {
+    "profileAndCv": "Hồ sơ & CV",
+    "applications": "Đơn ứng tuyển",
+    "invites": "Lời mời",
+    "security": "Bảo mật 2FA"
+  },
+  "workspace": {
+    "overview": "Tổng quan",
+    "jobs": "Tin tuyển dụng",
+    "applicants": "Ứng viên (ATS)",
+    "team": "Thành viên",
+    "settings": "Cài đặt công ty",
+    "switchWorkspace": "Chuyển công ty",
+    "createOrganization": "Tạo không gian công ty",
+    "roles": {
+      "owner": "Chủ sở hữu",
+      "company_admin": "Company Admin",
+      "recruiter": "HR Recruiter",
+      "hiring_manager": "Hiring Manager"
+    }
+  },
+  "auth": {
+    "signInTitle": "Đăng nhập VN.ITJobs",
+    "signUpTitle": "Tạo tài khoản VN.ITJobs",
+    "emailLabel": "Email",
+    "passwordLabel": "Mật khẩu",
+    "nameLabel": "Họ và tên",
+    "continueWithGoogle": "Tiếp tục với Google",
+    "twoFactorTitle": "Xác thực hai lớp (2FA)",
+    "verifyEmailTitle": "Xác thực email"
+  },
+  "copilot": {
+    "title": "Trợ lý nghề nghiệp AI",
+    "scopeNotice": "Chỉ hỗ trợ tìm việc IT, đánh giá mức độ phù hợp CV và tính lương Gross/Net 2026 trên VN.ITJobs.",
+    "placeholder": "Hỏi về việc làm IT, kỹ năng hoặc lương 2026...",
+    "comingSoon": "Trợ lý AI sẽ kết nối dữ liệu trực tiếp ở Milestone 5."
+  },
+  "footer": {
+    "feedback": "Góp ý & Báo lỗi",
+    "privacy": "Quyền riêng tư (Luật 91/2025/QH15)",
+    "about": "Giới thiệu",
+    "copyright": "© 2026 VN.ITJobs — vnitjobs.me"
+  }
+}

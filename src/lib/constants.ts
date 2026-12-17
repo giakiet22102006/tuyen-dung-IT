@@ -1,0 +1,37 @@
+export const APP_DOMAIN = "vnitjobs.me" as const;
+export const APP_URL_DEFAULT = "https://vnitjobs.me" as const;
+
+export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024;
+export const MAX_CV_COUNT_PER_CANDIDATE = 5;
+
+export const FREE_ACTIVE_JOB_LIMIT = 5;
+export const FREE_MONTHLY_PUBLISH_CAP = 10;
+export const DAILY_TALENT_INVITE_CAP = 10;
+
+export const COOLDOWN_DAYS = 30;
+export const TALENT_INVITE_EXPIRY_DAYS = 14;
+
+export const FREE_WEBMAIL_DOMAINS: ReadonlySet<string> = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "yahoo.com.vn",
+  "ymail.com",
+  "outlook.com",
+  "outlook.com.vn",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "proton.me",
+  "protonmail.com",
+  "zoho.com",
+  "aol.com",
+  "gmx.com",
+  "mail.com",
+  "yandex.com",
+  "tutanota.com",
+  "fastmail.com",
+]);
