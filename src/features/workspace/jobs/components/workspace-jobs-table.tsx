@@ -15,6 +15,7 @@ import {
   Pencil,
   Play,
   Send,
+  Users,
   XCircle,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -511,6 +512,16 @@ export function WorkspaceJobsTable({
                       <div className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
                         Tuyển {job.hiredCount}/{job.headcount}
                       </div>
+                      <Link
+                        href={`/workspace/${orgSlug}/jobs/${job.id}/ats`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "mt-2 h-7 px-2.5 text-xs"
+                        )}
+                      >
+                        <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{t("ats.openAtsAction")}</span>
+                      </Link>
                     </td>
 
                     {canWrite ? (
