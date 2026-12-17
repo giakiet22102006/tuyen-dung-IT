@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
 - **Nhánh đang phát triển:** `v2` *(nhánh `main` giữ nguyên v1 đang chạy live tại `https://vnitjobs.me`)*
-- **Milestone hiện tại:** **M1 — Foundation, Auth, 39-Table DB & Design System** (`done`) → Sẵn sàng chuyển sang **M2 — Job Discovery, SEO, Light Trust & Moderation**
+- **Milestone hiện tại:** **M2 — Job Discovery, SEO, Light Trust & Moderation** (`done`) → Sẵn sàng chuyển sang **M3 — Candidate Vault, Privacy, Opt-In Talent Pool & Pre-Apply AI**
 - **Môi trường DB mặc định M1:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + tương thích sẵn Supabase Pooler (`6543`) / Direct (`5432`)
 
 ## Tiến Độ Milestone 1
@@ -29,4 +29,36 @@
 - Docker Production Smoke (`docker build -t vn-itjobs-v2:m1 .` on network `tuyen-dung-it_default`, port `3001:3000`):
   - `GET /api/healthz`: `200` `{"status":"ok","version":"2.0.0-m1"}`
   - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `docker stop -t 10`: graceful `SIGTERM` exit code **`0`**
+
+## Tiến Độ Milestone 2
+
+| Giai đoạn | Task | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Pre-Wave | Task 1 — Deps, Locations, HTML Sanitizer & 2026 VN Salary Engine | `done` | `sanitize-html`, `@google/genai`, Luật Thuế TNCN 2026 (ranh giới `2026-06-30` vs `2026-07-01`), `grossToNet2026`/`netToGross2026` |
+| Wave 1 · Track A | Task 2 — Vietnamese FTS/Trigram Search, Companies, Trust Metrics & Daily Cron | `done` | `f_unaccent_vn` + `pg_trgm`, skill aliases, Gross/Net salary filter, 90d SLA `PERCENTILE_CONT`, `/api/cron/daily` |
+| Wave 1 · Track B | Task 3 — AI/Deterministic Scam Moderation, Job Posting/Quota & Verified Domain OTP | `done` | `organizations FOR UPDATE` (`5 active / 10 publish/30d`), 48h/applicant role lock, zero-width deterministic scam override, domain anti-squatting (`23505`) |
+| Wave 1 · Track C | Task 4 — Admin 2FA Moderation, Reactivation Safety, JSON-LD & Sitemaps | `done` | `requirePlatformAdmin()`, Employer Reactivation Safety (`paused_by_employer`/`headcount`/`deadline`), `JobPosting` JSON-LD (`\u003c` escape), dynamic `/sitemap.xml` + `/sitemaps/[file]` + `/robots.txt` (`Content-Signal`) |
+| Wave 2 · Track D | Task 5 — Public Discovery UI, Search FilterBar, Companies & Programmatic SEO | `done` | `JobCard`, `FilterBar` + Active Filter Tokens `×`, `/search`, `/jobs/[slug]`, `/companies/*`, `/viec-lam-it/*` (`>= 3` index threshold), `/blog` |
+| Wave 2 · Track E | Task 6 — Workspace Jobs UI, Screening Builder & Verified Domain Settings UI | `done` | `JobForm` (live 2026 salary preview + Knockout builder + 48h lock), `WorkspaceJobsTable` (quota progress), `VerifiedDomainCard`, `hiring_manager` 403 guard |
+| Wave 2 · Track F | Task 7 — Admin Console Navigation, Organization & Job Moderation Queues UI | `done` | `/admin` (real `audit_logs`), `/admin/organizations`, `/admin/jobs` (scam badges + reactivation safety notices) |
+| Wave 3 Final Gate | Task 8 — M2 Playwright E2E, Fix-the-Class Sweep, Full Gate & Docker Smoke | `done` | 10/10 Playwright flows (M1 + M2), Fix-the-Class sweep 0 issues, Docker `vn-itjobs-v2:m2` smoke PASS |
+
+## Bằng Chứng Nghiệm Thu Milestone 2 (Verified Gate)
+
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **14/14 test files**, **88/88 tests** unit + PostgreSQL 16 integration)
+- `pnpm build` (`next build`): **PASS** (exit `0`, 11/11 static pages, standalone output, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **10/10 flows** — M1 5/5 + M2 5/5: Vietnamese FTS/Typo/Alias/Salary Filter/JSON-LD/90d SLA, Programmatic SEO/Sitemaps/`robots.txt`/`/blog`, Employer Draft/Knockout/5-of-5 Free Quota/Pause-Swap/Hiring Manager 403, Verified Domain Anti-Squatting + Scam Queue, Admin 2FA Moderation + `audit_logs`)
+- Fix-the-Class Sweep (`git grep` trên toàn bộ `src/`):
+  - `activeOrganizationId`: **0** sử dụng trong guards/actions (chỉ có khai báo cột schema + comments)
+  - `vn-itjobs.com`: **0** kết quả
+  - `dangerouslySetInnerHTML`: **3/3** vị trí chỉ nhận `sanitizeRichHtml(...)` hoặc `serializeJsonLdSafe(...)`
+  - `activeJobWhere`: **100%** truy vấn liệt kê/đếm/sitemap/SEO tin công khai sử dụng helper dùng chung
+- Docker Production Smoke (`docker build -t vn-itjobs-v2:m2 .` không DB lúc build, chạy trên network `tuyen-dung-it_default`, port `3002:3000`):
+  - `GET /api/health`: `200` `{"status":"ok","database":"connected","redis":"memory-fallback"}`
+  - `GET /sitemap.xml`: `200` (chứa `https://vnitjobs.me/sitemaps/jobs-1.xml` & `seo-landings.xml`, 0 `vn-itjobs.com`)
+  - `GET /robots.txt`: `200` (chứa `Content-Signal: ai-train=no, search=yes, ai-input=yes`, `Disallow: /admin`, `Disallow: /workspace`)
+  - `GET /search`: `200`
   - `docker stop -t 10`: graceful `SIGTERM` exit code **`0`**
