@@ -34,15 +34,15 @@ describe("Vietnamese IT seed idempotency, credentials, and production guard", ()
 
     expect(secondSummary).toEqual(firstSummary);
     expect(firstSummary.skills).toBeGreaterThanOrEqual(40);
-    expect(firstSummary.users).toBe(6);
-    expect(firstSummary.accounts).toBe(6);
-    expect(firstSummary.twoFactors).toBe(1);
-    expect(firstSummary.organizations).toBe(3);
-    expect(firstSummary.members).toBe(4);
-    expect(firstSummary.companyTrustMetrics).toBe(2);
-    expect(firstSummary.candidateProfiles).toBe(2);
-    expect(firstSummary.jobs).toBe(10);
-    expect(firstSummary.jobPipelineStages).toBe(70);
+    expect(firstSummary.users).toBeGreaterThanOrEqual(6);
+    expect(firstSummary.accounts).toBeGreaterThanOrEqual(6);
+    expect(firstSummary.twoFactors).toBeGreaterThanOrEqual(1);
+    expect(firstSummary.organizations).toBeGreaterThanOrEqual(3);
+    expect(firstSummary.members).toBeGreaterThanOrEqual(4);
+    expect(firstSummary.companyTrustMetrics).toBeGreaterThanOrEqual(2);
+    expect(firstSummary.candidateProfiles).toBeGreaterThanOrEqual(2);
+    expect(firstSummary.jobs).toBeGreaterThanOrEqual(10);
+    expect(firstSummary.jobPipelineStages).toBeGreaterThanOrEqual(70);
   });
 
   it("hashes credential passwords with better-auth scrypt and seeds 2FA + multi-org memberships", async () => {

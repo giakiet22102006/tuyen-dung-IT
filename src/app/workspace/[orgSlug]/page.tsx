@@ -27,7 +27,7 @@ import {
   type OrgRole,
   type OrgVerificationStatus,
 } from "@/db/schema";
-import { requireOrgMember } from "@/features/auth/guards";
+import { ForbiddenError, requireOrgMember } from "@/features/auth/guards";
 import {
   DAILY_TALENT_INVITE_CAP,
   FREE_ACTIVE_JOB_LIMIT,
@@ -80,7 +80,15 @@ function renderVerificationBadge(status: OrgVerificationStatus) {
 
 export default async function WorkspaceOverviewPage({ params }: WorkspaceOverviewPageProps) {
   const { orgSlug } = await params;
-  const ctx = await requireOrgMember(orgSlug);
+  let ctx;
+  try {
+    ctx = await requireOrgMember(orgSlug);
+  } catch (error) {
+    if (error instanceof ForbiddenError) {
+      return null;
+    }
+    throw error;
+  }
 
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);

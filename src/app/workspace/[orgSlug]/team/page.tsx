@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
 import { invitations, members, users } from "@/db/schema";
-import { requireOrgMember } from "@/features/auth/guards";
+import { ForbiddenError, requireOrgMember } from "@/features/auth/guards";
 import { InviteMemberDialog } from "@/features/workspace/components/invite-member-dialog";
 import { TeamMembersTable } from "@/features/workspace/components/team-members-table";
 import { t } from "@/lib/i18n";
@@ -17,7 +17,15 @@ interface WorkspaceTeamPageProps {
 
 export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPageProps) {
   const { orgSlug } = await params;
-  const ctx = await requireOrgMember(orgSlug);
+  let ctx;
+  try {
+    ctx = await requireOrgMember(orgSlug);
+  } catch (error) {
+    if (error instanceof ForbiddenError) {
+      return null;
+    }
+    throw error;
+  }
   const canManageTeam = ctx.member.role === "owner" || ctx.member.role === "company_admin";
 
   const now = new Date();

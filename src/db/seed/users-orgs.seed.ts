@@ -365,7 +365,8 @@ function buildSeedAccounts(passwordHash: string): (typeof accounts.$inferInsert)
 
   return accountEntries.map((entry) => ({
     id: entry.id,
-    accountId: entry.email,
+    // Better Auth credential sign-in requires accountId === userId
+    accountId: entry.userId,
     providerId: "credential",
     userId: entry.userId,
     password: passwordHash,

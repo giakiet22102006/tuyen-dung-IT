@@ -144,7 +144,8 @@ describe("PostgreSQL 39-table schema, constraints, triggers, and RLS", () => {
     `);
 
     const row = Array.from(result)[0];
-    expect(row?.normalized).toBe("lap trinh vien dak lak — c++ / node.js");
+    // PostgreSQL 16 unaccent also folds em-dash (—) to ASCII hyphen (-)
+    expect(row?.normalized).toBe("lap trinh vien dak lak - c++ / node.js");
     expect(row?.null_result).toBeNull();
   });
 

@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import { db } from "@/db";
 import { jobs, organizations, users } from "@/db/schema";
-import { requirePlatformAdmin } from "@/features/auth/guards";
+import { ForbiddenError, requirePlatformAdmin } from "@/features/auth/guards";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -19,7 +19,15 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminDashboardPage() {
-  const session = await requirePlatformAdmin({ allowRedirect: true });
+  let session;
+  try {
+    session = await requirePlatformAdmin({ allowRedirect: true });
+  } catch (error) {
+    if (error instanceof ForbiddenError) {
+      return null;
+    }
+    throw error;
+  }
 
   const [[usersAgg], [orgsAgg], [pendingOrgsAgg], [jobsAgg]] = await Promise.all([
     db.select({ total: count() }).from(users).where(isNull(users.deletedAt)),

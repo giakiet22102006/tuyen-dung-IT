@@ -14,8 +14,8 @@ async function signUpCandidate(page: Page, params: { name: string; email: string
   await expect(page.getByRole("heading", { name: "Tạo tài khoản VN.ITJobs" })).toBeVisible();
 
   await page.getByLabel("Họ và tên").fill(params.name);
-  await page.getByLabel("Email").fill(params.email);
-  await page.getByLabel("Mật khẩu").fill(params.password);
+  await page.getByLabel("Email", { exact: true }).fill(params.email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng ký" }).click();
 
   await page.waitForURL(/\/candidate(\?|$)/);
@@ -32,9 +32,17 @@ async function signInWithEmail(
   await page.goto(targetUrl);
   await expect(page.getByRole("heading", { name: "Đăng nhập VN.ITJobs" })).toBeVisible();
 
-  await page.getByLabel("Email").fill(params.email);
-  await page.getByLabel("Mật khẩu").fill(params.password);
+  await page.getByLabel("Email", { exact: true }).fill(params.email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
+
+  // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit during
+  // consecutive E2E flows on localhost, wait out the 10s window and submit once more.
+  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+    await page.waitForTimeout(10_500);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+  }
 }
 
 test.describe("VN.ITJobs v2 — Milestone 1 Foundation E2E", () => {
