@@ -55,6 +55,11 @@ const nextConfig: NextConfig = {
         destination: "/candidate/following",
         permanent: true,
       },
+      {
+        source: "/feedback",
+        destination: "/contact",
+        permanent: true,
+      },
       // v1 -> v2 Temporary 302 Redirects for legacy /employer/*
       {
         source: "/employer/:path*",

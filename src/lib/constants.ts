@@ -1,5 +1,15 @@
 export const APP_DOMAIN = "vnitjobs.me" as const;
 export const APP_URL_DEFAULT = "https://vnitjobs.me" as const;
+export const APP_VERSION = "2.0.0" as const;
+export const CONTACT_EMAIL = "contact@vnitjobs.me" as const;
+
+export const PDPL_CV_PURGE_DAYS = 30;
+export const PDPL_PURGE_BATCH_SIZE = 100;
+export const COPILOT_MAX_MESSAGE_CHARS = 1_000;
+export const COPILOT_MAX_TOOL_TURNS = 3;
+export const AI_SCREENING_CACHE_TTL_DAYS = 30;
+export const AI_JD_LINTER_MIN_DESCRIPTION_CHARS = 120;
+export const ADMIN_MAX_QUOTA_LIMIT = 500;
 
 export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024;
 export const MAX_CV_COUNT_PER_CANDIDATE = 5;

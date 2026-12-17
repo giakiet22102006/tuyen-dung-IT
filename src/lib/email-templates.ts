@@ -853,3 +853,42 @@ export function renderOfferWithdrawnEmail(params: {
     text,
   };
 }
+
+export function renderAccountDeletedEmail(params: {
+  userName: string;
+  deletedAtLabel: string;
+}): RenderedEmail {
+  const safeUserName = escapeHtml(params.userName);
+  const safeDeletedAt = escapeHtml(params.deletedAtLabel);
+
+  const subject = `[VN.ITJobs] Xác nhận xóa tài khoản theo Luật 91/2025/QH15`;
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#111827;">Tài khoản của bạn đã được xóa</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeUserName}</strong>, yêu cầu xóa tài khoản của bạn trên <strong>VN.ITJobs</strong> (${APP_DOMAIN}) đã được xử lý hoàn tất vào lúc <strong>${safeDeletedAt}</strong>.
+    </p>
+    <div style="margin:16px 0;padding:14px 16px;background-color:#fafaf8;border:1px solid #e7e5e4;border-radius:8px;font-size:13px;line-height:1.6;color:#374151;">
+      <p style="margin:0 0 8px;"><strong>Các dữ liệu đã được xử lý theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15:</strong></p>
+      <ul style="margin:0;padding-left:18px;">
+        <li>Thu hồi toàn bộ phiên đăng nhập và khóa xác thực hai lớp (2FA).</li>
+        <li>Xóa toàn bộ tệp CV cá nhân trong Kho CV và ẩn danh hồ sơ ứng viên.</li>
+        <li>Rút các đơn ứng tuyển đang xử lý, hủy lời mời Talent Pool đang chờ và tắt Job Alerts.</li>
+      </ul>
+    </div>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">
+      Nếu bạn không thực hiện yêu cầu này, vui lòng liên hệ ngay tới đội ngũ hỗ trợ tại <strong>${APP_DOMAIN}</strong>.
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.userName},`,
+    `Tài khoản của bạn trên VN.ITJobs đã được xóa hoàn tất vào lúc ${params.deletedAtLabel}.`,
+    `Toàn bộ phiên đăng nhập đã bị thu hồi, tệp CV cá nhân đã được xóa và hồ sơ đã được ẩn danh theo Luật 91/2025/QH15.`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}

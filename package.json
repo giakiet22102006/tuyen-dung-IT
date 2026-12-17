@@ -1,6 +1,6 @@
 {
   "name": "vn-itjobs-v2",
-  "version": "2.0.0-m1",
+  "version": "2.0.0",
   "private": true,
   "description": "VN.ITJobs v2 — Vietnamese IT Job Board & Mini-ATS (Next.js 16 + PostgreSQL/Drizzle + Better Auth)",
   "packageManager": "pnpm@12.28.0",

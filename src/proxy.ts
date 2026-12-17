@@ -4,7 +4,23 @@ import { sanitizeNextPath } from "@/lib/safe-redirect";
 
 const AUTH_REQUIRED_PREFIXES = ["/candidate", "/workspace", "/admin"] as const;
 const NOINDEX_PREFIXES = ["/admin", "/workspace", "/candidate", "/auth"] as const;
+const AGENT_LINK_EXCLUDED_PREFIXES = [
+  "/admin",
+  "/workspace",
+  "/candidate",
+  "/auth",
+  "/api",
+] as const;
 const NOINDEX_HEADER_VALUE = "noindex, nofollow";
+
+export const AGENT_DISCOVERY_LINK_HEADER = [
+  '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"',
+  '</openapi.json>; rel="service-desc"; type="application/openapi+json"',
+  '</docs>; rel="service-doc"; type="text/html"',
+  '</.well-known/mcp/server-card.json>; rel="describedby"; type="application/json"',
+  '</.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/json"',
+  '</.well-known/agent-skills/index.json>; rel="agent-skills"; type="application/json"',
+].join(", ");
 
 function matchesRoutePrefix(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -35,6 +51,10 @@ export function proxy(request: NextRequest): NextResponse {
   const response = NextResponse.next();
   if (requiresNoIndex) {
     response.headers.set("X-Robots-Tag", NOINDEX_HEADER_VALUE);
+  }
+  const isReadMethod = request.method === "GET" || request.method === "HEAD";
+  if (isReadMethod && !matchesRoutePrefix(pathname, AGENT_LINK_EXCLUDED_PREFIXES)) {
+    response.headers.set("Link", AGENT_DISCOVERY_LINK_HEADER);
   }
   return response;
 }
