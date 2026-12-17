@@ -48,10 +48,7 @@ import {
   type SelectInterviewSlotOptionInput,
   type SelectInterviewSlotOptionResult,
 } from "@/features/ats/scheduling/schemas";
-import {
-  APP_DOMAIN,
-  DEFAULT_INTERVIEW_INVITE_EXPIRY_DAYS,
-} from "@/lib/constants";
+import { APP_DOMAIN, DEFAULT_INTERVIEW_INVITE_EXPIRY_DAYS } from "@/lib/constants";
 import {
   renderInterviewCancelledEmail,
   renderInterviewConfirmedEmail,
@@ -295,10 +292,7 @@ export function buildInterviewRoundIcsDocument(
   return icsContent;
 }
 
-async function assertOrgMembersExist(
-  orgId: string,
-  userIds: readonly string[]
-): Promise<void> {
+async function assertOrgMembersExist(orgId: string, userIds: readonly string[]): Promise<void> {
   const uniqueIds = Array.from(new Set(userIds));
   if (uniqueIds.length === 0) {
     return;
@@ -427,9 +421,7 @@ export async function createAvailabilitySlotsBatch(
 
   const otherInterviewerIds = Array.from(
     new Set(
-      rowsToInsert
-        .map((row) => row.interviewerUserId)
-        .filter((id) => id !== ctx.session.user.id)
+      rowsToInsert.map((row) => row.interviewerUserId).filter((id) => id !== ctx.session.user.id)
     )
   );
 
@@ -440,18 +432,15 @@ export async function createAvailabilitySlotsBatch(
 
   try {
     return await db.transaction(async (tx) => {
-      return await tx
-        .insert(interviewerAvailabilitySlots)
-        .values(rowsToInsert)
-        .returning({
-          id: interviewerAvailabilitySlots.id,
-          organizationId: interviewerAvailabilitySlots.organizationId,
-          interviewerUserId: interviewerAvailabilitySlots.interviewerUserId,
-          startAt: interviewerAvailabilitySlots.startAt,
-          endAt: interviewerAvailabilitySlots.endAt,
-          status: interviewerAvailabilitySlots.status,
-          createdAt: interviewerAvailabilitySlots.createdAt,
-        });
+      return await tx.insert(interviewerAvailabilitySlots).values(rowsToInsert).returning({
+        id: interviewerAvailabilitySlots.id,
+        organizationId: interviewerAvailabilitySlots.organizationId,
+        interviewerUserId: interviewerAvailabilitySlots.interviewerUserId,
+        startAt: interviewerAvailabilitySlots.startAt,
+        endAt: interviewerAvailabilitySlots.endAt,
+        status: interviewerAvailabilitySlots.status,
+        createdAt: interviewerAvailabilitySlots.createdAt,
+      });
     });
   } catch (error) {
     if (isSlotOverlapPgError(error)) {
@@ -788,10 +777,7 @@ export async function createInterviewRound(
         .select({ id: jobPipelineStages.id })
         .from(jobPipelineStages)
         .where(
-          and(
-            eq(jobPipelineStages.id, input.stageId),
-            eq(jobPipelineStages.jobId, lockedApp.jobId)
-          )
+          and(eq(jobPipelineStages.id, input.stageId), eq(jobPipelineStages.jobId, lockedApp.jobId))
         )
         .limit(1);
 
@@ -845,24 +831,24 @@ export async function createInterviewRound(
       slotMap,
     });
 
-    const [[maxRoundRow], [jobMeta], [candidateUser]] = await Promise.all([
-      tx
-        .select({
-          maxRound: sql<number>`coalesce(max(${interviewRounds.roundNumber}), 0)::int`,
-        })
-        .from(interviewRounds)
-        .where(eq(interviewRounds.applicationId, lockedApp.id)),
-      tx
-        .select({ title: jobs.title })
-        .from(jobs)
-        .where(eq(jobs.id, lockedApp.jobId))
-        .limit(1),
-      tx
-        .select({ name: users.name, email: users.email })
-        .from(users)
-        .where(eq(users.id, lockedApp.candidateUserId))
-        .limit(1),
-    ]);
+    const [maxRoundRow] = await tx
+      .select({
+        maxRound: sql<number>`coalesce(max(${interviewRounds.roundNumber}), 0)::int`,
+      })
+      .from(interviewRounds)
+      .where(eq(interviewRounds.applicationId, lockedApp.id));
+
+    const [jobMeta] = await tx
+      .select({ title: jobs.title })
+      .from(jobs)
+      .where(eq(jobs.id, lockedApp.jobId))
+      .limit(1);
+
+    const [candidateUser] = await tx
+      .select({ name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.id, lockedApp.candidateUserId))
+      .limit(1);
 
     const roundId = crypto.randomUUID();
     const roundNumber = (maxRoundRow?.maxRound ?? 0) + 1;
@@ -1089,11 +1075,7 @@ export async function selectInterviewSlotOption(
       .limit(1);
 
     if (!roundLookup) {
-      throw new SchedulingServiceError(
-        "Không tìm thấy vòng phỏng vấn.",
-        404,
-        "ROUND_NOT_FOUND"
-      );
+      throw new SchedulingServiceError("Không tìm thấy vòng phỏng vấn.", 404, "ROUND_NOT_FOUND");
     }
 
     // 2. Lock applications FOR UPDATE FIRST (matches reject/withdraw/delete lock order)
@@ -1145,38 +1127,31 @@ export async function selectInterviewSlotOption(
       })
       .from(interviewRounds)
       .where(
-        and(
-          eq(interviewRounds.id, input.roundId),
-          eq(interviewRounds.applicationId, lockedApp.id)
-        )
+        and(eq(interviewRounds.id, input.roundId), eq(interviewRounds.applicationId, lockedApp.id))
       )
       .for("update");
 
     if (!lockedRound) {
-      throw new SchedulingServiceError(
-        "Không tìm thấy vòng phỏng vấn.",
-        404,
-        "ROUND_NOT_FOUND"
-      );
+      throw new SchedulingServiceError("Không tìm thấy vòng phỏng vấn.", 404, "ROUND_NOT_FOUND");
     }
 
-    const [[jobMeta], [orgMeta], [candidateUser]] = await Promise.all([
-      tx
-        .select({ title: jobs.title })
-        .from(jobs)
-        .where(eq(jobs.id, lockedApp.jobId))
-        .limit(1),
-      tx
-        .select({ name: organizations.name, slug: organizations.slug })
-        .from(organizations)
-        .where(eq(organizations.id, lockedApp.organizationId))
-        .limit(1),
-      tx
-        .select({ name: users.name, email: users.email })
-        .from(users)
-        .where(eq(users.id, lockedApp.candidateUserId))
-        .limit(1),
-    ]);
+    const [jobMeta] = await tx
+      .select({ title: jobs.title })
+      .from(jobs)
+      .where(eq(jobs.id, lockedApp.jobId))
+      .limit(1);
+
+    const [orgMeta] = await tx
+      .select({ name: organizations.name, slug: organizations.slug })
+      .from(organizations)
+      .where(eq(organizations.id, lockedApp.organizationId))
+      .limit(1);
+
+    const [candidateUser] = await tx
+      .select({ name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.id, lockedApp.candidateUserId))
+      .limit(1);
 
     if (!jobMeta || !orgMeta || !candidateUser) {
       throw new SchedulingServiceError(
@@ -1283,9 +1258,7 @@ export async function selectInterviewSlotOption(
       .from(interviewSlotOptionLocks)
       .where(eq(interviewSlotOptionLocks.slotOptionId, optionRow.id));
 
-    const sortedSlotIds = Array.from(
-      new Set(lockRows.map((row) => row.availabilitySlotId))
-    ).sort();
+    const sortedSlotIds = Array.from(new Set(lockRows.map((row) => row.availabilitySlotId))).sort();
 
     if (sortedSlotIds.length === 0) {
       throw new SchedulingServiceError(
@@ -1370,9 +1343,7 @@ export async function selectInterviewSlotOption(
         )
       );
 
-    const otherOptionIds = Array.from(
-      new Set(conflictingOtherOptions.map((row) => row.optionId))
-    );
+    const otherOptionIds = Array.from(new Set(conflictingOtherOptions.map((row) => row.optionId)));
     const affectedOtherRoundIds = Array.from(
       new Set(conflictingOtherOptions.map((row) => row.roundId))
     );
@@ -1426,27 +1397,26 @@ export async function selectInterviewSlotOption(
       createdAt: now,
     });
 
-    const [panelInterviewers, hrMembers] = await Promise.all([
-      tx
-        .select({
-          userId: users.id,
-          name: users.name,
-          email: users.email,
-        })
-        .from(interviewRoundInterviewers)
-        .innerJoin(users, eq(interviewRoundInterviewers.interviewerUserId, users.id))
-        .where(eq(interviewRoundInterviewers.interviewRoundId, lockedRound.id))
-        .orderBy(asc(users.name)),
-      tx
-        .select({ userId: members.userId })
-        .from(members)
-        .where(
-          and(
-            eq(members.organizationId, appMeta.organizationId),
-            inArray(members.role, [...ATS_HR_ROLES])
-          )
-        ),
-    ]);
+    const panelInterviewers = await tx
+      .select({
+        userId: users.id,
+        name: users.name,
+        email: users.email,
+      })
+      .from(interviewRoundInterviewers)
+      .innerJoin(users, eq(interviewRoundInterviewers.interviewerUserId, users.id))
+      .where(eq(interviewRoundInterviewers.interviewRoundId, lockedRound.id))
+      .orderBy(asc(users.name));
+
+    const hrMembers = await tx
+      .select({ userId: members.userId })
+      .from(members)
+      .where(
+        and(
+          eq(members.organizationId, appMeta.organizationId),
+          inArray(members.role, [...ATS_HR_ROLES])
+        )
+      );
 
     const notifyRecipientIds = new Set<string>();
     for (const interviewer of panelInterviewers) {
@@ -1515,10 +1485,7 @@ export async function selectInterviewSlotOption(
 
   // Post-commit side effects: Realtime Broadcast + RFC 5545 .ics emails (awaited on Vercel Serverless)
   const appUrl = getAppBaseUrl();
-  const timeLabel = formatInterviewRangeLabel(
-    txOutcome.scheduledStartAt,
-    txOutcome.scheduledEndAt
-  );
+  const timeLabel = formatInterviewRangeLabel(txOutcome.scheduledStartAt, txOutcome.scheduledEndAt);
   const locationLabel = formatLocationLabel(
     txOutcome.locationType,
     txOutcome.meetingLink,
@@ -1708,11 +1675,7 @@ export async function cancelInterviewRound(
       .for("update");
 
     if (!lockedRound) {
-      throw new SchedulingServiceError(
-        "Không tìm thấy vòng phỏng vấn.",
-        404,
-        "ROUND_NOT_FOUND"
-      );
+      throw new SchedulingServiceError("Không tìm thấy vòng phỏng vấn.", 404, "ROUND_NOT_FOUND");
     }
 
     const [appMeta] = await tx
@@ -2026,11 +1989,7 @@ export async function completeInterviewRound(
       .for("update");
 
     if (!lockedRound) {
-      throw new SchedulingServiceError(
-        "Không tìm thấy vòng phỏng vấn.",
-        404,
-        "ROUND_NOT_FOUND"
-      );
+      throw new SchedulingServiceError("Không tìm thấy vòng phỏng vấn.", 404, "ROUND_NOT_FOUND");
     }
 
     const [app] = await tx
@@ -2151,11 +2110,7 @@ export async function requestRescheduleInterviewRound(
       .for("update");
 
     if (!lockedRound) {
-      throw new SchedulingServiceError(
-        "Không tìm thấy vòng phỏng vấn.",
-        404,
-        "ROUND_NOT_FOUND"
-      );
+      throw new SchedulingServiceError("Không tìm thấy vòng phỏng vấn.", 404, "ROUND_NOT_FOUND");
     }
 
     const [appMeta] = await tx
@@ -2384,11 +2339,7 @@ async function expireOverdueOffersBatch(now: Date): Promise<number> {
         .update(offers)
         .set({ status: "expired" })
         .where(
-          and(
-            eq(offers.id, candidate.id),
-            eq(offers.status, "pending"),
-            lte(offers.expiresAt, now)
-          )
+          and(eq(offers.id, candidate.id), eq(offers.status, "pending"), lte(offers.expiresAt, now))
         )
         .returning({
           id: offers.id,
@@ -2539,10 +2490,7 @@ async function claimAndSendReminderWindow(
         continue;
       }
 
-      const timeLabel = formatInterviewRangeLabel(
-        claimed.scheduledStartAt,
-        claimed.scheduledEndAt
-      );
+      const timeLabel = formatInterviewRangeLabel(claimed.scheduledStartAt, claimed.scheduledEndAt);
       const locationLabel = formatLocationLabel(
         claimed.locationType,
         claimed.meetingLink,

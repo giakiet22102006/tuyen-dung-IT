@@ -1,5 +1,4 @@
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import * as schema from "@/db/schema";
+import type { DbInstance } from "@/db";
 import {
   jobCollaborators,
   jobPipelineStages,
@@ -12,7 +11,7 @@ import {
 import { SKILL_ID_BY_SLUG } from "./skills.seed";
 import { SEED_ORG_IDS, SEED_USER_IDS } from "./users-orgs.seed";
 
-type SeedDb = PostgresJsDatabase<typeof schema>;
+type SeedDb = DbInstance;
 
 export const SEED_JOB_IDS = {
   tvSeniorFullstack: "00000000-0000-4000-8000-000000400001",

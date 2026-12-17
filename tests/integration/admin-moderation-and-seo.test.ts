@@ -476,10 +476,7 @@ describe("Admin 2FA Moderation Actions, Employer Reactivation Safety & Audit Log
     expect(stillPending?.verificationStatus).toBe("pending");
 
     // 3. Admin with 2FA enabled succeeds, writes audit_logs + notifications, and revalidates paths
-    await db
-      .update(users)
-      .set({ twoFactorEnabled: true })
-      .where(eq(users.id, adminUser.user.id));
+    await db.update(users).set({ twoFactorEnabled: true }).where(eq(users.id, adminUser.user.id));
 
     const approvedRes = await approveOrganizationAction({
       organizationId: pendingOrg.id,
@@ -521,7 +518,10 @@ describe("Admin 2FA Moderation Actions, Employer Reactivation Safety & Audit Log
       .select()
       .from(notifications)
       .where(
-        and(eq(notifications.userId, orgOwner.user.id), eq(notifications.type, "organization_verified"))
+        and(
+          eq(notifications.userId, orgOwner.user.id),
+          eq(notifications.type, "organization_verified")
+        )
       )
       .limit(1);
     expect(ownerNotif).toBeDefined();
@@ -628,14 +628,7 @@ describe("Admin 2FA Moderation Actions, Employer Reactivation Safety & Audit Log
         pausedByEmployer: jobs.pausedByEmployer,
       })
       .from(jobs)
-      .where(
-        inArray(jobs.id, [
-          jobEmployerPaused.id,
-          jobFilled.id,
-          jobExpired.id,
-          jobEligible.id,
-        ])
-      );
+      .where(inArray(jobs.id, [jobEmployerPaused.id, jobFilled.id, jobExpired.id, jobEligible.id]));
 
     const byId = new Map(statesAfterUnban.map((row) => [row.id, row]));
     expect(byId.get(jobEmployerPaused.id)?.status).toBe("paused");
@@ -749,6 +742,19 @@ describe("Admin 2FA Moderation Actions, Employer Reactivation Safety & Audit Log
     const summary = await getAdminModerationSummary();
     expect(summary.pendingJobsCount).toBeGreaterThanOrEqual(2);
     expect(summary.activeJobsCount).toBeGreaterThanOrEqual(8);
+    expect(summary.totalJobsCount).toBeGreaterThanOrEqual(
+      summary.pendingJobsCount + summary.activeJobsCount + summary.pausedJobsCount
+    );
+    expect(summary.verifiedOrgsCount).toBeGreaterThanOrEqual(2);
+    expect(summary.totalOrgsCount).toBeGreaterThanOrEqual(
+      summary.pendingOrgsCount + summary.verifiedOrgsCount
+    );
+    expect(summary.totalUsersCount).toBeGreaterThanOrEqual(1);
+    for (const value of Object.values(summary)) {
+      expect(typeof value).toBe("number");
+      expect(Number.isInteger(value)).toBe(true);
+      expect(value).toBeGreaterThanOrEqual(0);
+    }
 
     const pendingJobsList = await listJobsForAdmin("pending_moderation");
     const foundScam = pendingJobsList.find((item) => item.id === scamJob.id);
@@ -814,7 +820,13 @@ describe("Admin 2FA Moderation Actions, Employer Reactivation Safety & Audit Log
     expect(approveOrgAgain.ok).toBe(true);
 
     const recentAudits = await listRecentAuditLogs(20);
-    expect(recentAudits.some((log) => log.targetId === scamJob.id && log.action === "admin.job.rejected")).toBe(true);
-    expect(recentAudits.some((log) => log.targetId === pendingJob.id && log.action === "admin.job.approved")).toBe(true);
+    expect(
+      recentAudits.some((log) => log.targetId === scamJob.id && log.action === "admin.job.rejected")
+    ).toBe(true);
+    expect(
+      recentAudits.some(
+        (log) => log.targetId === pendingJob.id && log.action === "admin.job.approved"
+      )
+    ).toBe(true);
   });
 });

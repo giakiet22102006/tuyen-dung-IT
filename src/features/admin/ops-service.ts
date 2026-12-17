@@ -53,12 +53,10 @@ import {
 import type { AdminAuditLogItem } from "@/features/admin/queries";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AdminOpsResult<T extends object = object> =
-  | ({ ok: true } & T)
-  | { ok: false; error: string; code: string; statusCode: number };
+  ({ ok: true } & T) | { ok: false; error: string; code: string; statusCode: number };
 
 export interface AdminAuditContext {
   ipHash?: string | null;
@@ -301,12 +299,7 @@ export async function updateSkill(
       const [duplicate] = await tx
         .select({ id: skills.id })
         .from(skills)
-        .where(
-          and(
-            eq(skills.canonicalSlug, input.canonicalSlug),
-            ne(skills.id, existing.id)
-          )
-        )
+        .where(and(eq(skills.canonicalSlug, input.canonicalSlug), ne(skills.id, existing.id)))
         .limit(1);
 
       if (duplicate) {
@@ -514,26 +507,23 @@ export async function mergeSkills(
       };
     }
 
-    const [sourceJobLinks, targetJobLinks] = await Promise.all([
-      tx
-        .select({
-          jobId: jobSkills.jobId,
-          requirementType: jobSkills.requirementType,
-        })
-        .from(jobSkills)
-        .where(eq(jobSkills.skillId, source.id)),
-      tx
-        .select({
-          jobId: jobSkills.jobId,
-          requirementType: jobSkills.requirementType,
-        })
-        .from(jobSkills)
-        .where(eq(jobSkills.skillId, target.id)),
-    ]);
+    const sourceJobLinks = await tx
+      .select({
+        jobId: jobSkills.jobId,
+        requirementType: jobSkills.requirementType,
+      })
+      .from(jobSkills)
+      .where(eq(jobSkills.skillId, source.id));
 
-    const targetReqByJob = new Map(
-      targetJobLinks.map((row) => [row.jobId, row.requirementType])
-    );
+    const targetJobLinks = await tx
+      .select({
+        jobId: jobSkills.jobId,
+        requirementType: jobSkills.requirementType,
+      })
+      .from(jobSkills)
+      .where(eq(jobSkills.skillId, target.id));
+
+    const targetReqByJob = new Map(targetJobLinks.map((row) => [row.jobId, row.requirementType]));
 
     const overlappingJobIds: string[] = [];
     const upgradeToMustHaveJobIds: string[] = [];
@@ -556,34 +546,21 @@ export async function mergeSkills(
         .update(jobSkills)
         .set({ requirementType: "must_have" })
         .where(
-          and(
-            eq(jobSkills.skillId, target.id),
-            inArray(jobSkills.jobId, upgradeToMustHaveJobIds)
-          )
+          and(eq(jobSkills.skillId, target.id), inArray(jobSkills.jobId, upgradeToMustHaveJobIds))
         );
     }
 
     if (overlappingJobIds.length > 0) {
       await tx
         .delete(jobSkills)
-        .where(
-          and(
-            eq(jobSkills.skillId, source.id),
-            inArray(jobSkills.jobId, overlappingJobIds)
-          )
-        );
+        .where(and(eq(jobSkills.skillId, source.id), inArray(jobSkills.jobId, overlappingJobIds)));
     }
 
     if (migrateOnlyJobIds.length > 0) {
       await tx
         .update(jobSkills)
         .set({ skillId: target.id })
-        .where(
-          and(
-            eq(jobSkills.skillId, source.id),
-            inArray(jobSkills.jobId, migrateOnlyJobIds)
-          )
-        );
+        .where(and(eq(jobSkills.skillId, source.id), inArray(jobSkills.jobId, migrateOnlyJobIds)));
     }
 
     const mergedAliases = deduplicateStringsCaseInsensitive([
@@ -595,18 +572,17 @@ export async function mergeSkills(
 
     await tx.delete(skills).where(eq(skills.id, source.id));
 
-    const [[activeCountRow], [totalRefsRow]] = await Promise.all([
-      tx
-        .select({ cnt: sql<number>`count(distinct ${jobSkills.jobId})::int` })
-        .from(jobSkills)
-        .innerJoin(jobs, eq(jobSkills.jobId, jobs.id))
-        .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
-        .where(and(eq(jobSkills.skillId, target.id), activeJobWhere(now))),
-      tx
-        .select({ total: count() })
-        .from(jobSkills)
-        .where(eq(jobSkills.skillId, target.id)),
-    ]);
+    const [activeCountRow] = await tx
+      .select({ cnt: sql<number>`count(distinct ${jobSkills.jobId})::int` })
+      .from(jobSkills)
+      .innerJoin(jobs, eq(jobSkills.jobId, jobs.id))
+      .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
+      .where(and(eq(jobSkills.skillId, target.id), activeJobWhere(now)));
+
+    const [totalRefsRow] = await tx
+      .select({ total: count() })
+      .from(jobSkills)
+      .where(eq(jobSkills.skillId, target.id));
 
     const jobsCountCached = activeCountRow?.cnt ?? 0;
 
@@ -795,10 +771,7 @@ export async function queryAuditLogs(
   }
   if (filter.actorQuery) {
     const pattern = `%${escapeIlikePattern(filter.actorQuery)}%`;
-    const actorMatchers: SQL[] = [
-      ilike(users.email, pattern),
-      ilike(users.name, pattern),
-    ];
+    const actorMatchers: SQL[] = [ilike(users.email, pattern), ilike(users.name, pattern)];
     if (UUID_REGEX.test(filter.actorQuery)) {
       actorMatchers.push(eq(auditLogs.actorUserId, filter.actorQuery));
     }
@@ -879,10 +852,7 @@ export async function listReportsForAdmin(
   const offset = (filter.page - 1) * filter.pageSize;
 
   const [[countRow], rows] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(reportsFeedbacks)
-      .where(whereClause),
+    db.select({ total: count() }).from(reportsFeedbacks).where(whereClause),
     db
       .select({
         id: reportsFeedbacks.id,
@@ -912,11 +882,7 @@ export async function listReportsForAdmin(
   ]);
 
   const resolverIds = Array.from(
-    new Set(
-      rows
-        .map((row) => row.resolvedByUserId)
-        .filter((id): id is string => id !== null)
-    )
+    new Set(rows.map((row) => row.resolvedByUserId).filter((id): id is string => id !== null))
   );
 
   const resolverMap = new Map<string, { name: string; email: string }>();
@@ -936,9 +902,7 @@ export async function listReportsForAdmin(
   }
 
   const items: AdminReportFeedbackItem[] = rows.map((row) => {
-    const resolver = row.resolvedByUserId
-      ? resolverMap.get(row.resolvedByUserId)
-      : undefined;
+    const resolver = row.resolvedByUserId ? resolverMap.get(row.resolvedByUserId) : undefined;
 
     return {
       id: row.id,
@@ -1081,8 +1045,7 @@ export async function submitContactFeedback(
 
   const input = parsed.data;
   const userId = options.userId ?? null;
-  const effectiveEmail =
-    input.reporterEmail ?? options.fallbackEmail?.trim().toLowerCase() ?? null;
+  const effectiveEmail = input.reporterEmail ?? options.fallbackEmail?.trim().toLowerCase() ?? null;
 
   if (!userId && !effectiveEmail) {
     return {

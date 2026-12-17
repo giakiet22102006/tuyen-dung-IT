@@ -190,11 +190,7 @@ export async function sendOffer(
         .for("update");
 
       if (!lockedApp) {
-        throw new OfferServiceError(
-          "Không tìm thấy đơn ứng tuyển.",
-          404,
-          "APPLICATION_NOT_FOUND"
-        );
+        throw new OfferServiceError("Không tìm thấy đơn ứng tuyển.", 404, "APPLICATION_NOT_FOUND");
       }
 
       if (lockedApp.lifecycleState !== "active") {
@@ -234,24 +230,20 @@ export async function sendOffer(
         throw new OfferServiceError("Không thể tạo Offer lúc này.", 500, "OFFER_INSERT_FAILED");
       }
 
-      const [[offerStage], [candidateUser]] = await Promise.all([
-        tx
-          .select({ id: jobPipelineStages.id })
-          .from(jobPipelineStages)
-          .where(
-            and(
-              eq(jobPipelineStages.jobId, lockedJob.id),
-              eq(jobPipelineStages.stageType, "offer")
-            )
-          )
-          .orderBy(asc(jobPipelineStages.sortOrder))
-          .limit(1),
-        tx
-          .select({ name: users.name, email: users.email })
-          .from(users)
-          .where(eq(users.id, lockedApp.candidateUserId))
-          .limit(1),
-      ]);
+      const [offerStage] = await tx
+        .select({ id: jobPipelineStages.id })
+        .from(jobPipelineStages)
+        .where(
+          and(eq(jobPipelineStages.jobId, lockedJob.id), eq(jobPipelineStages.stageType, "offer"))
+        )
+        .orderBy(asc(jobPipelineStages.sortOrder))
+        .limit(1);
+
+      const [candidateUser] = await tx
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, lockedApp.candidateUserId))
+        .limit(1);
 
       await tx
         .update(applications)
@@ -403,16 +395,15 @@ export async function withdrawOffer(
     })
     .from(offers)
     .innerJoin(applications, eq(offers.applicationId, applications.id))
-    .where(
-      and(
-        eq(offers.id, input.offerId),
-        eq(applications.organizationId, ctx.organization.id)
-      )
-    )
+    .where(and(eq(offers.id, input.offerId), eq(applications.organizationId, ctx.organization.id)))
     .limit(1);
 
   if (!lookup) {
-    throw new OfferServiceError("Không tìm thấy Offer trong workspace này.", 404, "OFFER_NOT_FOUND");
+    throw new OfferServiceError(
+      "Không tìm thấy Offer trong workspace này.",
+      404,
+      "OFFER_NOT_FOUND"
+    );
   }
 
   await expireOverdueOffersForApplication(lookup.applicationId, now);
@@ -659,10 +650,7 @@ export async function respondToOffer(
       })
       .from(applications)
       .where(
-        and(
-          eq(applications.id, lookup.applicationId),
-          eq(applications.candidateUserId, userId)
-        )
+        and(eq(applications.id, lookup.applicationId), eq(applications.candidateUserId, userId))
       )
       .for("update");
 
@@ -686,10 +674,7 @@ export async function respondToOffer(
 
     // Handle microsecond boundary expiry under lock cleanly by committing `expired`.
     if (lockedOffer.status === "pending" && lockedOffer.expiresAt.getTime() <= now.getTime()) {
-      await tx
-        .update(offers)
-        .set({ status: "expired" })
-        .where(eq(offers.id, lockedOffer.id));
+      await tx.update(offers).set({ status: "expired" }).where(eq(offers.id, lockedOffer.id));
 
       await tx.insert(applicationEvents).values({
         applicationId: lockedApp.id,
@@ -726,32 +711,32 @@ export async function respondToOffer(
       );
     }
 
-    const [[orgMeta], [candidateUser], hrRows] = await Promise.all([
-      tx
-        .select({ name: organizations.name, slug: organizations.slug })
-        .from(organizations)
-        .where(eq(organizations.id, lockedApp.organizationId))
-        .limit(1),
-      tx
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1),
-      tx
-        .select({
-          userId: members.userId,
-          email: users.email,
-          name: users.name,
-        })
-        .from(members)
-        .innerJoin(users, eq(members.userId, users.id))
-        .where(
-          and(
-            eq(members.organizationId, lockedApp.organizationId),
-            inArray(members.role, [...OFFER_HR_ROLES])
-          )
-        ),
-    ]);
+    const [orgMeta] = await tx
+      .select({ name: organizations.name, slug: organizations.slug })
+      .from(organizations)
+      .where(eq(organizations.id, lockedApp.organizationId))
+      .limit(1);
+
+    const [candidateUser] = await tx
+      .select({ name: users.name })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    const hrRows = await tx
+      .select({
+        userId: members.userId,
+        email: users.email,
+        name: users.name,
+      })
+      .from(members)
+      .innerJoin(users, eq(members.userId, users.id))
+      .where(
+        and(
+          eq(members.organizationId, lockedApp.organizationId),
+          inArray(members.role, [...OFFER_HR_ROLES])
+        )
+      );
 
     const hrRecipients = new Map<string, { email: string; name: string }>();
     for (const row of hrRows) {
@@ -778,10 +763,7 @@ export async function respondToOffer(
         .select({ id: jobPipelineStages.id })
         .from(jobPipelineStages)
         .where(
-          and(
-            eq(jobPipelineStages.jobId, lockedJob.id),
-            eq(jobPipelineStages.stageType, "hired")
-          )
+          and(eq(jobPipelineStages.jobId, lockedJob.id), eq(jobPipelineStages.stageType, "hired"))
         )
         .orderBy(asc(jobPipelineStages.sortOrder))
         .limit(1);

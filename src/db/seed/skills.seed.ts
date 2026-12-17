@@ -1,8 +1,7 @@
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import * as schema from "@/db/schema";
+import type { DbInstance } from "@/db";
 import { skills, type SkillCategory } from "@/db/schema";
 
-type SeedDb = PostgresJsDatabase<typeof schema>;
+type SeedDb = DbInstance;
 
 export interface SeedSkillInput {
   id: string;

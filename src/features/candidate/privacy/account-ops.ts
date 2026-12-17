@@ -255,11 +255,7 @@ export async function exportCandidatePersonalData(
       .from(users)
       .where(eq(users.id, userId))
       .limit(1),
-    db
-      .select()
-      .from(candidateProfiles)
-      .where(eq(candidateProfiles.userId, userId))
-      .limit(1),
+    db.select().from(candidateProfiles).where(eq(candidateProfiles.userId, userId)).limit(1),
     db
       .select({
         id: candidateCvs.id,
@@ -367,10 +363,7 @@ export async function exportCandidatePersonalData(
         createdAt: candidateBlockedCompanies.createdAt,
       })
       .from(candidateBlockedCompanies)
-      .innerJoin(
-        organizations,
-        eq(candidateBlockedCompanies.organizationId, organizations.id)
-      )
+      .innerJoin(organizations, eq(candidateBlockedCompanies.organizationId, organizations.id))
       .where(eq(candidateBlockedCompanies.candidateUserId, userId))
       .orderBy(desc(candidateBlockedCompanies.createdAt)),
     db
@@ -647,12 +640,7 @@ export async function deleteCandidateAccount(
           totalOwners: count(),
         })
         .from(members)
-        .where(
-          and(
-            inArray(members.organizationId, ownedOrgIds),
-            eq(members.role, "owner")
-          )
-        )
+        .where(and(inArray(members.organizationId, ownedOrgIds), eq(members.role, "owner")))
         .groupBy(members.organizationId);
 
       const ownerCountMap = new Map(
@@ -779,12 +767,7 @@ export async function deleteCandidateAccount(
       await tx
         .update(offers)
         .set({ status: "withdrawn", respondedAt: now })
-        .where(
-          and(
-            inArray(offers.applicationId, activeAppIds),
-            eq(offers.status, "pending")
-          )
-        );
+        .where(and(inArray(offers.applicationId, activeAppIds), eq(offers.status, "pending")));
 
       await tx.insert(applicationEvents).values(
         activeApps.map((app) => ({
@@ -808,11 +791,7 @@ export async function deleteCandidateAccount(
       .where(
         and(
           eq(applications.candidateUserId, params.userId),
-          inArray(applications.lifecycleState, [
-            "rejected",
-            "withdrawn",
-            "offer_declined",
-          ]),
+          inArray(applications.lifecycleState, ["rejected", "withdrawn", "offer_declined"]),
           isNull(applications.cvPurgedAt)
         )
       );
@@ -837,9 +816,7 @@ export async function deleteCandidateAccount(
         })
         .where(inArray(applications.id, purgeableIds));
 
-      await tx
-        .delete(aiAnalysisCache)
-        .where(inArray(aiAnalysisCache.applicationId, purgeableIds));
+      await tx.delete(aiAnalysisCache).where(inArray(aiAnalysisCache.applicationId, purgeableIds));
     }
 
     const cancelledInvites = await tx
@@ -849,10 +826,7 @@ export async function deleteCandidateAccount(
         respondedAt: now,
       })
       .where(
-        and(
-          eq(talentInvites.candidateUserId, params.userId),
-          eq(talentInvites.status, "pending")
-        )
+        and(eq(talentInvites.candidateUserId, params.userId), eq(talentInvites.status, "pending"))
       )
       .returning({ id: talentInvites.id });
 
@@ -871,9 +845,7 @@ export async function deleteCandidateAccount(
       )
       .returning({ id: jobAlerts.id });
 
-    await tx
-      .delete(candidateCvs)
-      .where(eq(candidateCvs.candidateUserId, params.userId));
+    await tx.delete(candidateCvs).where(eq(candidateCvs.candidateUserId, params.userId));
 
     await tx
       .update(candidateProfiles)
@@ -901,25 +873,21 @@ export async function deleteCandidateAccount(
       })
       .where(eq(candidateProfiles.userId, params.userId));
 
-    await Promise.all([
-      tx.delete(savedJobs).where(eq(savedJobs.candidateUserId, params.userId)),
-      tx.delete(companyFollows).where(eq(companyFollows.candidateUserId, params.userId)),
-      tx
-        .delete(candidateBlockedCompanies)
-        .where(eq(candidateBlockedCompanies.candidateUserId, params.userId)),
-      tx
-        .delete(candidateBlockedDomains)
-        .where(eq(candidateBlockedDomains.candidateUserId, params.userId)),
-      tx.delete(jobCollaborators).where(eq(jobCollaborators.userId, params.userId)),
-      tx.delete(members).where(eq(members.userId, params.userId)),
-    ]);
+    await tx.delete(savedJobs).where(eq(savedJobs.candidateUserId, params.userId));
+    await tx.delete(companyFollows).where(eq(companyFollows.candidateUserId, params.userId));
+    await tx
+      .delete(candidateBlockedCompanies)
+      .where(eq(candidateBlockedCompanies.candidateUserId, params.userId));
+    await tx
+      .delete(candidateBlockedDomains)
+      .where(eq(candidateBlockedDomains.candidateUserId, params.userId));
+    await tx.delete(jobCollaborators).where(eq(jobCollaborators.userId, params.userId));
+    await tx.delete(members).where(eq(members.userId, params.userId));
 
     // Revoke all authentication sessions, 2FA secrets, and linked OAuth/password accounts.
-    await Promise.all([
-      tx.delete(sessions).where(eq(sessions.userId, params.userId)),
-      tx.delete(twoFactors).where(eq(twoFactors.userId, params.userId)),
-      tx.delete(accounts).where(eq(accounts.userId, params.userId)),
-    ]);
+    await tx.delete(sessions).where(eq(sessions.userId, params.userId));
+    await tx.delete(twoFactors).where(eq(twoFactors.userId, params.userId));
+    await tx.delete(accounts).where(eq(accounts.userId, params.userId));
 
     // Soft-delete & anonymize user record (preserves FK integrity for audit/application history).
     await tx

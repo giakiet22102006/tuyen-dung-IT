@@ -129,7 +129,7 @@ describe("PostgreSQL 39-table schema, constraints, triggers, and RLS", () => {
       ORDER BY c.relname ASC
     `);
 
-    const rows = Array.from(result);
+    const rows = result.rows;
     expect(rows).toHaveLength(39);
 
     const tablesWithoutRls = rows.filter((row) => !row.relrowsecurity).map((row) => row.tablename);
@@ -143,7 +143,7 @@ describe("PostgreSQL 39-table schema, constraints, triggers, and RLS", () => {
         public.f_unaccent_vn(NULL) AS null_result
     `);
 
-    const row = Array.from(result)[0];
+    const row = result.rows[0];
     // PostgreSQL 16 unaccent also folds em-dash (—) to ASCII hyphen (-)
     expect(row?.normalized).toBe("lap trinh vien dak lak - c++ / node.js");
     expect(row?.null_result).toBeNull();

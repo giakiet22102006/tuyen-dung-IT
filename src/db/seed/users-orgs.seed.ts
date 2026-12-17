@@ -1,6 +1,5 @@
 import { hashPassword } from "better-auth/crypto";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import * as schema from "@/db/schema";
+import type { DbInstance } from "@/db";
 import {
   accounts,
   candidateProfiles,
@@ -11,7 +10,7 @@ import {
   users,
 } from "@/db/schema";
 
-type SeedDb = PostgresJsDatabase<typeof schema>;
+type SeedDb = DbInstance;
 
 export const SEED_DEFAULT_PASSWORD = "VnItJobs@2026!";
 
