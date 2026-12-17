@@ -2,5 +2,6 @@ allowBuilds:
   "@tailwindcss/oxide": true
   esbuild: true
   lefthook: true
+  protobufjs: false
   sharp: true
   unrs-resolver: true

@@ -11,6 +11,15 @@ export const DAILY_TALENT_INVITE_CAP = 10;
 export const COOLDOWN_DAYS = 30;
 export const TALENT_INVITE_EXPIRY_DAYS = 14;
 
+export const DEFAULT_USD_TO_VND_RATE = 25_500;
+export const SEO_INDEX_MIN_JOBS = 3;
+export const JOB_ROLE_EDIT_LOCK_HOURS = 48;
+export const SITEMAP_JOBS_PAGE_SIZE = 1_000;
+
+export const TRUST_METRICS_MIN_SAMPLE = 5;
+export const TRUST_METRICS_WINDOW_DAYS = 90;
+export const TRUST_METRICS_RESPONSE_SLA_DAYS = 14;
+
 export const FREE_WEBMAIL_DOMAINS: ReadonlySet<string> = new Set([
   "gmail.com",
   "googlemail.com",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { APP_URL_DEFAULT } from "@/lib/constants";
+import { APP_URL_DEFAULT, DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
 
 const emptyToUndefined = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
@@ -36,6 +36,11 @@ const serverEnvSchema = z.object({
     z.string().min(3)
   ),
   CRON_SECRET: emptyToUndefined(z.string().min(16)),
+  GEMINI_API_KEY: emptyToUndefined(z.string().min(1)),
+  USD_TO_VND_RATE: z.preprocess(
+    (value) => (value === "" || value === undefined ? DEFAULT_USD_TO_VND_RATE : value),
+    z.coerce.number().finite().positive()
+  ),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
