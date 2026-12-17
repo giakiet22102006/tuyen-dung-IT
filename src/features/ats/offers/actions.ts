@@ -133,6 +133,7 @@ export async function respondToOfferAction(
     safeRevalidatePath("/candidate");
     safeRevalidatePath("/candidate/applications");
     safeRevalidatePath(`/candidate/applications/${data.applicationId}`);
+    safeRevalidatePath("/search");
     return { ok: true, data };
   } catch (error) {
     return handleOfferActionError(error, "respondToOfferAction");

@@ -91,14 +91,22 @@ export interface AtsRightRailProps {
 const EVENT_TYPE_LABELS: Record<string, string> = {
   application_submitted: "Ứng viên đã nộp hồ sơ",
   application_viewed: "Nhà tuyển dụng đã xem hồ sơ",
+  stage_changed: "Chuyển vòng tuyển dụng",
   stage_moved: "Chuyển vòng tuyển dụng",
+  internal_note: "Ghi chú nội bộ",
   internal_note_added: "Ghi chú nội bộ",
   application_rejected: "Từ chối hồ sơ",
   application_withdrawn: "Ứng viên rút hồ sơ",
+  application_hired: "Đã xác nhận nhận việc",
+  cv_updated: "Ứng viên cập nhật CV",
   cv_swapped: "Ứng viên cập nhật CV",
+  interview_invited: "Gửi lời mời chọn lịch phỏng vấn",
   interview_round_created: "Gửi lời mời chọn lịch phỏng vấn",
+  interview_booked: "Ứng viên đã chọn lịch phỏng vấn",
   interview_slot_selected: "Ứng viên đã chọn lịch phỏng vấn",
+  interview_completed: "Hoàn tất vòng phỏng vấn",
   interview_round_completed: "Hoàn tất vòng phỏng vấn",
+  interview_cancelled: "Hủy lịch phỏng vấn",
   interview_round_cancelled: "Hủy lịch phỏng vấn",
   interview_reschedule_requested: "Ứng viên đề nghị đổi lịch",
   interview_invitation_expired: "Lời mời chọn lịch hết hạn",
@@ -1228,9 +1236,9 @@ function ChatTab({
 
   const realtimeState = useRealtimeChannel({
     topic: `app:${applicationId}`,
-    events: ["new_message", "message_read"],
+    events: ["message_created", "message_read"],
     onEvent: (eventName, payload) => {
-      if (eventName === "new_message" && typeof payload.id === "string") {
+      if (eventName === "message_created" && typeof payload.id === "string") {
         const incoming: ApplicationMessageDto = {
           id: payload.id,
           applicationId:

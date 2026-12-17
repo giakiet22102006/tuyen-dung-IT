@@ -92,6 +92,7 @@ function revalidateApplicantPaths(
   safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
   safeRevalidatePath(`/workspace/${orgSlug}/applicants/${applicationId}`);
   if (jobId) {
+    safeRevalidatePath(`/workspace/${orgSlug}/jobs/${jobId}/ats`);
     safeRevalidatePath(`/workspace/${orgSlug}/jobs/${jobId}/applicants`);
   }
   safeRevalidatePath(`/candidate/applications`);

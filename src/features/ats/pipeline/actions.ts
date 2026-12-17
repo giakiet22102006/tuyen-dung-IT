@@ -86,6 +86,7 @@ function revalidateWorkspaceAtsPaths(orgSlug: string, jobId?: string): void {
   safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
   safeRevalidatePath(`/workspace/${orgSlug}/jobs`);
   if (jobId) {
+    safeRevalidatePath(`/workspace/${orgSlug}/jobs/${jobId}/ats`);
     safeRevalidatePath(`/workspace/${orgSlug}/jobs/${jobId}/pipeline`);
     safeRevalidatePath(`/workspace/${orgSlug}/jobs/${jobId}/applicants`);
   }
