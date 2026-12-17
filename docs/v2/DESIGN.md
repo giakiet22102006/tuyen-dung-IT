@@ -27,7 +27,7 @@ Mọi cặp chữ/nền đều đảm bảo độ tương phản tối thiểu *
 - **Strong Interactive Border (`#D6D3D1`):** Đường viền khi di chuột vào thẻ hoặc ô input chưa focus.
 - **Deep Slate Ink (`#0F172A`):** Màu chữ chính cho tiêu đề, tên công việc, tên ứng viên và số liệu quan trọng (tương phản > 16:1 trên nền trắng).
 - **Editorial Body Slate (`#334155`):** Màu chữ nội dung mô tả JD, tin nhắn chat và ghi chú scorecard.
-- **Muted Metadata Slate (`#64748B`):** Màu chữ thông tin phụ (thời gian đăng, địa điểm, gợi ý form, nhãn cột bảng).
+- **Muted Metadata Slate (`#526074`):** Màu chữ thông tin phụ (thời gian đăng, địa điểm, gợi ý form, nhãn cột bảng, phím tắt `⌘K`, pill đếm số kỹ năng — đạt tương phản > 5.5:1 trên cả `#F3F2EE` lẫn `#FFFFFF`).
 
 ### 2.2. Brand & Semantic Accents (Màu nhấn mang nghĩa nghiệp vụ rõ ràng)
 - **Trust Cobalt (`#1D4ED8`)** *(hover `#1E40AF`, soft tint `#EFF6FF`, on-primary `#FFFFFF`)*: Màu hành động chính duy nhất — nút *Ứng tuyển ngay*, *Lưu tin*, *Tạo tin mới*, liên kết tiêu đề job khi hover, tab đang chọn và vòng focus bàn phím.
@@ -48,7 +48,7 @@ Mọi cặp chữ/nền đều đảm bảo độ tương phản tối thiểu *
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
-  --text-muted: #64748b;
+  --text-muted: #526074;
 
   --accent-primary: #1d4ed8;
   --accent-primary-hover: #1e40af;

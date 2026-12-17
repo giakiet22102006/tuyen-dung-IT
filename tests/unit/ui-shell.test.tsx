@@ -97,7 +97,7 @@ describe("globals.css design system tokens", () => {
       "--border-strong: #d6d3d1",
       "--text-primary: #0f172a",
       "--text-secondary: #334155",
-      "--text-muted: #64748b",
+      "--text-muted: #526074",
       "--accent-primary: #1d4ed8",
       "--accent-primary-hover: #1e40af",
       "--accent-primary-soft: #eff6ff",
