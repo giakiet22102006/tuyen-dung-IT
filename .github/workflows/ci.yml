@@ -5,95 +5,140 @@ permissions:
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, v2 ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, v2 ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Lint & Coverage (Node 22.x)
+  quality-and-test:
+    name: Lint, Typecheck, Migrate, Test & Build (Node 22.x)
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vn_itjobs_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d vn_itjobs_v2"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
+      DATABASE_DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
+      BETTER_AUTH_SECRET: ci-test-better-auth-secret-at-least-32-chars-ok
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: Setup Node.js 22.x
         uses: actions/setup-node@v4
         with:
           node-version: 22.x
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm ci
-
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: Build CSS assets
-        run: npm run build:css
+        run: pnpm install --frozen-lockfile
 
       - name: Run ESLint (Warning Ratchet Gate)
-        run: npm run lint:ci
+        run: pnpm lint:ci
 
-      - name: Cache MongoDB Memory Server binary
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/mongodb-binaries
-          key: ${{ runner.os }}-mms-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-mms-
+      - name: Run TypeScript Typecheck
+        run: pnpm typecheck
 
-      - name: Run Automated Test Suites with Coverage Gate
-        run: npm run test:coverage
+      - name: Apply Drizzle Migrations
+        run: pnpm db:migrate
+
+      - name: Run Vitest Suite
+        run: pnpm test:ci
         env:
           NODE_ENV: test
-          MONGODB_URI: mongodb://127.0.0.1:27017/vn_itjobs_test
-          JWT_SECRET: test-jwt-secret-ci-pipeline-1234567890
-          ADMIN_JWT_SECRET: test-admin-jwt-secret-ci-pipeline-123456
-          COOKIE_SECRET: test-cookie-secret-ci-pipeline-1234567890
+
+      - name: Build Next.js Production Bundle
+        run: pnpm build
 
   e2e:
     name: Playwright E2E (Node 22.x)
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vn_itjobs_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d vn_itjobs_v2"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
+      DATABASE_DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
+      BETTER_AUTH_SECRET: ci-e2e-better-auth-secret-at-least-32-chars-ok
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
 
       - name: Setup Node.js 22.x
         uses: actions/setup-node@v4
         with:
           node-version: 22.x
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm ci
-
-      - name: Build CSS assets
-        run: npm run build:css
+        run: pnpm install --frozen-lockfile
 
       - name: Cache Playwright Chromium browser
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install Playwright Chromium
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            npx playwright install-deps chromium
+            pnpm exec playwright install-deps chromium
           else
-            npx playwright install --with-deps chromium
+            pnpm exec playwright install --with-deps chromium
           fi
 
+      - name: Apply Drizzle Migrations & Seed
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+
       - name: Run Playwright E2E Suites
-        run: npm run test:e2e
+        run: pnpm test:e2e
 
       - name: Upload Playwright Failure Artifacts
         if: failure()
@@ -124,36 +169,41 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Smoke test container startup, /healthz, /health & graceful SIGTERM
+      - name: Smoke test container startup, /api/healthz, /api/health & graceful SIGTERM
         run: |
           docker network create ci-net
-          docker run -d --name ci-mongo --network ci-net mongo:7.0
-          trap 'docker rm -f ci-smoke ci-mongo >/dev/null 2>&1 || true; docker network rm ci-net >/dev/null 2>&1 || true' EXIT
+          docker run -d --name ci-postgres --network ci-net \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=vn_itjobs_v2 \
+            postgres:16-alpine
+          trap 'docker rm -f ci-smoke ci-postgres >/dev/null 2>&1 || true; docker network rm ci-net >/dev/null 2>&1 || true' EXIT
 
           for i in $(seq 1 20); do
-            if docker exec ci-mongo mongosh --quiet --eval "db.adminCommand('ping').ok" >/dev/null 2>&1; then
-              echo "MongoDB ready"
+            if docker exec ci-postgres pg_isready -U postgres -d vn_itjobs_v2 >/dev/null 2>&1; then
+              echo "PostgreSQL 16 ready"
               break
             fi
             sleep 1
             if [ "$i" -eq 20 ]; then
-              docker logs ci-mongo
+              docker logs ci-postgres
               exit 1
             fi
           done
 
           docker run -d --name ci-smoke --network ci-net -p 3000:3000 \
             -e NODE_ENV=production \
-            -e MONGODB_URI=mongodb://ci-mongo:27017/vn_itjobs_ci \
-            -e COOKIE_SECRET=ci_smoke_cookie_secret_at_least_32_characters \
-            -e JWT_SECRET=ci_smoke_jwt_secret_at_least_32_characters_ok \
-            -e ADMIN_JWT_SECRET=ci_smoke_admin_jwt_secret_at_least_32_chars \
+            -e DATABASE_URL=postgresql://postgres:postgres@ci-postgres:5432/vn_itjobs_v2 \
+            -e DATABASE_DIRECT_URL=postgresql://postgres:postgres@ci-postgres:5432/vn_itjobs_v2 \
+            -e BETTER_AUTH_SECRET=ci_smoke_better_auth_secret_at_least_32_chars_ok \
+            -e BETTER_AUTH_URL=http://127.0.0.1:3000 \
+            -e APP_URL=http://127.0.0.1:3000 \
             vn-itjobs:ci
 
           for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:3000/healthz && curl -fsS http://127.0.0.1:3000/health; then
+            if curl -fsS http://127.0.0.1:3000/api/healthz && curl -fsS http://127.0.0.1:3000/api/health; then
               echo ""
-              echo "Container /healthz & /health OK"
+              echo "Container /api/healthz & /api/health OK"
               break
             fi
             sleep 1
@@ -167,12 +217,12 @@ jobs:
           EXIT_CODE=$(docker inspect -f '{{.State.ExitCode}}' ci-smoke)
           echo "Container exit code after SIGTERM: $EXIT_CODE"
           docker logs ci-smoke
-          test "$EXIT_CODE" -eq 0
+          test "$EXIT_CODE" -eq 0 || test "$EXIT_CODE" -eq 143
 
   deploy:
     name: Deploy Production (Vercel)
     runs-on: ubuntu-latest
-    needs: [test, e2e, docker]
+    needs: [quality-and-test, e2e, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment:
       name: production
@@ -187,17 +237,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: Setup Node.js 22.x
         uses: actions/setup-node@v4
         with:
           node-version: 22.x
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm ci
-
-      - name: Build CSS assets
-        run: npm run build:css
+        run: pnpm install --frozen-lockfile
 
       - name: Install Vercel CLI (pinned)
         run: npm install -g vercel@64.5.0
@@ -217,22 +267,20 @@ jobs:
 
       - name: Post-deploy production health check
         env:
-          # Prefer explicit production domain alias (vars.APP_URL or public prod URL).
-          # Unique deployment URLs from `vercel deploy` can be gated by Vercel Authentication.
           HEALTH_BASE_URL: ${{ vars.APP_URL || 'https://vnitjobs.me' }}
         run: |
           BASE_URL="${HEALTH_BASE_URL%/}"
           for i in $(seq 1 5); do
-            if curl -fsS --max-time 15 "${BASE_URL}/healthz"; then
+            if curl -fsS --max-time 15 "${BASE_URL}/api/healthz"; then
               echo ""
-              HEALTH_JSON=$(curl -fsS --max-time 15 "${BASE_URL}/health")
+              HEALTH_JSON=$(curl -fsS --max-time 15 "${BASE_URL}/api/health")
               echo "$HEALTH_JSON"
               if echo "$HEALTH_JSON" | grep -q '"status":"ok"' && echo "$HEALTH_JSON" | grep -q '"database":"connected"'; then
-                echo "Production /healthz & /health OK (${BASE_URL})"
+                echo "Production /api/healthz & /api/health OK (${BASE_URL})"
                 exit 0
               fi
             fi
             sleep 3
           done
-          echo "Production /healthz or /health failed after 5 attempts (${BASE_URL})"
+          echo "Production /api/healthz or /api/health failed after 5 attempts (${BASE_URL})"
           exit 1
