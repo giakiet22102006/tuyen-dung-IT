@@ -10,6 +10,16 @@ export const size = {
 };
 export const contentType = "image/png";
 
+// Obsidian / Architectural Zinc / Signal Emerald (docs/v2/DESIGN.md §2).
+const OBSIDIAN = "#09090B";
+const OBSIDIAN_SURFACE = "#111114";
+const OBSIDIAN_ELEVATED = "#18181B";
+const HAIRLINE = "rgba(255, 255, 255, 0.10)";
+const TEXT = "#FAFAFA";
+const TEXT_MUTED = "#A1A1AA";
+const EMERALD = "#10B981";
+const EMERALD_BRIGHT = "#34D399";
+
 async function loadOgFonts() {
   try {
     const fontsDir = path.join(process.cwd(), "src", "assets", "fonts");
@@ -37,6 +47,12 @@ async function loadOgFonts() {
   }
 }
 
+const PILLARS = [
+  { title: "Verified Domain", detail: "Xác minh tên miền doanh nghiệp" },
+  { title: "Gross / Net 2026", detail: "Luật Thuế TNCN 109/2025" },
+  { title: "SLA phản hồi 90 ngày", detail: "Đo thực tế từ Mini-ATS" },
+];
+
 export default async function OpenGraphImage() {
   const fonts = await loadOgFonts();
 
@@ -49,50 +65,44 @@ export default async function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#FAFAF8",
-          color: "#0F172A",
+          backgroundColor: OBSIDIAN,
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)",
+          backgroundSize: "56px 56px",
+          color: TEXT,
           fontFamily: fonts ? "VNITJobsSans, sans-serif" : "sans-serif",
-          padding: "48px 56px",
+          padding: "52px 60px",
         }}
       >
-        {/* Top brand bar */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-            <div
-              style={{
-                width: "44px",
-                height: "44px",
-                borderRadius: "10px",
-                backgroundColor: "#1D4ED8",
-                color: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "20px",
-                fontWeight: 700,
-                letterSpacing: "-0.02em",
-              }}
-            >
-              VN
-            </div>
+        {/* Brand bar with the >_ BrandMark */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+            <svg width="56" height="56" viewBox="0 0 32 32">
+              <rect
+                x="0.5"
+                y="0.5"
+                width="31"
+                height="31"
+                rx="8"
+                fill={OBSIDIAN_ELEVATED}
+                stroke="rgba(16,185,129,0.45)"
+              />
+              <path
+                d="M9.5 10.5 15 16l-5.5 5.5"
+                fill="none"
+                stroke={TEXT}
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <rect x="16.5" y="20" width="7" height="2.6" rx="1.3" fill={EMERALD} />
+              <circle cx="23" cy="10" r="2.4" fill={EMERALD} />
+            </svg>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <span
-                style={{
-                  fontSize: "26px",
-                  fontWeight: 700,
-                  color: "#0F172A",
-                  letterSpacing: "-0.02em",
-                }}
-              >
+              <span style={{ fontSize: "30px", fontWeight: 700, letterSpacing: "-0.02em" }}>
                 VN.ITJobs
               </span>
-              <span style={{ fontSize: "14px", color: "#526074" }}>vnitjobs.me</span>
+              <span style={{ fontSize: "16px", color: TEXT_MUTED }}>vnitjobs.me</span>
             </div>
           </div>
 
@@ -100,177 +110,62 @@ export default async function OpenGraphImage() {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "8px",
-              backgroundColor: "#ECFDF5",
-              border: "1px solid #A7F3D0",
+              gap: "10px",
+              border: `1px solid ${HAIRLINE}`,
+              backgroundColor: OBSIDIAN_SURFACE,
               borderRadius: "999px",
-              padding: "8px 18px",
-              color: "#065F46",
-              fontSize: "16px",
+              padding: "10px 20px",
+              color: EMERALD_BRIGHT,
+              fontSize: "17px",
               fontWeight: 700,
             }}
           >
-            <div
-              style={{
-                width: "9px",
-                height: "9px",
-                borderRadius: "999px",
-                backgroundColor: "#059669",
-              }}
-            />
-            <span>Phase 1 Free Beta · Miễn phí 100%</span>
+            <div style={{ width: "9px", height: "9px", borderRadius: "999px", backgroundColor: EMERALD }} />
+            <span>Free Beta · Miễn phí 100%</span>
           </div>
         </div>
 
-        {/* Main editorial card */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            backgroundColor: "#FFFFFF",
-            border: "1px solid #E7E5E4",
-            borderRadius: "16px",
-            padding: "40px 44px",
-          }}
-        >
+        {/* Headline */}
+        <div style={{ display: "flex", flexDirection: "column", maxWidth: "980px" }}>
           <div
             style={{
-              display: "flex",
-              alignItems: "center",
-              alignSelf: "flex-start",
-              backgroundColor: "#EFF6FF",
-              borderRadius: "8px",
-              padding: "6px 14px",
-              color: "#1D4ED8",
-              fontSize: "15px",
+              fontSize: "64px",
               fontWeight: 700,
-              marginBottom: "20px",
+              lineHeight: 1.08,
+              letterSpacing: "-0.035em",
+              color: TEXT,
             }}
           >
-            NỀN TẢNG TUYỂN DỤNG IT MINH BẠCH & MINI-ATS
+            Việc làm IT công khai lương, phản hồi thật.
           </div>
-
-          <div
-            style={{
-              fontSize: "48px",
-              fontWeight: 700,
-              lineHeight: 1.18,
-              letterSpacing: "-0.025em",
-              color: "#0F172A",
-            }}
-          >
-            Tuyển dụng IT minh bạch mức lương và tốc độ phản hồi thật.
-          </div>
-
-          <div
-            style={{
-              fontSize: "22px",
-              lineHeight: 1.45,
-              color: "#334155",
-              marginTop: "18px",
-            }}
-          >
-            Doanh nghiệp xác minh tên miền · Công khai lương Gross/Net chuẩn 2026 · Chỉ số SLA
-            phản hồi CV 90 ngày.
+          <div style={{ fontSize: "24px", lineHeight: 1.45, color: TEXT_MUTED, marginTop: "20px" }}>
+            Doanh nghiệp xác minh tên miền, lương Gross/Net 2026 rõ ràng và Mini-ATS 3 cột.
           </div>
         </div>
 
-        {/* Bottom signal pillars */}
-        <div
-          style={{
-            display: "flex",
-            gap: "16px",
-          }}
-        >
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E7E5E4",
-              borderRadius: "12px",
-              padding: "16px 20px",
-            }}
-          >
+        {/* Signal pillars */}
+        <div style={{ display: "flex", gap: "16px" }}>
+          {PILLARS.map((pillar) => (
             <div
+              key={pillar.title}
               style={{
-                width: "12px",
-                height: "12px",
-                borderRadius: "999px",
-                backgroundColor: "#059669",
+                flex: 1,
+                display: "flex",
+                alignItems: "center",
+                gap: "14px",
+                backgroundColor: OBSIDIAN_SURFACE,
+                border: `1px solid ${HAIRLINE}`,
+                borderRadius: "14px",
+                padding: "18px 22px",
               }}
-            />
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: "16px", fontWeight: 700, color: "#0F172A" }}>
-                Verified Domain
-              </span>
-              <span style={{ fontSize: "14px", color: "#526074" }}>
-                Xác thực doanh nghiệp IT
-              </span>
+            >
+              <div style={{ width: "10px", height: "10px", borderRadius: "999px", backgroundColor: EMERALD }} />
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <span style={{ fontSize: "18px", fontWeight: 700, color: TEXT }}>{pillar.title}</span>
+                <span style={{ fontSize: "15px", color: TEXT_MUTED }}>{pillar.detail}</span>
+              </div>
             </div>
-          </div>
-
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E7E5E4",
-              borderRadius: "12px",
-              padding: "16px 20px",
-            }}
-          >
-            <div
-              style={{
-                width: "12px",
-                height: "12px",
-                borderRadius: "999px",
-                backgroundColor: "#1D4ED8",
-              }}
-            />
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: "16px", fontWeight: 700, color: "#0F172A" }}>
-                Gross / Net 2026
-              </span>
-              <span style={{ fontSize: "14px", color: "#526074" }}>
-                Luật Thuế TNCN 109/2025
-              </span>
-            </div>
-          </div>
-
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E7E5E4",
-              borderRadius: "12px",
-              padding: "16px 20px",
-            }}
-          >
-            <div
-              style={{
-                width: "12px",
-                height: "12px",
-                borderRadius: "999px",
-                backgroundColor: "#059669",
-              }}
-            />
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: "16px", fontWeight: 700, color: "#0F172A" }}>
-                SLA Phản hồi 90d
-              </span>
-              <span style={{ fontSize: "14px", color: "#526074" }}>
-                Đo thực tế từ Mini-ATS
-              </span>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     ),
