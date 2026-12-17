@@ -130,12 +130,12 @@ export function PublicShell({ children, user, heroTone = "light" }: PublicShellP
             : "border-[var(--border-default)] bg-white/90 text-[var(--text-primary)] backdrop-blur-md",
         )}
       >
-        <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-6">
             <Link
               href="/"
               className={cn(
-                "flex items-center gap-2.5 rounded-md font-display text-[17px] font-bold tracking-[-0.025em]",
+                "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md font-display text-[17px] font-bold tracking-[-0.025em]",
                 isDark ? "text-[var(--stage-text)]" : "text-[var(--text-primary)]",
               )}
             >
@@ -153,21 +153,21 @@ export function PublicShell({ children, user, heroTone = "light" }: PublicShellP
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setCopilotOpen(true)}
-              className={chromeButtonClass}
+              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 sm:w-auto sm:px-3")}
             >
               <Sparkles
                 className={cn(
-                  "h-4 w-4",
+                  "h-4 w-4 shrink-0",
                   isDark ? "text-[var(--accent-signal-bright)]" : "text-[var(--accent-primary)]",
                 )}
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>{t("nav.aiCopilot")}</span>
+              <span className="sr-only sm:not-sr-only">{t("nav.aiCopilot")}</span>
               {/* Thin 3D keycap: heavier bottom border reads as key depth. */}
               <kbd
                 className={cn(
@@ -184,9 +184,9 @@ export function PublicShell({ children, user, heroTone = "light" }: PublicShellP
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger className={chromeButtonClass}>
-                  <User className="h-4 w-4 opacity-70" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="max-w-[120px] truncate">{user.name}</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-70" strokeWidth={1.75} aria-hidden="true" />
+                  <User className="h-4 w-4 shrink-0 opacity-70" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="max-w-[96px] truncate sm:max-w-[120px]">{user.name}</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" strokeWidth={1.75} aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>

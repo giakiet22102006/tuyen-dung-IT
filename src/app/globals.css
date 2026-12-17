@@ -530,7 +530,7 @@
     .vn-reveal {
       animation: vn-scroll-reveal linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 55%;
+      animation-range: entry 0% entry 35%;
     }
   }
 }

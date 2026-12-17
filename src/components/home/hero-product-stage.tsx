@@ -565,8 +565,8 @@ export function HeroProductStage() {
       className="rounded-2xl border border-[var(--stage-border)] bg-[var(--stage-surface)] p-2 shadow-[0_40px_80px_-48px_rgba(0,0,0,0.9)] sm:p-3"
     >
       <div className="flex flex-col gap-3 px-2 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="rounded-md border border-[var(--stage-border)] bg-[var(--stage-elevated)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-signal-bright)]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--stage-border)] bg-[var(--stage-elevated)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-signal-bright)]">
             {t("home.stageLabel")}
           </span>
           <h2 id={`${baseId}-title`} className="text-sm font-medium text-[var(--stage-text-muted)]">

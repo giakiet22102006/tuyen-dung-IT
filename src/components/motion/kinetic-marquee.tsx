@@ -103,7 +103,13 @@ export function KineticMarquee({
   } as React.CSSProperties;
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3", className)}>
+    <div
+      className={cn(
+        "flex min-h-0 min-w-0 flex-col gap-3",
+        axis === "y" && "overflow-hidden",
+        className
+      )}
+    >
       <div
         role="region"
         aria-label={label}
@@ -127,7 +133,7 @@ export function KineticMarquee({
         </div>
       </div>
       {showControl ? (
-        <div className="flex justify-end">
+        <div className="flex shrink-0 justify-end">
           <MarqueePauseButton paused={paused} onToggle={togglePaused} tone={tone} />
         </div>
       ) : null}

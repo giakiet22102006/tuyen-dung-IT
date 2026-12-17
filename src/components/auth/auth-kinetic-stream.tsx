@@ -173,7 +173,7 @@ export function AuthKineticStream() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-1 gap-4">
         <KineticMarquee
           label="Minh họa tính năng ứng viên"
           axis="y"
@@ -182,7 +182,7 @@ export function AuthKineticStream() {
           paused={paused}
           showControl={false}
           tone="dark"
-          className="h-full"
+          className="h-full min-h-0"
         />
         <KineticMarquee
           label="Minh họa tính năng nhà tuyển dụng"
@@ -193,10 +193,10 @@ export function AuthKineticStream() {
           paused={paused}
           showControl={false}
           tone="dark"
-          className="h-full"
+          className="h-full min-h-0"
         />
       </div>
-      <div>
+      <div className="shrink-0">
         <MarqueePauseButton
           paused={paused}
           onToggle={() => setPaused((prev) => !prev)}
