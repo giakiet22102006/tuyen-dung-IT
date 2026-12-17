@@ -2,15 +2,26 @@ import * as React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Shield, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Briefcase,
+  Building2,
+  LayoutDashboard,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { getAdminModerationSummary } from "@/features/admin/queries";
 import {
   ForbiddenError,
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
 import { t } from "@/lib/i18n";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: t("nav.admin"),
@@ -54,6 +65,8 @@ export default async function AdminLayout({
     throw error;
   }
 
+  const summary = await getAdminModerationSummary();
+
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
@@ -63,20 +76,27 @@ export default async function AdminLayout({
               href="/"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
             >
-              <ArrowLeft className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+              <ArrowLeft
+                className="h-4 w-4 text-[var(--text-muted)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <span>{t("common.brand")}</span>
             </Link>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               /
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+            >
               <Shield
                 className="h-4 w-4 text-[var(--accent-primary)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
               <span>{t("nav.admin")}</span>
-            </span>
+            </Link>
           </div>
 
           <div className="flex items-center gap-2">
@@ -89,6 +109,55 @@ export default async function AdminLayout({
             </Badge>
           </div>
         </div>
+
+        <nav
+          aria-label="Điều hướng quản trị hệ thống"
+          className="border-t border-[var(--border-default)] bg-[var(--bg-surface)]"
+        >
+          <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-1.5 px-4 py-2 sm:px-6 lg:px-8">
+            <Link
+              href="/admin"
+              className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Tổng quan</span>
+            </Link>
+
+            <Link
+              href="/admin/organizations"
+              className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <Building2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Duyệt Công ty</span>
+              <span
+                className={
+                  summary.pendingOrgsCount > 0
+                    ? "rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--status-warning-text)] tabular-nums"
+                    : "rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--text-muted)] tabular-nums"
+                }
+              >
+                {summary.pendingOrgsCount}
+              </span>
+            </Link>
+
+            <Link
+              href="/admin/jobs"
+              className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <Briefcase className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Duyệt Tin tuyển dụng</span>
+              <span
+                className={
+                  summary.pendingJobsCount > 0
+                    ? "rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--status-warning-text)] tabular-nums"
+                    : "rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--text-muted)] tabular-nums"
+                }
+              >
+                {summary.pendingJobsCount}
+              </span>
+            </Link>
+          </div>
+        </nav>
       </header>
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">

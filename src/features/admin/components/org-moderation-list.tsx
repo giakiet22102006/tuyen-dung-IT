@@ -1,0 +1,474 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  Ban,
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  Globe,
+  Hash,
+  Info,
+  MapPin,
+  RotateCcw,
+  ShieldCheck,
+  Users,
+  XCircle,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  approveOrganizationAction,
+  rejectOrganizationAction,
+  suspendOrganizationAction,
+  unbanOrganizationAction,
+  type AdminActionResult,
+} from "@/features/admin/actions";
+import type { AdminOrganizationListItem } from "@/features/admin/queries";
+import type { OrgStatusFilter } from "@/features/admin/schemas";
+import type { OrgVerificationStatus } from "@/db/schema";
+import { t } from "@/lib/i18n";
+import { formatCityLabel } from "@/lib/locations";
+import { cn } from "@/lib/utils";
+
+export interface OrgModerationListProps {
+  organizations: AdminOrganizationListItem[];
+  activeStatus: NonNullable<OrgStatusFilter>;
+  pendingCount: number;
+}
+
+type ReasonMode = "reject" | "suspend";
+
+interface ReasonDraft {
+  orgId: string;
+  mode: ReasonMode;
+  value: string;
+  error: string | null;
+}
+
+interface RowFeedback {
+  type: "success" | "error";
+  message: string;
+}
+
+const ORG_FILTER_TABS: ReadonlyArray<{
+  value: NonNullable<OrgStatusFilter>;
+  label: string;
+}> = [
+  { value: "pending", label: "Chờ duyệt" },
+  { value: "verified", label: "Đã xác thực" },
+  { value: "rejected", label: "Từ chối" },
+  { value: "suspended", label: "Tạm khóa" },
+  { value: "all", label: "Tất cả" },
+];
+
+const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function formatDate(date: Date | string): string {
+  const parsed = date instanceof Date ? date : new Date(date);
+  return Number.isNaN(parsed.getTime()) ? "—" : DATE_FORMATTER.format(parsed);
+}
+
+function getSafeExternalUrl(url: string | null): string | null {
+  if (!url) {
+    return null;
+  }
+  const trimmed = url.trim();
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed;
+  }
+  return null;
+}
+
+function getOrgStatusBadge(status: OrgVerificationStatus): {
+  variant: "warning" | "success" | "danger" | "outline";
+  label: string;
+} {
+  switch (status) {
+    case "pending":
+      return { variant: "warning", label: t("verification.statuses.pending") };
+    case "verified":
+      return { variant: "success", label: t("verification.statuses.verified") };
+    case "rejected":
+      return { variant: "danger", label: t("verification.statuses.rejected") };
+    case "suspended":
+      return { variant: "danger", label: t("verification.statuses.suspended") };
+    default:
+      return { variant: "outline", label: t("verification.statuses.unverified") };
+  }
+}
+
+export function OrgModerationList({
+  organizations,
+  activeStatus,
+  pendingCount,
+}: OrgModerationListProps) {
+  const router = useRouter();
+  const [busyOrgId, setBusyOrgId] = React.useState<string | null>(null);
+  const [reasonDraft, setReasonDraft] = React.useState<ReasonDraft | null>(null);
+  const [feedbackByOrg, setFeedbackByOrg] = React.useState<Record<string, RowFeedback>>({});
+
+  async function executeAction(
+    orgId: string,
+    runner: () => Promise<AdminActionResult>,
+    successMessage: string
+  ) {
+    setBusyOrgId(orgId);
+    try {
+      const result = await runner();
+      if (!result.ok) {
+        setFeedbackByOrg((prev) => ({
+          ...prev,
+          [orgId]: { type: "error", message: result.error },
+        }));
+        return;
+      }
+
+      setReasonDraft((prev) => (prev?.orgId === orgId ? null : prev));
+      setFeedbackByOrg((prev) => ({
+        ...prev,
+        [orgId]: { type: "success", message: successMessage },
+      }));
+      router.refresh();
+    } finally {
+      setBusyOrgId(null);
+    }
+  }
+
+  function handleOpenReasonForm(orgId: string, mode: ReasonMode) {
+    setReasonDraft({ orgId, mode, value: "", error: null });
+  }
+
+  async function handleConfirmReason() {
+    if (!reasonDraft) {
+      return;
+    }
+    const trimmed = reasonDraft.value.trim();
+    if (trimmed.length < 3) {
+      setReasonDraft({
+        ...reasonDraft,
+        error: "Vui lòng nhập lý do tối thiểu 3 ký tự.",
+      });
+      return;
+    }
+
+    if (reasonDraft.mode === "reject") {
+      await executeAction(
+        reasonDraft.orgId,
+        () => rejectOrganizationAction({ organizationId: reasonDraft.orgId, reason: trimmed }),
+        "Đã từ chối hồ sơ doanh nghiệp và ghi nhật ký kiểm toán."
+      );
+      return;
+    }
+
+    await executeAction(
+      reasonDraft.orgId,
+      () => suspendOrganizationAction({ organizationId: reasonDraft.orgId, reason: trimmed }),
+      "Đã tạm khóa doanh nghiệp và tạm dừng các tin đang hiển thị."
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div
+        role="note"
+        className="flex items-start gap-2.5 rounded-xl border border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
+      >
+        <Info
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <p>{t("moderation.reactivationSafetyNote")}</p>
+      </div>
+
+      <nav
+        aria-label="Lọc trạng thái doanh nghiệp"
+        className="flex flex-wrap items-center gap-2 border-b border-[var(--border-default)] pb-3"
+      >
+        {ORG_FILTER_TABS.map((tab) => {
+          const isActive = activeStatus === tab.value;
+          return (
+            <Link
+              key={tab.value}
+              href={`/admin/organizations?status=${tab.value}`}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+                isActive
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <span>{tab.label}</span>
+              {tab.value === "pending" ? (
+                <span className="rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--status-warning-text)] tabular-nums">
+                  {pendingCount}
+                </span>
+              ) : null}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {organizations.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+            <Building2
+              className="h-8 w-8 text-[var(--text-muted)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              {t("moderation.emptyQueue")}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Chuyển sang tab trạng thái khác để xem toàn bộ danh sách doanh nghiệp.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {organizations.map((org) => {
+            const statusBadge = getOrgStatusBadge(org.verificationStatus);
+            const safeWebsiteUrl = getSafeExternalUrl(org.websiteUrl);
+            const isBusy = busyOrgId === org.id;
+            const isSuspended = org.verificationStatus === "suspended" || org.bannedAt !== null;
+            const activeReasonForm = reasonDraft?.orgId === org.id ? reasonDraft : null;
+            const feedback = feedbackByOrg[org.id];
+
+            return (
+              <Card key={org.id} className="transition-colors duration-150 hover:border-[var(--border-strong)]">
+                <CardContent className="flex flex-col gap-4 p-5">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                          {org.name}
+                        </h2>
+                        <span className="font-mono text-xs text-[var(--text-muted)]">
+                          /{org.slug}
+                        </span>
+                        <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+                        {org.citySlug ? (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{formatCityLabel(org.citySlug)}</span>
+                          </span>
+                        ) : null}
+
+                        <span className="inline-flex items-center gap-1">
+                          <Hash className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                          <span>MST:</span>
+                          <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+                            {org.taxCode ?? "Chưa cung cấp"}
+                          </span>
+                        </span>
+
+                        {safeWebsiteUrl ? (
+                          <a
+                            href={safeWebsiteUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline"
+                          >
+                            <Globe className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{safeWebsiteUrl.replace(/^https?:\/\//, "")}</span>
+                            <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                            <Globe className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Chưa có website</span>
+                          </span>
+                        )}
+
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                          <Users className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                          <span>
+                            {org.membersCount} thành viên · {org.jobsCount} tin
+                          </span>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        {org.verifiedEmailDomains.length > 0 ? (
+                          org.verifiedEmailDomains.map((domain) => (
+                            <Badge key={domain} variant="success" className="font-mono text-[11px]">
+                              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>@{domain}</span>
+                            </Badge>
+                          ))
+                        ) : (
+                          <Badge variant="outline" className="text-[11px] text-[var(--text-muted)]">
+                            Chưa xác minh tên miền email
+                          </Badge>
+                        )}
+                        <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                          Cập nhật: {formatDate(org.updatedAt)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!isSuspended && org.verificationStatus !== "verified" ? (
+                        <Button
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() =>
+                            executeAction(
+                              org.id,
+                              () => approveOrganizationAction({ organizationId: org.id }),
+                              "Đã phê duyệt doanh nghiệp thành công."
+                            )
+                          }
+                        >
+                          <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("moderation.approve")}</span>
+                        </Button>
+                      ) : null}
+
+                      {!isSuspended && org.verificationStatus !== "rejected" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isBusy}
+                          onClick={() => handleOpenReasonForm(org.id, "reject")}
+                        >
+                          <XCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("moderation.reject")}</span>
+                        </Button>
+                      ) : null}
+
+                      {!isSuspended ? (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={isBusy}
+                          onClick={() => handleOpenReasonForm(org.id, "suspend")}
+                        >
+                          <Ban className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("moderation.suspend")}</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isBusy}
+                          onClick={() =>
+                            executeAction(
+                              org.id,
+                              () => unbanOrganizationAction({ organizationId: org.id }),
+                              "Đã mở khóa doanh nghiệp (các tin HR tự tạm dừng, tuyển đủ hoặc hết hạn được giữ nguyên)."
+                            )
+                          }
+                        >
+                          <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("moderation.unban")}</span>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {org.banReason ? (
+                    <div className="rounded-lg border border-[var(--status-danger)]/20 bg-[var(--status-danger-soft)] px-3 py-2 text-xs text-[var(--status-danger-text)]">
+                      <span className="font-semibold">Lý do kiểm duyệt / khóa gần nhất: </span>
+                      <span>{org.banReason}</span>
+                    </div>
+                  ) : null}
+
+                  {activeReasonForm ? (
+                    <div className="flex flex-col gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
+                      <Label htmlFor={`org-reason-${org.id}`}>
+                        {t("moderation.reasonLabel")} (
+                        {activeReasonForm.mode === "reject" ? "Từ chối" : "Tạm khóa"})
+                      </Label>
+                      <Input
+                        id={`org-reason-${org.id}`}
+                        value={activeReasonForm.value}
+                        onChange={(event) =>
+                          setReasonDraft({
+                            ...activeReasonForm,
+                            value: event.target.value,
+                            error: null,
+                          })
+                        }
+                        placeholder={t("moderation.reasonPlaceholder")}
+                        aria-invalid={activeReasonForm.error !== null}
+                      />
+                      {activeReasonForm.error ? (
+                        <p
+                          role="alert"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-danger)]"
+                        >
+                          <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{activeReasonForm.error}</span>
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant={activeReasonForm.mode === "suspend" ? "destructive" : "default"}
+                          disabled={isBusy}
+                          onClick={handleConfirmReason}
+                        >
+                          <span>
+                            {activeReasonForm.mode === "reject"
+                              ? "Xác nhận từ chối"
+                              : "Xác nhận tạm khóa"}
+                          </span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isBusy}
+                          onClick={() => setReasonDraft(null)}
+                        >
+                          <span>{t("common.cancel")}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {feedback ? (
+                    <p
+                      role={feedback.type === "error" ? "alert" : "status"}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-xs font-medium",
+                        feedback.type === "error"
+                          ? "text-[var(--status-danger)]"
+                          : "text-[var(--status-success-text)]"
+                      )}
+                    >
+                      {feedback.type === "error" ? (
+                        <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>{feedback.message}</span>
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
