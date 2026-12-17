@@ -830,7 +830,7 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
       const sendEmailSpy = vi
         .spyOn(mailModule, "sendEmail")
         .mockImplementation(async (input) => {
-          const match = input.text.match(/(\d{6})/);
+          const match = input.text.match(/Mã OTP của bạn:\s*(\d{6})/);
           if (match?.[1]) {
             capturedOtp = match[1];
           }
