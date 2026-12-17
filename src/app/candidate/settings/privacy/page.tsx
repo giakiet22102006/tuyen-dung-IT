@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import { requireSession } from "@/features/auth/guards";
+import { PrivacyBlockManager } from "@/features/candidate/privacy/components/privacy-block-manager";
+import { listCandidatePrivacyBlocks } from "@/features/candidate/privacy/service";
+import { listVerifiedCompanies } from "@/features/companies/queries";
+import { t } from "@/lib/i18n";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: t("privacy.title"),
+};
+
+export default async function CandidatePrivacySettingsPage() {
+  const session = await requireSession();
+
+  const [blocks, verifiedCompaniesResult] = await Promise.all([
+    listCandidatePrivacyBlocks(session.user.id),
+    listVerifiedCompanies({ page: 1, pageSize: 50 }),
+  ]);
+
+  const verifiedCompanies = verifiedCompaniesResult.items.map((company) => ({
+    id: company.id,
+    name: company.name,
+    slug: company.slug,
+    verifiedEmailDomains: company.verifiedEmailDomains,
+  }));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          {t("privacy.title")}
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("privacy.subtitle")}</p>
+      </div>
+
+      <PrivacyBlockManager
+        initialBlocks={blocks}
+        verifiedCompanies={verifiedCompanies}
+      />
+    </div>
+  );
+}
