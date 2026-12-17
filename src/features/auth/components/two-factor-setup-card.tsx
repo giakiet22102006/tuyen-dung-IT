@@ -1,0 +1,433 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  KeyRound,
+  Loader2,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { twoFactorPasswordSchema, twoFactorTotpSchema } from "@/features/auth/schemas";
+import { authClient } from "@/lib/auth-client";
+
+export interface TwoFactorSetupCardProps {
+  initialEnabled: boolean;
+  userEmail: string;
+  enforce2fa?: boolean;
+}
+
+interface PendingTwoFactorData {
+  totpURI: string;
+  secret: string;
+  backupCodes: string[];
+}
+
+function extractTotpSecret(totpURI: string): string {
+  try {
+    const parsed = new URL(totpURI);
+    return parsed.searchParams.get("secret") ?? "";
+  } catch {
+    const match = /[?&]secret=([^&]+)/i.exec(totpURI);
+    return match?.[1] ? decodeURIComponent(match[1]) : "";
+  }
+}
+
+export function TwoFactorSetupCard({
+  initialEnabled,
+  userEmail,
+  enforce2fa = false,
+}: TwoFactorSetupCardProps) {
+  const router = useRouter();
+  const enablePasswordId = React.useId();
+  const verifyCodeId = React.useId();
+  const disablePasswordId = React.useId();
+
+  const [enabled, setEnabled] = React.useState(initialEnabled);
+  const [password, setPassword] = React.useState("");
+  const [disablePassword, setDisablePassword] = React.useState("");
+  const [totpCode, setTotpCode] = React.useState("");
+  const [pendingSetup, setPendingSetup] = React.useState<PendingTwoFactorData | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [copiedSecret, setCopiedSecret] = React.useState(false);
+  const [isBusy, setIsBusy] = React.useState(false);
+
+  async function handleStartEnable(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    const parsed = twoFactorPasswordSchema.safeParse({ password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Vui lòng nhập mật khẩu.");
+      return;
+    }
+
+    setIsBusy(true);
+    try {
+      const result = await authClient.twoFactor.enable({
+        password: parsed.data.password,
+      });
+
+      if (result.error || !result.data || !("totpURI" in result.data)) {
+        const message = result.error?.message || "Mật khẩu không chính xác hoặc không thể bật 2FA.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      const totpURI = result.data.totpURI;
+      const secret = extractTotpSecret(totpURI);
+      setPendingSetup({
+        totpURI,
+        secret,
+        backupCodes: result.data.backupCodes ?? [],
+      });
+      setPassword("");
+      toast.success("Đã tạo khóa TOTP. Quét hoặc nhập khóa bí mật rồi xác nhận mã 6 chữ số.");
+    } catch {
+      const message = "Không thể khởi tạo 2FA lúc này. Vui lòng thử lại.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleVerifyTotp(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    const parsed = twoFactorTotpSchema.safeParse({ code: totpCode });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Mã TOTP gồm đúng 6 chữ số.");
+      return;
+    }
+
+    setIsBusy(true);
+    try {
+      const result = await authClient.twoFactor.verifyTotp({
+        code: parsed.data.code,
+      });
+
+      if (result.error) {
+        const message = result.error.message || "Mã TOTP không chính xác. Vui lòng thử lại.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      setEnabled(true);
+      setPendingSetup(null);
+      setTotpCode("");
+      toast.success("Đã kích hoạt xác thực hai lớp (2FA) thành công.");
+      router.refresh();
+    } catch {
+      const message = "Không thể xác minh mã TOTP lúc này.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleDisableTwoFactor(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    const parsed = twoFactorPasswordSchema.safeParse({ password: disablePassword });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Vui lòng nhập mật khẩu để tắt 2FA.");
+      return;
+    }
+
+    setIsBusy(true);
+    try {
+      const result = await authClient.twoFactor.disable({
+        password: parsed.data.password,
+      });
+
+      if (result.error) {
+        const message = result.error.message || "Không thể tắt 2FA. Kiểm tra lại mật khẩu.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      setEnabled(false);
+      setDisablePassword("");
+      toast.success("Đã tắt xác thực hai lớp (2FA).");
+      router.refresh();
+    } catch {
+      const message = "Không thể tắt 2FA lúc này.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleCopySecret(secret: string) {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopiedSecret(true);
+      toast.success("Đã sao chép khóa bí mật TOTP.");
+      setTimeout(() => setCopiedSecret(false), 2000);
+    } catch {
+      toast.error("Trình duyệt không hỗ trợ sao chép tự động.");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {enforce2fa && !enabled ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-4 text-sm text-[var(--status-warning-text)]"
+        >
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div className="flex flex-col gap-1">
+            <p className="font-semibold">Bắt buộc bật xác thực hai lớp (2FA) cho Quản trị viên</p>
+            <p>
+              Tài khoản Quản trị hệ thống cần hoàn tất thiết lập TOTP 2FA trước khi truy cập bảng
+              điều khiển <span className="font-mono">/admin</span>.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <ShieldCheck
+                className="h-5 w-5 text-[var(--accent-primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Xác thực hai lớp (TOTP 2FA)</span>
+            </CardTitle>
+            <CardDescription>
+              Bảo vệ tài khoản <span className="font-mono text-xs">{userEmail}</span> bằng ứng dụng
+              xác thực (Google Authenticator, 1Password, Authy).
+            </CardDescription>
+          </div>
+          <Badge variant={enabled ? "success" : "warning"}>
+            {enabled ? "Đang bật 2FA" : "Chưa bật 2FA"}
+          </Badge>
+        </CardHeader>
+
+        <CardContent className="flex flex-col gap-5">
+          {error ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] px-3 py-2.5 text-sm text-[var(--status-danger-text)]"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          {!enabled && !pendingSetup ? (
+            <form onSubmit={handleStartEnable} noValidate className="flex max-w-md flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={enablePasswordId}>Xác nhận mật khẩu hiện tại</Label>
+                <Input
+                  id={enablePasswordId}
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  placeholder="Nhập mật khẩu để tạo khóa TOTP"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </div>
+              <div>
+                <Button type="submit" disabled={isBusy}>
+                  {isBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>Bắt đầu thiết lập 2FA</span>
+                </Button>
+              </div>
+            </form>
+          ) : null}
+
+          {!enabled && pendingSetup ? (
+            <div className="flex flex-col gap-5">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Bước 1: Nhập khóa bí mật vào ứng dụng Authenticator
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Mở Google Authenticator / 1Password, chọn thêm tài khoản thủ công (Time-based /
+                  TOTP) với khóa bên dưới:
+                </p>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <code
+                    data-testid="totp-secret"
+                    className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-sm font-semibold tracking-wider text-[var(--text-primary)]"
+                  >
+                    {pendingSetup.secret}
+                  </code>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleCopySecret(pendingSetup.secret)}
+                  >
+                    {copiedSecret ? (
+                      <Check className="h-4 w-4 text-[var(--status-success)]" strokeWidth={1.75} />
+                    ) : (
+                      <Copy className="h-4 w-4" strokeWidth={1.75} />
+                    )}
+                    <span>{copiedSecret ? "Đã chép" : "Sao chép khóa"}</span>
+                  </Button>
+                </div>
+
+                <div className="mt-3">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">TOTP URI:</p>
+                  <code
+                    data-testid="totp-uri"
+                    className="mt-1 block break-all rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-secondary)]"
+                  >
+                    {pendingSetup.totpURI}
+                  </code>
+                </div>
+
+                {pendingSetup.backupCodes.length > 0 ? (
+                  <div className="mt-4">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      Mã dự phòng (lưu lại ở nơi an toàn):
+                    </p>
+                    <ul
+                      data-testid="backup-codes"
+                      className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3"
+                    >
+                      {pendingSetup.backupCodes.map((backup) => (
+                        <li
+                          key={backup}
+                          className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-xs text-[var(--text-primary)] tabular-nums"
+                        >
+                          {backup}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+
+              <form onSubmit={handleVerifyTotp} noValidate className="flex max-w-md flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor={verifyCodeId}>Bước 2: Nhập mã 6 chữ số từ ứng dụng</Label>
+                  <Input
+                    id={verifyCodeId}
+                    name="totpCode"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    placeholder="000000"
+                    value={totpCode}
+                    onChange={(event) =>
+                      setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    className="font-mono text-base tracking-[0.25em] tabular-nums"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button type="submit" disabled={isBusy}>
+                    {isBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>Xác nhận và kích hoạt 2FA</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setPendingSetup(null);
+                      setTotpCode("");
+                      setError(null);
+                    }}
+                    disabled={isBusy}
+                  >
+                    Hủy
+                  </Button>
+                </div>
+              </form>
+            </div>
+          ) : null}
+
+          {enabled ? (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] p-4 text-sm text-[var(--status-success-text)]">
+                Tài khoản của bạn đã được bảo vệ bằng xác thực hai lớp (TOTP 2FA). Mỗi lần đăng nhập
+                trên thiết bị mới sẽ yêu cầu mã 6 chữ số.
+              </div>
+
+              <Separator />
+
+              <form
+                onSubmit={handleDisableTwoFactor}
+                noValidate
+                className="flex max-w-md flex-col gap-3"
+              >
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor={disablePasswordId}>Tắt 2FA (nhập mật khẩu để xác nhận)</Label>
+                  <Input
+                    id={disablePasswordId}
+                    name="disablePassword"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    placeholder="Nhập mật khẩu tài khoản"
+                    value={disablePassword}
+                    onChange={(event) => setDisablePassword(event.target.value)}
+                  />
+                </div>
+                <div>
+                  <Button type="submit" variant="destructive" disabled={isBusy}>
+                    {isBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <ShieldOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>Tắt xác thực hai lớp</span>
+                  </Button>
+                </div>
+              </form>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,276 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { signInSchema } from "@/features/auth/schemas";
+import { authClient } from "@/lib/auth-client";
+import { t } from "@/lib/i18n";
+import { sanitizeNextPath } from "@/lib/safe-redirect";
+
+export interface SignInFormProps {
+  nextPath?: string;
+}
+
+type FieldErrors = Partial<Record<"email" | "password", string>>;
+
+export function SignInForm({ nextPath }: SignInFormProps) {
+  const router = useRouter();
+  const safeNext = sanitizeNextPath(nextPath, "/candidate");
+
+  const emailId = React.useId();
+  const passwordId = React.useId();
+  const emailErrorId = React.useId();
+  const passwordErrorId = React.useId();
+
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isSocialLoading, setIsSocialLoading] = React.useState(false);
+
+  function validateField(field: "email" | "password", value: string) {
+    const schema = field === "email" ? signInSchema.shape.email : signInSchema.shape.password;
+    const result = schema.safeParse(value);
+    setFieldErrors((prev) => ({
+      ...prev,
+      [field]: result.success ? undefined : result.error.issues[0]?.message,
+    }));
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+
+    const parsed = signInSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      const nextErrors: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key === "email" || key === "password") {
+          nextErrors[key] ??= issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
+    setIsSubmitting(true);
+    try {
+      const result = await authClient.signIn.email({
+        email: parsed.data.email,
+        password: parsed.data.password,
+        callbackURL: safeNext,
+      });
+
+      if (result.error) {
+        const message = result.error.message || "Email hoặc mật khẩu không chính xác.";
+        setFormError(message);
+        toast.error(message);
+        return;
+      }
+
+      const payload = result.data as Record<string, unknown> | null;
+      if (payload && payload.twoFactorRedirect === true) {
+        router.push(`/auth/2fa?next=${encodeURIComponent(safeNext)}`);
+        router.refresh();
+        return;
+      }
+
+      toast.success("Đăng nhập thành công.");
+      router.push(safeNext);
+      router.refresh();
+    } catch {
+      const message = "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.";
+      setFormError(message);
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setFormError(null);
+    setIsSocialLoading(true);
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: safeNext,
+      });
+      if (result.error) {
+        const message =
+          result.error.message || "Đăng nhập Google chưa khả dụng trong môi trường này.";
+        setFormError(message);
+        toast.error(message);
+      }
+    } catch {
+      const message = "Không thể khởi tạo đăng nhập Google. Vui lòng thử lại.";
+      setFormError(message);
+      toast.error(message);
+    } finally {
+      setIsSocialLoading(false);
+    }
+  }
+
+  const signUpHref =
+    safeNext && safeNext !== "/candidate"
+      ? `/auth/sign-up?next=${encodeURIComponent(safeNext)}`
+      : "/auth/sign-up";
+
+  return (
+    <div className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        {formError ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] px-3 py-2.5 text-sm text-[var(--status-danger-text)]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={emailId}>{t("auth.emailLabel")}</Label>
+          <Input
+            id={emailId}
+            name="email"
+            type="email"
+            autoComplete="username"
+            spellCheck={false}
+            required
+            placeholder="ban@congty.vn"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (fieldErrors.email) {
+                validateField("email", event.target.value);
+              }
+            }}
+            onBlur={(event) => validateField("email", event.target.value)}
+            aria-invalid={fieldErrors.email ? "true" : "false"}
+            aria-describedby={fieldErrors.email ? emailErrorId : undefined}
+          />
+          {fieldErrors.email ? (
+            <p
+              id={emailErrorId}
+              className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{fieldErrors.email}</span>
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={passwordId}>{t("auth.passwordLabel")}</Label>
+          <div className="relative">
+            <Input
+              id={passwordId}
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              placeholder="Nhập mật khẩu"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (fieldErrors.password) {
+                  validateField("password", event.target.value);
+                }
+              }}
+              onBlur={(event) => validateField("password", event.target.value)}
+              aria-invalid={fieldErrors.password ? "true" : "false"}
+              aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-pressed={showPassword}
+              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {fieldErrors.password ? (
+            <p
+              id={passwordErrorId}
+              className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{fieldErrors.password}</span>
+            </p>
+          ) : null}
+        </div>
+
+        <Button type="submit" disabled={isSubmitting} className="mt-1 w-full">
+          {isSubmitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <span>{isSubmitting ? t("common.loading") : t("common.signIn")}</span>
+        </Button>
+      </form>
+
+      <div className="relative flex items-center gap-3">
+        <Separator className="flex-1" />
+        <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
+        <Separator className="flex-1" />
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={handleGoogleSignIn}
+        disabled={isSocialLoading || isSubmitting}
+        className="w-full"
+      >
+        {isSocialLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--border-strong)] font-mono text-[11px] font-semibold text-[var(--text-primary)]"
+          >
+            G
+          </span>
+        )}
+        <span>{t("auth.continueWithGoogle")}</span>
+      </Button>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+        <span>
+          Chưa có tài khoản?{" "}
+          <Link
+            href={signUpHref}
+            className="font-semibold text-[var(--accent-primary)] hover:underline"
+          >
+            {t("common.signUp")}
+          </Link>
+        </span>
+        <Link
+          href="/auth/verify-email"
+          className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:underline"
+        >
+          {t("auth.verifyEmailTitle")}
+        </Link>
+      </div>
+    </div>
+  );
+}

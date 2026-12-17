@@ -1,0 +1,65 @@
+import { z } from "zod";
+
+export const INVITABLE_ORG_ROLES = ["company_admin", "recruiter", "hiring_manager"] as const;
+export type InvitableOrgRole = (typeof INVITABLE_ORG_ROLES)[number];
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function slugifyOrgName(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
+export const createOrganizationSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Tên công ty cần tối thiểu 2 ký tự.")
+    .max(120, "Tên công ty tối đa 120 ký tự."),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2, "Đường dẫn slug cần tối thiểu 2 ký tự.")
+    .max(64, "Đường dẫn slug tối đa 64 ký tự.")
+    .regex(SLUG_RE, "Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang (-)."),
+  websiteUrl: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val === "" ? undefined : val))
+    .pipe(z.url("URL website không hợp lệ (cần bắt đầu bằng https://).").optional()),
+});
+
+export const inviteOrgMemberSchema = z.object({
+  orgSlug: z.string().trim().min(1, "Thiếu thông tin tổ chức."),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Vui lòng nhập email người được mời.")
+    .pipe(z.email("Địa chỉ email không đúng định dạng.")),
+  role: z.enum(INVITABLE_ORG_ROLES, {
+    error: "Vai trò không hợp lệ.",
+  }),
+});
+
+export const revokeOrgInvitationSchema = z.object({
+  orgSlug: z.string().trim().min(1, "Thiếu thông tin tổ chức."),
+  invitationId: z.uuid("ID lời mời không hợp lệ."),
+});
+
+export const acceptOrgInvitationSchema = z.object({
+  token: z.string().trim().min(1, "Mã lời mời không hợp lệ."),
+});
+
+export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
+export type InviteOrgMemberInput = z.infer<typeof inviteOrgMemberSchema>;
+export type RevokeOrgInvitationInput = z.infer<typeof revokeOrgInvitationSchema>;
+export type AcceptOrgInvitationInput = z.infer<typeof acceptOrgInvitationSchema>;

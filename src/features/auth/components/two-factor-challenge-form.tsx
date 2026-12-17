@@ -1,0 +1,180 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertCircle, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { twoFactorBackupSchema, twoFactorTotpSchema } from "@/features/auth/schemas";
+import { authClient } from "@/lib/auth-client";
+import { t } from "@/lib/i18n";
+import { sanitizeNextPath } from "@/lib/safe-redirect";
+
+export interface TwoFactorChallengeFormProps {
+  nextPath?: string;
+}
+
+export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps) {
+  const router = useRouter();
+  const safeNext = sanitizeNextPath(nextPath, "/candidate");
+
+  const codeId = React.useId();
+  const codeErrorId = React.useId();
+
+  const [useBackupCode, setUseBackupCode] = React.useState(false);
+  const [code, setCode] = React.useState("");
+  const [trustDevice, setTrustDevice] = React.useState(true);
+  const [codeError, setCodeError] = React.useState<string | null>(null);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  function validateCode(value: string, backupMode: boolean) {
+    const schema = backupMode ? twoFactorBackupSchema.shape.code : twoFactorTotpSchema.shape.code;
+    const parsed = schema.safeParse(value);
+    setCodeError(parsed.success ? null : (parsed.error.issues[0]?.message ?? "Mã không hợp lệ."));
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+
+    const schema = useBackupCode ? twoFactorBackupSchema : twoFactorTotpSchema;
+    const parsed = schema.safeParse({ code });
+    if (!parsed.success) {
+      setCodeError(parsed.error.issues[0]?.message ?? "Mã xác thực không hợp lệ.");
+      return;
+    }
+
+    setCodeError(null);
+    setIsSubmitting(true);
+    try {
+      const result = useBackupCode
+        ? await authClient.twoFactor.verifyBackupCode({
+            code: parsed.data.code,
+            trustDevice,
+          })
+        : await authClient.twoFactor.verifyTotp({
+            code: parsed.data.code,
+            trustDevice,
+          });
+
+      if (result.error) {
+        const message = result.error.message || "Mã xác thực không đúng hoặc đã hết hạn.";
+        setFormError(message);
+        toast.error(message);
+        return;
+      }
+
+      toast.success("Xác thực hai lớp thành công.");
+      router.push(safeNext);
+      router.refresh();
+    } catch {
+      const message = "Không thể xác thực mã 2FA lúc này. Vui lòng thử lại.";
+      setFormError(message);
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        {formError ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] px-3 py-2.5 text-sm text-[var(--status-danger-text)]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={codeId}>
+            {useBackupCode ? "Mã dự phòng (Backup Code)" : "Mã xác thực 6 chữ số (TOTP)"}
+          </Label>
+          <Input
+            id={codeId}
+            name="code"
+            type="text"
+            inputMode={useBackupCode ? "text" : "numeric"}
+            autoComplete="one-time-code"
+            spellCheck={false}
+            maxLength={useBackupCode ? 32 : 6}
+            required
+            placeholder={useBackupCode ? "Nhập mã dự phòng" : "000000"}
+            value={code}
+            onChange={(event) => {
+              const nextVal = useBackupCode
+                ? event.target.value.trim()
+                : event.target.value.replace(/\D/g, "").slice(0, 6);
+              setCode(nextVal);
+              if (codeError) {
+                validateCode(nextVal, useBackupCode);
+              }
+            }}
+            onBlur={(event) => validateCode(event.target.value, useBackupCode)}
+            aria-invalid={codeError ? "true" : "false"}
+            aria-describedby={codeError ? codeErrorId : undefined}
+            className="font-mono text-base tracking-[0.2em] tabular-nums"
+          />
+          {codeError ? (
+            <p
+              id={codeErrorId}
+              className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{codeError}</span>
+            </p>
+          ) : null}
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+          <input
+            type="checkbox"
+            checked={trustDevice}
+            onChange={(event) => setTrustDevice(event.target.checked)}
+            className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
+          />
+          <span>Tin cậy thiết bị này trong 30 ngày</span>
+        </label>
+
+        <Button type="submit" disabled={isSubmitting} className="mt-1 w-full">
+          {isSubmitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <span>{isSubmitting ? t("common.loading") : "Xác nhận mã 2FA"}</span>
+        </Button>
+      </form>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <button
+          type="button"
+          onClick={() => {
+            setUseBackupCode((prev) => !prev);
+            setCode("");
+            setCodeError(null);
+            setFormError(null);
+          }}
+          className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--accent-primary)] hover:underline"
+        >
+          <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>{useBackupCode ? "Dùng mã ứng dụng TOTP" : "Dùng mã dự phòng"}</span>
+        </button>
+
+        <Link
+          href="/auth/sign-in"
+          className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline"
+        >
+          {t("common.back")}
+        </Link>
+      </div>
+    </div>
+  );
+}

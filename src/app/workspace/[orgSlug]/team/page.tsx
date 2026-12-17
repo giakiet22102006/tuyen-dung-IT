@@ -1,0 +1,91 @@
+import type { Metadata } from "next";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { db } from "@/db";
+import { invitations, members, users } from "@/db/schema";
+import { requireOrgMember } from "@/features/auth/guards";
+import { InviteMemberDialog } from "@/features/workspace/components/invite-member-dialog";
+import { TeamMembersTable } from "@/features/workspace/components/team-members-table";
+import { t } from "@/lib/i18n";
+
+export const metadata: Metadata = {
+  title: t("workspace.team"),
+};
+
+interface WorkspaceTeamPageProps {
+  params: Promise<{ orgSlug: string }>;
+}
+
+export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPageProps) {
+  const { orgSlug } = await params;
+  const ctx = await requireOrgMember(orgSlug);
+  const canManageTeam = ctx.member.role === "owner" || ctx.member.role === "company_admin";
+
+  const now = new Date();
+
+  const [memberRows, pendingInviteRows] = await Promise.all([
+    db
+      .select({
+        id: members.id,
+        userId: members.userId,
+        name: users.name,
+        email: users.email,
+        role: members.role,
+        workEmail: members.workEmail,
+        joinedAt: members.createdAt,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.organizationId, ctx.organization.id))
+      .orderBy(asc(members.createdAt)),
+    db
+      .select({
+        id: invitations.id,
+        email: invitations.email,
+        role: invitations.role,
+        expiresAt: invitations.expiresAt,
+        createdAt: invitations.createdAt,
+      })
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.organizationId, ctx.organization.id),
+          eq(invitations.status, "pending"),
+          gt(invitations.expiresAt, now),
+        ),
+      )
+      .orderBy(desc(invitations.createdAt)),
+  ]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            Quản lý thành viên — {ctx.organization.name}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Phân quyền Company Admin, HR Recruiter và Hiring Manager độc lập theo workspace.
+          </p>
+        </div>
+
+        {canManageTeam ? (
+          <InviteMemberDialog orgSlug={ctx.organization.slug} orgName={ctx.organization.name} />
+        ) : null}
+      </div>
+
+      <TeamMembersTable
+        orgSlug={ctx.organization.slug}
+        canManageTeam={canManageTeam}
+        membersList={memberRows.map((row) => ({
+          ...row,
+          joinedAt: row.joinedAt.toISOString(),
+        }))}
+        pendingInvitations={pendingInviteRows.map((row) => ({
+          ...row,
+          expiresAt: row.expiresAt.toISOString(),
+          createdAt: row.createdAt.toISOString(),
+        }))}
+      />
+    </div>
+  );
+}
