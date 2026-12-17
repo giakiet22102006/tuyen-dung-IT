@@ -7,6 +7,7 @@ import {
   jobs,
   members,
   organizations,
+  reportsFeedbacks,
   users,
   type CompanyModel,
   type CompanySize,
@@ -28,6 +29,7 @@ export interface AdminModerationSummary {
   pausedJobsCount: number;
   totalJobsCount: number;
   totalUsersCount: number;
+  openReportsCount: number;
 }
 
 export interface AdminOrganizationListItem {
@@ -44,6 +46,9 @@ export interface AdminOrganizationListItem {
   verifiedAt: Date | null;
   bannedAt: Date | null;
   banReason: string | null;
+  freeActiveJobLimit: number;
+  freeMonthlyPublishCap: number;
+  dailyTalentInviteCap: number;
   jobsCount: number;
   membersCount: number;
   createdAt: Date;
@@ -149,6 +154,7 @@ export async function getAdminModerationSummary(
     [pausedJobs],
     [totalJobs],
     [totalUsers],
+    [openReports],
   ] = await Promise.all([
     db
       .select({ total: count() })
@@ -199,6 +205,10 @@ export async function getAdminModerationSummary(
       ),
     db.select({ total: count() }).from(jobs).where(isNull(jobs.deletedAt)),
     db.select({ total: count() }).from(users).where(isNull(users.deletedAt)),
+    db
+      .select({ total: count() })
+      .from(reportsFeedbacks)
+      .where(eq(reportsFeedbacks.status, "open")),
   ]);
 
   return {
@@ -211,6 +221,7 @@ export async function getAdminModerationSummary(
     pausedJobsCount: pausedJobs?.total ?? 0,
     totalJobsCount: totalJobs?.total ?? 0,
     totalUsersCount: totalUsers?.total ?? 0,
+    openReportsCount: openReports?.total ?? 0,
   };
 }
 
@@ -240,6 +251,9 @@ export async function listOrganizationsForAdmin(
       verifiedAt: organizations.verifiedAt,
       bannedAt: organizations.bannedAt,
       banReason: organizations.banReason,
+      freeActiveJobLimit: organizations.freeActiveJobLimit,
+      freeMonthlyPublishCap: organizations.freeMonthlyPublishCap,
+      dailyTalentInviteCap: organizations.dailyTalentInviteCap,
       createdAt: organizations.createdAt,
       updatedAt: organizations.updatedAt,
     })

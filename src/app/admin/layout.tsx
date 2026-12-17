@@ -6,10 +6,13 @@ import {
   ArrowLeft,
   Briefcase,
   Building2,
+  Flag,
   LayoutDashboard,
+  ScrollText,
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Tag,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -155,6 +158,39 @@ export default async function AdminLayout({
               >
                 {summary.pendingJobsCount}
               </span>
+            </Link>
+
+            <Link
+              href="/admin/skills"
+              className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <Tag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("adminOps.navSkills")}</span>
+            </Link>
+
+            <Link
+              href="/admin/reports"
+              className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <Flag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("adminOps.navReports")}</span>
+              <span
+                className={
+                  summary.openReportsCount > 0
+                    ? "rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--status-warning-text)] tabular-nums"
+                    : "rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--text-muted)] tabular-nums"
+                }
+              >
+                {summary.openReportsCount}
+              </span>
+            </Link>
+
+            <Link
+              href="/admin/audit-logs"
+              className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <ScrollText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("adminOps.navAuditLogs")}</span>
             </Link>
           </div>
         </nav>

@@ -34,6 +34,10 @@ vi.mock("@/features/admin/actions", () => ({
   adminRestoreJobAction: (...args: unknown[]) => mockRestoreJob(...args),
 }));
 
+vi.mock("@/features/admin/ops-actions", () => ({
+  updateOrganizationQuotaAction: vi.fn(),
+}));
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -53,6 +57,9 @@ const SAMPLE_PENDING_ORG: AdminOrganizationListItem = {
   verifiedAt: null,
   bannedAt: null,
   banReason: null,
+  freeActiveJobLimit: 5,
+  freeMonthlyPublishCap: 10,
+  dailyTalentInviteCap: 10,
   jobsCount: 2,
   membersCount: 4,
   createdAt: new Date("2026-06-01T08:00:00.000Z"),
@@ -73,6 +80,9 @@ const SAMPLE_SUSPENDED_ORG: AdminOrganizationListItem = {
   verifiedAt: null,
   bannedAt: new Date("2026-06-03T10:00:00.000Z"),
   banReason: "Thu phí ứng viên trái quy định",
+  freeActiveJobLimit: 5,
+  freeMonthlyPublishCap: 10,
+  dailyTalentInviteCap: 10,
   jobsCount: 3,
   membersCount: 1,
   createdAt: new Date("2026-05-15T08:00:00.000Z"),

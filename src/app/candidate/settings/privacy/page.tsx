@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/features/auth/guards";
+import { PdplAccountControls } from "@/features/candidate/privacy/components/pdpl-account-controls";
 import { PrivacyBlockManager } from "@/features/candidate/privacy/components/privacy-block-manager";
 import { listCandidatePrivacyBlocks } from "@/features/candidate/privacy/service";
 import { listVerifiedCompanies } from "@/features/companies/queries";
@@ -39,6 +40,8 @@ export default async function CandidatePrivacySettingsPage() {
         initialBlocks={blocks}
         verifiedCompanies={verifiedCompanies}
       />
+
+      <PdplAccountControls />
     </div>
   );
 }

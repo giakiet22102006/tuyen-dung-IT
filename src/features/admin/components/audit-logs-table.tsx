@@ -1,0 +1,366 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Filter,
+  RotateCcw,
+  ScrollText,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { AdminAuditLogItem } from "@/features/admin/queries";
+import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export interface AuditLogsFilters {
+  action: string;
+  targetType: string;
+  actorQuery: string;
+  dateFrom: string;
+  dateTo: string;
+}
+
+export interface AuditLogsTableProps {
+  items: AdminAuditLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  filters: AuditLogsFilters;
+}
+
+const TARGET_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "", label: "Tất cả đối tượng" },
+  { value: "organization", label: "Doanh nghiệp (organization)" },
+  { value: "job", label: "Tin tuyển dụng (job)" },
+  { value: "skill", label: "Kỹ năng (skill)" },
+  { value: "report_feedback", label: "Báo cáo & Góp ý (report_feedback)" },
+  { value: "user", label: "Người dùng (user)" },
+  { value: "application", label: "Đơn ứng tuyển (application)" },
+  { value: "offer", label: "Offer (offer)" },
+];
+
+const SELECT_CLASS =
+  "flex h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
+
+const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+function formatTimestamp(value: Date | string): string {
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "—" : DATE_FORMATTER.format(parsed);
+}
+
+function buildAuditLogsHref(filters: AuditLogsFilters, page: number): string {
+  const params = new URLSearchParams();
+  if (filters.action.trim()) {
+    params.set("action", filters.action.trim());
+  }
+  if (filters.targetType.trim()) {
+    params.set("targetType", filters.targetType.trim());
+  }
+  if (filters.actorQuery.trim()) {
+    params.set("actor", filters.actorQuery.trim());
+  }
+  if (filters.dateFrom.trim()) {
+    params.set("dateFrom", filters.dateFrom.trim());
+  }
+  if (filters.dateTo.trim()) {
+    params.set("dateTo", filters.dateTo.trim());
+  }
+  if (page > 1) {
+    params.set("page", String(page));
+  }
+  const qs = params.toString();
+  return qs ? `/admin/audit-logs?${qs}` : "/admin/audit-logs";
+}
+
+export function AuditLogsTable({
+  items,
+  total,
+  page,
+  pageSize,
+  filters,
+}: AuditLogsTableProps) {
+  const router = useRouter();
+  const [action, setAction] = React.useState(filters.action);
+  const [targetType, setTargetType] = React.useState(filters.targetType);
+  const [actorQuery, setActorQuery] = React.useState(filters.actorQuery);
+  const [dateFrom, setDateFrom] = React.useState(filters.dateFrom);
+  const [dateTo, setDateTo] = React.useState(filters.dateTo);
+  const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>({});
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  function handleApplyFilters(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    router.push(
+      buildAuditLogsHref(
+        { action, targetType, actorQuery, dateFrom, dateTo },
+        1
+      )
+    );
+  }
+
+  function handleResetFilters() {
+    setAction("");
+    setTargetType("");
+    setActorQuery("");
+    setDateFrom("");
+    setDateTo("");
+    router.push("/admin/audit-logs");
+  }
+
+  function toggleExpanded(id: string) {
+    setExpandedIds((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <form
+        onSubmit={handleApplyFilters}
+        className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="audit-filter-action">Hành động</Label>
+            <Input
+              id="audit-filter-action"
+              value={action}
+              onChange={(event) => setAction(event.target.value)}
+              placeholder={t("adminOps.filterActionPlaceholder")}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="audit-filter-target-type">Loại đối tượng</Label>
+            <select
+              id="audit-filter-target-type"
+              value={targetType}
+              onChange={(event) => setTargetType(event.target.value)}
+              className={SELECT_CLASS}
+            >
+              {TARGET_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="audit-filter-actor">Người thao tác</Label>
+            <Input
+              id="audit-filter-actor"
+              value={actorQuery}
+              onChange={(event) => setActorQuery(event.target.value)}
+              placeholder={t("adminOps.filterActorPlaceholder")}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="audit-filter-date-from">Từ ngày</Label>
+            <Input
+              id="audit-filter-date-from"
+              type="date"
+              value={dateFrom}
+              onChange={(event) => setDateFrom(event.target.value)}
+              className="font-mono"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="audit-filter-date-to">Đến ngày</Label>
+            <Input
+              id="audit-filter-date-to"
+              type="date"
+              value={dateTo}
+              onChange={(event) => setDateTo(event.target.value)}
+              className="font-mono"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-3">
+          <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+            Tổng cộng {total} bản ghi · Trang {page} / {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={handleResetFilters}>
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Đặt lại</span>
+            </Button>
+            <Button type="submit" size="sm">
+              <Filter className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Lọc nhật ký</span>
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      {items.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+            <ScrollText
+              className="h-8 w-8 text-[var(--text-muted)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              {t("adminOps.emptyAuditLogs")}
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-secondary)]">
+                  <th className="px-4 py-3">Thời gian</th>
+                  <th className="px-4 py-3">Hành động</th>
+                  <th className="px-4 py-3">Đối tượng</th>
+                  <th className="px-4 py-3">Người thao tác</th>
+                  <th className="px-4 py-3 text-right">Metadata</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-default)]">
+                {items.map((item) => {
+                  const isExpanded = Boolean(expandedIds[item.id]);
+                  const hasMetadata =
+                    item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
+
+                  return (
+                    <React.Fragment key={item.id}>
+                      <tr className="align-top transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                          {formatTimestamp(item.createdAt)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant="default" className="font-mono text-[11px]">
+                            {item.action}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
+                              {item.targetType}
+                            </span>
+                            {item.targetId ? (
+                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                                {item.targetId}
+                              </span>
+                            ) : null}
+                            {item.organizationName ? (
+                              <span className="text-xs text-[var(--text-secondary)]">
+                                Org: {item.organizationName}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-medium text-[var(--text-primary)]">
+                              {item.actorName ?? "Hệ thống"}
+                            </span>
+                            {item.actorEmail ? (
+                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                                {item.actorEmail}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          {hasMetadata ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              aria-expanded={isExpanded}
+                              onClick={() => toggleExpanded(item.id)}
+                            >
+                              <span>{isExpanded ? "Ẩn JSON" : "Xem JSON"}</span>
+                              {isExpanded ? (
+                                <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              ) : (
+                                <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              )}
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-[var(--text-muted)]">—</span>
+                          )}
+                        </td>
+                      </tr>
+
+                      {isExpanded && hasMetadata ? (
+                        <tr className="bg-[var(--bg-subtle)]/60">
+                          <td colSpan={5} className="px-4 py-3">
+                            <pre className="max-h-72 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+                              {JSON.stringify(item.metadataJson, null, 2)}
+                            </pre>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {totalPages > 1 ? (
+        <nav
+          aria-label="Phân trang nhật ký kiểm toán"
+          className="flex items-center justify-between gap-2"
+        >
+          <Link
+            href={buildAuditLogsHref(filters, Math.max(1, page - 1))}
+            aria-disabled={page <= 1}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page <= 1 ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Trang trước</span>
+          </Link>
+
+          <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+            Trang {page} / {totalPages}
+          </span>
+
+          <Link
+            href={buildAuditLogsHref(filters, Math.min(totalPages, page + 1))}
+            aria-disabled={page >= totalPages}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page >= totalPages ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <span>Trang sau</span>
+            <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </nav>
+      ) : null}
+    </div>
+  );
+}

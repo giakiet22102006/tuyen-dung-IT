@@ -15,6 +15,7 @@ import {
   MapPin,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
   XCircle,
 } from "lucide-react";
@@ -30,9 +31,11 @@ import {
   unbanOrganizationAction,
   type AdminActionResult,
 } from "@/features/admin/actions";
+import { updateOrganizationQuotaAction } from "@/features/admin/ops-actions";
 import type { AdminOrganizationListItem } from "@/features/admin/queries";
 import type { OrgStatusFilter } from "@/features/admin/schemas";
 import type { OrgVerificationStatus } from "@/db/schema";
+import { ADMIN_MAX_QUOTA_LIMIT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
@@ -49,6 +52,15 @@ interface ReasonDraft {
   orgId: string;
   mode: ReasonMode;
   value: string;
+  error: string | null;
+}
+
+interface QuotaDraft {
+  orgId: string;
+  freeActiveJobLimit: string;
+  freeMonthlyPublishCap: string;
+  dailyTalentInviteCap: string;
+  reason: string;
   error: string | null;
 }
 
@@ -118,6 +130,7 @@ export function OrgModerationList({
   const router = useRouter();
   const [busyOrgId, setBusyOrgId] = React.useState<string | null>(null);
   const [reasonDraft, setReasonDraft] = React.useState<ReasonDraft | null>(null);
+  const [quotaDraft, setQuotaDraft] = React.useState<QuotaDraft | null>(null);
   const [feedbackByOrg, setFeedbackByOrg] = React.useState<Record<string, RowFeedback>>({});
 
   async function executeAction(
@@ -148,7 +161,81 @@ export function OrgModerationList({
   }
 
   function handleOpenReasonForm(orgId: string, mode: ReasonMode) {
+    setQuotaDraft((prev) => (prev?.orgId === orgId ? null : prev));
     setReasonDraft({ orgId, mode, value: "", error: null });
+  }
+
+  function handleOpenQuotaForm(org: AdminOrganizationListItem) {
+    setReasonDraft((prev) => (prev?.orgId === org.id ? null : prev));
+    setQuotaDraft({
+      orgId: org.id,
+      freeActiveJobLimit: String(org.freeActiveJobLimit),
+      freeMonthlyPublishCap: String(org.freeMonthlyPublishCap),
+      dailyTalentInviteCap: String(org.dailyTalentInviteCap),
+      reason: "",
+      error: null,
+    });
+  }
+
+  async function handleConfirmQuota() {
+    if (!quotaDraft) {
+      return;
+    }
+
+    const activeLimit = Number(quotaDraft.freeActiveJobLimit);
+    const monthlyCap = Number(quotaDraft.freeMonthlyPublishCap);
+    const dailyInviteCap = Number(quotaDraft.dailyTalentInviteCap);
+    const trimmedReason = quotaDraft.reason.trim();
+
+    const isValidQuota = (val: number) =>
+      Number.isInteger(val) && val >= 0 && val <= ADMIN_MAX_QUOTA_LIMIT;
+
+    if (!isValidQuota(activeLimit) || !isValidQuota(monthlyCap) || !isValidQuota(dailyInviteCap)) {
+      setQuotaDraft({
+        ...quotaDraft,
+        error: `Các hạn mức phải là số nguyên từ 0 đến ${ADMIN_MAX_QUOTA_LIMIT}.`,
+      });
+      return;
+    }
+
+    if (trimmedReason.length < 3) {
+      setQuotaDraft({
+        ...quotaDraft,
+        error: "Vui lòng nhập lý do điều chỉnh tối thiểu 3 ký tự.",
+      });
+      return;
+    }
+
+    setBusyOrgId(quotaDraft.orgId);
+    try {
+      const result = await updateOrganizationQuotaAction({
+        organizationId: quotaDraft.orgId,
+        freeActiveJobLimit: activeLimit,
+        freeMonthlyPublishCap: monthlyCap,
+        dailyTalentInviteCap: dailyInviteCap,
+        reason: trimmedReason,
+      });
+
+      if (!result.ok) {
+        setQuotaDraft({
+          ...quotaDraft,
+          error: result.error,
+        });
+        return;
+      }
+
+      setQuotaDraft(null);
+      setFeedbackByOrg((prev) => ({
+        ...prev,
+        [quotaDraft.orgId]: {
+          type: "success",
+          message: "Đã cập nhật hạn mức doanh nghiệp và ghi nhật ký kiểm toán.",
+        },
+      }));
+      router.refresh();
+    } finally {
+      setBusyOrgId(null);
+    }
   }
 
   async function handleConfirmReason() {
@@ -247,6 +334,7 @@ export function OrgModerationList({
             const isBusy = busyOrgId === org.id;
             const isSuspended = org.verificationStatus === "suspended" || org.bannedAt !== null;
             const activeReasonForm = reasonDraft?.orgId === org.id ? reasonDraft : null;
+            const activeQuotaForm = quotaDraft?.orgId === org.id ? quotaDraft : null;
             const feedback = feedbackByOrg[org.id];
 
             return (
@@ -323,9 +411,37 @@ export function OrgModerationList({
                           Cập nhật: {formatDate(org.updatedAt)}
                         </span>
                       </div>
+
+                      <div
+                        className="flex flex-wrap items-center gap-1.5 pt-1"
+                        aria-label="Hạn mức doanh nghiệp hiện tại"
+                      >
+                        <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                          Active: {org.freeActiveJobLimit}
+                        </Badge>
+                        <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                          30d publish: {org.freeMonthlyPublishCap}
+                        </Badge>
+                        <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                          Talent invite/ngày: {org.dailyTalentInviteCap}
+                        </Badge>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isBusy}
+                        onClick={() => handleOpenQuotaForm(org)}
+                      >
+                        <SlidersHorizontal
+                          className="h-4 w-4"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Điều chỉnh hạn mức</span>
+                      </Button>
                       {!isSuspended && org.verificationStatus !== "verified" ? (
                         <Button
                           size="sm"
@@ -438,6 +554,127 @@ export function OrgModerationList({
                           variant="ghost"
                           disabled={isBusy}
                           onClick={() => setReasonDraft(null)}
+                        >
+                          <span>{t("common.cancel")}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {activeQuotaForm ? (
+                    <div className="flex flex-col gap-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+                      <div className="flex flex-col gap-0.5">
+                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                          {t("adminOps.quotaDialogTitle")}
+                        </h3>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          Mọi thay đổi hạn mức được áp dụng ngay lập tức và lưu vết trong Nhật ký kiểm toán.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`quota-active-${org.id}`}>
+                            {t("adminOps.quotaActiveJobsLabel")}
+                          </Label>
+                          <Input
+                            id={`quota-active-${org.id}`}
+                            type="number"
+                            min={0}
+                            max={ADMIN_MAX_QUOTA_LIMIT}
+                            value={activeQuotaForm.freeActiveJobLimit}
+                            onChange={(event) =>
+                              setQuotaDraft({
+                                ...activeQuotaForm,
+                                freeActiveJobLimit: event.target.value,
+                                error: null,
+                              })
+                            }
+                            className="font-mono tabular-nums"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`quota-monthly-${org.id}`}>
+                            {t("adminOps.quotaMonthlyPublishLabel")}
+                          </Label>
+                          <Input
+                            id={`quota-monthly-${org.id}`}
+                            type="number"
+                            min={0}
+                            max={ADMIN_MAX_QUOTA_LIMIT}
+                            value={activeQuotaForm.freeMonthlyPublishCap}
+                            onChange={(event) =>
+                              setQuotaDraft({
+                                ...activeQuotaForm,
+                                freeMonthlyPublishCap: event.target.value,
+                                error: null,
+                              })
+                            }
+                            className="font-mono tabular-nums"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`quota-invites-${org.id}`}>
+                            {t("adminOps.quotaDailyInvitesLabel")}
+                          </Label>
+                          <Input
+                            id={`quota-invites-${org.id}`}
+                            type="number"
+                            min={0}
+                            max={ADMIN_MAX_QUOTA_LIMIT}
+                            value={activeQuotaForm.dailyTalentInviteCap}
+                            onChange={(event) =>
+                              setQuotaDraft({
+                                ...activeQuotaForm,
+                                dailyTalentInviteCap: event.target.value,
+                                error: null,
+                              })
+                            }
+                            className="font-mono tabular-nums"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`quota-reason-${org.id}`}>
+                          {t("adminOps.quotaReasonLabel")}
+                        </Label>
+                        <Input
+                          id={`quota-reason-${org.id}`}
+                          value={activeQuotaForm.reason}
+                          onChange={(event) =>
+                            setQuotaDraft({
+                              ...activeQuotaForm,
+                              reason: event.target.value,
+                              error: null,
+                            })
+                          }
+                          placeholder="VD: Đối tác tuyển dụng đợt Fresher Q3, tăng hạn mức tin mở"
+                          aria-invalid={activeQuotaForm.error !== null}
+                        />
+                      </div>
+
+                      {activeQuotaForm.error ? (
+                        <p
+                          role="alert"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-danger)]"
+                        >
+                          <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{activeQuotaForm.error}</span>
+                        </p>
+                      ) : null}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" disabled={isBusy} onClick={handleConfirmQuota}>
+                          <span>{t("adminOps.quotaSaveAction")}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isBusy}
+                          onClick={() => setQuotaDraft(null)}
                         >
                           <span>{t("common.cancel")}</span>
                         </Button>
