@@ -22,7 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { CopilotDrawerPlaceholder } from "@/components/layouts/copilot-drawer-placeholder";
+import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -177,10 +177,16 @@ export function PublicShell({ children, user }: PublicShellProps) {
               {t("footer.about")}
             </Link>
             <Link
-              href="/feedback"
+              href="/contact"
               className="text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--accent-primary)]"
             >
-              {t("footer.feedback")}
+              {t("footer.contact")}
+            </Link>
+            <Link
+              href="/docs"
+              className="text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--accent-primary)]"
+            >
+              {t("footer.docs")}
             </Link>
             <Link
               href="/privacy"
@@ -192,7 +198,7 @@ export function PublicShell({ children, user }: PublicShellProps) {
         </div>
       </footer>
 
-      <CopilotDrawerPlaceholder open={copilotOpen} onOpenChange={setCopilotOpen} />
+      <CopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />
     </div>
   );
 }

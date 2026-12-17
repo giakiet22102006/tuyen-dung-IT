@@ -1,0 +1,620 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Briefcase,
+  Building2,
+  Calculator,
+  Loader2,
+  Lock,
+  MapPin,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import type {
+  CopilotCompanyTrustCard,
+  CopilotJobCard,
+  CopilotQuickAction,
+  CopilotResponse,
+  CopilotSalarySummary,
+} from "@/features/ai/copilot";
+import { COPILOT_MAX_MESSAGE_CHARS } from "@/lib/constants";
+import { t, type MessageKey } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export interface CopilotDrawerProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+interface CopilotChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  response?: CopilotResponse;
+}
+
+interface CopilotApiEnvelope {
+  ok: boolean;
+  data?: CopilotResponse;
+  error?: string;
+}
+
+const SAMPLE_PROMPT_KEYS: readonly MessageKey[] = [
+  "copilot.samplePrompts.jobs",
+  "copilot.samplePrompts.salary",
+  "copilot.samplePrompts.company",
+  "copilot.samplePrompts.cv",
+] as const;
+
+const DEFAULT_QUICK_ACTIONS: readonly CopilotQuickAction[] = [
+  { label: t("copilot.quickActionJobs"), href: "/search" },
+  { label: t("copilot.quickActionSalary"), href: "/salary" },
+];
+
+const WORKING_FORM_LABELS: Readonly<Record<CopilotJobCard["workingForm"], string>> = {
+  onsite: "Tại văn phòng",
+  hybrid: "Hybrid",
+  remote: "Remote",
+};
+
+const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
+
+function formatVnd(amount: number): string {
+  return `${VND_FORMATTER.format(Math.round(amount))} ₫`;
+}
+
+function CopilotJobCardItem({
+  job,
+  onNavigate,
+}: {
+  job: CopilotJobCard;
+  onNavigate: () => void;
+}) {
+  return (
+    <Link
+      href={job.href}
+      onClick={onNavigate}
+      className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 transition-colors duration-150 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-canvas)]"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+            {job.title}
+          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-secondary)]">
+            <span className="truncate font-medium">{job.companyName}</span>
+            {job.hasVerifiedDomain ? (
+              <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                Verified
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+        <ArrowUpRight
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--accent-primary)]"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-xs font-semibold tabular-nums text-[var(--status-success-text)]">
+          {job.salaryDisplay}
+          {job.salaryTypeLabel ? (
+            <span className="ml-1 font-normal text-[var(--text-muted)]">
+              ({job.salaryTypeLabel})
+            </span>
+          ) : null}
+        </span>
+
+        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+          <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+          {job.cityLabel} · {WORKING_FORM_LABELS[job.workingForm]}
+        </span>
+      </div>
+
+      {job.skills.length > 0 || job.responseRate90d !== null ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {job.skills.slice(0, 4).map((skill) => (
+            <Badge key={skill} variant="secondary" className="px-2 py-0 text-[11px]">
+              {skill}
+            </Badge>
+          ))}
+          {job.responseRate90d !== null ? (
+            <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+              SLA {job.responseRate90d}%
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </Link>
+  );
+}
+
+function CopilotSalarySummaryCard({
+  summary,
+  onNavigate,
+}: {
+  summary: CopilotSalarySummary;
+  onNavigate: () => void;
+}) {
+  const modeLabel =
+    summary.mode === "net_to_gross" ? "Net → Gross 2026" : "Gross → Net 2026";
+  const policyLabel =
+    summary.policyCode === "vn_2026_h2_decree_161"
+      ? "NĐ 161/2026 (từ 01/07/2026)"
+      : "01/01–30/06/2026";
+
+  return (
+    <div
+      data-testid="copilot-salary-summary"
+      className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+          <Calculator
+            className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span>{modeLabel}</span>
+        </div>
+        <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+          Vùng {summary.region} · {summary.dependents} NPT
+        </Badge>
+      </div>
+
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5">
+          <p className="text-[11px] text-[var(--text-muted)]">Lương Gross</p>
+          <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+            {formatVnd(summary.grossVnd)}
+          </p>
+        </div>
+        <div className="rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] p-2.5">
+          <p className="text-[11px] text-[var(--status-success-text)]">Thực nhận (Net)</p>
+          <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--status-success-text)]">
+            {formatVnd(summary.netVnd)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+        <span>BH 10,5%: {formatVnd(summary.totalInsuranceVnd)}</span>
+        <span>Thuế TNCN: {formatVnd(summary.pitVnd)}</span>
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2">
+        <span className="text-[11px] text-[var(--text-muted)]">{policyLabel}</span>
+        <Link
+          href="/salary"
+          onClick={onNavigate}
+          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
+        >
+          <span>Mở bảng tính chi tiết</span>
+          <ArrowUpRight className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function CopilotCompanyTrustCardItem({
+  company,
+  onNavigate,
+}: {
+  company: CopilotCompanyTrustCard;
+  onNavigate: () => void;
+}) {
+  return (
+    <Link
+      href={company.href}
+      onClick={onNavigate}
+      className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 transition-colors duration-150 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-canvas)]"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Building2
+              className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+              {company.name}
+            </span>
+            {company.hasVerifiedDomain ? (
+              <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                Verified
+              </Badge>
+            ) : null}
+          </div>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            {company.cityLabel} ·{" "}
+            <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+              {company.activeJobsCount} việc đang mở
+            </span>
+          </p>
+        </div>
+        <ArrowUpRight
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)]"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+      </div>
+
+      <div className="mt-2 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs">
+        {company.sampleQualified && company.responseRate90d !== null ? (
+          <span className="font-mono tabular-nums text-[var(--status-success-text)]">
+            Phản hồi 90 ngày: {company.responseRate90d}%
+            {company.medianResponseHours90d !== null
+              ? ` · Trung vị ~${company.medianResponseHours90d} giờ`
+              : ""}
+          </span>
+        ) : (
+          <span className="text-[var(--text-muted)]">
+            Chưa đủ mẫu thống kê SLA 90 ngày (&lt; 5 hồ sơ)
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
+  const [messages, setMessages] = React.useState<CopilotChatMessage[]>([]);
+  const [inputValue, setInputValue] = React.useState("");
+  const [interactionId, setInteractionId] = React.useState<string | null>(null);
+  const [isSending, setIsSending] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const scrollAnchorRef = React.useRef<HTMLDivElement | null>(null);
+  const messageIdCounterRef = React.useRef(1);
+
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        onOpenChange(!open);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onOpenChange]);
+
+  React.useEffect(() => {
+    if (open) {
+      document.getElementById("copilot-drawer-input")?.focus();
+    }
+  }, [open]);
+
+  React.useEffect(() => {
+    if (typeof scrollAnchorRef.current?.scrollIntoView === "function") {
+      scrollAnchorRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isSending]);
+
+  const sendMessage = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || isSending) {
+      return;
+    }
+
+    setErrorMessage(null);
+    const userMsgId = `user-${messageIdCounterRef.current++}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: userMsgId, role: "user", content: trimmed },
+    ]);
+    setInputValue("");
+    setIsSending(true);
+
+    try {
+      const response = await fetch("/api/ai/copilot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: trimmed,
+          ...(interactionId ? { previousInteractionId: interactionId } : {}),
+        }),
+      });
+
+      let payload: CopilotApiEnvelope | null = null;
+      try {
+        payload = (await response.json()) as CopilotApiEnvelope;
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok || !payload?.ok || !payload.data) {
+        setErrorMessage(payload?.error ?? t("copilot.errorGeneric"));
+        return;
+      }
+
+      const data = payload.data;
+      if (data.interactionId) {
+        setInteractionId(data.interactionId);
+      }
+
+      const assistantMsgId = `assistant-${messageIdCounterRef.current++}`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: assistantMsgId,
+          role: "assistant",
+          content: data.reply,
+          response: data,
+        },
+      ]);
+    } catch {
+      setErrorMessage(t("copilot.errorGeneric"));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void sendMessage(inputValue);
+  };
+
+  const handleClearChat = () => {
+    setMessages([]);
+    setInteractionId(null);
+    setErrorMessage(null);
+    setInputValue("");
+    document.getElementById("copilot-drawer-input")?.focus();
+  };
+
+  const closeDrawer = () => onOpenChange(false);
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full sm:max-w-[420px]">
+        <SheetHeader>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+                <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <SheetTitle>{t("copilot.title")}</SheetTitle>
+            </div>
+            {messages.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearChat}
+                disabled={isSending}
+                className="min-h-[36px] px-2 text-xs text-[var(--text-secondary)]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("copilot.clearAction")}</span>
+              </Button>
+            ) : null}
+          </div>
+          <SheetDescription>{t("copilot.scopeNotice")}</SheetDescription>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <Badge variant="success" className="text-[11px]">
+              <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("copilot.domainLockedBadge")}</span>
+            </Badge>
+            <Badge variant="outline" className="text-[11px]">
+              <Lock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("copilot.piiProtectedBadge")}</span>
+            </Badge>
+          </div>
+        </SheetHeader>
+
+        <div
+          aria-live="polite"
+          className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
+        >
+          {messages.length === 0 ? (
+            <div className="flex flex-col gap-2.5">
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                {t("copilot.samplePromptsTitle")}
+              </p>
+              {SAMPLE_PROMPT_KEYS.map((promptKey) => {
+                const promptText = t(promptKey);
+                return (
+                  <button
+                    key={promptKey}
+                    type="button"
+                    disabled={isSending}
+                    onClick={() => void sendMessage(promptText)}
+                    className="flex min-h-[44px] w-full cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-sm leading-snug text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span>{promptText}</span>
+                    <ArrowUpRight
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3.5">
+              {messages.map((msg) => {
+                if (msg.role === "user") {
+                  return (
+                    <div key={msg.id} className="flex justify-end">
+                      <div className="max-w-[85%] rounded-xl rounded-tr-sm bg-[var(--accent-primary)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--on-primary)]">
+                        {msg.content}
+                      </div>
+                    </div>
+                  );
+                }
+
+                const res = msg.response;
+                const isBlocked = Boolean(res?.blocked);
+                const quickActions =
+                  res?.quickActions && res.quickActions.length > 0
+                    ? res.quickActions
+                    : DEFAULT_QUICK_ACTIONS;
+
+                return (
+                  <div key={msg.id} className="flex flex-col gap-2.5">
+                    {isBlocked ? (
+                      <div
+                        role="alert"
+                        data-testid="copilot-domain-refusal"
+                        className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3.5 text-sm text-[var(--status-warning-text)]"
+                      >
+                        <div className="flex items-start gap-2">
+                          <ShieldAlert
+                            className="mt-0.5 h-4 w-4 shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <div className="flex flex-col gap-1">
+                            <p className="font-semibold">{t("copilot.blockedTitle")}</p>
+                            <p className="whitespace-pre-wrap text-xs leading-relaxed">
+                              {msg.content}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                          {quickActions.map((action) => (
+                            <Link
+                              key={action.href}
+                              href={action.href}
+                              onClick={closeDrawer}
+                              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                            >
+                              {action.href === "/salary" ? (
+                                <Calculator className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              ) : (
+                                <Briefcase className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              )}
+                              <span>{action.label}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2.5">
+                        <div className="rounded-xl rounded-tl-sm border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
+                          {msg.content}
+                        </div>
+
+                        {res?.salarySummary ? (
+                          <CopilotSalarySummaryCard
+                            summary={res.salarySummary}
+                            onNavigate={closeDrawer}
+                          />
+                        ) : null}
+
+                        {res && res.jobs.length > 0 ? (
+                          <div className="flex flex-col gap-2">
+                            {res.jobs.map((job) => (
+                              <CopilotJobCardItem
+                                key={job.id}
+                                job={job}
+                                onNavigate={closeDrawer}
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+
+                        {res && res.companies.length > 0 ? (
+                          <div className="flex flex-col gap-2">
+                            {res.companies.map((company) => (
+                              <CopilotCompanyTrustCardItem
+                                key={company.id}
+                                company={company}
+                                onNavigate={closeDrawer}
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {isSending ? (
+            <div
+              role="status"
+              className="inline-flex items-center gap-2 self-start rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)]"
+            >
+              <Loader2
+                className="h-3.5 w-3.5 text-[var(--accent-primary)] motion-safe:animate-spin"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{t("copilot.sending")}</span>
+            </div>
+          ) : null}
+
+          {errorMessage ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-[var(--status-danger)]/30 bg-[var(--status-danger-soft)] p-3 text-xs text-[var(--status-danger-text)]"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{errorMessage}</span>
+            </div>
+          ) : null}
+
+          <div ref={scrollAnchorRef} />
+        </div>
+
+        <form
+          onSubmit={handleFormSubmit}
+          className="border-t border-[var(--border-default)] bg-[var(--bg-canvas)] px-5 py-3.5"
+        >
+          <div className="flex items-center gap-2">
+            <Input
+              id="copilot-drawer-input"
+              value={inputValue}
+              onChange={(event) => setInputValue(event.target.value)}
+              disabled={isSending}
+              maxLength={COPILOT_MAX_MESSAGE_CHARS}
+              aria-label={t("copilot.title")}
+              placeholder={t("copilot.placeholder")}
+              className="min-h-[44px] flex-1"
+            />
+            <Button
+              type="submit"
+              disabled={isSending || inputValue.trim().length === 0}
+              aria-label={t("copilot.sendAction")}
+              className={cn("min-h-[44px] min-w-[44px] shrink-0 px-3")}
+            >
+              <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </Button>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}

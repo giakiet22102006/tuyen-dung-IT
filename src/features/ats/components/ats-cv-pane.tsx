@@ -14,7 +14,6 @@ import {
   Mail,
   PanelRightOpen,
   Phone,
-  Sparkles,
   UserX,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -35,6 +34,7 @@ import {
   rejectApplicationAction,
 } from "@/features/ats/applicants/actions";
 import type { WorkspaceApplicationDetail } from "@/features/ats/applicants/queries";
+import { AtsAiScreeningCard } from "@/features/ats/components/ats-ai-screening-card";
 import {
   REJECTION_REASON_CODES,
   REJECTION_REASON_LABELS,
@@ -510,29 +510,14 @@ export function AtsCvPane({
             </Card>
           ) : null}
 
-          {/* M5 Placeholder Card: AI Screening Summary & 5-Question Interview Kit */}
-          <Card className="border-[var(--border-default)] bg-[var(--bg-subtle)]/70">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles
-                    className="h-4 w-4 text-[var(--accent-primary)]"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <CardTitle className="text-sm">{t("ats.aiPlaceholderTitle")}</CardTitle>
-                </div>
-                <Badge variant="outline" className="text-[11px]">
-                  Milestone 5
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                {t("ats.aiPlaceholderDescription")}
-              </p>
-            </CardContent>
-          </Card>
+          {/* AI Screening Summary & 5-Question Interview Kit (visible to HR & assigned Hiring Manager) */}
+          <AtsAiScreeningCard
+            key={application.id}
+            orgSlug={orgSlug}
+            applicationId={application.id}
+            hasCvSnapshot={application.hasCvSnapshot}
+            cvVersionNo={application.cvVersionNo}
+          />
         </div>
       </div>
 

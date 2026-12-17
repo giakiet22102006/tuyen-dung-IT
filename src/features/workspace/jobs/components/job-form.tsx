@@ -52,6 +52,10 @@ import {
   publishWorkspaceJobAction,
   updateWorkspaceJobAction,
 } from "@/features/workspace/jobs/actions";
+import {
+  AiJdAssistantPanel,
+  type AiJdApplyPayload,
+} from "@/features/workspace/jobs/components/ai-jd-assistant-panel";
 import type { ScreeningQuestionInput } from "@/features/workspace/jobs/schemas";
 import type { WorkspaceJobDetail } from "@/features/workspace/jobs/service";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
@@ -371,6 +375,43 @@ export function JobForm({
 
   const removeQuestion = (clientId: string) => {
     setQuestions((prev) => prev.filter((item) => item.clientId !== clientId));
+  };
+
+  const handleApplyAiJd = (generated: AiJdApplyPayload) => {
+    setDescriptionHtml(generated.descriptionHtml);
+
+    const validSkillIds = new Set(skillsCatalog.map((skill) => skill.id));
+    const mergedMust: string[] = [];
+    for (const id of [...mustHaveSkillIds, ...generated.mustHaveSkillIds]) {
+      if (validSkillIds.has(id) && !mergedMust.includes(id) && mergedMust.length < 15) {
+        mergedMust.push(id);
+      }
+    }
+
+    const mustSet = new Set(mergedMust);
+    const mergedNice: string[] = [];
+    for (const id of [...niceToHaveSkillIds, ...generated.niceToHaveSkillIds]) {
+      if (
+        validSkillIds.has(id) &&
+        !mustSet.has(id) &&
+        !mergedNice.includes(id) &&
+        mergedNice.length < 15
+      ) {
+        mergedNice.push(id);
+      }
+    }
+
+    setMustHaveSkillIds(mergedMust);
+    setNiceToHaveSkillIds(mergedNice);
+
+    if (generated.benefits.length > 0) {
+      const existingLines = benefitsText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      const mergedBenefits = Array.from(new Set([...existingLines, ...generated.benefits]));
+      setBenefitsText(mergedBenefits.join("\n"));
+    }
   };
 
   const buildPayload = () => {
@@ -998,6 +1039,29 @@ export function JobForm({
           </div>
         </CardContent>
       </Card>
+
+      <AiJdAssistantPanel
+        orgSlug={orgSlug}
+        currentFormValues={{
+          title,
+          level,
+          workingForm,
+          citySlug,
+          descriptionHtml,
+          salaryCurrency,
+          salaryType,
+          salaryMin: isNegotiable ? null : parsedSalaryMin,
+          salaryMax: isNegotiable ? null : parsedSalaryMax,
+          isNegotiable,
+          mustHaveSkillIds,
+          niceToHaveSkillIds,
+          benefits: benefitsText
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0),
+        }}
+        onApplyGenerated={handleApplyAiJd}
+      />
 
       <Card>
         <CardHeader>
