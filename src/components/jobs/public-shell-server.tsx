@@ -29,9 +29,14 @@ export async function getOptionalSessionUser(): Promise<PublicShellUser | null> 
 
 export interface PublicShellServerProps {
   children: React.ReactNode;
+  heroTone?: "dark" | "light";
 }
 
-export async function PublicShellServer({ children }: PublicShellServerProps) {
+export async function PublicShellServer({ children, heroTone }: PublicShellServerProps) {
   const user = await getOptionalSessionUser();
-  return <PublicShell user={user}>{children}</PublicShell>;
+  return (
+    <PublicShell user={user} heroTone={heroTone}>
+      {children}
+    </PublicShell>
+  );
 }
