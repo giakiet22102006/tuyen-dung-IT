@@ -119,7 +119,7 @@ export function DropdownMenuContent({
     <div
       role="menu"
       className={cn(
-        "absolute z-40 mt-1.5 min-w-[220px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.10)]",
+        "vn-panel-in absolute z-40 mt-1.5 min-w-[220px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 shadow-[0_0_0_1px_rgba(9,9,11,0.03),0_16px_40px_-12px_rgba(9,9,11,0.22)]",
         align === "end" ? "right-0" : "left-0",
         className,
       )}
