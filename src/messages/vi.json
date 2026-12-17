@@ -88,7 +88,24 @@
     "docs": "Tài liệu API & AI Agent",
     "privacy": "Quyền riêng tư (Luật 91/2025/QH15)",
     "about": "Giới thiệu",
-    "copyright": "© 2026 VN.ITJobs — vnitjobs.me"
+    "copyright": "© 2026 VN.ITJobs — vnitjobs.me",
+    "tagline": "Việc làm IT minh bạch lương, xác minh doanh nghiệp và đo tốc độ phản hồi thật.",
+    "groupProduct": "Sản phẩm",
+    "groupCompany": "Thông tin"
+  },
+  "motion": {
+    "pause": "Tạm dừng",
+    "resume": "Chạy tiếp"
+  },
+  "home": {
+    "heroTitle": "Việc làm IT công khai lương, phản hồi thật.",
+    "heroSubtitle": "Doanh nghiệp xác minh tên miền, lương Gross/Net 2026 rõ ràng và tốc độ phản hồi CV đo từ dữ liệu thật.",
+    "stageLabel": "Trải nghiệm minh họa",
+    "stageTitle": "Xem nhanh cách VN.ITJobs vận hành",
+    "skillsMarquee": "Kỹ năng IT phổ biến",
+    "trustMarquee": "Cam kết minh bạch và năng lực Mini-ATS",
+    "ctaTitle": "Bắt đầu tuyển hoặc tìm việc IT ngay hôm nay",
+    "ctaSubtitle": "Miễn phí trong giai đoạn Beta, không cần thẻ thanh toán."
   },
   "jobs": {
     "title": "Việc làm IT minh bạch",
