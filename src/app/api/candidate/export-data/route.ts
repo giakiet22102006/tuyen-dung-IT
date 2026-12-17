@@ -5,6 +5,7 @@ import {
   exportCandidatePersonalData,
 } from "@/features/candidate/privacy/account-ops";
 import { logger } from "@/lib/logger";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,24 @@ const PRIVATE_EXPORT_HEADERS = {
 export async function GET(request: Request): Promise<NextResponse> {
   try {
     const session = await requireSession({ headers: request.headers });
+    const rateLimit = await checkRateLimit("data_export", session.user.id);
+    if (!rateLimit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((rateLimit.resetAt - Date.now()) / 1000));
+      return NextResponse.json(
+        {
+          error: "Bạn đã xuất dữ liệu quá nhiều lần. Vui lòng thử lại sau 1 giờ.",
+          code: "RATE_LIMITED",
+        },
+        {
+          status: 429,
+          headers: {
+            ...PRIVATE_EXPORT_HEADERS,
+            "Retry-After": String(retryAfterSeconds),
+          },
+        }
+      );
+    }
+
     const payload = await exportCandidatePersonalData(session.user.id);
     const serialized = JSON.stringify(payload, null, 2);
 

@@ -13,6 +13,8 @@ import { sendEmail } from "@/lib/mail";
 import { createBetterAuthSecondaryStorage, getRedisClient } from "@/lib/redis";
 
 const env = getServerEnv();
+const appOrigin = env.APP_URL.replace(/\/+$/, "");
+const REVOKED_SESSIONS_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 interface MemoryCounter {
   count: number;
@@ -65,6 +67,55 @@ function buildAuthSecondaryStorage() {
       return existing.count;
     },
   };
+}
+
+const authSecondaryStorage = buildAuthSecondaryStorage();
+
+function parseActiveSessionTokens(raw: unknown): string[] {
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+  const tokens = new Set<string>();
+  for (const entry of parsed) {
+    if (entry && typeof entry === "object" && "token" in entry) {
+      const token = (entry as { token?: unknown }).token;
+      if (typeof token === "string" && token.length > 0) {
+        tokens.add(token);
+      }
+    }
+  }
+  return Array.from(tokens);
+}
+
+/**
+ * Purges all cached Better Auth secondaryStorage session entries for a user
+ * (both individual session token keys and `active-sessions-${userId}`) and stamps
+ * `revoked-sessions-before-${userId}` so deleted/banned accounts cannot reuse Redis sessions.
+ */
+export async function revokeUserSecondarySessions(userId: string): Promise<number> {
+  const listKey = `active-sessions-${userId}`;
+  const rawList = await authSecondaryStorage.get(listKey);
+  const tokens = parseActiveSessionTokens(rawList);
+
+  await Promise.all([
+    ...tokens.map((token) => authSecondaryStorage.delete(token)),
+    authSecondaryStorage.delete(listKey),
+    authSecondaryStorage.set(
+      `revoked-sessions-before-${userId}`,
+      String(Date.now()),
+      REVOKED_SESSIONS_TTL_SECONDS,
+    ),
+  ]);
+
+  return tokens.length;
 }
 
 const OTP_PURPOSE_LABELS: Record<string, string> = {
@@ -149,7 +200,7 @@ export const auth = betterAuth({
       maxAge: 5 * 60,
     },
   },
-  secondaryStorage: buildAuthSecondaryStorage(),
+  secondaryStorage: authSecondaryStorage,
   rateLimit: {
     storage: "secondary-storage",
   },
@@ -181,6 +232,7 @@ export const auth = betterAuth({
     organization({
       ac,
       roles: orgRoles,
+      disableOrganizationDeletion: true,
       schema: {
         organization: {
           fields: {
@@ -194,7 +246,7 @@ export const auth = betterAuth({
         },
       },
       async sendInvitationEmail(data) {
-        const acceptUrl = `${env.APP_URL.replace(/\/$/, "")}/workspace/invitations/${data.id}`;
+        const acceptUrl = `${appOrigin}/workspace/invitations/${data.id}`;
         const rendered = renderOrgInviteEmail({
           orgName: data.organization.name,
           inviterName: data.inviter.user.name,
@@ -216,6 +268,8 @@ export const auth = betterAuth({
         },
       },
       jwt: {
+        issuer: appOrigin,
+        audience: appOrigin,
         expirationTime: "15m",
         definePayload: ({ user }) => {
           const platformRole =

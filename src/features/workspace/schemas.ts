@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { toSafeHttpUrl } from "@/lib/safe-url";
 
 export const INVITABLE_ORG_ROLES = ["company_admin", "recruiter", "hiring_manager"] as const;
 export type InvitableOrgRole = (typeof INVITABLE_ORG_ROLES)[number];
@@ -34,7 +35,10 @@ export const createOrganizationSchema = z.object({
     .trim()
     .optional()
     .transform((val) => (val === "" ? undefined : val))
-    .pipe(z.url("URL website không hợp lệ (cần bắt đầu bằng https://).").optional()),
+    .refine(
+      (val) => val === undefined || toSafeHttpUrl(val) !== null,
+      "URL website không hợp lệ (cần bắt đầu bằng http:// hoặc https://).",
+    ),
 });
 
 export const inviteOrgMemberSchema = z.object({

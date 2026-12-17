@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { AlertCircle, Building2, CheckCircle2, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -27,8 +27,6 @@ export const metadata: Metadata = {
     follow: false,
   },
 };
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ROLE_LABEL_KEYS: Record<OrgRole, MessageKey> = {
   owner: "workspace.roles.owner",
@@ -68,9 +66,6 @@ export default async function AcceptInvitationPage({
   }
 
   const tokenHash = createHash("sha256").update(token).digest("hex");
-  const lookupCondition = UUID_RE.test(token)
-    ? or(eq(invitations.tokenHash, tokenHash), eq(invitations.id, token))
-    : eq(invitations.tokenHash, tokenHash);
 
   const [invite] = await db
     .select({
@@ -84,7 +79,7 @@ export default async function AcceptInvitationPage({
     })
     .from(invitations)
     .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
-    .where(and(lookupCondition, isNull(organizations.deletedAt)))
+    .where(and(eq(invitations.tokenHash, tokenHash), isNull(organizations.deletedAt)))
     .limit(1);
 
   const isExpired = invite ? invite.expiresAt <= new Date() : false;
@@ -151,10 +146,12 @@ export default async function AcceptInvitationPage({
                 <span className="text-[var(--text-muted)]">Vai trò</span>
                 <Badge variant="default">{t(ROLE_LABEL_KEYS[invite.role])}</Badge>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[var(--text-muted)]">Email được mời</span>
-                <span className="font-mono text-xs text-[var(--text-primary)]">{invite.email}</span>
-              </div>
+              {emailMatches ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-muted)]">Email được mời</span>
+                  <span className="font-mono text-xs text-[var(--text-primary)]">{invite.email}</span>
+                </div>
+              ) : null}
             </div>
           )}
 
@@ -176,8 +173,8 @@ export default async function AcceptInvitationPage({
               role="alert"
               className="rounded-lg border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3 text-sm text-[var(--status-warning-text)]"
             >
-              Lời mời này dành cho <span className="font-mono font-semibold">{invite.email}</span>.
-              Vui lòng đăng xuất và đăng nhập đúng email được mời.
+              Lời mời này dành cho một địa chỉ email khác. Vui lòng đăng xuất và đăng nhập đúng
+              email được mời.
             </div>
           ) : null}
         </CardContent>

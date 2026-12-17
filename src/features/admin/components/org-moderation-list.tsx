@@ -38,6 +38,7 @@ import type { OrgVerificationStatus } from "@/db/schema";
 import { ADMIN_MAX_QUOTA_LIMIT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
+import { toSafeHttpUrl } from "@/lib/safe-url";
 import { cn } from "@/lib/utils";
 
 export interface OrgModerationListProps {
@@ -91,17 +92,6 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
 function formatDate(date: Date | string): string {
   const parsed = date instanceof Date ? date : new Date(date);
   return Number.isNaN(parsed.getTime()) ? "—" : DATE_FORMATTER.format(parsed);
-}
-
-function getSafeExternalUrl(url: string | null): string | null {
-  if (!url) {
-    return null;
-  }
-  const trimmed = url.trim();
-  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
-    return trimmed;
-  }
-  return null;
 }
 
 function getOrgStatusBadge(status: OrgVerificationStatus): {
@@ -330,7 +320,8 @@ export function OrgModerationList({
         <div className="flex flex-col gap-4">
           {organizations.map((org) => {
             const statusBadge = getOrgStatusBadge(org.verificationStatus);
-            const safeWebsiteUrl = getSafeExternalUrl(org.websiteUrl);
+            const safeWebsiteUrl = toSafeHttpUrl(org.websiteUrl);
+            const hasUnsafeWebsiteUrl = Boolean(org.websiteUrl?.trim()) && safeWebsiteUrl === null;
             const isBusy = busyOrgId === org.id;
             const isSuspended = org.verificationStatus === "suspended" || org.bannedAt !== null;
             const activeReasonForm = reasonDraft?.orgId === org.id ? reasonDraft : null;
@@ -379,6 +370,11 @@ export function OrgModerationList({
                             <span>{safeWebsiteUrl.replace(/^https?:\/\//, "")}</span>
                             <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                           </a>
+                        ) : hasUnsafeWebsiteUrl ? (
+                          <Badge variant="danger" className="text-[11px]">
+                            <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{t("securityWarnings.unsafeWebsiteUrl")}</span>
+                          </Badge>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                             <Globe className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

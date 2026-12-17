@@ -16,15 +16,57 @@ import {
   type RequestDomainVerificationOtpInput,
   type UpdateCompanyProfileInput,
 } from "@/features/workspace/verification/schemas";
+import { DOMAIN_OTP_MAX_FAILED_ATTEMPTS } from "@/lib/constants";
 import { renderOtpEmail } from "@/lib/email-templates";
 import { logger } from "@/lib/logger";
 import { sendEmail } from "@/lib/mail";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getRedisClient } from "@/lib/redis";
 import { sanitizeRichHtml } from "@/lib/sanitize-html";
 
 const ORG_ADMIN_ROLES = ["owner", "company_admin"] as const;
 const OTP_EXPIRY_MINUTES = 10;
 const OTP_EXPIRY_MS = OTP_EXPIRY_MINUTES * 60 * 1000;
+const otpFailedAttemptsFallback = new Map<string, { count: number; expiresAt: number }>();
+
+async function incrementOtpFailedAttempts(
+  verificationId: string,
+  expiresAt: Date
+): Promise<number> {
+  const key = `vnitjobs:domain_otp_fails:${verificationId}`;
+  const ttlSeconds = Math.max(60, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
+  const redis = getRedisClient();
+  if (redis) {
+    const count = await redis.incr(key);
+    if (count === 1) {
+      await redis.expire(key, ttlSeconds);
+    }
+    return count;
+  }
+
+  const now = Date.now();
+  const existing = otpFailedAttemptsFallback.get(key);
+  if (!existing || existing.expiresAt <= now) {
+    otpFailedAttemptsFallback.set(key, {
+      count: 1,
+      expiresAt: now + ttlSeconds * 1000,
+    });
+    return 1;
+  }
+
+  existing.count += 1;
+  return existing.count;
+}
+
+async function clearOtpFailedAttempts(verificationId: string): Promise<void> {
+  const key = `vnitjobs:domain_otp_fails:${verificationId}`;
+  const redis = getRedisClient();
+  if (redis) {
+    await redis.del(key);
+    return;
+  }
+  otpFailedAttemptsFallback.delete(key);
+}
 
 const FREE_WEBMAIL_ERROR =
   "Không chấp nhận dịch vụ email miễn phí. Vui lòng sử dụng email tên miền riêng của công ty.";
@@ -438,7 +480,7 @@ export async function confirmDomainVerificationOtpAction(
 
     const rateLimit = await checkRateLimit(
       "auth",
-      `org_domain_otp_confirm:${ctx.organization.id}:${ctx.session.user.id}`
+      `org_domain_otp_confirm:${ctx.organization.id}`
     );
     if (!rateLimit.allowed) {
       return {
@@ -493,6 +535,20 @@ export async function confirmDomainVerificationOtpAction(
 
     const submittedHash = hashOtp(otp);
     if (!isTimingSafeHashEqual(verificationRow.value, submittedHash)) {
+      const failedAttempts = await incrementOtpFailedAttempts(
+        verificationRow.id,
+        verificationRow.expiresAt
+      );
+      if (failedAttempts >= DOMAIN_OTP_MAX_FAILED_ATTEMPTS) {
+        await db.delete(verifications).where(eq(verifications.id, verificationRow.id));
+        await clearOtpFailedAttempts(verificationRow.id);
+        return {
+          ok: false,
+          error: "Bạn đã nhập sai mã OTP quá nhiều lần. Mã OTP đã bị hủy, vui lòng yêu cầu mã mới.",
+          code: "OTP_MAX_ATTEMPTS_EXCEEDED",
+          statusCode: 400,
+        };
+      }
       return {
         ok: false,
         error: "Mã OTP không chính xác. Vui lòng kiểm tra lại.",
@@ -554,6 +610,8 @@ export async function confirmDomainVerificationOtpAction(
     if (!verifiedDomains) {
       return { ok: false, error: "Không tìm thấy tổ chức.", code: "ORG_NOT_FOUND", statusCode: 404 };
     }
+
+    await clearOtpFailedAttempts(verificationRow.id);
 
     revalidatePath(`/workspace/${orgSlug}/settings`);
     revalidatePath(`/companies/${orgSlug}`);

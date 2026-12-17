@@ -24,7 +24,8 @@ export type RateLimitBucket =
   | "ai_jd"
   | "ai_copilot"
   | "public_agent"
-  | "contact_feedback";
+  | "contact_feedback"
+  | "data_export";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -35,7 +36,7 @@ export interface RateLimitResult {
 interface BucketPolicy {
   limit: number;
   windowMs: number;
-  upstashWindow: `${number} s`;
+  upstashWindow: `${number} s` | `${number} h`;
 }
 
 const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
@@ -56,6 +57,7 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   ai_copilot: { limit: 30, windowMs: 3_600_000, upstashWindow: "3600 s" },
   public_agent: { limit: 60, windowMs: 60_000, upstashWindow: "60 s" },
   contact_feedback: { limit: 5, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  data_export: { limit: 5, windowMs: 3_600_000, upstashWindow: "1 h" },
 };
 
 const inMemoryWindows = new Map<string, number[]>();

@@ -31,6 +31,7 @@ import {
 import type { PublicJobDetail } from "@/features/jobs/queries";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
 import { getLocationBySlug } from "@/lib/locations";
+import { toSafeHttpUrl } from "@/lib/safe-url";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -144,6 +145,7 @@ export function JobDetailSidebar({
   const activeApplicationId = applyContext?.existingActiveApplicationId ?? null;
   const cooldownDate = applyContext?.cooldownUntil ? new Date(applyContext.cooldownUntil) : null;
   const isCooldownActive = Boolean(cooldownDate);
+  const safeWebsiteUrl = toSafeHttpUrl(job.organization.websiteUrl);
 
   return (
     <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
@@ -378,9 +380,9 @@ export function JobDetailSidebar({
             >
               Xem hồ sơ công ty
             </Link>
-            {job.organization.websiteUrl ? (
+            {safeWebsiteUrl ? (
               <a
-                href={job.organization.websiteUrl}
+                href={safeWebsiteUrl}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"

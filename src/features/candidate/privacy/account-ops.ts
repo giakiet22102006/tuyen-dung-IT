@@ -28,6 +28,7 @@ import {
   twoFactors,
   users,
 } from "@/db/schema";
+import { revokeUserSecondarySessions } from "@/lib/auth";
 import { PDPL_POLICY_VERSION } from "@/lib/constants";
 import { renderAccountDeletedEmail } from "@/lib/email-templates";
 import { logger } from "@/lib/logger";
@@ -974,7 +975,17 @@ export async function deleteCandidateAccount(
     };
   });
 
-  // Always await storage cleanup & confirmation email before returning (Vercel Serverless rule).
+  // Always await secondaryStorage session revocation, storage cleanup & confirmation email
+  // before returning (Vercel Serverless rule — never fire-and-forget).
+  try {
+    await revokeUserSecondarySessions(params.userId);
+  } catch (sessionError) {
+    logger.error(
+      { err: sessionError, userId: params.userId },
+      "Failed to revoke secondaryStorage sessions after candidate account deletion"
+    );
+  }
+
   const storageResults = await Promise.allSettled(
     txOutcome.collectedCvKeys.map((key) => deleteObject(key))
   );

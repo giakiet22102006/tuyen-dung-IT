@@ -45,23 +45,25 @@ export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPagePro
       .innerJoin(users, eq(users.id, members.userId))
       .where(eq(members.organizationId, ctx.organization.id))
       .orderBy(asc(members.createdAt)),
-    db
-      .select({
-        id: invitations.id,
-        email: invitations.email,
-        role: invitations.role,
-        expiresAt: invitations.expiresAt,
-        createdAt: invitations.createdAt,
-      })
-      .from(invitations)
-      .where(
-        and(
-          eq(invitations.organizationId, ctx.organization.id),
-          eq(invitations.status, "pending"),
-          gt(invitations.expiresAt, now),
-        ),
-      )
-      .orderBy(desc(invitations.createdAt)),
+    canManageTeam
+      ? db
+          .select({
+            id: invitations.id,
+            email: invitations.email,
+            role: invitations.role,
+            expiresAt: invitations.expiresAt,
+            createdAt: invitations.createdAt,
+          })
+          .from(invitations)
+          .where(
+            and(
+              eq(invitations.organizationId, ctx.organization.id),
+              eq(invitations.status, "pending"),
+              gt(invitations.expiresAt, now),
+            ),
+          )
+          .orderBy(desc(invitations.createdAt))
+      : Promise.resolve([]),
   ]);
 
   return (
@@ -88,11 +90,15 @@ export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPagePro
           ...row,
           joinedAt: row.joinedAt.toISOString(),
         }))}
-        pendingInvitations={pendingInviteRows.map((row) => ({
-          ...row,
-          expiresAt: row.expiresAt.toISOString(),
-          createdAt: row.createdAt.toISOString(),
-        }))}
+        pendingInvitations={
+          canManageTeam
+            ? pendingInviteRows.map((row) => ({
+                ...row,
+                expiresAt: row.expiresAt.toISOString(),
+                createdAt: row.createdAt.toISOString(),
+              }))
+            : []
+        }
       />
     </div>
   );

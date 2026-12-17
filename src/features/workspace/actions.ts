@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { invitations, members, organizations, users } from "@/db/schema";
@@ -26,7 +26,6 @@ import { logger } from "@/lib/logger";
 import { sendEmail } from "@/lib/mail";
 
 const INVITE_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ROLE_EMAIL_LABELS: Record<string, string> = {
   owner: "Chủ sở hữu (Owner)",
@@ -268,9 +267,6 @@ export async function acceptOrgInvitationAction(
 
     const rawToken = parsed.data.token;
     const tokenHash = hashInviteToken(rawToken);
-    const lookupCondition = UUID_RE.test(rawToken)
-      ? or(eq(invitations.tokenHash, tokenHash), eq(invitations.id, rawToken))
-      : eq(invitations.tokenHash, tokenHash);
 
     const [row] = await db
       .select({
@@ -285,7 +281,7 @@ export async function acceptOrgInvitationAction(
       })
       .from(invitations)
       .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
-      .where(and(lookupCondition, isNull(organizations.deletedAt)))
+      .where(and(eq(invitations.tokenHash, tokenHash), isNull(organizations.deletedAt)))
       .limit(1);
 
     if (!row) {
@@ -303,10 +299,12 @@ export async function acceptOrgInvitationAction(
     if (row.email.toLowerCase() !== session.user.email.toLowerCase()) {
       return {
         ok: false,
-        error: `Lời mời này dành cho email ${row.email}. Vui lòng đăng nhập đúng tài khoản.`,
+        error:
+          "Lời mời này dành cho một địa chỉ email khác. Vui lòng đăng xuất và đăng nhập đúng email được mời.",
       };
     }
 
+    const now = new Date();
     const accepted = await db.transaction(async (tx) => {
       const updated = await tx
         .update(invitations)
@@ -318,7 +316,13 @@ export async function acceptOrgInvitationAction(
         return false;
       }
 
+      // Possession of the 192-bit invite token emailed to row.email proves inbox ownership.
       await tx
+        .update(users)
+        .set({ emailVerified: true, updatedAt: now })
+        .where(eq(users.id, session.user.id));
+
+      const insertedMember = await tx
         .insert(members)
         .values({
           organizationId: row.organizationId,
@@ -327,7 +331,22 @@ export async function acceptOrgInvitationAction(
         })
         .onConflictDoNothing({
           target: [members.organizationId, members.userId],
-        });
+        })
+        .returning({ id: members.id });
+
+      if (insertedMember.length === 0) {
+        // Existing member: update role to invited role, but NEVER downgrade an owner.
+        await tx
+          .update(members)
+          .set({ role: row.role })
+          .where(
+            and(
+              eq(members.organizationId, row.organizationId),
+              eq(members.userId, session.user.id),
+              ne(members.role, "owner"),
+            ),
+          );
+      }
 
       return true;
     });

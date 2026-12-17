@@ -25,6 +25,7 @@ import { getPublicCompanyBySlug } from "@/features/companies/queries";
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { formatCityLabel } from "@/lib/locations";
+import { toSafeHttpUrl } from "@/lib/safe-url";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 import { t } from "@/lib/i18n";
 
@@ -120,6 +121,7 @@ export default async function CompanyDetailPage({
   const sanitizedDescription = company.descriptionHtml
     ? sanitizeRichHtml(company.descriptionHtml)
     : "";
+  const safeWebsiteUrl = toSafeHttpUrl(company.websiteUrl);
 
   return (
     <PublicShellServer>
@@ -189,9 +191,9 @@ export default async function CompanyDetailPage({
                     {t(`companies.sizes.${company.companySize}`)}
                   </span>
                 ) : null}
-                {company.websiteUrl ? (
+                {safeWebsiteUrl ? (
                   <a
-                    href={company.websiteUrl}
+                    href={safeWebsiteUrl}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)] hover:underline"
