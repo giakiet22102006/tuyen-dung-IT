@@ -132,7 +132,19 @@ $$;
 REVOKE ALL ON FUNCTION private.can_subscribe_realtime_topic(text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.can_subscribe_realtime_topic(text, uuid) TO authenticated;
 
-ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_class AS c
+    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'realtime'
+      AND c.relname = 'messages'
+      AND c.relrowsecurity = true
+  ) THEN
+    EXECUTE 'ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY';
+  END IF;
+END $$;
 
 DROP POLICY IF EXISTS "vnitjobs_realtime_select_private_channels" ON realtime.messages;
 
