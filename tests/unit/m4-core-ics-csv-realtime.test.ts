@@ -227,9 +227,10 @@ describe("Server Realtime Broadcast (src/lib/realtime.ts)", () => {
     expect(result).toEqual({ delivered: false, mode: "local-noop" });
   });
 
-  it("posts private broadcast payload with Service Role headers when configured", async () => {
+  it("posts private broadcast payload with Service Role JWT headers when configured", async () => {
+    const legacyJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.sig123";
     process.env.SUPABASE_URL = "https://project.supabase.co/";
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-secret";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = legacyJwt;
 
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 202 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -247,8 +248,8 @@ describe("Server Realtime Broadcast (src/lib/realtime.ts)", () => {
     expect(url).toBe("https://project.supabase.co/realtime/v1/api/broadcast");
     expect(init.method).toBe("POST");
     expect(init.headers).toMatchObject({
-      apikey: "service-role-secret",
-      Authorization: "Bearer service-role-secret",
+      apikey: legacyJwt,
+      Authorization: `Bearer ${legacyJwt}`,
       "Content-Type": "application/json",
     });
     expect(JSON.parse(String(init.body))).toEqual({

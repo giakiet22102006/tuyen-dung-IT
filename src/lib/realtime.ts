@@ -1,5 +1,6 @@
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { buildSupabaseServerHeaders } from "@/lib/supabase-headers";
 
 export interface BroadcastRealtimeInput {
   topic: string;
@@ -36,11 +37,9 @@ export async function broadcastRealtimeEvent(
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      headers: buildSupabaseServerHeaders(env.SUPABASE_SERVICE_ROLE_KEY, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({
         messages: [
           {

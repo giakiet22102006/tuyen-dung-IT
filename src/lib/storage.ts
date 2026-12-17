@@ -3,8 +3,25 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { CV_SIGNED_URL_TTL_SECONDS } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
+import { buildSupabaseServerHeaders } from "@/lib/supabase-headers";
 
 const SUPABASE_TIMEOUT_MS = 15_000;
+const MAX_STORAGE_ERROR_DETAIL_CHARS = 200;
+
+async function createSupabaseStorageError(operation: string, response: Response): Promise<Error> {
+  let detail = "";
+  try {
+    const rawText = await response.text();
+    detail = rawText.replace(/\s+/g, " ").trim().slice(0, MAX_STORAGE_ERROR_DETAIL_CHARS);
+  } catch {
+    detail = "";
+  }
+
+  if (detail) {
+    return new Error(`Supabase ${operation} failed (${response.status}): ${detail}`);
+  }
+  return new Error(`Supabase ${operation} failed (${response.status}).`);
+}
 
 export interface SignedPrivateUrlResult {
   url: string;
@@ -93,18 +110,16 @@ export async function putPrivateObject(
     const endpoint = `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${supabase.serviceRoleKey}`,
-        apikey: supabase.serviceRoleKey,
+      headers: buildSupabaseServerHeaders(supabase.serviceRoleKey, {
         "Content-Type": contentType,
         "x-upsert": "true",
-      },
+      }),
       body: new Uint8Array(body),
       signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
     });
 
     if (!response.ok) {
-      throw new Error(`Supabase storage upload failed (${response.status}).`);
+      throw await createSupabaseStorageError("storage upload", response);
     }
     return;
   }
@@ -122,10 +137,7 @@ export async function getPrivateObject(key: string): Promise<Buffer | null> {
     const endpoint = `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
     const response = await fetch(endpoint, {
       method: "GET",
-      headers: {
-        Authorization: `Bearer ${supabase.serviceRoleKey}`,
-        apikey: supabase.serviceRoleKey,
-      },
+      headers: buildSupabaseServerHeaders(supabase.serviceRoleKey),
       signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
     });
 
@@ -133,7 +145,7 @@ export async function getPrivateObject(key: string): Promise<Buffer | null> {
       return null;
     }
     if (!response.ok) {
-      throw new Error(`Supabase storage read failed (${response.status}).`);
+      throw await createSupabaseStorageError("storage read", response);
     }
     const arrayBuffer = await response.arrayBuffer();
     return Buffer.from(arrayBuffer);
@@ -159,11 +171,9 @@ export async function copyPrivateObject(sourceKey: string, destKey: string): Pro
     const endpoint = `${supabase.url}/storage/v1/object/copy`;
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${supabase.serviceRoleKey}`,
-        apikey: supabase.serviceRoleKey,
+      headers: buildSupabaseServerHeaders(supabase.serviceRoleKey, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({
         bucketId: supabase.bucket,
         sourceKey: safeSource,
@@ -173,7 +183,7 @@ export async function copyPrivateObject(sourceKey: string, destKey: string): Pro
     });
 
     if (!response.ok) {
-      throw new Error(`Supabase storage copy failed (${response.status}).`);
+      throw await createSupabaseStorageError("storage copy", response);
     }
     return;
   }
@@ -192,10 +202,7 @@ export async function deletePrivateObject(key: string): Promise<void> {
     const endpoint = `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
     const response = await fetch(endpoint, {
       method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${supabase.serviceRoleKey}`,
-        apikey: supabase.serviceRoleKey,
-      },
+      headers: buildSupabaseServerHeaders(supabase.serviceRoleKey),
       signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
     });
 
@@ -203,7 +210,7 @@ export async function deletePrivateObject(key: string): Promise<void> {
       return;
     }
     if (!response.ok) {
-      throw new Error(`Supabase storage delete failed (${response.status}).`);
+      throw await createSupabaseStorageError("storage delete", response);
     }
     return;
   }
@@ -231,17 +238,15 @@ export async function createSignedPrivateUrl(
     const endpoint = `${supabase.url}/storage/v1/object/sign/${encodeURIComponent(supabase.bucket)}/${encodeStoragePath(safeKey)}`;
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${supabase.serviceRoleKey}`,
-        apikey: supabase.serviceRoleKey,
+      headers: buildSupabaseServerHeaders(supabase.serviceRoleKey, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({ expiresIn: ttl }),
       signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
     });
 
     if (!response.ok) {
-      throw new Error(`Supabase signed URL generation failed (${response.status}).`);
+      throw await createSupabaseStorageError("signed URL generation", response);
     }
 
     const data = (await response.json()) as { signedURL?: string };
