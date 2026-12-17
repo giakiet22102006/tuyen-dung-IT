@@ -21,7 +21,7 @@ function createDbState(): Required<GlobalDbState> {
   // prepare: false is mandatory for Supavisor Transaction Pooler (port 6543)
   const pgClient = postgres(env.DATABASE_URL, {
     prepare: false,
-    max: isProd ? 1 : 10,
+    max: env.DATABASE_POOL_MAX ?? (isProd ? 5 : 10),
     idle_timeout: 20,
     connect_timeout: 10,
   });

@@ -1,8 +1,27 @@
 import { z } from "zod";
-import { APP_URL_DEFAULT, DEFAULT_CV_BUCKET, DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
+import {
+  APP_URL_DEFAULT,
+  DEFAULT_CV_BUCKET,
+  DEFAULT_USD_TO_VND_RATE,
+  DEV_DEFAULT_BETTER_AUTH_SECRET,
+} from "@/lib/constants";
 
 const emptyToUndefined = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
+function isLocalHostUrl(rawUrl: string): boolean {
+  try {
+    const hostname = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
+}
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -18,10 +37,9 @@ const serverEnvSchema = z.object({
     .string()
     .min(1)
     .default("postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2"),
-  BETTER_AUTH_SECRET: z
-    .string()
-    .min(32)
-    .default("dev-only-replace-with-at-least-32-character-random-secret"),
+  DATABASE_POOL_MAX: emptyToUndefined(z.coerce.number().int().min(1).max(50)),
+  ALLOW_LOCAL_PROD_SMOKE: emptyToUndefined(z.string()),
+  BETTER_AUTH_SECRET: z.string().min(32).default(DEV_DEFAULT_BETTER_AUTH_SECRET),
   BETTER_AUTH_URL: z.preprocess(
     (value) => (value === "" || value === undefined ? "http://localhost:3000" : value),
     z.url()
@@ -64,7 +82,37 @@ export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
 
 export function getServerEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
-  return serverEnvSchema.parse(source);
+  const parsed = serverEnvSchema.parse(source);
+
+  // Fail fast in production runtime (exempt Next.js build phase where runtime secrets may be absent)
+  if (parsed.NODE_ENV === "production" && source.NEXT_PHASE !== "phase-production-build") {
+    if (parsed.BETTER_AUTH_SECRET === DEV_DEFAULT_BETTER_AUTH_SECRET) {
+      throw new Error(
+        "Production runtime requires a strong unique BETTER_AUTH_SECRET (default dev secret is forbidden)."
+      );
+    }
+
+    if (parsed.ALLOW_LOCAL_PROD_SMOKE !== "true") {
+      const localVars: string[] = [];
+      if (isLocalHostUrl(parsed.APP_URL)) {
+        localVars.push("APP_URL");
+      }
+      if (isLocalHostUrl(parsed.BETTER_AUTH_URL)) {
+        localVars.push("BETTER_AUTH_URL");
+      }
+      if (isLocalHostUrl(parsed.DATABASE_URL)) {
+        localVars.push("DATABASE_URL");
+      }
+
+      if (localVars.length > 0) {
+        throw new Error(
+          `Production runtime forbids localhost/127.0.0.1 for ${localVars.join(", ")}. Set ALLOW_LOCAL_PROD_SMOKE=true for local smoke runs.`
+        );
+      }
+    }
+  }
+
+  return parsed;
 }
 
 export function getClientEnv(
