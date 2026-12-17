@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
+import { Be_Vietnam_Pro, Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import { RouteProgressBar } from "@/components/motion/route-progress-bar";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
@@ -10,6 +11,14 @@ const beVietnamPro = Be_Vietnam_Pro({
   weight: ["400", "500", "600", "700"],
   subsets: ["vietnamese", "latin"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+// Display face for H1/H2 + wordmark only; Vietnamese stacked diacritics verified.
+const bricolageGrotesque = Bricolage_Grotesque({
+  weight: ["500", "600", "700"],
+  subsets: ["vietnamese", "latin"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -68,8 +77,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={`${beVietnamPro.variable} ${jetBrainsMono.variable}`}>
+    <html
+      lang="vi"
+      className={`${beVietnamPro.variable} ${bricolageGrotesque.variable} ${jetBrainsMono.variable}`}
+    >
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
+        <RouteProgressBar />
         {children}
         <ServiceWorkerRegistrar />
         <Toaster
@@ -77,7 +90,7 @@ export default function RootLayout({
           toastOptions={{
             classNames: {
               toast:
-                "border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm",
+                "border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-raised)]",
               description: "text-[var(--text-secondary)]",
             },
           }}

@@ -1,21 +1,45 @@
 @import "tailwindcss";
 
+/*
+ * VN.ITJobs v2.1 design tokens (SSOT: docs/v2/DESIGN.md §2.4).
+ * Light Architectural Zinc for reading surfaces, Obsidian Dark Stage for the
+ * hero / auth left pane / CTA band, Signal Emerald as the single live accent.
+ */
 :root {
-  --bg-canvas: #fafaf8;
+  /* Light Architectural Zinc Surfaces */
+  --bg-canvas: #fafafa;
   --bg-surface: #ffffff;
-  --bg-subtle: #f3f2ee;
-  --border-default: #e7e5e4;
-  --border-strong: #d6d3d1;
+  --bg-subtle: #f4f4f5;
+  --border-default: #e4e4e7;
+  --border-strong: #d4d4d8;
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #526074;
+  /* Ink Hierarchy */
+  --text-primary: #09090b;
+  --text-secondary: #3f3f46;
+  --text-muted: #52525b;
 
-  --accent-primary: #1d4ed8;
-  --accent-primary-hover: #1e40af;
-  --accent-primary-soft: #eff6ff;
+  /* Obsidian Dark Stage Tokens */
+  --stage-bg: #09090b;
+  --stage-surface: #111114;
+  --stage-elevated: #18181b;
+  --stage-border: rgba(255, 255, 255, 0.1);
+  --stage-border-strong: rgba(255, 255, 255, 0.2);
+  --stage-text: #fafafa;
+  --stage-text-muted: #a1a1aa;
+
+  /* Brand Signal Emerald */
+  --accent-primary: #059669;
+  --accent-primary-hover: #047857;
+  --accent-primary-soft: #ecfdf5;
+  --accent-signal: #10b981;
+  --accent-signal-bright: #34d399;
   --on-primary: #ffffff;
 
+  /* Monochrome Obsidian Action */
+  --action-mono: #09090b;
+  --action-mono-hover: #18181b;
+
+  /* Semantic Status */
   --status-success: #059669;
   --status-success-soft: #ecfdf5;
   --status-success-text: #065f46;
@@ -27,6 +51,27 @@
   --status-danger: #dc2626;
   --status-danger-soft: #fef2f2;
   --status-danger-text: #991b1b;
+
+  /* Layered surface depth: hairline ring + crisp contact shadow */
+  --shadow-crisp: 0 0 0 1px rgba(9, 9, 11, 0.04), 0 1px 2px rgba(9, 9, 11, 0.06);
+  --shadow-raised: 0 0 0 1px rgba(9, 9, 11, 0.04), 0 1px 2px rgba(9, 9, 11, 0.05),
+    0 8px 24px -12px rgba(9, 9, 11, 0.14);
+
+  /* Physics-based easing. --ease-spring falls back to an overshooting
+     cubic-bezier and is upgraded to linear() where supported (below). */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017,
+      1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%,
+      1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
+      0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+    );
+  }
 }
 
 @theme inline {
@@ -40,9 +85,17 @@
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
 
+  --color-stage-bg: var(--stage-bg);
+  --color-stage-surface: var(--stage-surface);
+  --color-stage-elevated: var(--stage-elevated);
+  --color-stage-text: var(--stage-text);
+  --color-stage-text-muted: var(--stage-text-muted);
+
   --color-accent-primary: var(--accent-primary);
   --color-accent-primary-hover: var(--accent-primary-hover);
   --color-accent-primary-soft: var(--accent-primary-soft);
+  --color-accent-signal: var(--accent-signal);
+  --color-accent-signal-bright: var(--accent-signal-bright);
   --color-on-primary: var(--on-primary);
 
   --color-status-success: var(--status-success);
@@ -59,9 +112,15 @@
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --font-display: var(--font-display);
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   html {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
@@ -85,15 +144,415 @@
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
   }
+
+  /* Brighter focus ring on the Obsidian stage (WCAG non-text contrast). */
+  .vn-stage :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline-color: var(--accent-signal-bright);
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Kinetic keyframes: transform / opacity only (compositor-friendly).       */
+/* vn-logo-draw is the single exception: a tiny SVG stroke-dashoffset draw. */
+/* ------------------------------------------------------------------------ */
+
+@keyframes vn-marquee-x {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes vn-marquee-y {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes vn-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vn-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  40% {
+    transform: translate3d(5px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+@keyframes vn-logo-draw {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes vn-scroll-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vn-brand-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes vn-brand-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes vn-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vn-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vn-meter-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes vn-vt-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Pillar 4: page transitions (template wrapper + native View Transitions)  */
+/* ------------------------------------------------------------------------ */
+
+@view-transition {
+  navigation: auto;
+}
+
+.vn-route-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 2px;
+  pointer-events: none;
+  background-color: var(--accent-signal);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  opacity: 0;
+}
+
+.vn-route-progress[data-state="loading"] {
+  opacity: 1;
+  transform: scaleX(0.82);
+  transition: opacity 120ms linear;
+}
+
+.vn-route-progress[data-state="done"] {
+  opacity: 0;
+  transform: scaleX(1);
+  transition: opacity 240ms linear 160ms;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Pillar 1: <BrandMark />                                                  */
+/* ------------------------------------------------------------------------ */
+
+.vn-brand-chevron {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.vn-brand-signal {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Pillar 2: kinetic marquee (horizontal + vertical)                        */
+/* ------------------------------------------------------------------------ */
+
+.vn-marquee {
+  --vn-marquee-duration: 40s;
+  position: relative;
+  overflow: hidden;
+}
+
+.vn-marquee[data-axis="x"] {
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+.vn-marquee[data-axis="y"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+}
+
+.vn-marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+.vn-marquee[data-axis="y"] .vn-marquee-track {
+  flex-direction: column;
+  width: 100%;
+  height: max-content;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Pillar 5 helpers: architectural grid, spotlight, tab pill                */
+/* ------------------------------------------------------------------------ */
+
+.vn-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 28%, #000 25%, transparent 78%);
+}
+
+.vn-focus-light {
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgba(16, 185, 129, 0.14),
+    rgba(16, 185, 129, 0.04) 45%,
+    transparent 70%
+  );
+}
+
+.vn-spotlight {
+  width: 640px;
+  height: 640px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.12), transparent 62%);
+  transform: translate3d(calc(var(--mx, 240px) - 50%), calc(var(--my, 220px) - 50%), 0);
+}
+
+.vn-tab-pill {
+  transform: translate3d(calc(var(--vn-tab-index, 0) * 100%), 0, 0);
+}
+
+.vn-meter {
+  transform-origin: 0 50%;
+  transform: scaleX(var(--vn-meter, 0));
+}
+
+.vn-header {
+  transition:
+    background-color 200ms var(--ease-out-expo),
+    border-color 200ms var(--ease-out-expo),
+    color 200ms var(--ease-out-expo);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Opt-in motion: every spatial / looping animation lives behind            */
+/* prefers-reduced-motion: no-preference. Color transitions stay as-is.     */
+/* ------------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: no-preference) {
+  html:focus-within {
+    scroll-behavior: smooth;
+  }
+
+  .vn-page-enter {
+    animation: vn-page-enter 220ms var(--ease-out-expo) backwards;
+  }
+
+  ::view-transition-old(root) {
+    animation: vn-vt-out 160ms var(--ease-out-expo) both;
+  }
+
+  ::view-transition-new(root) {
+    animation: vn-vt-in 220ms var(--ease-out-expo) both;
+  }
+
+  .vn-route-progress[data-state="loading"] {
+    transition:
+      transform 8s cubic-bezier(0.08, 0.82, 0.17, 1),
+      opacity 120ms linear;
+  }
+
+  .vn-route-progress[data-state="done"] {
+    transition:
+      transform 200ms var(--ease-out-expo),
+      opacity 240ms linear 160ms;
+  }
+
+  .vn-brand-chevron {
+    transition: transform 360ms var(--ease-spring);
+  }
+
+  .vn-brand[data-animate="true"] .vn-brand-chevron {
+    animation: vn-logo-draw 640ms var(--ease-out-expo) 80ms backwards;
+  }
+
+  .vn-brand[data-animate="true"] .vn-brand-signal {
+    animation: vn-brand-pop 560ms var(--ease-spring) 420ms backwards;
+  }
+
+  :where(a, button):hover .vn-brand-chevron,
+  .vn-brand:hover .vn-brand-chevron {
+    transform: translate3d(1.5px, 0, 0);
+  }
+
+  /* Max 2 short blinks (~1s total), well under WCAG 2.3.1's 3 flashes/s. */
+  :where(a, button):hover .vn-brand .vn-brand-signal,
+  .vn-brand:hover .vn-brand-signal {
+    animation: vn-brand-blink 480ms ease-in-out 2;
+  }
+
+  .vn-marquee[data-axis="x"] .vn-marquee-track {
+    animation: vn-marquee-x var(--vn-marquee-duration) linear infinite;
+  }
+
+  .vn-marquee[data-axis="y"] .vn-marquee-track {
+    animation: vn-marquee-y var(--vn-marquee-duration) linear infinite;
+  }
+
+  .vn-marquee[data-reverse="true"] .vn-marquee-track {
+    animation-direction: reverse;
+  }
+
+  .vn-marquee:hover .vn-marquee-track,
+  .vn-marquee:focus-within .vn-marquee-track,
+  .vn-marquee[data-paused="true"] .vn-marquee-track {
+    animation-play-state: paused;
+  }
+
+  .vn-spotlight {
+    transition: transform 420ms var(--ease-out-expo);
+  }
+
+  .vn-tab-pill {
+    transition: transform 520ms var(--ease-spring);
+  }
+
+  .vn-panel-in {
+    animation: vn-rise 360ms var(--ease-out-expo) backwards;
+  }
+
+  .vn-meter {
+    transition: transform 700ms var(--ease-out-expo);
+  }
+
+  .vn-meter-in {
+    animation: vn-meter-grow 760ms var(--ease-out-expo) 120ms backwards;
+  }
+
+  .vn-stagger > * {
+    animation: vn-rise 420ms var(--ease-out-expo) backwards;
+  }
+
+  .vn-stagger > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+
+  .vn-stagger > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+
+  .vn-stagger > :nth-child(4) {
+    animation-delay: 150ms;
+  }
+
+  .vn-stagger > :nth-child(5) {
+    animation-delay: 200ms;
+  }
+
+  .vn-stagger > :nth-child(n + 6) {
+    animation-delay: 250ms;
+  }
+
+  .vn-rise-late {
+    animation: vn-rise 420ms var(--ease-out-expo) 300ms backwards;
+  }
+
+  .vn-shake-run {
+    animation: vn-shake 320ms var(--ease-out-expo);
+  }
+
+  /* Scroll-driven reveal: progressive enhancement, static where unsupported.
+     animation-timeline / animation-range MUST follow the shorthand. */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .vn-reveal {
+      animation: vn-scroll-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  /* Marquees become a static, wrapped list: no clone, no fade mask. */
+  .vn-marquee-clone {
+    display: none;
+  }
+
+  .vn-marquee[data-axis="x"] {
+    mask-image: none;
+  }
+
+  .vn-marquee[data-axis="x"] .vn-marquee-track {
+    flex-wrap: wrap;
+    width: auto;
   }
 }
