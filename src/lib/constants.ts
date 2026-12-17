@@ -11,6 +11,14 @@ export const AI_SCREENING_CACHE_TTL_DAYS = 30;
 export const AI_JD_LINTER_MIN_DESCRIPTION_CHARS = 120;
 export const GEMINI_INTERACTION_TIMEOUT_MS = 10_000;
 export const ADMIN_MAX_QUOTA_LIMIT = 500;
+export const DEV_DEFAULT_BETTER_AUTH_SECRET =
+  "dev-only-replace-with-at-least-32-character-random-secret" as const;
+export const MAX_DAILY_JOB_ALERT_EMAILS = 40;
+export const JOB_ALERT_CONFIRM_TTL_HOURS = 24;
+export const PUBLIC_AGENT_MAX_BODY_BYTES = 16 * 1024;
+export const DOMAIN_OTP_MAX_FAILED_ATTEMPTS = 5;
+export const PDF_INLINE_CSP_HEADER =
+  "default-src 'self'; object-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'" as const;
 
 export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024;
 export const MAX_CV_COUNT_PER_CANDIDATE = 5;
