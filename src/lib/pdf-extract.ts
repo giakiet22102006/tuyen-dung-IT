@@ -1,7 +1,10 @@
 import crypto from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 import { extractText } from "unpdf";
-import { MAX_CV_EXTRACTED_TEXT_BYTES } from "@/lib/constants";
+import {
+  GEMINI_INTERACTION_TIMEOUT_MS,
+  MAX_CV_EXTRACTED_TEXT_BYTES,
+} from "@/lib/constants";
 
 export type PdfVisionOcrClient = (params: {
   pdfBase64: string;
@@ -45,22 +48,31 @@ function truncateUtf8Bytes(input: string, maxBytes: number): string {
 }
 
 async function runGeminiVisionOcr(buffer: Buffer, apiKey: string): Promise<string> {
-  const ai = new GoogleGenAI({ apiKey });
-  const interaction = await ai.interactions.create({
-    model: OCR_MODEL_ID,
-    store: false,
-    input: [
-      {
-        type: "text",
-        text: "Trích xuất toàn bộ văn bản thuần túy từ CV PDF này (giữ nguyên tiếng Việt có dấu, kỹ năng IT, kinh nghiệm và học vấn). Không thêm nhận xét hay markdown thừa.",
-      },
-      {
-        type: "document",
-        data: buffer.toString("base64"),
-        mime_type: "application/pdf",
-      },
-    ],
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
   });
+  const interaction = await ai.interactions.create(
+    {
+      model: OCR_MODEL_ID,
+      store: false,
+      input: [
+        {
+          type: "text",
+          text: "Trích xuất toàn bộ văn bản thuần túy từ CV PDF này (giữ nguyên tiếng Việt có dấu, kỹ năng IT, kinh nghiệm và học vấn). Không thêm nhận xét hay markdown thừa.",
+        },
+        {
+          type: "document",
+          data: buffer.toString("base64"),
+          mime_type: "application/pdf",
+        },
+      ],
+    },
+    { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+  );
 
   return (interaction.output_text ?? "").trim();
 }

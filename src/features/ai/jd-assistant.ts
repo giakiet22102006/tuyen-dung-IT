@@ -16,7 +16,10 @@ import {
 import { runDeterministicScamScan } from "@/features/ai/scam-moderation";
 import { requireOrgMember } from "@/features/auth/guards";
 import { scrubAiOutput, stripUntrustedTag } from "@/lib/ai-security";
-import { AI_JD_LINTER_MIN_DESCRIPTION_CHARS } from "@/lib/constants";
+import {
+  AI_JD_LINTER_MIN_DESCRIPTION_CHARS,
+  GEMINI_INTERACTION_TIMEOUT_MS,
+} from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { formatCityLabel, isValidCitySlug } from "@/lib/locations";
 import { logger } from "@/lib/logger";
@@ -501,47 +504,56 @@ function buildJdAssistantPrompt(payload: GeminiJdGenerationPayload): string {
 }
 
 function createDefaultGeminiJdClient(apiKey: string): GeminiJdAssistantClient {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
+  });
 
   return {
     async generateJd(payload: GeminiJdGenerationPayload): Promise<GeminiJdGenerationOutput> {
-      const interaction = await ai.interactions.create({
-        model: JD_ASSISTANT_MODEL,
-        system_instruction: JD_ASSISTANT_SYSTEM_INSTRUCTION,
-        input: buildJdAssistantPrompt(payload),
-        generation_config: {
-          thinking_level: "low",
-        },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: {
-            type: "object",
-            properties: {
-              descriptionHtml: { type: "string" },
-              mustHaveSkillSlugs: {
-                type: "array",
-                items: { type: "string" },
-              },
-              niceToHaveSkillSlugs: {
-                type: "array",
-                items: { type: "string" },
-              },
-              suggestedBenefits: {
-                type: "array",
-                items: { type: "string" },
-              },
-            },
-            required: [
-              "descriptionHtml",
-              "mustHaveSkillSlugs",
-              "niceToHaveSkillSlugs",
-              "suggestedBenefits",
-            ],
+      const interaction = await ai.interactions.create(
+        {
+          model: JD_ASSISTANT_MODEL,
+          system_instruction: JD_ASSISTANT_SYSTEM_INSTRUCTION,
+          input: buildJdAssistantPrompt(payload),
+          generation_config: {
+            thinking_level: "low",
           },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                descriptionHtml: { type: "string" },
+                mustHaveSkillSlugs: {
+                  type: "array",
+                  items: { type: "string" },
+                },
+                niceToHaveSkillSlugs: {
+                  type: "array",
+                  items: { type: "string" },
+                },
+                suggestedBenefits: {
+                  type: "array",
+                  items: { type: "string" },
+                },
+              },
+              required: [
+                "descriptionHtml",
+                "mustHaveSkillSlugs",
+                "niceToHaveSkillSlugs",
+                "suggestedBenefits",
+              ],
+            },
+          },
+          store: false,
         },
-        store: false,
-      });
+        { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+      );
 
       const rawOutput = interaction.output_text?.trim();
       if (!rawOutput) {

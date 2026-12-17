@@ -25,7 +25,10 @@ import {
   scrubAiOutput,
   stripUntrustedTag,
 } from "@/lib/ai-security";
-import { AI_SCREENING_CACHE_TTL_DAYS } from "@/lib/constants";
+import {
+  AI_SCREENING_CACHE_TTL_DAYS,
+  GEMINI_INTERACTION_TIMEOUT_MS,
+} from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -470,51 +473,60 @@ function buildInterviewKitPrompt(payload: GeminiInterviewKitPayload): string {
 }
 
 function createDefaultScreeningSummaryClient(apiKey: string): GeminiScreeningSummaryClient {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
+  });
 
   return {
     async summarize(
       payload: GeminiScreeningSummaryPayload
     ): Promise<GeminiScreeningSummaryOutput> {
-      const interaction = await ai.interactions.create({
-        model: SCREENING_SUMMARY_MODEL,
-        system_instruction: SCREENING_SUMMARY_SYSTEM_INSTRUCTION,
-        input: buildScreeningPrompt(payload),
-        generation_config: {
-          thinking_level: "low",
-        },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: {
-            type: "object",
-            properties: {
-              executiveSummary: { type: "string" },
-              estimatedYears: { type: ["number", "null"] },
-              matchedHighlights: {
-                type: "array",
-                items: { type: "string" },
-              },
-              redFlags: {
-                type: "array",
-                items: { type: "string" },
-              },
-              verdict: {
-                type: "string",
-                enum: [...SCREENING_VERDICTS],
-              },
-            },
-            required: [
-              "executiveSummary",
-              "estimatedYears",
-              "matchedHighlights",
-              "redFlags",
-              "verdict",
-            ],
+      const interaction = await ai.interactions.create(
+        {
+          model: SCREENING_SUMMARY_MODEL,
+          system_instruction: SCREENING_SUMMARY_SYSTEM_INSTRUCTION,
+          input: buildScreeningPrompt(payload),
+          generation_config: {
+            thinking_level: "low",
           },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                executiveSummary: { type: "string" },
+                estimatedYears: { type: ["number", "null"] },
+                matchedHighlights: {
+                  type: "array",
+                  items: { type: "string" },
+                },
+                redFlags: {
+                  type: "array",
+                  items: { type: "string" },
+                },
+                verdict: {
+                  type: "string",
+                  enum: [...SCREENING_VERDICTS],
+                },
+              },
+              required: [
+                "executiveSummary",
+                "estimatedYears",
+                "matchedHighlights",
+                "redFlags",
+                "verdict",
+              ],
+            },
+          },
+          store: false,
         },
-        store: false,
-      });
+        { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+      );
 
       const rawOutput = interaction.output_text?.trim();
       if (!rawOutput) {
@@ -527,50 +539,59 @@ function createDefaultScreeningSummaryClient(apiKey: string): GeminiScreeningSum
 }
 
 function createDefaultInterviewKitClient(apiKey: string): GeminiInterviewKitClient {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
+  });
 
   return {
     async generateKit(payload: GeminiInterviewKitPayload): Promise<GeminiInterviewKitOutput> {
-      const interaction = await ai.interactions.create({
-        model: INTERVIEW_KIT_MODEL,
-        system_instruction: INTERVIEW_KIT_SYSTEM_INSTRUCTION,
-        input: buildInterviewKitPrompt(payload),
-        generation_config: {
-          // NEVER use "minimal" on gemini-3.8-flash — strictly "medium" for Interview Kit
-          thinking_level: "medium",
-        },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: {
-            type: "object",
-            properties: {
-              questions: {
-                type: "array",
-                minItems: 5,
-                maxItems: 5,
-                items: {
-                  type: "object",
-                  properties: {
-                    question: { type: "string" },
-                    targetCvProjectOrGap: { type: "string" },
-                    whatGoodLooksLike: { type: "string" },
-                    followUpProbe: { type: "string" },
+      const interaction = await ai.interactions.create(
+        {
+          model: INTERVIEW_KIT_MODEL,
+          system_instruction: INTERVIEW_KIT_SYSTEM_INSTRUCTION,
+          input: buildInterviewKitPrompt(payload),
+          generation_config: {
+            // NEVER use "minimal" on gemini-3.8-flash — strictly "medium" for Interview Kit
+            thinking_level: "medium",
+          },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                questions: {
+                  type: "array",
+                  minItems: 5,
+                  maxItems: 5,
+                  items: {
+                    type: "object",
+                    properties: {
+                      question: { type: "string" },
+                      targetCvProjectOrGap: { type: "string" },
+                      whatGoodLooksLike: { type: "string" },
+                      followUpProbe: { type: "string" },
+                    },
+                    required: [
+                      "question",
+                      "targetCvProjectOrGap",
+                      "whatGoodLooksLike",
+                      "followUpProbe",
+                    ],
                   },
-                  required: [
-                    "question",
-                    "targetCvProjectOrGap",
-                    "whatGoodLooksLike",
-                    "followUpProbe",
-                  ],
                 },
               },
+              required: ["questions"],
             },
-            required: ["questions"],
           },
+          store: false,
         },
-        store: false,
-      });
+        { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+      );
 
       const rawOutput = interaction.output_text?.trim();
       if (!rawOutput) {

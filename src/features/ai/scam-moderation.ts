@@ -4,6 +4,7 @@ import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { aiAnalysisCache } from "@/db/schema";
+import { GEMINI_INTERACTION_TIMEOUT_MS } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -201,37 +202,46 @@ function buildUntrustedJobPrompt(payload: ScamScanPayload): string {
 }
 
 function createDefaultGeminiScamClient(apiKey: string): GeminiScamClient {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
+  });
 
   return {
     async evaluate(payload: ScamScanPayload): Promise<GeminiScamAssessment> {
-      const interaction = await ai.interactions.create({
-        model: SCAM_MODERATION_MODEL,
-        system_instruction: SCAM_SYSTEM_INSTRUCTION,
-        input: buildUntrustedJobPrompt(payload),
-        generation_config: {
-          thinking_level: "low",
-        },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: {
-            type: "object",
-            properties: {
-              riskLevel: {
-                type: "string",
-                enum: ["low", "medium", "high"],
-              },
-              reasons: {
-                type: "array",
-                items: { type: "string" },
-              },
-            },
-            required: ["riskLevel", "reasons"],
+      const interaction = await ai.interactions.create(
+        {
+          model: SCAM_MODERATION_MODEL,
+          system_instruction: SCAM_SYSTEM_INSTRUCTION,
+          input: buildUntrustedJobPrompt(payload),
+          generation_config: {
+            thinking_level: "low",
           },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                riskLevel: {
+                  type: "string",
+                  enum: ["low", "medium", "high"],
+                },
+                reasons: {
+                  type: "array",
+                  items: { type: "string" },
+                },
+              },
+              required: ["riskLevel", "reasons"],
+            },
+          },
+          store: false,
         },
-        store: false,
-      });
+        { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+      );
 
       const rawOutput = interaction.output_text?.trim();
       if (!rawOutput) {

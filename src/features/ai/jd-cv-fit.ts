@@ -16,7 +16,7 @@ import {
   type JobSkillRequirementType,
 } from "@/db/schema";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
-import { PDPL_POLICY_VERSION } from "@/lib/constants";
+import { GEMINI_INTERACTION_TIMEOUT_MS, PDPL_POLICY_VERSION } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
@@ -387,37 +387,46 @@ function buildUntrustedFitPrompt(payload: GeminiJdCvFitPayload): string {
 }
 
 function createDefaultGeminiJdCvFitClient(apiKey: string): GeminiJdCvFitClient {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
+  });
 
   return {
     async analyze(payload: GeminiJdCvFitPayload): Promise<GeminiJdCvFitOutput> {
-      const interaction = await ai.interactions.create({
-        model: JD_CV_FIT_MODEL,
-        system_instruction: JD_CV_FIT_SYSTEM_INSTRUCTION,
-        input: buildUntrustedFitPrompt(payload),
-        generation_config: {
-          thinking_level: "low",
-        },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: {
-            type: "object",
-            properties: {
-              overallScore: { type: "number" },
-              summary: { type: "string" },
-              top3ActionableFixes: {
-                type: "array",
-                items: { type: "string" },
-                minItems: 3,
-                maxItems: 3,
-              },
-            },
-            required: ["overallScore", "summary", "top3ActionableFixes"],
+      const interaction = await ai.interactions.create(
+        {
+          model: JD_CV_FIT_MODEL,
+          system_instruction: JD_CV_FIT_SYSTEM_INSTRUCTION,
+          input: buildUntrustedFitPrompt(payload),
+          generation_config: {
+            thinking_level: "low",
           },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                overallScore: { type: "number" },
+                summary: { type: "string" },
+                top3ActionableFixes: {
+                  type: "array",
+                  items: { type: "string" },
+                  minItems: 3,
+                  maxItems: 3,
+                },
+              },
+              required: ["overallScore", "summary", "top3ActionableFixes"],
+            },
+          },
+          store: false,
         },
-        store: false,
-      });
+        { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+      );
 
       const rawOutput = interaction.output_text?.trim();
       if (!rawOutput) {

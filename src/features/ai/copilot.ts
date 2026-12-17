@@ -36,6 +36,7 @@ import {
   COPILOT_MAX_MESSAGE_CHARS,
   COPILOT_MAX_TOOL_TURNS,
   DEFAULT_USD_TO_VND_RATE,
+  GEMINI_INTERACTION_TIMEOUT_MS,
 } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { formatCityLabel, isValidCitySlug, type VnRegionCode } from "@/lib/locations";
@@ -545,14 +546,23 @@ export async function executeGetCompanyTrustProfileTool(
 }
 
 function createDefaultGeminiCopilotClient(apiKey: string): GeminiCopilotClient {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
+  });
 
   return {
     async createInteraction(
       params: CopilotInteractionRequest
     ): Promise<CopilotInteractionResponse> {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const interaction = await ai.interactions.create(params as any);
+      const interaction = await ai.interactions.create(params as any, {
+        timeout: GEMINI_INTERACTION_TIMEOUT_MS,
+        maxRetries: 0,
+      });
       return {
         id: interaction.id,
         output_text: interaction.output_text,
