@@ -385,44 +385,85 @@
 
 /* ------------------------------------------------------------------------ */
 /* BrandMascot & LoginWelcomeSplash keyframes (GPU transform & opacity only) */
+/* Per-keyframe physics timing eliminates mid-air braking / stutter.         */
 /* ------------------------------------------------------------------------ */
 
 @keyframes vn-mascot-hop {
-  0%,
+  0% {
+    transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  /* Soft crouch anticipation */
+  14% {
+    transform: translate3d(0, 4px, 0) scaleX(1.07) scaleY(0.92);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Decelerate smoothly into weightless apex */
+  42% {
+    transform: translate3d(0, -15px, 0) scaleX(0.95) scaleY(1.06);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45);
+  }
+  /* Gravity-accelerated landing cushion */
+  68% {
+    transform: translate3d(0, 3px, 0) scaleX(1.05) scaleY(0.95);
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  /* Gentle settle back to rest */
+  84% {
+    transform: translate3d(0, -2px, 0) scaleX(0.99) scaleY(1.01);
+    animation-timing-function: ease-out;
+  }
   100% {
     transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
   }
-  12% {
-    transform: translate3d(0, 4px, 0) scaleX(1.06) scaleY(0.93);
+}
+
+@keyframes vn-mascot-cheer-hop {
+  0% {
+    transform: translate3d(0, 0, 0) scaleX(1) scaleY(1) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
   }
-  34% {
-    transform: translate3d(0, -14px, 0) scaleX(0.95) scaleY(1.06);
+  16% {
+    transform: translate3d(0, 5px, 0) scaleX(1.1) scaleY(0.89) rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
-  56% {
-    transform: translate3d(0, 2px, 0) scaleX(1.04) scaleY(0.96);
+  46% {
+    transform: translate3d(0, -22px, 0) scaleX(0.93) scaleY(1.08) rotate(4deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45);
   }
-  72% {
-    transform: translate3d(0, -4px, 0) scaleX(0.99) scaleY(1.02);
+  74% {
+    transform: translate3d(0, 3px, 0) scaleX(1.06) scaleY(0.94) rotate(-1.5deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scaleX(1) scaleY(1) rotate(0deg);
   }
 }
 
 @keyframes vn-mascot-shadow-pulse {
-  0%,
+  0% {
+    transform: scaleX(1);
+    opacity: 0.14;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  14% {
+    transform: scaleX(1.1);
+    opacity: 0.18;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  42% {
+    transform: scaleX(0.74);
+    opacity: 0.07;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45);
+  }
+  68% {
+    transform: scaleX(1.06);
+    opacity: 0.16;
+    animation-timing-function: ease-out;
+  }
   100% {
     transform: scaleX(1);
     opacity: 0.14;
-  }
-  12% {
-    transform: scaleX(1.1);
-    opacity: 0.18;
-  }
-  34% {
-    transform: scaleX(0.76);
-    opacity: 0.08;
-  }
-  56% {
-    transform: scaleX(1.04);
-    opacity: 0.15;
   }
 }
 
@@ -434,14 +475,14 @@
   20% {
     transform: rotate(-16deg);
   }
-  40% {
+  42% {
     transform: rotate(12deg);
   }
-  60% {
-    transform: rotate(-14deg);
+  64% {
+    transform: rotate(-13deg);
   }
-  80% {
-    transform: rotate(8deg);
+  82% {
+    transform: rotate(7deg);
   }
 }
 
@@ -457,13 +498,13 @@
 
 @keyframes vn-mascot-blink {
   0%,
-  44%,
-  52%,
+  42%,
+  50%,
   100% {
     transform: scaleY(1);
   }
-  48% {
-    transform: scaleY(0.12);
+  46% {
+    transform: scaleY(0.1);
   }
 }
 
@@ -479,38 +520,72 @@
   }
 }
 
+@keyframes vn-mascot-signal-ripple {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes vn-mascot-bubble-pop {
+  from {
+    transform: translate3d(0, 10px, 0) scale(0.84);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes vn-mascot-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes vn-mascot-sticker-orbit {
   0%,
   100% {
     transform: translate3d(0, 0, 0) rotate(var(--vn-tilt, -5deg));
   }
   50% {
-    transform: translate3d(0, -7px, 0) rotate(calc(var(--vn-tilt, -5deg) * -0.5));
+    transform: translate3d(0, -6px, 0) rotate(calc(var(--vn-tilt, -5deg) * -0.45));
   }
 }
 
-@keyframes vn-mascot-confetti-pop {
+@keyframes vn-mascot-confetti-burst {
   0% {
     opacity: 0;
-    transform: scale(0.5) translate3d(0, 8px, 0);
+    transform: translate3d(0, 0, 0) scale(0.3) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
-  40% {
+  18% {
     opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
+  }
+  72% {
+    opacity: 0.92;
+    transform: translate3d(var(--vn-tx, 0px), var(--vn-ty, -40px), 0) scale(1.04)
+      rotate(var(--vn-rot, 15deg));
+    animation-timing-function: ease-in;
   }
   100% {
-    opacity: 0.85;
-    transform: scale(1.04) translate3d(0, -5px, 0);
+    opacity: 0.72;
+    transform: translate3d(var(--vn-tx, 0px), calc(var(--vn-ty, -40px) + 8px), 0) scale(0.96)
+      rotate(calc(var(--vn-rot, 15deg) * 1.2));
   }
 }
 
-@keyframes vn-splash-enter {
+@keyframes vn-splash-card-spring {
   from {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.97);
+    transform: translate3d(0, 18px, 0) scale(0.95);
   }
   to {
-    opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
@@ -518,11 +593,11 @@
 @keyframes vn-splash-curtain-out {
   from {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   to {
     opacity: 0;
-    transform: translate3d(0, -18px, 0);
+    transform: translate3d(0, -14px, 0) scale(1.015);
   }
 }
 
@@ -734,9 +809,22 @@
   transform-origin: center;
 }
 
-.vn-mascot-bulb-glow {
+.vn-mascot-bulb-glow,
+.vn-mascot-signal-ring {
   transform-box: fill-box;
   transform-origin: center;
+}
+
+.vn-mascot-confetti-piece {
+  opacity: 0.85;
+  transform: translate3d(var(--vn-tx, 0px), var(--vn-ty, -40px), 0) rotate(var(--vn-rot, 0deg));
+}
+
+.vn-splash-backdrop {
+  background:
+    radial-gradient(ellipse 52% 54% at 16% 18%, rgba(16, 185, 129, 0.22), transparent 68%),
+    radial-gradient(ellipse 52% 54% at 84% 18%, rgba(14, 165, 233, 0.22), transparent 68%),
+    radial-gradient(ellipse 50% 48% at 50% 82%, rgba(251, 146, 60, 0.16), transparent 70%);
 }
 
 .vn-mascot-sticker-1 {
@@ -949,75 +1037,97 @@
     animation: vn-hero-card-swap 320ms var(--ease-out-expo) both;
   }
 
-  /* BrandMascot & LoginWelcomeSplash opt-in GPU motion */
+  /* BrandMascot & LoginWelcomeSplash opt-in GPU motion (60fps compositor-only) */
   .vn-mascot[data-animate="true"] .vn-mascot-body {
-    animation: vn-mascot-hop 1.45s var(--ease-out-expo) infinite;
+    will-change: transform;
+    animation: vn-mascot-hop 1.75s linear infinite;
+  }
+
+  .vn-mascot[data-animate="true"][data-cheering="true"] .vn-mascot-body {
+    animation: vn-mascot-cheer-hop 740ms linear 1;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-shadow {
-    animation: vn-mascot-shadow-pulse 1.45s var(--ease-out-expo) infinite;
+    animation: vn-mascot-shadow-pulse 1.75s linear infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-hand-right {
-    animation: vn-mascot-wave 1.1s ease-in-out infinite;
+    animation: vn-mascot-wave 1.15s ease-in-out infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-hand-left {
-    animation: vn-mascot-hand-bob 1.45s ease-in-out infinite;
+    animation: vn-mascot-hand-bob 1.75s ease-in-out infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-eyes {
-    animation: vn-mascot-blink 2.4s ease-in-out infinite;
+    animation: vn-mascot-blink 2.8s ease-in-out infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-bulb-glow {
-    animation: vn-mascot-bulb 1.4s ease-in-out infinite;
+    animation: vn-mascot-bulb 1.6s ease-in-out infinite;
+  }
+
+  .vn-mascot[data-animate="true"] .vn-mascot-signal-ring {
+    animation: vn-mascot-signal-ripple 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  /* Physics-based linear() spring on transform ONLY; opacity uses smooth ease-out (zero overshoot flicker) */
+  .vn-mascot[data-animate="true"] .vn-mascot-bubble {
+    animation:
+      vn-mascot-fade-in 240ms ease-out 140ms backwards,
+      vn-mascot-bubble-pop 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms backwards;
+    animation-timing-function:
+      ease-out,
+      linear(0, 0.14 8%, 0.56 18%, 0.94 30%, 1.07 42%, 1.03 56%, 0.99 74%, 1);
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-sticker-1 {
-    animation: vn-mascot-sticker-orbit 2.4s ease-in-out infinite;
+    animation: vn-mascot-sticker-orbit 2.8s ease-in-out infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-sticker-2 {
-    animation: vn-mascot-sticker-orbit 2.8s ease-in-out 180ms infinite;
+    animation: vn-mascot-sticker-orbit 3.1s ease-in-out 180ms infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-sticker-3 {
-    animation: vn-mascot-sticker-orbit 2.6s ease-in-out 320ms infinite;
+    animation: vn-mascot-sticker-orbit 2.9s ease-in-out 320ms infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-sticker-4 {
-    animation: vn-mascot-sticker-orbit 3s ease-in-out 120ms infinite;
+    animation: vn-mascot-sticker-orbit 3.3s ease-in-out 120ms infinite;
   }
 
-  .vn-mascot[data-animate="true"] .vn-mascot-confetti-a {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: vn-mascot-confetti-pop 1.6s var(--ease-out-expo) both;
+  .vn-mascot[data-animate="true"] .vn-mascot-confetti-piece {
+    will-change: transform, opacity;
+    animation: vn-mascot-confetti-burst 1.35s linear var(--vn-delay, 0ms) both;
   }
 
-  .vn-mascot[data-animate="true"] .vn-mascot-confetti-b {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: vn-mascot-confetti-pop 1.6s var(--ease-out-expo) 140ms both;
+  .vn-splash-overlay {
+    will-change: opacity, transform;
+    animation: vn-mascot-fade-in 220ms ease-out backwards;
   }
 
-  .vn-mascot[data-animate="true"] .vn-mascot-confetti-c {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: vn-mascot-confetti-pop 1.6s var(--ease-out-expo) 260ms both;
-  }
-
+  /* Separate opacity (ease-out) from physics-based spring transform (linear() with cubic-bezier fallback) */
   .vn-splash-card {
-    animation: vn-splash-enter 380ms var(--ease-spring) backwards;
+    will-change: transform, opacity;
+    animation:
+      vn-mascot-fade-in 260ms ease-out backwards,
+      vn-splash-card-spring 620ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation-timing-function:
+      ease-out,
+      linear(0, 0.18 9%, 0.62 20%, 0.96 33%, 1.05 46%, 1.02 60%, 0.995 78%, 1);
   }
 
   .vn-splash-exiting {
-    animation: vn-splash-curtain-out 320ms var(--ease-out-expo) forwards;
+    animation: vn-splash-curtain-out 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
   .vn-splash-progress {
-    animation: vn-splash-progress-fill var(--vn-splash-duration, 1850ms) linear forwards;
+    animation: vn-splash-progress-fill var(--vn-splash-duration, 3200ms) linear forwards;
+  }
+
+  .vn-splash-progress[data-paused="true"] {
+    animation-play-state: paused;
   }
 
   /* Scroll-driven reveal: progressive enhancement, static where unsupported.

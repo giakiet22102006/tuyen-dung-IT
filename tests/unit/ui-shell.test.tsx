@@ -396,7 +396,7 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(screen.queryByTestId("login-welcome-splash")).toBeNull();
   });
 
-  it("triggers once from ?welcome=1 query, strips welcome from URL, and dismisses on Escape", async () => {
+  it("triggers once from ?welcome=1 query, strips welcome from URL, supports mascot cheer & hover pause, and dismisses on Escape", async () => {
     window.history.replaceState(null, "", "/workspace/fpt-software?tab=jobs&welcome=1#top");
 
     render(
@@ -411,11 +411,29 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(dialog).toBeInTheDocument();
     expect(screen.getByText("Chào mừng trở lại, Trần HR!")).toBeInTheDocument();
     expect(screen.getByText("Workspace HR · FPT Software")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-bubble")).toBeInTheDocument();
+    expect(screen.getByText("Mở không gian tuyển dụng")).toBeInTheDocument();
+    expect(screen.getByText("Đồng bộ 3-Pane Mini-ATS")).toBeInTheDocument();
 
     // ?welcome=1 stripped while preserving ?tab=jobs and #top
     expect(window.location.pathname).toBe("/workspace/fpt-software");
     expect(window.location.search).toBe("?tab=jobs");
     expect(window.location.hash).toBe("#top");
+
+    // Clicking the mascot triggers cheerful state & playful speech bubble update
+    fireEvent.click(screen.getByRole("button", { name: /Chạm vào linh vật VN\.ITJobs để cổ vũ/i }));
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-cheering")).toBe("true");
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent("Hết mình hôm nay nha!");
+
+    // Hovering pauses auto-dismiss progress; leaving resumes it
+    const card = screen.getByTestId("brand-mascot").closest(".vn-splash-card");
+    expect(card).not.toBeNull();
+    if (card) {
+      fireEvent.pointerEnter(card);
+      expect(dialog.getAttribute("data-paused")).toBe("true");
+      fireEvent.pointerLeave(card);
+      expect(dialog.getAttribute("data-paused")).toBe("false");
+    }
 
     // Pressing Escape dismisses overlay immediately
     fireEvent.keyDown(window, { key: "Escape" });
@@ -514,7 +532,10 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "vn-logo-draw",
       "vn-scroll-reveal",
       "vn-mascot-hop",
+      "vn-mascot-cheer-hop",
       "vn-mascot-wave",
+      "vn-mascot-signal-ripple",
+      "vn-mascot-confetti-burst",
       "vn-splash-progress-fill",
     ]) {
       expect(css).toContain(`@keyframes ${name}`);
