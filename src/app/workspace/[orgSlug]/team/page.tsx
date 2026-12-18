@@ -86,6 +86,8 @@ export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPagePro
       <TeamMembersTable
         orgSlug={ctx.organization.slug}
         canManageTeam={canManageTeam}
+        currentUserId={ctx.session.user.id}
+        currentUserRole={ctx.member.role}
         membersList={memberRows.map((row) => ({
           ...row,
           joinedAt: row.joinedAt.toISOString(),
