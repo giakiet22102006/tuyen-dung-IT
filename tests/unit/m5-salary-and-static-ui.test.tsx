@@ -13,7 +13,7 @@ const mockedSubmitContactFeedbackAction = vi.mocked(submitContactFeedbackAction)
 
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 const VND_FMT = new Intl.NumberFormat("vi-VN");
-const fmtVnd = (n: number) => `${VND_FMT.format(Math.round(n))} ₫`;
+const fmtVnd = (n: number) => `${VND_FMT.format(Math.round(n))}\u00A0₫`;
 
 afterEach(() => {
   cleanup();
@@ -197,7 +197,7 @@ describe("ContactFeedbackForm", () => {
     });
 
     const statusAlert = await screen.findByRole("status");
-    expect(statusAlert.textContent).toContain("99999999-9999-4999-8999-999999999999");
+    expect(statusAlert.textContent).toContain("#99999999");
     expect((screen.getByLabelText(/Nội dung chi tiết/i) as HTMLTextAreaElement).value).toBe("");
   });
 

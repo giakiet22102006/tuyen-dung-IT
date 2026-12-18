@@ -159,8 +159,8 @@ describe("JdCvFitPanel", () => {
       />,
     );
 
-    // Privacy disclosure badge visible
-    expect(screen.getByText("redactCvPii()")).toBeInTheDocument();
+    // Privacy disclosure badge visible (user-facing Vietnamese, no raw function name)
+    expect(screen.getByText("Đã ẩn danh PII")).toBeInTheDocument();
 
     // Analyze button disabled before opt-in checkbox is ticked
     const analyzeBtn = screen.getByRole("button", { name: /Phân tích mức độ phù hợp/i });
@@ -321,7 +321,7 @@ describe("ApplicationTimelineView", () => {
     );
 
     // Swap CV enabled in applied stage
-    const swapBtn = screen.getByRole("button", { name: /Đổi CV \(In-Place Swap\)/i });
+    const swapBtn = screen.getByRole("button", { name: /Cập nhật CV mới/i });
     expect(swapBtn).toBeEnabled();
 
     // Soft Withdraw opens dialog with 30-day cooldown notice
@@ -344,7 +344,7 @@ describe("ApplicationTimelineView", () => {
       <ApplicationTimelineView application={app} availableCvs={[SAMPLE_CV_2]} />,
     );
 
-    const swapBtn = screen.getByRole("button", { name: /Đổi CV \(In-Place Swap\)/i });
+    const swapBtn = screen.getByRole("button", { name: /Cập nhật CV mới/i });
     expect(swapBtn).toBeDisabled();
     expect(
       screen.getByText(/Hồ sơ đã chuyển sang bước tiếp theo nên không thể đổi CV/i),
