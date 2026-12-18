@@ -317,10 +317,6 @@ export function WorkspaceShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-
-                <span className="hidden items-center rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)]/80 px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] lg:inline-flex">
-                  /workspace/{org.slug}
-                </span>
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
@@ -337,7 +333,7 @@ export function WorkspaceShell({
             <div className="relative border-t border-[var(--border-default)] md:hidden">
               <nav
                 aria-label="Điều hướng Workspace di động"
-                className="flex items-center gap-1.5 overflow-x-auto px-4 py-1.5 pr-8"
+                className="vn-no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 py-1.5 pr-8"
               >
                 {navItems.map(({ href, labelKey, icon: Icon, tone, matches }) => {
                   const isActive = matches(activePath);

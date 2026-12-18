@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, Download, Settings2 } from "lucide-react";
+import { Briefcase, ChevronDown, Download, Settings2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -163,7 +163,7 @@ export function AtsWorkspace({
         className="flex shrink-0 flex-col items-stretch gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <div className="flex min-w-0 flex-1 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-2.5">
-          <div className="flex w-full min-w-0 max-w-full flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] sm:max-w-[360px]">
+          <div className="flex w-full min-w-0 max-w-full flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] sm:max-w-[400px]">
             <Briefcase
               className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
               strokeWidth={1.75}
@@ -172,19 +172,26 @@ export function AtsWorkspace({
             <label htmlFor="ats-job-switcher" className="sr-only">
               {t("ats.selectJobPlaceholder")}
             </label>
-            <select
-              id="ats-job-switcher"
-              aria-label={t("ats.selectJobPlaceholder")}
-              value={activeJob.id}
-              onChange={(event) => handleJobSwitch(event.target.value)}
-              className="h-9 min-w-0 w-full max-w-full truncate rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-            >
-              {jobs.map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.title} ({job.totalApplicantsCount} HS)
-                </option>
-              ))}
-            </select>
+            <div className="relative min-w-0 flex-1">
+              <select
+                id="ats-job-switcher"
+                aria-label={t("ats.selectJobPlaceholder")}
+                value={activeJob.id}
+                onChange={(event) => handleJobSwitch(event.target.value)}
+                className="h-9 w-full min-w-0 cursor-pointer appearance-none whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-sm font-semibold leading-normal text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+              >
+                {jobs.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    {job.title} ({job.totalApplicantsCount} HS)
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </div>
           </div>
 
           <Badge variant="sky" className="w-fit shrink-0 text-xs tabular-nums">

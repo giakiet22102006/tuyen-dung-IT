@@ -197,7 +197,7 @@ export function CandidateShell({
           <nav
             ref={navRef}
             aria-label="Điều hướng ứng viên"
-            className="mx-auto flex w-full max-w-[1200px] items-center gap-1.5 overflow-x-auto px-4 py-2 pr-10 sm:px-6 md:pr-6 lg:px-8"
+            className="vn-no-scrollbar mx-auto flex w-full max-w-[1200px] items-center gap-1.5 overflow-x-auto px-4 py-2 pr-10 sm:px-6 md:pr-6 lg:px-8"
           >
             {CANDIDATE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;

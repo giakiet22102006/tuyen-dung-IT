@@ -194,7 +194,7 @@ export function PublicShell({
 
   const getNavLinkClass = (isActive: boolean) =>
     cn(
-      "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors duration-150",
+      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm transition-colors duration-150",
       isActive
         ? isDark
           ? "border-white/20 bg-white/[0.12] font-semibold text-[var(--stage-text)]"
@@ -235,7 +235,7 @@ export function PublicShell({
               <BrandWordmark className="text-[20px] sm:text-[21px]" />
             </Link>
 
-            <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 md:flex">
+            <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 lg:flex">
               {PUBLIC_NAV_ITEMS.map(({ href, labelKey, matchPrefixes }) => {
                 const isActive = isPublicNavActive(pathname, matchPrefixes);
                 return (
@@ -311,7 +311,7 @@ export function PublicShell({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="hidden items-center gap-1.5 md:flex">
+              <div className="hidden items-center gap-1.5 lg:flex">
                 <Link
                   href="/auth/sign-in"
                   className={cn(
@@ -333,7 +333,7 @@ export function PublicShell({
               aria-label="Mở menu điều hướng"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
-              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 md:hidden")}
+              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 lg:hidden")}
             >
               <Menu className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             </button>

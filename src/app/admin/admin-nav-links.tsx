@@ -101,7 +101,7 @@ export function AdminNavLinks({
       aria-label="Điều hướng quản trị hệ thống"
       className="relative border-t border-[var(--border-default)] bg-[var(--bg-surface)]/90"
     >
-      <div className="mx-auto flex w-full max-w-[1400px] items-center gap-1.5 overflow-x-auto px-4 py-2 pr-10 sm:px-6 sm:pr-6 lg:px-8">
+      <div className="vn-no-scrollbar mx-auto flex w-full max-w-[1400px] items-center gap-1.5 overflow-x-auto px-4 py-2 pr-10 sm:px-6 sm:pr-6 lg:px-8">
         {items.map(({ href, label, icon: Icon, tone, exact, count }) => {
           const isActive = exact
             ? pathname === href
