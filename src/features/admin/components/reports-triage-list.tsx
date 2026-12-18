@@ -89,12 +89,12 @@ function formatDate(value: Date | string | null): string {
 
 function getStatusBadgeVariant(
   status: ReportFeedbackStatus
-): "warning" | "default" | "success" | "outline" {
+): "coral" | "sky" | "success" | "outline" {
   switch (status) {
     case "open":
-      return "warning";
+      return "coral";
     case "in_review":
-      return "default";
+      return "sky";
     case "resolved":
       return "success";
     case "dismissed":
@@ -205,13 +205,13 @@ export function ReportsTriageList({
               className={cn(
                 "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
                 isActive
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
                   : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
               )}
             >
               <span>{tab.label}</span>
               {tab.value === "open" ? (
-                <span className="rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--status-warning-text)] tabular-nums">
+                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
                   {openCount}
                 </span>
               ) : null}
@@ -251,7 +251,7 @@ export function ReportsTriageList({
                 <CardContent className="flex flex-col gap-4 p-5">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={isHighPriority ? "danger" : "default"}>
+                      <Badge variant={isHighPriority ? "danger" : "sky"}>
                         {REPORT_TYPE_LABELS[item.type]}
                       </Badge>
                       <Badge variant={getStatusBadgeVariant(item.status)}>

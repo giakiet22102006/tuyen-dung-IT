@@ -51,7 +51,7 @@ export default async function AdminJobsPage({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+        <h1 className="inline-flex items-center gap-2 font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
           <Briefcase
             className="h-6 w-6 text-[var(--accent-primary)]"
             strokeWidth={1.75}
@@ -60,8 +60,7 @@ export default async function AdminJobsPage({
           <span>{t("moderation.jobsQueue")}</span>
         </h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Rà soát cảnh báo lừa đảo từ khóa tất định & AI, phê duyệt, từ chối hoặc tạm ẩn tin tuyển
-          dụng vi phạm.
+          Rà soát cảnh báo an toàn tự động, phê duyệt, từ chối hoặc tạm ẩn tin tuyển dụng vi phạm.
         </p>
       </div>
 
