@@ -125,7 +125,7 @@ export function PlayfulBentoGrid() {
               >
                 Lương Gross tháng
               </label>
-              <span className="text-xl font-bold tracking-[-0.02em] tabular-nums text-[var(--text-primary)]">
+              <span className="text-xl font-bold tracking-[-0.01em] tabular-nums text-[var(--text-primary)]">
                 {grossMillions} triệu ₫
               </span>
             </div>

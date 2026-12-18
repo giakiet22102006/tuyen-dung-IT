@@ -108,7 +108,7 @@ export default async function WorkspaceIndexPage() {
     >
       <div className="flex flex-col gap-8">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
             Workspace Tuyển dụng IT
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">

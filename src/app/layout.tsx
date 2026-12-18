@@ -46,6 +46,15 @@ const defaultDescription = t("common.tagline");
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icon.svg?v=2", type: "image/svg+xml" },
+      { url: "/favicon.ico?v=2", sizes: "any" },
+      { url: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }],
+    shortcut: ["/favicon.ico?v=2"],
+  },
   title: {
     default: defaultTitle,
     template: `%s | ${t("common.brand")}`,
@@ -76,7 +85,7 @@ export default function RootLayout({
       lang="vi"
       className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
-      <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
+      <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)]">
         <RouteProgressBar />
         {children}
         <ServiceWorkerRegistrar />

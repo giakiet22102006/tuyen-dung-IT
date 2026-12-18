@@ -12,7 +12,7 @@ import {
   EyeOff,
   ShieldCheck,
 } from "lucide-react";
-import { BrandMark } from "@/components/brand/brand-mark";
+import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -57,10 +57,10 @@ export function CandidateShell({ children, user, currentPath }: CandidateShellPr
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center gap-2 font-display text-[15px] font-bold tracking-[-0.02em] text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+              className="inline-flex shrink-0 items-center gap-2.5 text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
             >
-              <BrandMark variant="light" size={28} animated={false} />
-              <span>{t("common.brand")}</span>
+              <BrandMark variant="light" size={30} animated={false} />
+              <BrandWordmark className="text-[17px]" />
             </Link>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               /

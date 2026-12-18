@@ -145,7 +145,7 @@ export default function DocsPage() {
             </Badge>
           </div>
 
-          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
+          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[38px]">
             {t("staticPages.docsTitle")}
           </h1>
 
@@ -157,7 +157,7 @@ export default function DocsPage() {
         {/* Live Discovery Endpoints */}
         <section className="space-y-4">
           <div className="max-w-[68ch] space-y-1">
-            <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               Điểm cuối khám phá (Live Discovery Endpoints)
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">
@@ -204,7 +204,7 @@ export default function DocsPage() {
         {/* cURL Examples */}
         <section className="space-y-5">
           <div className="max-w-[68ch] space-y-1">
-            <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               Ví dụ tích hợp nhanh bằng cURL
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">

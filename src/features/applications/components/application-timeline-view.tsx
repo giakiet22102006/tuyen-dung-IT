@@ -318,7 +318,7 @@ export function ApplicationTimelineView({
               ) : null}
             </div>
 
-            <h1 className="mt-2.5 text-xl font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-2xl">
+            <h1 className="mt-2.5 text-xl font-bold tracking-[-0.01em] text-[var(--text-primary)] sm:text-2xl">
               <Link
                 href={`/jobs/${application.jobSlug}`}
                 className="transition-colors duration-150 hover:text-[var(--accent-primary)]"

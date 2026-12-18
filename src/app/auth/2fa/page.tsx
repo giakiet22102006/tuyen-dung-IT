@@ -26,7 +26,7 @@ export default async function TwoFactorPage({ searchParams }: TwoFactorPageProps
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl tracking-[-0.02em]">{t("auth.twoFactorTitle")}</CardTitle>
+        <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em]">{t("auth.twoFactorTitle")}</CardTitle>
         <CardDescription>
           Mở ứng dụng Authenticator trên điện thoại và nhập mã 6 chữ số để hoàn tất đăng nhập.
         </CardDescription>

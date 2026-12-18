@@ -181,7 +181,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
               {ctx.organization.name}
             </h1>
             {renderVerificationBadge(ctx.organization.verificationStatus)}

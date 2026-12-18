@@ -26,7 +26,7 @@ export default async function SignUpPage({ searchParams }: SignUpPageProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl tracking-[-0.02em]">{t("auth.signUpTitle")}</CardTitle>
+        <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em]">{t("auth.signUpTitle")}</CardTitle>
         <CardDescription>
           Một tài khoản duy nhất cho cả ứng tuyển việc làm IT lẫn quản trị Workspace công ty.
         </CardDescription>

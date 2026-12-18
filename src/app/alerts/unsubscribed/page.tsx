@@ -34,7 +34,7 @@ export default async function AlertsUnsubscribedPage({
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--status-success-soft)] text-[var(--status-success)]">
                   <CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
                 </div>
-                <h1 className="text-xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                <h1 className="text-xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
                   {t("engagement.unsubscribedTitle")}
                 </h1>
                 <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -46,7 +46,7 @@ export default async function AlertsUnsubscribedPage({
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--status-warning-soft)] text-[var(--status-warning)]">
                   <AlertTriangle className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
                 </div>
-                <h1 className="text-xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                <h1 className="text-xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
                   Liên kết hủy đăng ký không hợp lệ hoặc đã sử dụng
                 </h1>
                 <p className="text-sm leading-relaxed text-[var(--text-secondary)]">

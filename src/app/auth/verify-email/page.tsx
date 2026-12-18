@@ -27,7 +27,7 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl tracking-[-0.02em]">{t("auth.verifyEmailTitle")}</CardTitle>
+        <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em]">{t("auth.verifyEmailTitle")}</CardTitle>
         <CardDescription>
           Nhập mã OTP 6 chữ số được gửi tới email của bạn để hoàn tất xác thực tài khoản.
         </CardDescription>

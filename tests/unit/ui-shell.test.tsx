@@ -118,17 +118,30 @@ describe("KineticMarquee WCAG 2.2.2 pause control", () => {
     const { container } = render(
       <KineticMarquee
         label="Kỹ năng IT phổ biến"
-        items={[<span key="ts">TypeScript</span>, <span key="go">Go</span>]}
+        items={[
+          <a key="ts" href="#typescript">
+            TypeScript
+          </a>,
+          <button key="go" type="button">
+            Go
+          </button>,
+        ]}
       />,
     );
 
     const region = screen.getByRole("region", { name: "Kỹ năng IT phổ biến" });
     expect(region.getAttribute("data-paused")).toBe("false");
 
-    // Clone row is hidden from assistive tech and from the tab order.
+    // Clone row stays hidden from screen readers and tab order via aria-hidden + tabIndex=-1,
+    // without `inert` so pointer hover & clicks work 100% across both copies.
     const clone = container.querySelector(".vn-marquee-clone");
     expect(clone?.getAttribute("aria-hidden")).toBe("true");
-    expect(clone?.hasAttribute("inert")).toBe(true);
+    expect(clone?.hasAttribute("inert")).toBe(false);
+    const clonedInteractive = clone?.querySelectorAll("a, button") ?? [];
+    expect(clonedInteractive.length).toBe(2);
+    for (const el of clonedInteractive) {
+      expect(el.getAttribute("tabindex")).toBe("-1");
+    }
 
     const pauseButton = screen.getByRole("button", { name: "Tạm dừng" });
     expect(pauseButton.tagName).toBe("BUTTON");
@@ -167,6 +180,50 @@ describe("KineticMarquee WCAG 2.2.2 pause control", () => {
     const saveDemoBtn = screen.getByRole("button", { name: "Lưu thử tin minh họa" });
     fireEvent.click(saveDemoBtn);
     expect(screen.getByText("Đã lưu!")).toBeInTheDocument();
+
+    cleanup();
+
+    render(
+      <PlayfulHeroStage
+        jobs={[
+          {
+            id: "j1",
+            href: "/jobs/vng-fullstack",
+            title: "Senior Fullstack Engineer",
+            companyName: "VNG Corporation",
+            companySlug: "vng-corporation",
+            companyLogoUrl: "/logos/companies/vng-corporation.svg",
+            hasVerifiedDomain: true,
+            isPortfolioDemo: true,
+            locationLabel: "TP. Hồ Chí Minh · Hybrid",
+            salaryPrimary: "45 – 65 triệu",
+            salarySubtext: "Gross / tháng · Chuẩn Luật Thuế 2026",
+            skills: [{ name: "TypeScript" }],
+          },
+          {
+            id: "j2",
+            href: "/jobs/momo-backend-go",
+            title: "Staff Backend Engineer (Go)",
+            companyName: "MoMo",
+            companySlug: "momo",
+            companyLogoUrl: "/logos/companies/momo.svg",
+            hasVerifiedDomain: true,
+            isPortfolioDemo: true,
+            locationLabel: "TP. Hồ Chí Minh · Hybrid",
+            salaryPrimary: "55 – 80 triệu",
+            salarySubtext: "Gross / tháng · Chuẩn Luật Thuế 2026",
+            skills: [{ name: "Go" }],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Senior Fullstack Engineer")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Xem việc làm 2: Staff Backend Engineer/i }));
+    expect(screen.getByText("Staff Backend Engineer (Go)")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Xem ngay/i })).toHaveAttribute(
+      "href",
+      "/jobs/momo-backend-go",
+    );
 
     cleanup();
 
@@ -307,7 +364,7 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "--status-warning: #d97706",
       "--status-danger: #dc2626",
       "--ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1)",
-      "--font-display: var(--font-display)",
+      "--font-display: var(--font-jakarta)",
     ];
 
     for (const token of requiredTokens) {

@@ -11,7 +11,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { toast } from "sonner";
-import { BrandMark } from "@/components/brand/brand-mark";
+import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -145,12 +145,12 @@ export function PublicShell({
             <Link
               href="/"
               className={cn(
-                "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md font-display text-[17px] font-bold tracking-[-0.025em]",
+                "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md",
                 isDark ? "text-[var(--stage-text)]" : "text-[var(--text-primary)]",
               )}
             >
-              <BrandMark variant={isDark ? "dark" : "light"} size={30} viewTransitionName />
-              <span>{t("common.brand")}</span>
+              <BrandMark variant={isDark ? "dark" : "light"} size={34} viewTransitionName />
+              <BrandWordmark className="text-[20px] sm:text-[21px]" />
             </Link>
 
             <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 md:flex">
@@ -256,10 +256,8 @@ export function PublicShell({
         <div className="mx-auto grid w-full max-w-[1200px] gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
           <div className="flex max-w-sm flex-col gap-3">
             <div className="flex items-center gap-2.5">
-              <BrandMark size={28} animated={false} />
-              <span className="font-display text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                {t("common.brand")}
-              </span>
+              <BrandMark size={32} animated={false} />
+              <BrandWordmark className="text-[19px] text-[var(--text-primary)]" />
             </div>
             <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{t("footer.tagline")}</p>
             <Badge variant="success" className="self-start">

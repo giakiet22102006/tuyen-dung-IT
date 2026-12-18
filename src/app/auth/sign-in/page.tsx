@@ -26,7 +26,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl tracking-[-0.02em]">{t("auth.signInTitle")}</CardTitle>
+        <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em]">{t("auth.signInTitle")}</CardTitle>
         <CardDescription>
           Truy cập hồ sơ ứng viên, lịch phỏng vấn và Workspace tuyển dụng IT của bạn.
         </CardDescription>

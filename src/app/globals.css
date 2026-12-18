@@ -148,9 +148,9 @@
   --color-status-danger-soft: var(--status-danger-soft);
   --color-status-danger-text: var(--status-danger-text);
 
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
-  --font-display: var(--font-display);
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: var(--font-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
 
 @layer base {
@@ -167,13 +167,10 @@
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    letter-spacing: 0.008em;
+    font-family: var(--font-sans);
+    letter-spacing: 0.006em;
     line-height: 1.65;
     text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
   }
 
   :is(input, select, textarea):user-invalid {
@@ -196,6 +193,17 @@
 /* Kinetic keyframes: transform / opacity only (compositor-friendly).       */
 /* vn-logo-draw is the single exception: a tiny SVG stroke-dashoffset draw. */
 /* ------------------------------------------------------------------------ */
+
+@keyframes vn-hero-card-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
 
 @keyframes vn-marquee-x {
   from {
@@ -721,6 +729,10 @@
 
   .vn-shake-run {
     animation: vn-shake 320ms var(--ease-out-expo);
+  }
+
+  .vn-hero-card-swap {
+    animation: vn-hero-card-swap 320ms var(--ease-out-expo) both;
   }
 
   /* Scroll-driven reveal: progressive enhancement, static where unsupported.

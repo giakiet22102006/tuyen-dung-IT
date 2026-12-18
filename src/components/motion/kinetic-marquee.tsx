@@ -61,11 +61,54 @@ export interface KineticMarqueeProps {
 }
 
 /**
+ * Recursively marks interactive descendants inside the visual marquee clone
+ * with tabIndex={-1} so keyboard Tab never enters the aria-hidden duplicate
+ * while pointer hover & clicks continue working 100% of the time (unlike
+ * HTML `inert`, which blocks pointer events on 50% of the scrolling loop).
+ */
+function stripCloneTabFocus(node: React.ReactNode): React.ReactNode {
+  if (!React.isValidElement<Record<string, unknown>>(node)) {
+    return node;
+  }
+
+  const props = node.props;
+  const isInteractive =
+    node.type === "a" ||
+    node.type === "button" ||
+    node.type === "input" ||
+    node.type === "select" ||
+    node.type === "textarea" ||
+    "href" in props ||
+    "onClick" in props ||
+    typeof props.tabIndex === "number";
+
+  const nextChildren =
+    props.children !== undefined
+      ? React.Children.map(props.children as React.ReactNode, stripCloneTabFocus)
+      : undefined;
+
+  if (!isInteractive && nextChildren === undefined) {
+    return node;
+  }
+
+  const patch: Record<string, unknown> = {};
+  if (isInteractive) {
+    patch.tabIndex = -1;
+  }
+  if (nextChildren !== undefined) {
+    patch.children = nextChildren;
+  }
+
+  return React.cloneElement(node, patch);
+}
+
+/**
  * Seamless CSS marquee: the item list is rendered twice inside one track that
  * translates by -50% (translate3d → compositor layer, zero layout per frame).
- * The clone is aria-hidden + inert so links are announced/focusable once.
- * Pauses on :hover / :focus-within / button, and becomes a static wrapped list
- * under prefers-reduced-motion: reduce (see globals.css).
+ * The clone uses aria-hidden="true" + tabIndex={-1} (not `inert`) so keyboard
+ * Tab and screen readers visit items once while hover & click work on 100% of
+ * the scrolling track. Pauses on :hover / :focus-within / button, and becomes
+ * a static wrapped list under prefers-reduced-motion: reduce (see globals.css).
  */
 export function KineticMarquee({
   label,
@@ -93,8 +136,8 @@ export function KineticMarquee({
   };
 
   const listClasses = cn(
-    "m-0 flex shrink-0 list-none p-0",
-    axis === "x" ? "items-center gap-3 pr-3" : "flex-col gap-3 pb-3",
+    "m-0 flex shrink-0 list-none",
+    axis === "x" ? "items-center gap-3 px-0 py-1.5 pr-3" : "flex-col gap-3 p-0 pb-3",
     listClassName
   );
 
@@ -125,9 +168,9 @@ export function KineticMarquee({
               <li key={index}>{item}</li>
             ))}
           </ul>
-          <ul className={cn(listClasses, "vn-marquee-clone")} aria-hidden="true" inert>
+          <ul className={cn(listClasses, "vn-marquee-clone")} aria-hidden="true">
             {items.map((item, index) => (
-              <li key={index}>{item}</li>
+              <li key={index}>{stripCloneTabFocus(item)}</li>
             ))}
           </ul>
         </div>

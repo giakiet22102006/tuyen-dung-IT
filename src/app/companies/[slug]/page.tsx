@@ -165,7 +165,7 @@ export default async function CompanyDetailPage({
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
+                <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)] sm:text-[30px]">
                   {company.name}
                 </h1>
                 <Badge variant="success">
@@ -218,7 +218,7 @@ export default async function CompanyDetailPage({
           <div className="flex shrink-0 flex-col items-stretch gap-2.5 sm:items-end">
             <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 py-3 text-left sm:text-right">
               <p className="text-xs text-[var(--text-muted)]">Đang tuyển dụng</p>
-              <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)]">
+              <p className="mt-0.5 text-xl font-bold tabular-nums text-[var(--accent-primary)]">
                 {t("companies.openJobsCount", { count: company.activeJobsCount })}
               </p>
             </div>
@@ -250,7 +250,7 @@ export default async function CompanyDetailPage({
           ) : null}
 
           <section aria-label={t("companies.activeJobsSection")}>
-            <h2 className="mb-4 font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            <h2 className="mb-4 font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               {t("companies.activeJobsSection")} ({company.activeJobsCount})
             </h2>
 
@@ -288,13 +288,13 @@ export default async function CompanyDetailPage({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                     <p className="text-[11px] text-[var(--text-muted)]">Phản hồi trong 14 ngày</p>
-                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-primary)]">
+                    <p className="mt-1 text-lg font-bold tabular-nums text-[var(--accent-primary)]">
                       {formatNumberTrimmed(trust!.responseRate90d!)}%
                     </p>
                   </div>
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                     <p className="text-[11px] text-[var(--text-muted)]">Trung vị phản hồi</p>
-                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-coral-text)]">
+                    <p className="mt-1 text-lg font-bold tabular-nums text-[var(--accent-coral-text)]">
                       ~{formatNumberTrimmed(trust!.medianResponseHours90d!)}h
                     </p>
                   </div>

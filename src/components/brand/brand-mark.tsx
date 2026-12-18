@@ -67,3 +67,23 @@ export function BrandMark({
     </svg>
   );
 }
+
+/**
+ * Unified typographic wordmark paired with `<BrandMark />` so brand presence
+ * stays bold, crisp, and visually balanced across all shells.
+ */
+export function BrandWordmark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "font-display font-extrabold leading-none tracking-[-0.015em]",
+        className,
+      )}
+    >
+      <span className="sr-only">VN.ITJobs</span>
+      <span aria-hidden="true">
+        VN<span className="text-[var(--accent-primary)]">.</span>ITJobs
+      </span>
+    </span>
+  );
+}
