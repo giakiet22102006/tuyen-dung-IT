@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { toast } from "sonner";
+import { GoogleLogoIcon } from "@/components/icons/craft-icons";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
@@ -250,12 +251,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
         {isSocialLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
         ) : (
-          <span
-            aria-hidden="true"
-            className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--border-strong)] font-mono text-[11px] font-semibold text-[var(--text-primary)]"
-          >
-            G
-          </span>
+          <GoogleLogoIcon className="h-[18px] w-[18px]" />
         )}
         <span>{t("auth.continueWithGoogle")}</span>
       </Button>

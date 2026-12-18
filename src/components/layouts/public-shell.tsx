@@ -4,10 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Sparkles,
-  Briefcase,
-  Building2,
-  Calculator,
   User,
   LayoutDashboard,
   Shield,
@@ -16,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -51,9 +48,9 @@ export interface PublicShellProps {
 }
 
 const PUBLIC_NAV_ITEMS = [
-  { href: "/search", labelKey: "nav.jobs" as const, icon: Briefcase },
-  { href: "/companies", labelKey: "nav.companies" as const, icon: Building2 },
-  { href: "/salary", labelKey: "nav.salary" as const, icon: Calculator },
+  { href: "/search", labelKey: "nav.jobs" as const },
+  { href: "/companies", labelKey: "nav.companies" as const },
+  { href: "/salary", labelKey: "nav.salary" as const },
 ];
 
 const SCROLL_THRESHOLD_PX = 12;
@@ -112,6 +109,12 @@ export function PublicShell({
   const isScrolled = useIsScrolled();
   const isDark = heroTone === "dark" && !isScrolled;
 
+  React.useEffect(() => {
+    const onOpenCopilot = () => setCopilotOpen(true);
+    window.addEventListener("vnitjobs:open-copilot", onOpenCopilot);
+    return () => window.removeEventListener("vnitjobs:open-copilot", onOpenCopilot);
+  }, []);
+
   const navLinkClass = cn(
     "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors duration-150",
     isDark
@@ -151,9 +154,8 @@ export function PublicShell({
             </Link>
 
             <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 md:flex">
-              {PUBLIC_NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => (
+              {PUBLIC_NAV_ITEMS.map(({ href, labelKey }) => (
                 <Link key={href} href={href} className={navLinkClass}>
-                  <Icon className="h-4 w-4 opacity-80" strokeWidth={1.75} aria-hidden="true" />
                   <span>{t(labelKey)}</span>
                 </Link>
               ))}
@@ -166,14 +168,7 @@ export function PublicShell({
               onClick={() => setCopilotOpen(true)}
               className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 sm:w-auto sm:px-3")}
             >
-              <Sparkles
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  isDark ? "text-[var(--accent-sky-bright)]" : "text-[var(--accent-sky)]",
-                )}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              <CopilotCompassMark className="h-4 w-4 shrink-0" />
               <span className="sr-only sm:not-sr-only">{t("nav.aiCopilot")}</span>
               {/* Thin 3D keycap: heavier bottom border reads as key depth. */}
               <kbd

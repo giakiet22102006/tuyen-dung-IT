@@ -527,7 +527,7 @@ test.describe.serial(
     }) => {
       // 1a. Open Copilot Drawer via Ctrl+K on public landing page
       await page.goto("/", { waitUntil: "networkidle" });
-      await expect(page.getByRole("button", { name: /Trợ lý AI/i })).toBeVisible();
+      await expect(page.locator("header").getByRole("button", { name: /Trợ lý AI/i })).toBeVisible();
       await page.keyboard.press("Control+k");
 
       const drawerTitle = page.getByRole("heading", { name: "Trợ lý nghề nghiệp AI" });

@@ -1,9 +1,10 @@
 import * as React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AuthKineticStream, AuthSpotlight } from "@/components/auth/auth-kinetic-stream";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -32,11 +33,34 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
           <span>{t("common.brand")}</span>
         </Link>
 
-        <div className="mt-12 max-w-[34ch]">
-          <p className="font-display text-[34px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--text-primary)] xl:text-[40px]">
-            Tuyển và tìm việc IT minh bạch ngay từ dòng đầu tiên.
+        <div className="mt-10 max-w-[36ch]">
+          <span className="mb-4 inline-flex rotate-[-1.5deg] items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-white/90 px-3 py-1 text-xs font-semibold text-[#065f46] shadow-xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
+            <span>Miễn phí 100% · Phase 1 Beta</span>
+          </span>
+          <p className="font-display text-[32px] font-extrabold leading-[1.28] tracking-[-0.015em] text-[var(--text-primary)] xl:text-[38px]">
+            Tuyển và tìm việc IT{" "}
+            <span className="relative inline-block bg-gradient-to-r from-[#059669] to-[#0284c7] bg-clip-text text-transparent">
+              minh bạch
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 180 14"
+                fill="none"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full"
+              >
+                <path
+                  d="M3 10C46 3.5 112 3 177 8.5"
+                  stroke="#34d399"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  className="vn-scribble-path"
+                />
+              </svg>
+            </span>{" "}
+            ngay từ dòng đầu tiên.
           </p>
-          <p className="mt-4 text-[15px] leading-relaxed text-[var(--text-secondary)]">
+          <p className="mt-5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
             Lương Gross/Net công khai, doanh nghiệp xác minh tên miền, phản hồi đo bằng dữ liệu thật.
           </p>
         </div>
@@ -69,7 +93,7 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
         </main>
 
         <footer className="flex items-center justify-center gap-2 px-4 py-5 text-[13px] text-[var(--text-muted)]">
-          <ShieldCheck className="h-4 w-4 text-[var(--status-success)]" strokeWidth={1.75} aria-hidden="true" />
+          <VerifiedSealIcon className="h-4 w-4" />
           <span>{t("footer.copyright")}</span>
         </footer>
       </div>

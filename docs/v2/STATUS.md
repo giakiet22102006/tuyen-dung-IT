@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` · **Production Live:** `main` (v2.1 Kinetic Tri-Tone chuẩn bị merge từ `v2`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.1 — Kinetic Tri-Tone UI Redesign READY FOR PRODUCTION (`https://vnitjobs.me`)** (đã hoàn tất M1–M5, Red Team Remediation 21/21, Cloud Staging `web-production-audit`, Production Cutover + `P0-PROD-01`, và 3 sóng v2.1 UI Redesign Wave 1A + 1B Tri-Tone + Wave 2)
+- **Nhánh đang phát triển:** `v2` · **Production Live:** `main` (v2.3 Playful Startup Craft & Bespoke Icons chuẩn bị merge từ `v2`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.3 — Playful Startup Craft UI, Bespoke Duotone & Tech Brand Icons, Unified `Plus Jakarta Sans` Typography READY FOR PRODUCTION (`https://vnitjobs.me`)** (đã hoàn tất M1–M5, Red Team Remediation 21/21, Cloud Staging `web-production-audit`, Production Cutover + `P0-PROD-01`, v2.1 Kinetic Tri-Tone, v2.2 Bright Daylight + D1 Showcase, và v2.3 Playful Startup Craft)
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor Transaction Pooler `:6543` qua `pg`/`drizzle-orm/node-postgres` + Direct `:5432`, 39/39 RLS, Private Storage, Custom OIDC Realtime)**
 
 ## Tiến Độ Milestone 1
@@ -264,3 +264,13 @@ Nâng cấp toàn diện trải nghiệm thị giác theo chuẩn **`docs/v2/DES
 - `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **44/44 test files · 287/287 tests** — bao gồm unit test `two-factor-qr-ui.test.tsx` & deterministic HMAC tamper assertion)
 - `pnpm build` (`next build`): **PASS** (exit `0`, `1361ms`, **82 App Router routes**, `11/11` static pages gồm `/opengraph-image`, 0 warnings)
 - `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **25/25 flows M1–M5, 0 retries, 2.8m**)
+
+---
+
+## v2.2–v2.3 Playful Startup Craft, Bespoke Duotone/Tech Icons & Unified Typography (`v2`) — `DONE (RELEASE GATE PASS)`
+
+- **v2.2 Bright Kinetic Daylight + D1 Beta Showcase (`main @ f68c44f`):** Nâng Display sang `Plus Jakarta Sans`, chuyển Hero/Auth/CTA sang `.vn-daylight-hero` + `.vn-daylight-mesh`, bỏ nút `Tạm dừng` lộ thiên trên băng chuyền (giữ hover/focus-pause + `prefers-reduced-motion`), nạp dữ liệu mẫu hư cấu Beta Showcase minh bạch (`3` công ty, `9` tin IT, `0` mật khẩu mặc định, huy hiệu `Dữ liệu mẫu Beta`).
+- **v2.3 Playful Startup Craft (`54f043b`..`7ad9c9a`):**
+  - **Bố cục vui tươi kiểu Figma / Notion / Cal.com:** Split 2-column Asymmetric Hero (`PlayfulHeroHeadline` xoay cụm từ + nét gạch highlight vẽ tay, `PlayfulHeroStage` thẻ nổi + nút `Lưu thử` + 3 sticker nghiêng rAF mouse parallax), **4-Tile Interactive Pastel Bento Grid** (slider Gross→Net 2026 thật, chọn lịch PV `.ics ready`, mở AI Copilot `⌘K`, Blind Scorecard 1–5), lưới Job 2 cột (`layout="grid"`), chuyển `/companies` & `/salary` sang Bright Daylight header, gỡ bỏ `hero-product-stage.tsx` dư thừa.
+  - **Option A Bespoke Duotone Ink-Sticker & Tech Brand Logos:** Tạo `src/components/icons/craft-icons.tsx` (4 sticker Bento 2 lớp, SLA Stopwatch, Fit Gauge Dial, La bàn lăng kính AI Copilot, Verified Seal dấu sáp răng cưa, 3 micro-SVG Remote / Bitexco TP.HCM / Tháp Rùa Hà Nội, logo Google 4 màu chuẩn) và `src/components/icons/tech-logos.tsx` (~20 logo tech thật cho Marquee, Hero, Skills & JobCard); dẹp sạch 100% `<Sparkles />` lặp lại & bỏ icon thừa trên Top Nav.
+  - **Typography tiếng Việt tròn trịa & dễ thở:** Đồng bộ 100% `Plus Jakarta Sans` (`400–800`, `tabular-nums`, `letter-spacing: 0.008em`, `leading-[1.22–1.28]` cho tiêu đề tiếng Việt có dấu chồng), thêm weight `700` thật cho `JetBrains Mono` (chỉ giữ ở `⌘K`/`.ics`/slug), nâng sàn chữ nhỏ `11px → 12px`, thêm khoảng thở tiêu đề–phụ đề trên toàn bộ Card/Bento/Auth.

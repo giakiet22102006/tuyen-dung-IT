@@ -14,9 +14,8 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
+import { CopilotCompassMark, VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -102,7 +101,7 @@ function CopilotJobCardItem({
             <span className="truncate font-medium">{job.companyName}</span>
             {job.hasVerifiedDomain ? (
               <Badge variant="sky" className="px-1.5 py-0 text-[10px]">
-                <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                <VerifiedSealIcon className="h-3 w-3" />
                 Verified
               </Badge>
             ) : null}
@@ -243,7 +242,7 @@ function CopilotCompanyTrustCardItem({
             </span>
             {company.hasVerifiedDomain ? (
               <Badge variant="sky" className="px-1.5 py-0 text-[10px]">
-                <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                <VerifiedSealIcon className="h-3 w-3" />
                 Verified
               </Badge>
             ) : null}
@@ -393,8 +392,8 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
         <SheetHeader className="border-b border-[var(--border-default)] bg-gradient-to-b from-[var(--accent-sky-soft)]/45 to-[var(--bg-surface)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
-                <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)]">
+                <CopilotCompassMark className="h-4 w-4" />
               </span>
               <SheetTitle className="font-display">{t("copilot.title")}</SheetTitle>
               <kbd className="hidden min-w-[28px] items-center justify-center rounded-[5px] border border-[var(--border-default)] border-b-2 border-b-[var(--border-strong)] bg-[var(--bg-surface)] px-1.5 py-px font-mono text-[10px] font-medium leading-4 text-[var(--text-muted)] sm:inline-flex">
@@ -418,7 +417,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
           <SheetDescription>{t("copilot.scopeNotice")}</SheetDescription>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <Badge variant="sky" className="text-[11px]">
-              <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <VerifiedSealIcon className="h-3.5 w-3.5" />
               <span>{t("copilot.domainLockedBadge")}</span>
             </Badge>
             <Badge variant="outline" className="text-[11px]">

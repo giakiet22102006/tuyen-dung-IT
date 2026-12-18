@@ -1,8 +1,8 @@
-# Design System: VN.ITJobs v2.2 (`docs/v2/DESIGN.md`)
+# Design System: VN.ITJobs v2.3 (`docs/v2/DESIGN.md`)
 
-**Hướng thẩm mỹ đã chốt (sau Gen Z Daylight Polish):** **Bright Kinetic Daylight Tri-Tone Startup & Technical Mini-ATS** *(Nền sáng trong trẻo `#FFFFFF`/`#F8FAFC` phủ dải **Tri-Tone Daylight Mesh** dịu tươi của Emerald · Electric Sky · Warm Coral, font **`Plus Jakarta Sans` + `Be Vietnam Pro` + `JetBrains Mono`**, Command Bar `⌘K`, thẻ nổi trắng sắc nét chuẩn Stripe / Linear Light / Luma, và lưới kiến trúc hairline `1px` cho JD & 3-Pane ATS)*.
+**Hướng thẩm mỹ đã chốt (v2.3 Playful Startup Craft):** **Playful Startup Craft Daylight Tri-Tone & Technical Mini-ATS** *(Nền sáng trong trẻo `#FFFFFF`/`#F8FAFC` phủ dải **Tri-Tone Daylight Mesh** dịu tươi của Emerald · Electric Sky · Warm Coral, Hero 2 cột lệch nhịp kèm chữ động + nét gạch highlight vẽ tay + sticker nghiêng tương tác, Bento Grid 4 ô đa sắc tương tác thật, lưới Job 2 cột, đồng bộ **100% `Plus Jakarta Sans` (`400–800`, `tabular-nums`)** + `JetBrains Mono` (`400–700` cho token kỹ thuật `⌘K`/`.ics`/slug), bộ **Custom Duotone Ink-Sticker SVGs** & **Tech Brand SVG Logos** chuẩn Figma / Notion / Cal.com, và lưới kiến trúc hairline `1px` cho JD & 3-Pane ATS)*.
 
-**Chế độ không gian:** **Bright Kinetic Daylight Hero & Auth (`.vn-daylight-hero` + `.vn-daylight-mesh`) → Crisp Architectural Zinc Light (`#FAFAFA` / `#FFFFFF`)** với hệ màu **Tri-Tone Semantic** phân vai rõ ràng (không dùng nền đen caro đại trà, không phơi nút Pause lộ thiên trên băng chuyền — dừng mượt bằng `:hover`, `:focus-within` & `prefers-reduced-motion: reduce`).
+**Chế độ không gian:** **Bright Kinetic Daylight Hero, Auth, Companies & Salary (`.vn-daylight-hero` + `.vn-daylight-mesh`) → Crisp Architectural Zinc Light (`#FAFAFA` / `#FFFFFF`)** với hệ màu **Tri-Tone Semantic** phân vai rõ ràng (không dùng nền đen caro đại trà, không phơi nút Pause lộ thiên trên băng chuyền — dừng mượt bằng `:hover`, `:focus-within` & `prefers-reduced-motion: reduce`; không lạm dụng `<Sparkles />` kiểu template AI).
 
 ---
 

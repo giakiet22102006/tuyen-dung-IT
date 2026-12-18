@@ -2,16 +2,16 @@
 
 import * as React from "react";
 import {
-  CalendarCheck,
-  Calculator,
-  Clock,
-  EyeOff,
-  Gauge,
-  Hourglass,
-  MessagesSquare,
-  ShieldCheck,
-  type LucideIcon,
-} from "lucide-react";
+  DuotoneBlindMark,
+  DuotoneCalendarMark,
+  DuotoneChatMark,
+  DuotoneHourglassMark,
+  DuotoneSalaryMark,
+  DuotoneSlaMark,
+  FitGaugeDialIcon,
+  VerifiedSealIcon,
+  type CraftIconProps,
+} from "@/components/icons/craft-icons";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { grossToNet2026 } from "@/features/salary/calculator-2026";
 import { cn } from "@/lib/utils";
@@ -84,34 +84,19 @@ export function AuthSpotlight({ children, className }: AuthSpotlightProps) {
 
 const VND = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
-type StreamAccent = "emerald" | "sky" | "coral" | "amber";
-
-const STREAM_ACCENT_ICON: Record<StreamAccent, string> = {
-  emerald: "text-[var(--accent-primary)]",
-  sky: "text-[var(--accent-sky)]",
-  coral: "text-[var(--accent-coral)]",
-  amber: "text-[var(--status-warning)]",
-};
-
 function StreamCard({
   icon: Icon,
   title,
-  accent,
   children,
 }: {
-  icon: LucideIcon;
+  icon: React.ComponentType<CraftIconProps>;
   title: string;
-  accent: StreamAccent;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-[#e2e8f0] bg-white/95 p-4 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.12)] backdrop-blur-sm">
       <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-muted)]">
-        <Icon
-          className={cn("h-4 w-4", STREAM_ACCENT_ICON[accent])}
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
+        <Icon className="h-4 w-4" />
         {title}
       </p>
       {children}
@@ -125,15 +110,15 @@ export function AuthKineticStream() {
   const netMillions = VND.format(salary.netVnd / 1_000_000);
 
   const columnA = [
-    <StreamCard key="job" icon={ShieldCheck} title="Tin tuyển dụng đã xác minh" accent="sky">
+    <StreamCard key="job" icon={VerifiedSealIcon} title="Tin tuyển dụng đã xác minh">
       <p className="text-sm font-semibold text-[var(--text-primary)]">Senior Frontend (React)</p>
-      <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--accent-primary)]">
+      <p className="text-[13px] font-bold tabular-nums text-[var(--accent-primary)]">
         40 – 55 triệu Gross
       </p>
     </StreamCard>,
-    <StreamCard key="fit" icon={Gauge} title="Độ khớp JD–CV" accent="sky">
+    <StreamCard key="fit" icon={FitGaugeDialIcon} title="Độ khớp JD–CV">
       <div className="flex items-center gap-3">
-        <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky)]">
+        <span className="text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-sky)]">
           88%
         </span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
@@ -144,24 +129,24 @@ export function AuthKineticStream() {
         </span>
       </div>
     </StreamCard>,
-    <StreamCard key="offer" icon={Hourglass} title="Offer đang chờ phản hồi" accent="amber">
-      <p className="font-mono text-lg font-semibold tabular-nums text-[var(--status-warning-text)]">
+    <StreamCard key="offer" icon={DuotoneHourglassMark} title="Offer đang chờ phản hồi">
+      <p className="text-lg font-bold tracking-[-0.015em] tabular-nums text-[var(--status-warning-text)]">
         Còn 36:12:05
       </p>
     </StreamCard>,
-    <StreamCard key="sla" icon={Clock} title="SLA phản hồi 90 ngày" accent="emerald">
-      <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-primary)]">
+    <StreamCard key="sla" icon={DuotoneSlaMark} title="SLA phản hồi 90 ngày">
+      <p className="text-sm font-bold tabular-nums text-[var(--accent-primary)]">
         94% · ~18h
       </p>
     </StreamCard>,
   ];
 
   const columnB = [
-    <StreamCard key="schedule" icon={CalendarCheck} title="Lịch phỏng vấn tự chọn" accent="sky">
+    <StreamCard key="schedule" icon={DuotoneCalendarMark} title="Lịch phỏng vấn tự chọn">
       <p className="text-sm font-medium text-[var(--text-primary)]">Thứ Năm, 14:00</p>
       <p className="text-[13px] font-medium text-[var(--accent-sky-text)]">Ứng viên đã xác nhận</p>
     </StreamCard>,
-    <StreamCard key="score" icon={EyeOff} title="Blind Scorecard" accent="coral">
+    <StreamCard key="score" icon={DuotoneBlindMark} title="Blind Scorecard">
       <div className="flex gap-1.5" aria-label="4 trên 5 điểm">
         {Array.from({ length: 5 }, (_, i) => (
           <span
@@ -174,13 +159,13 @@ export function AuthKineticStream() {
         ))}
       </div>
     </StreamCard>,
-    <StreamCard key="salary" icon={Calculator} title="Lương Gross → Net 2026" accent="emerald">
-      <p className="font-mono text-sm tabular-nums text-[var(--text-primary)]">
+    <StreamCard key="salary" icon={DuotoneSalaryMark} title="Lương Gross → Net 2026">
+      <p className="text-sm font-medium tabular-nums text-[var(--text-primary)]">
         35 triệu →{" "}
-        <span className="font-semibold text-[var(--accent-primary)]">{netMillions} triệu</span>
+        <span className="font-bold text-[var(--accent-primary)]">{netMillions} triệu</span>
       </p>
     </StreamCard>,
-    <StreamCard key="chat" icon={MessagesSquare} title="Chat 1-1 Realtime" accent="emerald">
+    <StreamCard key="chat" icon={DuotoneChatMark} title="Chat 1-1 Realtime">
       <p className="text-sm text-[var(--text-secondary)]">“Em gửi thêm portfolio ạ.”</p>
     </StreamCard>,
   ];

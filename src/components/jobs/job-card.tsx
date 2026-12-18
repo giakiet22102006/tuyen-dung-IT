@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ShieldCheck, MapPin, Clock, Briefcase, ArrowUpRight } from "lucide-react";
+import { MapPin, Clock, Briefcase, ArrowUpRight } from "lucide-react";
+import { VerifiedSealIcon } from "@/components/icons/craft-icons";
+import { TechLogo } from "@/components/icons/tech-logos";
 import { Badge } from "@/components/ui/badge";
 import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
@@ -12,6 +14,7 @@ import { cn } from "@/lib/utils";
 export interface JobCardProps {
   job: PublicJobCardItem;
   className?: string;
+  layout?: "row" | "grid";
   isSaved?: boolean;
   isSignedIn?: boolean;
   showSaveButton?: boolean;
@@ -41,6 +44,7 @@ function formatNumberTrimmed(value: number): string {
 export function JobCard({
   job,
   className,
+  layout = "row",
   isSaved = false,
   isSignedIn = false,
   showSaveButton = false,
@@ -72,10 +76,13 @@ export function JobCard({
   const levelLabel = t(`jobs.levels.${job.level}`);
   const monogramTone = getCompanyMonogramTone(job.organization.slug || job.organization.name);
 
+  const isGrid = layout === "grid";
+
   return (
     <article
       className={cn(
-        "group flex flex-col gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)] sm:flex-row sm:items-start sm:justify-between",
+        "vn-spring-lift group flex flex-col gap-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] hover:border-[#a7f3d0] hover:shadow-[var(--shadow-raised)]",
+        isGrid ? "h-full justify-between" : "sm:flex-row sm:items-start sm:justify-between",
         className,
       )}
     >
@@ -86,7 +93,7 @@ export function JobCard({
           aria-hidden="true"
           tabIndex={-1}
           className={cn(
-            "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold",
+            "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105 motion-reduce:transform-none",
             job.organization.logoUrl
               ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
               : monogramTone.className,
@@ -106,7 +113,7 @@ export function JobCard({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold leading-snug tracking-[-0.01em] text-[var(--text-primary)]">
+            <h3 className="text-base font-semibold leading-relaxed text-[var(--text-primary)]">
               <Link
                 href={`/jobs/${job.slug}`}
                 className="inline-flex items-center gap-1 transition-colors duration-150 group-hover:text-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
@@ -121,13 +128,13 @@ export function JobCard({
             </h3>
             {job.organization.hasVerifiedDomain ? (
               <Badge variant="sky">
-                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <VerifiedSealIcon className="h-3.5 w-3.5" />
                 Verified Domain
               </Badge>
             ) : null}
           </div>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-secondary)]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
             <Link
               href={`/companies/${job.organization.slug}`}
               className="font-medium text-[var(--text-primary)] transition-colors duration-150 hover:text-[var(--accent-primary)]"
@@ -140,7 +147,7 @@ export function JobCard({
               {job.workingForm === "remote" ? (
                 <span className="inline-flex items-center gap-1.5">
                   <span>{cityLabel}</span>
-                  <span className="rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-sky-text)]">
+                  <span className="rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-sky-text)]">
                     {workingFormLabel}
                   </span>
                 </span>
@@ -157,7 +164,7 @@ export function JobCard({
             </span>
 
             {hasQualifiedSla ? (
-              <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-[var(--accent-coral-text)]">
+              <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-[var(--accent-coral-text)]">
                 <Clock
                   className="h-3.5 w-3.5 shrink-0 text-[var(--accent-coral)]"
                   strokeWidth={1.75}
@@ -189,7 +196,7 @@ export function JobCard({
                       skillTone.hoverLight,
                     )}
                   >
-                    <span className={cn("h-1.5 w-1.5 rounded-full", skillTone.dotLight)} aria-hidden="true" />
+                    <TechLogo name={skill.name} category={skill.category} className="h-3.5 w-3.5" />
                     {skill.name}
                   </Link>
                 );
@@ -205,11 +212,16 @@ export function JobCard({
       </div>
 
       {/* Zone 3: Salary Signal */}
-      <div className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-[var(--border-default)] pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
-        <div className="sm:text-right">
+      <div
+        className={cn(
+          "flex shrink-0 flex-row items-center justify-between gap-3 border-t border-[var(--border-default)] pt-3",
+          isGrid ? "w-full" : "sm:flex-col sm:items-end sm:border-t-0 sm:pt-0",
+        )}
+      >
+        <div className={cn("space-y-0.5", isGrid ? "text-left" : "sm:text-right")}>
           <p
             className={cn(
-              "font-mono text-base font-semibold tabular-nums",
+              "text-base font-bold tabular-nums",
               salary.typeLabel
                 ? "text-[var(--accent-primary)]"
                 : "text-[var(--text-secondary)]",
@@ -223,6 +235,15 @@ export function JobCard({
             <p className="text-xs text-[var(--text-muted)]">Trao đổi khi phỏng vấn</p>
           )}
         </div>
+        {isGrid && !showSaveButton ? (
+          <Link
+            href={`/jobs/${job.slug}`}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors duration-150 group-hover:border-[#a7f3d0] group-hover:bg-[#ecfdf5] group-hover:text-[#065f46]"
+          >
+            <span>Chi tiết</span>
+            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+          </Link>
+        ) : null}
         {showSaveButton ? (
           <SaveJobButton
             jobId={job.id}

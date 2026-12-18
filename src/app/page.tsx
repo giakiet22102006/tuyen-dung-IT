@@ -10,14 +10,21 @@ import {
   Clock,
   Columns3,
   FileText,
-  Globe,
   MapPin,
   Search,
-  ShieldCheck,
   UserRound,
 } from "lucide-react";
-import { HeroProductStage } from "@/components/home/hero-product-stage";
+import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
+import { PlayfulHeroHeadline } from "@/components/home/playful-hero-headline";
+import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
 import { HomeMarqueeBand, type MarqueeSkillLink } from "@/components/home/home-marquee-band";
+import {
+  HanoiTowerIcon,
+  HcmTowerIcon,
+  RemoteWaveIcon,
+  VerifiedSealIcon,
+} from "@/components/icons/craft-icons";
+import { TechLogo } from "@/components/icons/tech-logos";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { Badge } from "@/components/ui/badge";
@@ -78,22 +85,19 @@ const QUICK_CHIPS = [
   {
     href: "/viec-lam-it/remote",
     label: "Remote",
-    icon: Globe,
-    iconClass: "text-[var(--accent-sky)]",
+    icon: RemoteWaveIcon,
     hoverClass: "hover:border-[#7dd3fc] hover:bg-[#f0f9ff]",
   },
   {
     href: "/viec-lam-it/tai-ho-chi-minh",
     label: "TP.HCM",
-    icon: MapPin,
-    iconClass: "text-[var(--accent-coral)]",
+    icon: HcmTowerIcon,
     hoverClass: "hover:border-[#fdba74] hover:bg-[#fff7ed]",
   },
   {
     href: "/viec-lam-it/tai-ha-noi",
     label: "Hà Nội",
-    icon: MapPin,
-    iconClass: "text-[var(--accent-primary)]",
+    icon: HanoiTowerIcon,
     hoverClass: "hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
   },
 ];
@@ -126,13 +130,13 @@ function SectionHeading({
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-[60ch]">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
+          <h2 className="font-display text-[26px] font-bold leading-[1.25] tracking-[-0.012em] text-[var(--text-primary)] sm:text-[31px]">
             {title}
           </h2>
           {badge}
         </div>
         {description ? (
-          <p className="mt-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">{description}</p>
+          <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">{description}</p>
         ) : null}
       </div>
       {action}
@@ -181,115 +185,107 @@ export default async function HomePage() {
   const fullHeroTitle = t("home.heroTitle");
   const commaIdx = fullHeroTitle.indexOf(", ");
   const heroTitleLead = commaIdx !== -1 ? fullHeroTitle.slice(0, commaIdx + 1) : fullHeroTitle;
-  const heroTitleAccent = commaIdx !== -1 ? fullHeroTitle.slice(commaIdx + 2) : null;
 
   return (
     <PublicShellServer heroTone="light" fullBleed>
       {/* ------------------------------------------------------------ */}
-      {/* Bright Kinetic Daylight Hero + interactive preview + marquee  */}
+      {/* Split 2-Column Playful Kinetic Daylight Hero + Marquee        */}
       {/* ------------------------------------------------------------ */}
       <div className="vn-daylight-hero relative isolate overflow-hidden border-b border-[var(--border-default)] text-[var(--text-primary)]">
         <div aria-hidden="true" className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-10" />
 
-        <section className="mx-auto w-full max-w-[1200px] px-4 pb-12 pt-14 text-center sm:px-6 sm:pt-20 lg:px-8">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-white/90 px-3.5 py-1 text-xs font-semibold text-[var(--status-success-text)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm">
-            <span className="h-2 w-2 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
-            <span>Công khai lương 2026 · Đo SLA phản hồi thật</span>
+        <section className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-4 pb-12 pt-10 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:px-8 lg:pt-16">
+          {/* Left column: playful rotating headline + elevated search + chips */}
+          <div className="text-left">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[var(--status-success-text)] shadow-[0_2px_10px_-4px_rgba(5,150,105,0.22)] backdrop-blur-sm">
+              <span className="h-2 w-2 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
+              <span>Công khai lương 2026 · Đo SLA phản hồi thật</span>
+            </div>
+
+            <PlayfulHeroHeadline lead={heroTitleLead} />
+
+            <p className="mt-6 max-w-[52ch] text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
+              {t("home.heroSubtitle")}
+            </p>
+
+            <form
+              action="/search"
+              method="get"
+              role="search"
+              className="mt-7 flex flex-col gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white/95 p-1.5 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16),0_0_0_1px_rgba(15,23,42,0.03)] backdrop-blur-sm sm:flex-row sm:items-center"
+            >
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  name="q"
+                  placeholder={t("jobs.searchPlaceholder")}
+                  aria-label={t("jobs.searchTitle")}
+                  className="h-12 w-full rounded-xl bg-transparent pl-10 pr-3 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60"
+                />
+              </div>
+
+              <div className="relative sm:w-44">
+                <MapPin
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <select
+                  name="city"
+                  aria-label={t("jobs.cityLabel")}
+                  defaultValue=""
+                  className="h-12 w-full cursor-pointer appearance-none rounded-xl border-t border-[var(--border-default)] bg-transparent pl-10 pr-8 text-sm text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 sm:rounded-l-none sm:border-l sm:border-t-0 [&>option]:bg-white [&>option]:text-[var(--text-primary)]"
+                >
+                  <option value="">{t("jobs.allCities")}</option>
+                  {VN_LOCATIONS.map((loc) => (
+                    <option key={loc.slug} value={loc.slug}>
+                      {loc.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className={cn(buttonVariants({ size: "lg" }), "h-12 shrink-0 rounded-xl px-5")}
+              >
+                <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("jobs.searchButton")}</span>
+              </button>
+            </form>
+
+            <nav aria-label="Khám phá nhanh" className="mt-4 flex flex-wrap items-center gap-2">
+              {QUICK_CHIPS.map(({ href, label, icon: Icon, hoverClass }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className={cn(
+                    "vn-spring-lift inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-white/95 px-3.5 text-sm font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:text-[var(--text-primary)] hover:shadow-sm",
+                    hoverClass,
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </nav>
           </div>
 
-          <h1 className="mx-auto max-w-[20ch] font-display text-[clamp(2.35rem,5vw,4.1rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-[var(--text-primary)]">
-            {heroTitleLead}
-            {heroTitleAccent ? (
-              <>
-                {" "}
-                <span className="bg-gradient-to-r from-[#059669] via-[#0284c7] to-[#0ea5e9] bg-clip-text text-transparent">
-                  {heroTitleAccent}
-                </span>
-              </>
-            ) : null}
-          </h1>
-          <p className="mx-auto mt-5 max-w-[56ch] text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
-            {t("home.heroSubtitle")}
-          </p>
-
-          <form
-            action="/search"
-            method="get"
-            role="search"
-            className="mx-auto mt-9 flex max-w-[780px] flex-col gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white/95 p-1.5 text-left shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16),0_0_0_1px_rgba(15,23,42,0.03)] backdrop-blur-sm sm:flex-row sm:items-center"
-          >
-            <div className="relative min-w-0 flex-1">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                name="q"
-                placeholder={t("jobs.searchPlaceholder")}
-                aria-label={t("jobs.searchTitle")}
-                className="h-12 w-full rounded-xl bg-transparent pl-10 pr-3 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60"
-              />
-            </div>
-
-            <div className="relative sm:w-56">
-              <MapPin
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <select
-                name="city"
-                aria-label={t("jobs.cityLabel")}
-                defaultValue=""
-                className="h-12 w-full cursor-pointer appearance-none rounded-xl border-t border-[var(--border-default)] bg-transparent pl-10 pr-9 text-sm text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 sm:rounded-l-none sm:border-l sm:border-t-0 [&>option]:bg-white [&>option]:text-[var(--text-primary)]"
-              >
-                <option value="">{t("jobs.allCities")}</option>
-                {VN_LOCATIONS.map((loc) => (
-                  <option key={loc.slug} value={loc.slug}>
-                    {loc.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className={cn(buttonVariants({ size: "lg" }), "h-12 rounded-xl px-6")}
-            >
-              <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>{t("jobs.searchButton")}</span>
-            </button>
-          </form>
-
-          <nav aria-label="Khám phá nhanh" className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            {QUICK_CHIPS.map(({ href, label, icon: Icon, iconClass, hoverClass }) => (
-              <Link
-                key={href}
-                href={href}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-white/90 px-3.5 text-sm font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:text-[var(--text-primary)] hover:shadow-sm",
-                  hoverClass,
-                )}
-              >
-                <Icon className={cn("h-4 w-4", iconClass)} strokeWidth={1.75} aria-hidden="true" />
-                <span>{label}</span>
-              </Link>
-            ))}
-          </nav>
+          {/* Right column: playful layered cards + floating stickers */}
+          <PlayfulHeroStage />
         </section>
 
-        <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 sm:px-6 lg:px-8">
-          <HeroProductStage />
-        </div>
-
-        <div className="border-t border-[var(--border-default)]/70 bg-white/60 py-7 backdrop-blur-xs">
+        <div className="border-t border-[var(--border-default)]/70 bg-white/65 py-6 backdrop-blur-xs">
           <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
             <HomeMarqueeBand skills={marqueeSkills} />
           </div>
@@ -297,10 +293,11 @@ export default async function HomePage() {
       </div>
 
       {/* ------------------------------------------------------------ */}
-      {/* Architectural Zinc reading zone                               */}
+      {/* Architectural Zinc reading zone + Interactive Bento Grid      */}
       {/* ------------------------------------------------------------ */}
       <div className="bg-[var(--bg-canvas)]">
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-16 px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-16 px-4 py-14 sm:px-6 lg:px-8">
+          <PlayfulBentoGrid />
           {hasLiveJobs ? (
             <>
               <section
@@ -309,21 +306,21 @@ export default async function HomePage() {
               >
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap font-mono text-2xl font-semibold tabular-nums text-[var(--accent-primary)]">
+                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)]">
                     {stats.activeJobsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">vị trí IT đang tuyển</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-sky)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky-text)]">
+                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-sky-text)]">
                     {stats.verifiedOrgsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">doanh nghiệp đã xác thực</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-coral)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
+                  <span className="whitespace-nowrap text-xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
                     {slaDisplay}
                   </span>
                   <span className="whitespace-nowrap text-sm text-[var(--text-secondary)]">
@@ -353,9 +350,9 @@ export default async function HomePage() {
                     </Link>
                   }
                 />
-                <div className="flex flex-col gap-3">
+                <div className="grid gap-4 md:grid-cols-2">
                   {featuredJobsResult.items.map((job) => (
-                    <JobCard key={job.id} job={job} />
+                    <JobCard key={job.id} job={job} layout="grid" />
                   ))}
                 </div>
               </section>
@@ -418,7 +415,7 @@ export default async function HomePage() {
                   </div>
                   <ul className="flex flex-col gap-2.5 text-[15px] text-[var(--text-secondary)]">
                     <li className="flex items-center gap-2.5">
-                      <ShieldCheck className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                      <VerifiedSealIcon className="h-4 w-4" />
                       Huy hiệu xác minh tên miền doanh nghiệp
                     </li>
                     <li className="flex items-center gap-2.5">
@@ -466,7 +463,7 @@ export default async function HomePage() {
                         tone.hoverLight,
                       )}
                     >
-                      <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
+                      <TechLogo name={skill.name} category={skill.category} className="h-4 w-4" />
                       <span>{skill.name}</span>
                       <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
                         {skill.activeJobsCount}
@@ -503,24 +500,24 @@ export default async function HomePage() {
                     <Link
                       key={company.id}
                       href={`/companies/${company.slug}`}
-                      className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)]"
+                      className="vn-spring-lift group flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] hover:border-[#bae6fd] hover:shadow-[var(--shadow-raised)]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-3">
                           <span
                             className={cn(
-                              "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border font-mono text-xs font-semibold",
+                              "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border font-mono text-xs font-semibold transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105 motion-reduce:transform-none",
                               monogramTone.className,
                             )}
                             aria-hidden="true"
                           >
                             {getCompanyInitials(company.name)}
                           </span>
-                          <div className="min-w-0">
-                            <h3 className="truncate text-base font-semibold text-[var(--text-primary)]">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="truncate text-base font-semibold leading-snug text-[var(--text-primary)]">
                               {company.name}
                             </h3>
-                            <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[var(--text-muted)]">
+                            <p className="flex items-center gap-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
                               <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                               <span className="truncate">
                                 {company.citySlug ? formatCityLabel(company.citySlug) : "Việt Nam"}
@@ -534,18 +531,18 @@ export default async function HomePage() {
 
                         {company.hasVerifiedDomain ? (
                           <Badge variant="sky" className="shrink-0">
-                            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <VerifiedSealIcon className="h-3.5 w-3.5" />
                             Verified
                           </Badge>
                         ) : null}
                       </div>
 
                       <div className="flex items-center justify-between border-t border-[var(--border-default)] pt-3 text-[13px]">
-                        <span className="font-mono font-medium tabular-nums text-[var(--accent-primary)]">
+                        <span className="font-semibold tabular-nums text-[var(--accent-primary)]">
                           {t("companies.openJobsCount", { count: company.activeJobsCount })}
                         </span>
                         {qualified ? (
-                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--accent-coral-text)]">
+                          <span className="inline-flex items-center gap-1 font-medium tabular-nums text-[var(--accent-coral-text)]">
                             <Clock className="h-3.5 w-3.5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                             <span>
                               {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
@@ -562,36 +559,46 @@ export default async function HomePage() {
               </div>
             </section>
           ) : null}
+          {/* -------------------------------------------------------- */}
+          {/* Playful Rounded Daylight CTA Card                         */}
+          {/* -------------------------------------------------------- */}
+          <section className="vn-daylight-hero relative isolate overflow-hidden rounded-[28px] border border-[#e2e8f0] px-6 py-14 text-center shadow-[0_24px_60px_-34px_rgba(15,23,42,0.16)] sm:px-10 sm:py-16">
+            <div
+              aria-hidden="true"
+              className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-10"
+            />
+            <span
+              aria-hidden="true"
+              className="hidden rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-1 text-xs font-semibold tabular-nums text-[#065f46] shadow-xs sm:inline-flex sm:rotate-[-2deg]"
+            >
+              Free Beta · 0₫ / tháng
+            </span>
+            <div className="mx-auto mt-5 flex max-w-[60ch] flex-col items-center gap-5">
+              <h2 className="font-display text-[26px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[var(--text-primary)] sm:text-[36px]">
+                {t("home.ctaTitle")}
+              </h2>
+              <p className="max-w-[50ch] text-base leading-relaxed text-[var(--text-secondary)]">
+                {t("home.ctaSubtitle")}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-4">
+                <Link
+                  href="/auth/sign-up"
+                  className={cn(buttonVariants({ size: "lg" }), "vn-spring-lift rounded-xl px-6")}
+                >
+                  Tạo tài khoản miễn phí
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/search"
+                  className={cn(buttonVariants({ variant: "outline", size: "lg" }), "rounded-xl bg-white/90 px-5")}
+                >
+                  Xem việc làm đang tuyển
+                </Link>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
-
-      {/* ------------------------------------------------------------ */}
-      {/* Bright Kinetic Daylight bottom CTA band                       */}
-      {/* ------------------------------------------------------------ */}
-      <section className="vn-daylight-hero relative isolate overflow-hidden border-t border-[var(--border-default)] text-[var(--text-primary)]">
-        <div
-          aria-hidden="true"
-          className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-10 opacity-90"
-        />
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col items-center gap-6 px-4 py-20 text-center sm:px-6 lg:px-8">
-          <h2 className="max-w-[24ch] font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[38px]">
-            {t("home.ctaTitle")}
-          </h2>
-          <p className="max-w-[52ch] text-base text-[var(--text-secondary)]">{t("home.ctaSubtitle")}</p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <Link href="/auth/sign-up" className={cn(buttonVariants({ size: "lg" }), "rounded-xl px-6")}>
-              Tạo tài khoản miễn phí
-              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-            <Link
-              href="/search"
-              className="text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 transition-colors duration-150 hover:text-[var(--accent-primary)] hover:underline"
-            >
-              Xem việc làm đang tuyển
-            </Link>
-          </div>
-        </div>
-      </section>
     </PublicShellServer>
   );
 }

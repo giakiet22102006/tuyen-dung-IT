@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { RouteProgressBar } from "@/components/motion/route-progress-bar";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
@@ -7,25 +7,20 @@ import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import "./globals.css";
 
-const beVietnamPro = Be_Vietnam_Pro({
+// Unified geometric-humanist typeface for Display & UI/Body: round bowls,
+// generous counters, crisp Vietnamese diacritics from 12px to H1.
+const plusJakartaSans = Plus_Jakarta_Sans({
+  weight: ["400", "500", "600", "700", "800"],
+  subsets: ["vietnamese", "latin"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+// Technical monospace strictly for keyboard shortcuts, slugs, and code tokens.
+const jetBrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600", "700"],
   subsets: ["vietnamese", "latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-// Display face for H1/H2 + wordmark: Plus Jakarta Sans (clean Vietnamese diacritics).
-const plusJakartaSans = Plus_Jakarta_Sans({
-  weight: ["600", "700", "800"],
-  subsets: ["vietnamese", "latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  weight: ["400", "500", "600"],
-  subsets: ["vietnamese", "latin"],
-  variable: "--font-mono",
+  variable: "--font-jetbrains",
   display: "swap",
 });
 
@@ -79,7 +74,7 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${beVietnamPro.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
+      className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
         <RouteProgressBar />
