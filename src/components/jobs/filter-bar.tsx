@@ -199,7 +199,7 @@ export function FilterBar({
   return (
     <section
       aria-label={t("jobs.filtersTitle")}
-      className="sticky top-16 z-20 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 p-4 shadow-[var(--shadow-crisp)] backdrop-blur-md"
+      className="relative rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)]"
     >
       {/* Row 1: Keyword search */}
       <form onSubmit={handleSearchSubmit} className="flex flex-col gap-2.5 sm:flex-row">
