@@ -194,22 +194,22 @@ export function PublicShell({ children, user, heroTone = "light" }: PublicShellP
                     <div className="truncate text-xs font-normal text-[var(--text-muted)]">{user.email}</div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="p-0">
-                    <Link href="/candidate" className="flex w-full items-center gap-2 px-2.5 py-2">
+                  <DropdownMenuItem asChild>
+                    <Link href="/candidate">
                       <User className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
                       <span>{t("nav.candidate")}</span>
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="p-0">
-                    <Link href="/workspace" className="flex w-full items-center gap-2 px-2.5 py-2">
+                  <DropdownMenuItem asChild>
+                    <Link href="/workspace">
                       <LayoutDashboard className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
                       <span>{t("nav.workspace")}</span>
                     </Link>
                   </DropdownMenuItem>
                   {user.platformRole === "admin" || user.platformRole === "superadmin" ? (
-                    <DropdownMenuItem className="p-0">
-                      <Link href="/admin" className="flex w-full items-center gap-2 px-2.5 py-2">
-                        <Shield className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin">
+                        <Shield className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                         <span>{t("nav.admin")}</span>
                       </Link>
                     </DropdownMenuItem>

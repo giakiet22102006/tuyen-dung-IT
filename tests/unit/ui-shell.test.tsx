@@ -83,16 +83,19 @@ describe("PublicShell and CopilotDrawerPlaceholder", () => {
     expect(named.length).toBeLessThanOrEqual(1);
   });
 
-  it("exposes a direct Đăng xuất action in the user menu that signs out and returns home", async () => {
+  it("exposes a direct Đăng xuất action in the user menu without nested button>a elements", async () => {
     mockSignOut.mockResolvedValue({ data: { success: true }, error: null });
 
-    render(
+    const { container } = render(
       <PublicShell user={{ name: "Nguyễn Minh", email: "dev.minh@example.com" }}>
         <div>Trang công khai</div>
       </PublicShell>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Nguyễn Minh/i }));
+    expect(container.querySelector("button a")).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /Ứng viên/i }).tagName).toBe("A");
+
     const signOutItem = screen.getByRole("menuitem", { name: /Đăng xuất/i });
     expect(signOutItem).toBeInTheDocument();
 
@@ -140,8 +143,8 @@ describe("KineticMarquee WCAG 2.2.2 pause control", () => {
 });
 
 describe("CandidateShell", () => {
-  it("renders all candidate sub-navigation links", () => {
-    render(
+  it("renders BrandMark, all candidate sub-navigation links, and direct sign-out button", () => {
+    const { container } = render(
       <CandidateShell
         user={{ name: "Nguyễn Minh", email: "dev.minh@example.com" }}
         currentPath="/candidate/profile"
@@ -150,16 +153,18 @@ describe("CandidateShell", () => {
       </CandidateShell>,
     );
 
+    expect(container.querySelector("svg.vn-brand")).not.toBeNull();
     expect(screen.getByRole("link", { name: /Hồ sơ & CV/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đơn ứng tuyển/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Lời mời/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Bảo mật 2FA/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Đăng xuất/i })).toBeInTheDocument();
   });
 });
 
 describe("WorkspaceShell", () => {
-  it("renders active org name, slug context, and mapped Vietnamese role label", () => {
-    render(
+  it("renders BrandMark, active org name, slug context, Vietnamese role label, and valid menu items", () => {
+    const { container } = render(
       <WorkspaceShell
         org={{ name: "FPT Software", slug: "fpt-software" }}
         memberRole="recruiter"
@@ -172,10 +177,15 @@ describe("WorkspaceShell", () => {
       </WorkspaceShell>,
     );
 
+    expect(container.querySelector("svg.vn-brand")).not.toBeNull();
     expect(screen.getByText("FPT Software")).toBeInTheDocument();
     expect(screen.getByText("/workspace/fpt-software")).toBeInTheDocument();
     expect(screen.getByText("HR Recruiter")).toBeInTheDocument();
     expect(screen.getByText("Bảng điều khiển ATS")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Đăng xuất/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /FPT Software/i }));
+    expect(container.querySelector("button a")).toBeNull();
   });
 });
 
