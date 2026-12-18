@@ -3,7 +3,11 @@
 import * as React from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
-import { BrandMascot } from "@/components/brand/brand-mascot";
+import {
+  BrandMascot,
+  type MascotMood,
+  type MascotStickerEvent,
+} from "@/components/brand/brand-mascot";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -68,16 +72,16 @@ const ROLE_CONFIG: Record<
   },
 };
 
-const CHEER_LINES = [
-  "Hết mình hôm nay nha!",
-  "Chạm cái nữa coi, vui quá!",
-  "Chúc bạn chốt deal thật xịn!",
-] as const;
+const COMBO_LINES: Record<Exclude<MascotMood, "idle">, string> = {
+  cheer: "Hết mình hôm nay nha!",
+  cool: "Trùm IT lên sóng!",
+  jetpack: "Full năng lượng, săn offer xịn thôi!",
+};
 
 const EXIT_ANIMATION_MS = 420;
 const REDUCED_MOTION_DURATION_MS = 900;
 const MIN_RESUME_MS = 950;
-const TAP_EXTEND_MS = 1200;
+const TAP_EXTEND_MS = 1800;
 
 function getTimeOfDayBubble(): string {
   const hour = new Date().getHours();
@@ -125,7 +129,7 @@ export function LoginWelcomeSplash({
   });
   const [completedSteps, setCompletedSteps] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
-  const [cheerCount, setCheerCount] = React.useState(0);
+  const [comboStep, setComboStep] = React.useState<0 | 1 | 2 | 3>(0);
 
   const titleId = React.useId();
   const skipBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -306,16 +310,8 @@ export function LoginWelcomeSplash({
     startHoldTimer(Math.max(MIN_RESUME_MS, remainingMsRef.current));
   }
 
-  function handleMascotInteract() {
-    if (splashState.phase !== "visible" || dismissedRef.current) {
-      return;
-    }
-    const nextCheer = cheerCount + 1;
-    setCheerCount(nextCheer);
-    const cheerLine = CHEER_LINES[(nextCheer - 1) % CHEER_LINES.length] ?? CHEER_LINES[0];
-    setSplashState((current) => ({ ...current, bubbleText: cheerLine }));
-
-    // Extend timer on touch devices where pointerEnter/Leave may not hold state
+  function extendDismissTimer() {
+    // Extend timer on touch devices or rapid combo taps so the splash doesn't vanish mid-combo
     if (!isPaused) {
       const elapsed = startedAtRef.current !== null ? Date.now() - startedAtRef.current : 0;
       const nextRemaining = Math.max(MIN_RESUME_MS, remainingMsRef.current - elapsed + TAP_EXTEND_MS);
@@ -323,6 +319,23 @@ export function LoginWelcomeSplash({
     } else {
       remainingMsRef.current = Math.max(remainingMsRef.current, TAP_EXTEND_MS);
     }
+  }
+
+  function handleMascotInteract(mood: Exclude<MascotMood, "idle">, nextCombo: 1 | 2 | 3) {
+    if (splashState.phase !== "visible" || dismissedRef.current) {
+      return;
+    }
+    setComboStep(nextCombo);
+    setSplashState((current) => ({ ...current, bubbleText: COMBO_LINES[mood] }));
+    extendDismissTimer();
+  }
+
+  function handleStickerInteract(sticker: MascotStickerEvent) {
+    if (splashState.phase !== "visible" || dismissedRef.current) {
+      return;
+    }
+    setSplashState((current) => ({ ...current, bubbleText: sticker.quip }));
+    extendDismissTimer();
   }
 
   if (splashState.phase === "hidden") {
@@ -396,6 +409,7 @@ export function LoginWelcomeSplash({
           speechBubble={bubbleText}
           interactive
           onInteract={handleMascotInteract}
+          onStickerInteract={handleStickerInteract}
           className="mb-2"
         />
 
@@ -458,11 +472,15 @@ export function LoginWelcomeSplash({
           </button>
 
           <p className="text-xs font-medium text-[var(--text-muted)]">
-            {isPaused
-              ? "Đang tạm dừng để bạn nghịch linh vật · Rời chuột hoặc bấm Vào ngay"
-              : cheerCount > 0
-                ? "Linh vật khoái chí lắm rồi! Bấm Vào ngay khi bạn sẵn sàng"
-                : "Mẹo: Chạm vào linh vật để cổ vũ nhé!"}
+            {comboStep === 1
+              ? "Combo 1/3 · Chạm thêm phát nữa để lên kính râm pixel!"
+              : comboStep === 2
+                ? "Combo 2/3 · Quá ngầu! Chạm phát thứ 3 bật Turbo Jetpack!"
+                : comboStep === 3
+                  ? "Combo 3/3 · Turbo Jetpack kích hoạt! Bấm Vào ngay khi bạn sẵn sàng"
+                  : isPaused
+                    ? "Đang tạm dừng để bạn nghịch Dev-Bot · Chạm linh vật hoặc sticker xung quanh nhé!"
+                    : "Mẹo: Di chuột xem Dev-Bot liếc mắt · Chạm liên tiếp 3 lần để mở combo!"}
           </p>
         </div>
       </div>

@@ -356,6 +356,8 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
 
     const mascot = screen.getByTestId("brand-mascot");
     expect(mascot.getAttribute("data-animate")).toBe("true");
+    expect(mascot.getAttribute("data-mood")).toBe("idle");
+    expect(screen.getByTestId("brand-mascot-headphones")).toBeInTheDocument();
     expect(mascot.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
     expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(emojiRe.test(container.textContent ?? "")).toBe(false);
@@ -420,10 +422,29 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(window.location.search).toBe("?tab=jobs");
     expect(window.location.hash).toBe("#top");
 
-    // Clicking the mascot triggers cheerful state & playful speech bubble update
-    fireEvent.click(screen.getByRole("button", { name: /Chạm vào linh vật VN\.ITJobs để cổ vũ/i }));
+    // Combo 3 Easter-egg clicks: (1) Cheer -> (2) Pixel Sunglasses -> (3) Turbo Jetpack
+    const mascotBtn = screen.getByRole("button", { name: /Chạm vào linh vật VN\.ITJobs để cổ vũ/i });
+    fireEvent.click(mascotBtn);
     expect(screen.getByTestId("brand-mascot").getAttribute("data-cheering")).toBe("true");
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("cheer");
     expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent("Hết mình hôm nay nha!");
+
+    fireEvent.click(mascotBtn);
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("cool");
+    expect(screen.getByTestId("brand-mascot-sunglasses")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent("Trùm IT lên sóng!");
+
+    fireEvent.click(mascotBtn);
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("jetpack");
+    expect(screen.getByTestId("brand-mascot-jetpack")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(
+      "Full năng lượng, săn offer xịn thôi!",
+    );
+
+    // Clicking an orbiting Duotone sticker makes Dev-Bot glance toward it & quip
+    fireEvent.click(screen.getByTestId("brand-mascot-sticker-copilot"));
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(/Copilot AI/i);
+    expect(screen.getByTestId("brand-mascot").style.getPropertyValue("--vn-look-x")).toBe("5.00px");
 
     // Hovering pauses auto-dismiss progress; leaving resumes it
     const card = screen.getByTestId("brand-mascot").closest(".vn-splash-card");
@@ -533,6 +554,9 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "vn-scroll-reveal",
       "vn-mascot-hop",
       "vn-mascot-cheer-hop",
+      "vn-mascot-jetpack-float",
+      "vn-mascot-thruster",
+      "vn-mascot-shades-drop",
       "vn-mascot-wave",
       "vn-mascot-signal-ripple",
       "vn-mascot-confetti-burst",
