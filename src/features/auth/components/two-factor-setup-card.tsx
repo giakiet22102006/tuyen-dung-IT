@@ -8,11 +8,13 @@ import {
   Copy,
   KeyRound,
   Loader2,
+  QrCode,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
 } from "lucide-react";
 import { toast } from "sonner";
+import { encode as encodeQrCode } from "uqr";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +50,70 @@ function extractTotpSecret(totpURI: string): string {
     const match = /[?&]secret=([^&]+)/i.exec(totpURI);
     return match?.[1] ? decodeURIComponent(match[1]) : "";
   }
+}
+
+/**
+ * Builds a single crisp SVG path from a QR boolean matrix (run-length merged per row)
+ * with ISO/IEC 18004 4-module quiet zone. Runs 100% locally in the browser — never sends
+ * the TOTP secret to any third-party QR image endpoint.
+ */
+function buildTotpQrSvgData(totpURI: string): { size: number; pathD: string } | null {
+  if (!totpURI.trim()) {
+    return null;
+  }
+  try {
+    const qr = encodeQrCode(totpURI, { ecc: "M", border: 4 });
+    const segments: string[] = [];
+    for (let y = 0; y < qr.size; y += 1) {
+      const row = qr.data[y];
+      if (!row) continue;
+      let x = 0;
+      while (x < qr.size) {
+        if (!row[x]) {
+          x += 1;
+          continue;
+        }
+        const startX = x;
+        while (x < qr.size && row[x]) {
+          x += 1;
+        }
+        const run = x - startX;
+        segments.push(`M${startX} ${y}h${run}v1h-${run}z`);
+      }
+    }
+    return { size: qr.size, pathD: segments.join("") };
+  } catch {
+    return null;
+  }
+}
+
+function TotpQrCodeSvg({ totpURI }: { totpURI: string }) {
+  const qrData = React.useMemo(() => buildTotpQrSvgData(totpURI), [totpURI]);
+  if (!qrData) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-[var(--border-default)] bg-white p-3 shadow-[0_1px_2px_rgba(9,9,11,0.06)]">
+      <svg
+        data-testid="totp-qr-svg"
+        role="img"
+        aria-label="Mã QR thiết lập xác thực hai lớp TOTP"
+        viewBox={`0 0 ${qrData.size} ${qrData.size}`}
+        width={184}
+        height={184}
+        shapeRendering="crispEdges"
+        className="h-[184px] w-[184px] rounded-md"
+      >
+        <rect width={qrData.size} height={qrData.size} fill="#FFFFFF" />
+        <path d={qrData.pathD} fill="#09090B" />
+      </svg>
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-sky-text)]">
+        <QrCode className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+        <span>Tạo nội bộ · Không gửi ra ngoài</span>
+      </span>
+    </div>
+  );
 }
 
 export function TwoFactorSetupCard({
@@ -278,49 +344,60 @@ export function TwoFactorSetupCard({
 
           {!enabled && pendingSetup ? (
             <div className="flex flex-col gap-5">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 sm:p-5">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Bước 1: Nhập khóa bí mật vào ứng dụng Authenticator
+                  Bước 1: Quét mã QR hoặc nhập khóa bí mật vào ứng dụng Authenticator
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Mở Google Authenticator / 1Password, chọn thêm tài khoản thủ công (Time-based /
-                  TOTP) với khóa bên dưới:
+                  Mở Google Authenticator, Authy hoặc 1Password, quét trực tiếp mã QR bên dưới hoặc
+                  chọn thêm tài khoản thủ công (Time-based / TOTP).
                 </p>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <code
-                    data-testid="totp-secret"
-                    className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-sm font-semibold tracking-wider text-[var(--text-primary)]"
-                  >
-                    {pendingSetup.secret}
-                  </code>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleCopySecret(pendingSetup.secret)}
-                  >
-                    {copiedSecret ? (
-                      <Check className="h-4 w-4 text-[var(--status-success)]" strokeWidth={1.75} />
-                    ) : (
-                      <Copy className="h-4 w-4" strokeWidth={1.75} />
-                    )}
-                    <span>{copiedSecret ? "Đã chép" : "Sao chép khóa"}</span>
-                  </Button>
-                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+                  <TotpQrCodeSvg totpURI={pendingSetup.totpURI} />
 
-                <div className="mt-3">
-                  <p className="text-xs font-medium text-[var(--text-muted)]">TOTP URI:</p>
-                  <code
-                    data-testid="totp-uri"
-                    className="mt-1 block break-all rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-secondary)]"
-                  >
-                    {pendingSetup.totpURI}
-                  </code>
+                  <div className="flex min-w-0 flex-col gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                        Khóa bí mật nhập tay (Secret Key):
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <code
+                          data-testid="totp-secret"
+                          className="break-all rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-sm font-semibold tracking-wider text-[var(--text-primary)]"
+                        >
+                          {pendingSetup.secret}
+                        </code>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleCopySecret(pendingSetup.secret)}
+                        >
+                          {copiedSecret ? (
+                            <Check className="h-4 w-4 text-[var(--status-success)]" strokeWidth={1.75} />
+                          ) : (
+                            <Copy className="h-4 w-4" strokeWidth={1.75} />
+                          )}
+                          <span>{copiedSecret ? "Đã chép" : "Sao chép khóa"}</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-medium text-[var(--text-muted)]">TOTP URI:</p>
+                      <code
+                        data-testid="totp-uri"
+                        className="mt-1 block break-all rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-secondary)]"
+                      >
+                        {pendingSetup.totpURI}
+                      </code>
+                    </div>
+                  </div>
                 </div>
 
                 {pendingSetup.backupCodes.length > 0 ? (
-                  <div className="mt-4">
+                  <div className="mt-4 border-t border-[var(--border-default)] pt-4">
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
                       Mã dự phòng (lưu lại ở nơi an toàn):
                     </p>
