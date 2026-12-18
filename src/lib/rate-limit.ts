@@ -17,6 +17,7 @@ export type RateLimitBucket =
   | "apply_low_24h"
   | "ai_fit"
   | "cv_upload"
+  | "org_logo_upload"
   | "job_alert"
   | "ats_chat"
   | "ats_export"
@@ -49,6 +50,7 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   apply_low_24h: { limit: APPLY_LIMIT_LOW_24H, windowMs: 86_400_000, upstashWindow: "86400 s" },
   ai_fit: { limit: 20, windowMs: 3_600_000, upstashWindow: "3600 s" },
   cv_upload: { limit: 15, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  org_logo_upload: { limit: 20, windowMs: 3_600_000, upstashWindow: "3600 s" },
   job_alert: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
   ats_chat: { limit: 30, windowMs: 60_000, upstashWindow: "60 s" },
   ats_export: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },

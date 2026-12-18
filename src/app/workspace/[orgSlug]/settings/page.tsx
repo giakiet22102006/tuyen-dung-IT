@@ -66,6 +66,7 @@ export default async function WorkspaceSettingsPage({ params }: WorkspaceSetting
       id: organizations.id,
       slug: organizations.slug,
       name: organizations.name,
+      logoUrl: organizations.logoUrl,
       websiteUrl: organizations.websiteUrl,
       citySlug: organizations.citySlug,
       address: organizations.address,

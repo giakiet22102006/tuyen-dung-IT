@@ -51,12 +51,48 @@ const optionalNullableText = (maxLength: number) =>
       return val === null || val.length === 0 ? null : val;
     });
 
+const SAFE_LOCAL_LOGO_PATH_RE = /^\/(?:logos\/companies|uploads\/[a-z0-9_-]+)\/[a-zA-Z0-9/._-]+$/;
+
+const optionalNullableLogoUrl = z
+  .string()
+  .trim()
+  .max(500, "Đường dẫn logo quá dài (tối đa 500 ký tự).")
+  .nullable()
+  .optional()
+  .transform((val) => {
+    if (val === undefined) {
+      return undefined;
+    }
+    return val === null || val.length === 0 ? null : val;
+  })
+  .refine(
+    (val) => {
+      if (val === undefined || val === null) {
+        return true;
+      }
+      if (SAFE_LOCAL_LOGO_PATH_RE.test(val) && !val.includes("..")) {
+        return true;
+      }
+      if (!HTTP_URL_RE.test(val)) {
+        return false;
+      }
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    },
+    "URL logo không hợp lệ (cần bắt đầu bằng https:// hoặc tải ảnh trực tiếp)."
+  );
+
 export const updateCompanyProfileSchema = z.object({
   name: z
     .string()
     .trim()
     .min(2, "Tên công ty cần tối thiểu 2 ký tự.")
     .max(120, "Tên công ty tối đa 120 ký tự."),
+  logoUrl: optionalNullableLogoUrl,
   websiteUrl: optionalNullableUrl("URL website"),
   citySlug: z
     .string()
