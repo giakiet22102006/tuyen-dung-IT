@@ -1,8 +1,8 @@
 # Design System: VN.ITJobs v2.1 (`docs/v2/DESIGN.md`)
 
-**Hướng thẩm mỹ đã chốt (sau `/grill-me` + Reference Hunt):** **Kinetic Dev-Native Startup & Technical Mini-ATS** *(Pha trộn nhịp **Obsidian Dark Hero + Command Bar `⌘K` + Chiều sâu thẻ của Raycast**, **Điểm nhấn Signal Emerald + Sân khấu 3-Tab Interactive Product Preview của Supabase**, và **Lưới kiến trúc hairline `1px` + Nền sáng Zinc tinh khiết cho đọc JD / 3-Pane ATS của Vercel**)*.
+**Hướng thẩm mỹ đã chốt (sau `/grill-me` + Reference Hunt + Gen Z Color Tuning):** **Kinetic Tri-Tone Dev-Native Startup & Technical Mini-ATS** *(Pha trộn nhịp **Deep Carbon-Slate Hero + Ánh sáng khí quyển đa cực + Command Bar `⌘K` của Raycast**, **Năng lượng đa sắc có kiểm soát Emerald · Electric Sky · Warm Coral của Figma / Cal.com**, và **Lưới kiến trúc hairline `1px` + Nền sáng Zinc tinh khiết cho đọc JD / 3-Pane ATS của Vercel**)*.
 
-**Chế độ không gian:** **Dark Obsidian Hero (`#09090B`) → Crisp Architectural Zinc Light (`#FAFAFA` / `#FFFFFF`)** cho toàn bộ khu đọc JD dài, tìm kiếm, bộ lọc và 3-Pane Mini-ATS *(mọi token đi qua `:root` CSS Custom Properties trên Tailwind CSS v4, sẵn sàng mở rộng Full Dark Mode ở Phase 2)*.
+**Chế độ không gian:** **Deep Carbon-Slate Hero (`#0B101B`) → Crisp Architectural Zinc Light (`#FAFAFA` / `#FFFFFF`)** với hệ màu **Tri-Tone Semantic** phân vai rõ ràng (không dồn 1 màu xanh lá gánh 5 chức năng gây đơn sắc) cho toàn bộ mặt tiền, tìm kiếm, bộ lọc và 3-Pane Mini-ATS *(mọi token đi qua `:root` CSS Custom Properties trên Tailwind CSS v4, sẵn sàng mở rộng Full Dark Mode ở Phase 2)*.
 
 ---
 
@@ -10,9 +10,9 @@
 
 - **Product:** Nền tảng tuyển dụng IT minh bạch lương Gross/Net 2026, xác minh tên miền, đo SLA phản hồi 90 ngày và Mini-ATS 3 cột cho kỹ sư & doanh nghiệp công nghệ Việt Nam.
 - **Character:** Sắc lẹm, giàu năng lượng kỹ sư, sinh động có kiểm soát (`engineered, tactile, kinetic`).
-- **World:** Bề mặt đen Obsidian mờ mịn kết hợp thép/giấy kỹ thuật Zinc lạnh sắc nét với đường lưới kiến trúc `1px` và tín hiệu xanh Ngọc Lục Bảo sống động.
-- **Moments:** (1) Hero Obsidian liền mép trên `y = 0` + Thanh Command Search + **Sân khấu 3-Tab Product Preview tương tác thật**, (2) **Dual-Row Horizontal Kinetic Marquee** (kỹ năng & cam kết minh bạch), (3) **Auth Split-Screen** với 2 cột thẻ chạy dọc ngược chiều trên nền Obsidian.
-- **Signature:** Biểu tượng **Logo SVG độc bản `<BrandMark />`** (dấu nhắc kỹ sư `>_` + nút tín hiệu Emerald vẽ nét có hoạt ảnh khi vào trang/hover), phím tắt nổi 3D mảnh `⌘K`, và thanh tiến trình chuyển trang Emerald `2px` ở mép trên cùng.
+- **World:** Sân khấu Carbon-Slate sâu hiện đại có ánh sáng khí quyển đa cực dịu (Emerald + Electric Sky + Warm Coral) kết hợp bề mặt Zinc sáng sắc nét, avatar công ty đa sắc theo tên và tag kỹ năng phân nhóm rõ ràng.
+- **Moments:** (1) Hero Carbon-Slate liền mép trên `y = 0` với H1 nhấn màu sống động + Thanh Command Search + **Sân khấu 3-Tab Product Preview tương tác thật**, (2) **Dual-Row Horizontal Kinetic Marquee** phân màu theo hệ sinh thái công nghệ, (3) **Auth Split-Screen** với 2 cột thẻ chạy dọc ngược chiều mang đủ sắc thái semantic.
+- **Signature:** Biểu tượng **Logo SVG độc bản `<BrandMark />`** (dấu nhắc kỹ sư `>_` + nút tín hiệu Emerald vẽ nét có hoạt ảnh khi vào trang/hover), phím tắt nổi 3D mảnh `⌘K`, thanh tiến trình chuyển trang gradient **Emerald → Sky → Coral** `2px` ở mép trên cùng, và hệ thẻ tín hiệu Tri-Tone rõ ràng.
 
 **Kỷ luật chống AI-Slop tuyệt đối:** Cấm dải màu tím–xanh neon đại trà, cấm glow lòe loẹt mờ đục, cấm dùng emoji thay icon chức năng (`100%` `lucide-react` nét `1.75px` + `<BrandMark />` SVG), cấm nhồi thẻ lồng trong thẻ vô nghĩa, cấm giữ các ô KPI số `0` trống rỗng làm tụt mood khi mới launch.
 
@@ -32,19 +32,31 @@ Mọi cặp chữ/nền đều bảo đảm tương phản tối thiểu **WCAG 
 - **Zinc Body Ink (`#3F3F46`):** Nội dung JD, tin nhắn chat, mô tả chi tiết.
 - **Muted Metadata Zinc (`#52525B`):** Nhãn phụ, thời gian đăng, địa điểm, gợi ý form (tương phản > 7.2:1 trên `#FFFFFF` và > 6.5:1 trên `#F4F4F5`).
 
-### 2.2. Obsidian Dark Stage Surfaces (Hero Trang chủ, Cột trái Auth Split-Screen, CTA Band)
-- **Obsidian Canvas (`#09090B`):** Nền sân khấu chính cho Hero, Auth Left Pane và khối chuyển đổi cuối trang.
-- **Obsidian Surface (`#111114`):** Bề mặt thẻ nổi, Command Bar và khung Product Preview trên nền tối.
-- **Obsidian Elevated (`#18181B`):** Nền tab đang chọn, phím keycap 3D tối và bề mặt hover.
-- **Obsidian Hairline (`rgba(255, 255, 255, 0.10)`):** Viền mảnh `1px` sắc nét trên nền tối (`rgba(255, 255, 255, 0.18)` khi hover).
-- **Obsidian Text Primary (`#FAFAFA`) / Secondary (`#A1A1AA`) / Muted (`#71717A`):** Phân cấp chữ chuẩn trên nền tối *(chú ý chỉ dùng `#A1A1AA` trở lên cho chữ đọc được trên `#09090B` để đạt WCAG AA > 7:1)*.
+### 2.2. Deep Carbon-Slate Dark Stage Surfaces (Hero Trang chủ, Cột trái Auth Split-Screen, CTA Band, Header `/salary` & `/companies`)
+- **Carbon-Slate Canvas (`#0B101B`):** Nền sân khấu tối hiện đại, tươi và có chiều sâu hơn đen tuyền `#09090B` khi phối cùng ánh sáng khí quyển đa cực (`.vn-focus-light`: Emerald góc trái-trên + Electric Sky góc phải-trên + Warm Coral tâm dưới mờ dịu).
+- **Stage Surface (`#111827`):** Bề mặt thẻ nổi, Command Bar và khung Product Preview trên nền tối.
+- **Stage Elevated (`#1A2234`):** Nền tab đang chọn, phím keycap 3D tối và bề mặt hover.
+- **Stage Hairline (`rgba(255, 255, 255, 0.10)`):** Viền mảnh `1px` sắc nét trên nền tối (`rgba(255, 255, 255, 0.20)` khi hover).
+- **Stage Text Primary (`#FAFAFA`) / Secondary (`#A1A1AA`) / Muted (`#71717A`):** Phân cấp chữ chuẩn trên nền tối *(chỉ dùng `#A1A1AA` trở lên cho chữ đọc được trên `#0B101B` để đạt WCAG AA > 7:1)*.
 
-### 2.3. Signal Emerald & Semantic Status Accents
-- **Signal Emerald Primary (`#059669` trên nền sáng / `#10B981` trên nền tối)** *(hover `#047857`, soft tint `#ECFDF5`, text-on-tint `#065F46`, on-primary `#FFFFFF`)*: Màu bản sắc sống duy nhất của VN.ITJobs — nút CTA chính, dấu hiệu Verified Domain, mức lương công khai nổi bật, trạng thái Live/Hired, thanh tiến trình chuyển trang và điểm sáng logo.
-- **Monochrome Obsidian Action (`#09090B` hover `#18181B`, chữ `#FFFFFF`):** Nút hành động thứ cấp tương phản cao kiểu Vercel trên nền sáng *(dùng kết hợp với Signal Emerald để tạo nhịp 90% Monochrome + 10% Signal Emerald)*.
-- **Signal Info / Interactive Focus (`#0284C7` / `#059669`):** Vòng focus bàn phím dùng `#059669` (trên nền sáng) và `#34D399` (trên nền tối) rõ nét.
-- **Signal Amber (`#D97706`, soft `#FFFBEB`, text `#92400E`):** SLA trung bình, Offer sắp hết hạn (`< 48h`), tin chờ duyệt, cảnh báo AI JD Linter.
-- **Critical Rose (`#DC2626`, soft `#FEF2F2`, text `#991B1B`):** Knockout không đạt, trạng thái Rejected/Withdrawn, nút xóa/rút đơn, lỗi xác thực.
+### 2.3. Kinetic Tri-Tone Semantic Accents (Phá Đơn Sắc — Mỗi Màu Đúng 1 Vai Nghiệp Vụ)
+> **Kỷ luật phân vai (Anti-Monochrome Rule):** Tuyệt đối KHÔNG dồn Signal Emerald cho cả 5 vai (CTA + Lương + Verified + SLA + Tech pill). Chia rõ 3 trụ màu hài hòa có đối nhiệt Lạnh–Ấm:
+
+- **Trụ 1 — Signal Emerald (CTA Chính, Tiền Lương & Backend/DB):**
+  - `#059669` trên nền sáng / `#10B981` & `#34D399` trên nền tối *(hover `#047857`, soft `#ECFDF5`, text-on-tint `#065F46`, on-primary `#FFFFFF`)*.
+  - *Vai trò:* Nút CTA chính (`Đăng ký`, `Tìm việc`, `Ứng tuyển ngay`), mức lương công khai (`40 – 60 triệu`), trạng thái Live/Hired, nhóm kỹ năng Backend/Database (`Go`, `PostgreSQL`, `Redis`, `Java`).
+- **Trụ 2 — Electric Sky (AI Copilot, Verified Trust, JD–CV Fit & Frontend/Remote):**
+  - `#0284C7` (icon/border/button) · `#0369A1` / `#075985` (chữ nhỏ trên nền sáng & tint `#E0F2FE`, tương phản `≥ 5.9:1`) · `#38BDF8` trên nền tối (`10.1:1` trên `#0B101B`).
+  - *Vai trò:* Badge **`Verified Domain`** (tách hẳn khỏi màu xanh lá của lương!), nút/drawer **Trợ lý AI (`⌘K`)**, chỉ số **JD–CV Fit AI**, pill **`Remote`**, nhóm kỹ năng Frontend/Mobile (`TypeScript`, `Next.js`, `React`, `React Native`).
+- **Trụ 3 — Vibrant Coral-Orange (Năng lượng Gen Z, Cloud/DevOps, Hot/Offer & Đối nhiệt ấm):**
+  - `#EA580C` (icon/border/accent) · `#C2410C` / `#9A3412` (chữ nhỏ trên nền sáng & tint `#FFF7ED`, tương phản `≥ 5.2:1`) · `#FB923C` trên nền tối (`8.7:1` trên `#0B101B`).
+  - *Vai trò:* Điểm nhấn ấm phá đơn sắc trên Hero/Stage/Auth, trạng thái **Hot / Gấp / Hết hạn sớm**, nhóm kỹ năng **Cloud / DevOps / Infra** (`AWS`, `Docker`, `Kubernetes`, `Terraform`, `CI/CD`), điểm cuối thanh `<RouteProgressBar />`.
+- **Hỗ trợ & Semantic Status:**
+  - **Monochrome Obsidian Action (`#09090B` hover `#18181B`, chữ `#FFFFFF`):** Nút hành động thứ cấp tương phản cao trên nền sáng.
+  - **Sunny Amber (`#D97706`, soft `#FFFBEB`, text `#92400E`, trên nền tối `#FBBF24`):** Đếm ngược Offer (`< 48h`), SLA trung bình, nhóm kỹ năng **AI / Data** (`Python AI`, `Kafka`), tin chờ duyệt, cảnh báo AI JD Linter.
+  - **Critical Rose (`#DC2626`, soft `#FEF2F2`, text `#991B1B`):** Knockout không đạt, Rejected/Withdrawn, nút xóa/rút đơn, lỗi xác thực.
+- **Deterministic Vibrant Company Monograms (`src/lib/brand-color.ts`):**
+  - Khi công ty chưa có `logoUrl`, ô chữ cái `.h-12.w-12.rounded-[10px]` (`TL`, `SO`...) dùng hàm hash thuần theo `slug`/`name` ánh xạ vào **5 tông pastel sắc nét đạt WCAG AA ≥ 5.5:1** (`Emerald #ECFDF5/#065F46`, `Sky #E0F2FE/#075985`, `Coral #FFF7ED/#9A3412`, `Cobalt #EFF6FF/#1E40AF`, `Amber #FFFBEB/#92400E`) kèm viền tint mảnh — **xóa sạch ô xám chết** trên Job Feed & Danh bạ công ty.
 
 ### 2.4. Tailwind CSS v4 Token Blueprint (`src/app/globals.css`)
 ```css
@@ -63,22 +75,40 @@ Mọi cặp chữ/nền đều bảo đảm tương phản tối thiểu **WCAG 
   --text-secondary: #3f3f46;
   --text-muted: #52525b;
 
-  /* Obsidian Dark Stage Tokens */
-  --stage-bg: #09090b;
-  --stage-surface: #111114;
-  --stage-elevated: #18181b;
+  /* Deep Carbon-Slate Dark Stage Tokens */
+  --stage-bg: #0b101b;
+  --stage-surface: #111827;
+  --stage-elevated: #1a2234;
   --stage-border: rgba(255, 255, 255, 0.1);
   --stage-border-strong: rgba(255, 255, 255, 0.2);
   --stage-text: #fafafa;
   --stage-text-muted: #a1a1aa;
 
-  /* Brand Signal Emerald */
+  /* Tri-Tone Brand Accents */
+  /* 1. Signal Emerald (Primary CTA, Salary, Backend) */
   --accent-primary: #059669;
   --accent-primary-hover: #047857;
   --accent-primary-soft: #ecfdf5;
   --accent-signal: #10b981;
   --accent-signal-bright: #34d399;
   --on-primary: #ffffff;
+
+  /* 2. Electric Sky (AI Copilot, Verified Domain, JD-CV Fit, Frontend/Remote) */
+  --accent-sky: #0284c7;
+  --accent-sky-hover: #0369a1;
+  --accent-sky-soft: #e0f2fe;
+  --accent-sky-text: #075985;
+  --accent-sky-bright: #38bdf8;
+
+  /* 3. Vibrant Coral-Orange (Gen Z Warmth, Cloud/DevOps, Hot/Urgent) */
+  --accent-coral: #ea580c;
+  --accent-coral-hover: #c2410c;
+  --accent-coral-soft: #fff7ed;
+  --accent-coral-text: #9a3412;
+  --accent-coral-bright: #fb923c;
+
+  /* Supporting Amber on Dark */
+  --accent-amber-bright: #fbbf24;
 
   /* Semantic Status */
   --status-success: #059669;
@@ -142,11 +172,11 @@ Toàn bộ hoạt ảnh chạy trên **GPU compositor (`transform`, `opacity`, `
 
 ### 4.2. Trụ cột 2 — Kinetic Horizontal & Vertical Ticker Banners *(Chuẩn WCAG 2.2.2)*
 - **Banner chạy ngang 2 chiều ngược nhau (`<KineticMarquee />`) trên Trang chủ:**
-  - *Hàng 1 (trái → phải, ~36s):* Tech Stack IT thực tế (`TypeScript`, `Next.js`, `Go`, `Rust`, `Kubernetes`, `PostgreSQL`, `Python AI`, `React Native`, `DevOps`...) với biểu tượng Lucide + nút dot Emerald.
-  - *Hàng 2 (phải → trái, ~42s):* Tín hiệu minh bạch & năng lực nền tảng (`Công khai Lương Gross/Net 2026`, `Xác minh tên miền DNS`, `Đo SLA phản hồi 90 ngày`, `3-Pane Mini-ATS`, `Blind Scorecard`, `Chat 1-1 Realtime`, `1-Click Apply`, `AI JD–CV Fit`).
+  - *Hàng 1 (trái → phải, ~36s):* Tech Stack IT thực tế (`TypeScript`, `Next.js`, `Go`, `Rust`, `Kubernetes`, `PostgreSQL`, `Python AI`, `React Native`, `DevOps`...) với biểu tượng/dot **chia màu theo hệ sinh thái** *(Frontend/Mobile = Electric Sky `#38BDF8`, Backend/DB = Signal Emerald `#34D399`, Cloud/DevOps = Warm Coral `#FB923C`, Data/AI = Sunny Amber `#FBBF24`)*.
+  - *Hàng 2 (phải → trái, ~42s):* Tín hiệu minh bạch & năng lực nền tảng chia sắc thái rõ ràng (`Công khai Lương Gross/Net 2026` Emerald, `Xác minh tên miền DNS` Sky, `AI JD–CV Fit` Sky, `3-Pane Mini-ATS` Coral, `Đo SLA phản hồi 90 ngày` Amber, `Blind Scorecard` Coral, `Chat 1-1 Realtime` Emerald, `1-Click Apply` Sky).
   - Dùng `mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent)` để tan 2 đầu mượt mà *(focus indicator đặt trên phần tử cha không bị mask)*.
-- **Banner chạy dọc 2 cột ngược chiều (`<AuthKineticStream />`) ở nửa trái Obsidian của `/auth/*`:**
-  - 2 cột thẻ sản phẩm thu nhỏ (Job Signal, JD–CV Fit `88%`, Lịch phỏng vấn tự chọn, Blind Scorecard, Offer đếm ngược, Lương Gross→Net 2026) trôi dọc ngược chiều nhau (`translate3d(0, -50%, 0)`), mờ dần 2 đầu trên/dưới bằng `mask-image`.
+- **Banner chạy dọc 2 cột ngược chiều (`<AuthKineticStream />`) ở nửa trái Carbon-Slate của `/auth/*`:**
+  - 2 cột thẻ sản phẩm thu nhỏ trôi dọc ngược chiều nhau (`translate3d(0, -50%, 0)`), phân màu rõ theo vai nghiệp vụ (**Emerald** cho lương & SLA, **Electric Sky** cho JD–CV Fit & Lịch phỏng vấn, **Warm Coral / Amber** cho Offer đếm ngược & Blind Scorecard), mờ dần 2 đầu trên/dưới bằng `mask-image`.
 - **Kỷ luật tiếp cận bắt buộc (WCAG 2.2.2 Pause, Stop, Hide):**
   - Mọi banner tự chạy `> 5s` **BẮT BUỘC** có: (1) tự tạm dừng khi `:hover` hoặc `:focus-within`, (2) **nút `<button>` hiện rõ `Tạm dừng` / `Chạy tiếp` thao tác được bằng bàn phím** *(đổi nhãn động, KHÔNG gắn `aria-pressed` song song để tránh screen reader đọc nhầm)*, và (3) dừng tĩnh hoàn toàn khi `prefers-reduced-motion: reduce`.
 
@@ -156,7 +186,7 @@ Toàn bộ hoạt ảnh chạy trên **GPU compositor (`transform`, `opacity`, `
   - *Nửa phải (Crisp White `#FFFFFF`):* Card form xuất hiện với nhịp **staggered reveal** mượt (`translateY(8px) → 0`), input focus viền Emerald sắc nét, nút submit có hiệu ứng nhấn tactile (`active:scale-[0.985]`) và **micro-shake ngang nhẹ** (`vn-shake`, `320ms`) khi sai mật khẩu hoặc mã 2FA.
 
 ### 4.4. Trụ cột 4 — Hoạt ảnh Chuyển trang (`<RouteProgressBar />` + View Transitions)
-- **Top Emerald Route Progress Bar (`<RouteProgressBar />` ở `RootLayout`):** Thanh `2px` màu Signal Emerald (`#10B981`) lướt ngang ở mép trên cùng mỗi khi người dùng bấm link nội bộ chuyển trang.
+- **Top Tri-Tone Route Progress Bar (`<RouteProgressBar />` ở `RootLayout`):** Thanh `2px` gradient **Signal Emerald → Electric Sky → Warm Coral** (`#10B981 → #38BDF8 → #FB923C`) lướt ngang ở mép trên cùng mỗi khi người dùng bấm link nội bộ chuyển trang.
 - **Smooth Page Enter (`src/app/template.tsx`):** Wrapper nhẹ tạo hiệu ứng `vn-page-enter` (`opacity` + `translateY(6px) → 0`, `220ms var(--ease-out-expo)`) chỉ kích hoạt bên trong `@media (prefers-reduced-motion: no-preference)` → không bao giờ kẹt `opacity: 0`.
 - **Native CSS View Transitions:** Khai báo `@view-transition { navigation: auto; }` + animation gọn cho `::view-transition-old(root)` / `::view-transition-new(root)` (tắt sạch bằng `animation: none !important` trong `@media (prefers-reduced-motion: reduce)`), giữ tối đa 1 `view-transition-name: brand-mark` duy nhất trên mỗi view.
 
@@ -179,13 +209,13 @@ Toàn bộ hoạt ảnh chạy trên **GPU compositor (`transform`, `opacity`, `
   - Ở trang chủ (`/`), Header gắn liền mượt vào nền Obsidian `y = 0` (chữ sáng, đường viền mờ `rgba(255,255,255,0.08)`), khi cuộn qua Hero hoặc ở các trang nội dung (`/search`, `/jobs/*`, `/companies`, `/salary`) chuyển nền kính sáng sạch `bg-white/90 backdrop-blur-md border-b border-[var(--border-default)]`.
   - Cụm nút **Trợ lý AI + keycap `⌘K`** nổi 3D mảnh; User menu đã đăng nhập bổ sung nút **Đăng xuất** trực tiếp.
 - **Trang chủ (`/`):**
-  1. **Obsidian Hero (`y = 0`):** Lưới kiến trúc hairline mờ + ánh sáng tâm nhẹ phía sau, H1 `Bricolage Grotesque` căn giữa ngắn gọn, 1–2 dòng mô tả súc tích, **Command Search Bar** (input từ khóa + chọn thành phố tùy biến đẹp + nút `Tìm việc` Signal Emerald + quick chips Remote / HCM / Hà Nội), và ngay bên dưới là **`<HeroProductStage />` 3-Tab tương tác**.
+  1. **Deep Carbon-Slate Hero (`y = 0`):** Lưới kiến trúc hairline mờ + ánh sáng khí quyển đa cực dịu (Emerald + Electric Sky + Warm Coral), H1 `Bricolage Grotesque` căn giữa có cụm nhấn màu sống động (`phản hồi thật.` chuyển sắc Emerald → Sky), 1–2 dòng mô tả súc tích, **Command Search Bar** (input từ khóa + chọn thành phố + nút `Tìm việc` Signal Emerald + quick chips có chấm màu riêng cho `Remote` Sky / `TP.HCM` Coral / `Hà Nội` Emerald), và ngay bên dưới là **`<HeroProductStage />` 3-Tab tương tác**.
   2. **Dual-Row `<KineticMarquee />`:** Dải băng chạy ngang 2 chiều (Kỹ năng IT & Cam kết minh bạch) kèm nút `Tạm dừng`.
   3. **Live Jobs & Verified Companies (Nền Zinc Light `#FAFAFA`):**
      - Khi DB có tin thật (`activeJobsCount > 0`): hiển thị dải **Live Trust Strip** (số tin đang tuyển, công ty đã xác thực, SLA thực tế) + danh sách **`JobCard`** sắc nét + danh bạ công ty xác thực.
      - Khi DB mới launch (`0` tin): **ẩn hoàn toàn 3 ô KPI số `0`**; thay bằng khối **Dual-Track Launch** (2 thẻ sắc nét cho *Ứng viên tạo hồ sơ / nhận Job Alert* & *Doanh nghiệp mở Workspace ATS miễn phí*).
   4. **Obsidian Bottom CTA Band:** Dải tối tương phản kết trang trước Footer sáng gọn.
-- **High-Signal `JobCard`:** Giữ nguyên cấu trúc 3 vùng và các invariant kiểm thử (`.h-12.w-12.rounded-[10px]`, `Verified Domain`, SLA 90d, tối đa 4 pill Must-have `+N`, lương `font-mono tabular-nums`), nâng cấp chiều sâu viền + bóng mảnh 2 lớp, mũi tên chi tiết trượt nhẹ khi hover, điểm nhấn lương Signal Emerald.
+- **High-Signal `JobCard`:** Giữ nguyên cấu trúc 3 vùng và các invariant kiểm thử (`.h-12.w-12.rounded-[10px]`, `Verified Domain`, SLA 90d, tối đa 4 pill Must-have `+N`, lương `font-mono tabular-nums`), nâng cấp chiều sâu viền + bóng mảnh 2 lớp, avatar công ty tự sinh màu pastel tươi từ `src/lib/brand-color.ts` (không còn xám chết), badge **`Verified Domain`** dùng **Electric Sky** (`#E0F2FE`/`#075985`), tag kỹ năng có micro-dot màu theo category, mức lương **Signal Emerald**, và mũi tên chi tiết trượt nhẹ khi hover.
 
 ### 5.2. Technical Workspace Mode (Candidate, 3-Pane Mini-ATS, Admin — Wave 2)
 - Đồng bộ toàn bộ token về hệ **Architectural Zinc (`#FAFAFA` / `#FFFFFF` / `#E4E4E7`) + Signal Emerald (`#059669`) + `<BrandMark />`**.
