@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { translateAuthError } from "@/features/auth/error-messages";
 import { verifyEmailSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
@@ -66,17 +67,13 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         type: "email-verification",
       });
       if (result.error) {
-        const message = result.error.message || "Không thể gửi mã OTP lúc này.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(translateAuthError(result.error, "Không thể gửi mã OTP lúc này."));
         return;
       }
       setOtpSent(true);
       toast.success("Đã gửi mã xác thực 6 chữ số đến email của bạn.");
     } catch {
-      const message = "Không thể kết nối máy chủ gửi OTP. Vui lòng thử lại.";
-      setFormError(message);
-      toast.error(message);
+      setFormError("Không thể kết nối máy chủ gửi OTP. Vui lòng thử lại.");
     } finally {
       setIsSending(false);
     }
@@ -108,9 +105,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         otp: parsed.data.otp,
       });
       if (result.error) {
-        const message = result.error.message || "Mã OTP không đúng hoặc đã hết hạn.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(translateAuthError(result.error, "Mã OTP không đúng hoặc đã hết hạn."));
         shake();
         return;
       }
@@ -118,9 +113,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
       router.push(safeNext);
       router.refresh();
     } catch {
-      const message = "Không thể xác thực OTP lúc này. Vui lòng thử lại.";
-      setFormError(message);
-      toast.error(message);
+      setFormError("Không thể xác thực OTP lúc này. Vui lòng thử lại.");
       shake();
     } finally {
       setIsVerifying(false);

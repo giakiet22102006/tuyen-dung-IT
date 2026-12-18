@@ -11,23 +11,21 @@ import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { translateAuthError } from "@/features/auth/error-messages";
 import { signInSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
-import {
-  appendWelcomeQuery,
-  clearLoginWelcomePending,
-  markLoginWelcomePending,
-} from "@/lib/welcome-splash";
+import { appendWelcomeQuery, markLoginWelcomePending } from "@/lib/welcome-splash";
 
 export interface SignInFormProps {
   nextPath?: string;
+  googleAuthEnabled?: boolean;
 }
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
-export function SignInForm({ nextPath }: SignInFormProps) {
+export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormProps) {
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
 
@@ -82,9 +80,9 @@ export function SignInForm({ nextPath }: SignInFormProps) {
       });
 
       if (result.error) {
-        const message = result.error.message || "Email hoặc mật khẩu không chính xác.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(
+          translateAuthError(result.error, "Email hoặc mật khẩu không chính xác."),
+        );
         shake();
         return;
       }
@@ -101,9 +99,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
       router.push(safeNext);
       router.refresh();
     } catch {
-      const message = "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.";
-      setFormError(message);
-      toast.error(message);
+      setFormError("Không thể kết nối máy chủ xác thực. Vui lòng thử lại.");
       shake();
     } finally {
       setIsSubmitting(false);
@@ -111,26 +107,26 @@ export function SignInForm({ nextPath }: SignInFormProps) {
   }
 
   async function handleGoogleSignIn() {
+    if (!googleAuthEnabled) {
+      return;
+    }
     setFormError(null);
     setIsSocialLoading(true);
     try {
-      markLoginWelcomePending();
       const result = await authClient.signIn.social({
         provider: "google",
         callbackURL: appendWelcomeQuery(safeNext),
       });
       if (result.error) {
-        clearLoginWelcomePending();
-        const message =
-          result.error.message || "Đăng nhập Google chưa khả dụng trong môi trường này.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(
+          translateAuthError(
+            result.error,
+            "Đăng nhập Google chưa khả dụng trong môi trường này.",
+          ),
+        );
       }
     } catch {
-      clearLoginWelcomePending();
-      const message = "Không thể khởi tạo đăng nhập Google. Vui lòng thử lại.";
-      setFormError(message);
-      toast.error(message);
+      setFormError("Không thể khởi tạo đăng nhập Google. Vui lòng thử lại.");
     } finally {
       setIsSocialLoading(false);
     }
@@ -187,7 +183,19 @@ export function SignInForm({ nextPath }: SignInFormProps) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={passwordId}>{t("auth.passwordLabel")}</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={passwordId}>{t("auth.passwordLabel")}</Label>
+            <Link
+              href={
+                email.trim()
+                  ? `/auth/forgot-password?email=${encodeURIComponent(email.trim())}`
+                  : "/auth/forgot-password"
+              }
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              Quên mật khẩu?
+            </Link>
+          </div>
           <div className="relative">
             <Input
               id={passwordId}
@@ -244,26 +252,30 @@ export function SignInForm({ nextPath }: SignInFormProps) {
       </form>
 
       <div className="vn-rise-late flex flex-col gap-5">
-      <div className="relative flex items-center gap-3">
-        <Separator className="flex-1" />
-        <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
-        <Separator className="flex-1" />
-      </div>
+      {googleAuthEnabled ? (
+        <>
+          <div className="relative flex items-center gap-3">
+            <Separator className="flex-1" />
+            <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
+            <Separator className="flex-1" />
+          </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        onClick={handleGoogleSignIn}
-        disabled={isSocialLoading || isSubmitting}
-        className="w-full"
-      >
-        {isSocialLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-        ) : (
-          <GoogleLogoIcon className="h-[18px] w-[18px]" />
-        )}
-        <span>{t("auth.continueWithGoogle")}</span>
-      </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleGoogleSignIn}
+            disabled={isSocialLoading || isSubmitting}
+            className="w-full"
+          >
+            {isSocialLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <GoogleLogoIcon className="h-[18px] w-[18px]" />
+            )}
+            <span>{t("auth.continueWithGoogle")}</span>
+          </Button>
+        </>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
         <span>

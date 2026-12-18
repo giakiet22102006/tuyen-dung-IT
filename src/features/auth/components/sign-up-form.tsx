@@ -11,25 +11,23 @@ import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { translateAuthError } from "@/features/auth/error-messages";
 import { signUpSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
-import {
-  appendWelcomeQuery,
-  clearLoginWelcomePending,
-  markLoginWelcomePending,
-} from "@/lib/welcome-splash";
+import { appendWelcomeQuery, markLoginWelcomePending } from "@/lib/welcome-splash";
 import { cn } from "@/lib/utils";
 
 export interface SignUpFormProps {
   nextPath?: string;
+  googleAuthEnabled?: boolean;
 }
 
 type FieldKey = "name" | "email" | "password";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
-export function SignUpForm({ nextPath }: SignUpFormProps) {
+export function SignUpForm({ nextPath, googleAuthEnabled = true }: SignUpFormProps) {
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
 
@@ -92,9 +90,9 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
       });
 
       if (result.error) {
-        const message = result.error.message || "Không thể tạo tài khoản. Vui lòng kiểm tra lại.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(
+          translateAuthError(result.error, "Không thể tạo tài khoản. Vui lòng kiểm tra lại."),
+        );
         shake();
         return;
       }
@@ -104,9 +102,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
       router.push(safeNext);
       router.refresh();
     } catch {
-      const message = "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.";
-      setFormError(message);
-      toast.error(message);
+      setFormError("Không thể kết nối máy chủ xác thực. Vui lòng thử lại.");
       shake();
     } finally {
       setIsSubmitting(false);
@@ -114,26 +110,26 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
   }
 
   async function handleGoogleSignUp() {
+    if (!googleAuthEnabled) {
+      return;
+    }
     setFormError(null);
     setIsSocialLoading(true);
     try {
-      markLoginWelcomePending();
       const result = await authClient.signIn.social({
         provider: "google",
         callbackURL: appendWelcomeQuery(safeNext),
       });
       if (result.error) {
-        clearLoginWelcomePending();
-        const message =
-          result.error.message || "Đăng ký bằng Google chưa khả dụng trong môi trường này.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(
+          translateAuthError(
+            result.error,
+            "Đăng ký bằng Google chưa khả dụng trong môi trường này.",
+          ),
+        );
       }
     } catch {
-      clearLoginWelcomePending();
-      const message = "Không thể khởi tạo đăng ký Google. Vui lòng thử lại.";
-      setFormError(message);
-      toast.error(message);
+      setFormError("Không thể khởi tạo đăng ký Google. Vui lòng thử lại.");
     } finally {
       setIsSocialLoading(false);
     }
@@ -319,26 +315,30 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
       </form>
 
       <div className="vn-rise-late flex flex-col gap-5">
-      <div className="relative flex items-center gap-3">
-        <Separator className="flex-1" />
-        <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
-        <Separator className="flex-1" />
-      </div>
+      {googleAuthEnabled ? (
+        <>
+          <div className="relative flex items-center gap-3">
+            <Separator className="flex-1" />
+            <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
+            <Separator className="flex-1" />
+          </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        onClick={handleGoogleSignUp}
-        disabled={isSocialLoading || isSubmitting}
-        className="w-full"
-      >
-        {isSocialLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-        ) : (
-          <GoogleLogoIcon className="h-[18px] w-[18px]" />
-        )}
-        <span>{t("auth.continueWithGoogle")}</span>
-      </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleGoogleSignUp}
+            disabled={isSocialLoading || isSubmitting}
+            className="w-full"
+          >
+            {isSocialLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <GoogleLogoIcon className="h-[18px] w-[18px]" />
+            )}
+            <span>{t("auth.continueWithGoogle")}</span>
+          </Button>
+        </>
+      ) : null}
 
       <p className="text-center text-sm text-[var(--text-secondary)]">
         Đã có tài khoản?{" "}

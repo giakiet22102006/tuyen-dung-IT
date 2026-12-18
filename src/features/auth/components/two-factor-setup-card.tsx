@@ -133,6 +133,7 @@ export function TwoFactorSetupCard({
   const [pendingSetup, setPendingSetup] = React.useState<PendingTwoFactorData | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [copiedSecret, setCopiedSecret] = React.useState(false);
+  const [copiedBackupCodes, setCopiedBackupCodes] = React.useState(false);
   const [isBusy, setIsBusy] = React.useState(false);
 
   async function handleStartEnable(event: React.FormEvent<HTMLFormElement>) {
@@ -260,6 +261,17 @@ export function TwoFactorSetupCard({
     }
   }
 
+  async function handleCopyBackupCodes(codes: readonly string[]) {
+    try {
+      await navigator.clipboard.writeText(codes.join("\n"));
+      setCopiedBackupCodes(true);
+      toast.success("Đã sao chép toàn bộ mã dự phòng.");
+      setTimeout(() => setCopiedBackupCodes(false), 2000);
+    } catch {
+      toast.error("Trình duyệt không hỗ trợ sao chép tự động.");
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {enforce2fa && !enabled ? (
@@ -294,7 +306,7 @@ export function TwoFactorSetupCard({
               xác thực (Google Authenticator, 1Password, Authy).
             </CardDescription>
           </div>
-          <Badge variant={enabled ? "success" : "warning"}>
+          <Badge variant={enabled ? "success" : "warning"} className="shrink-0 whitespace-nowrap">
             {enabled ? "Đang bật 2FA" : "Chưa bật 2FA"}
           </Badge>
         </CardHeader>
@@ -384,23 +396,40 @@ export function TwoFactorSetupCard({
                       </div>
                     </div>
 
-                    <div>
-                      <p className="text-xs font-medium text-[var(--text-muted)]">TOTP URI:</p>
+                    <details className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2">
+                      <summary className="cursor-pointer select-none text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                        Cấu hình nâng cao (hiển thị đường dẫn otpauth://)
+                      </summary>
                       <code
                         data-testid="totp-uri"
-                        className="mt-1 block break-all rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-secondary)]"
+                        className="mt-2 block break-all rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 py-2 font-mono text-xs text-[var(--text-secondary)]"
                       >
                         {pendingSetup.totpURI}
                       </code>
-                    </div>
+                    </details>
                   </div>
                 </div>
 
                 {pendingSetup.backupCodes.length > 0 ? (
                   <div className="mt-4 border-t border-[var(--border-default)] pt-4">
-                    <p className="text-xs font-semibold text-[var(--text-primary)]">
-                      Mã dự phòng (lưu lại ở nơi an toàn):
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">
+                        Mã dự phòng (lưu lại ở nơi an toàn):
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleCopyBackupCodes(pendingSetup.backupCodes)}
+                      >
+                        {copiedBackupCodes ? (
+                          <Check className="h-3.5 w-3.5 text-[var(--status-success)]" strokeWidth={1.75} aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                        <span>{copiedBackupCodes ? "Đã sao chép" : "Sao chép tất cả"}</span>
+                      </Button>
+                    </div>
                     <ul
                       data-testid="backup-codes"
                       className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3"
