@@ -94,7 +94,7 @@ describe("M2 constants, env, and VN location registry", () => {
     expect(t("verification.sendOtp")).toBe("Gửi mã OTP");
     expect(t("moderation.approve")).toBe("Phê duyệt");
     expect(t("seo.skillPageTitle", { skill: "TypeScript" })).toBe(
-      "Việc làm TypeScript tại Việt Nam | VN.ITJobs"
+      "Việc làm TypeScript tại Việt Nam"
     );
     expect(t("blog.backToJobs")).toBe("Khám phá việc làm IT");
   });
