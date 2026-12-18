@@ -5,6 +5,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { PublicShell } from "@/components/layouts/public-shell";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { WorkspaceShell } from "@/components/layouts/workspace-shell";
+import { HomeMarqueeBand } from "@/components/home/home-marquee-band";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 
@@ -139,6 +140,20 @@ describe("KineticMarquee WCAG 2.2.2 pause control", () => {
     fireEvent.click(resumeButton);
     expect(region.getAttribute("data-paused")).toBe("false");
     expect(screen.getByRole("button", { name: "Tạm dừng" })).toBeInTheDocument();
+  });
+
+  it("renders HomeMarqueeBand cleanly without a visible pause button (hover/focus-pause)", () => {
+    render(
+      <HomeMarqueeBand
+        skills={[
+          { label: "TypeScript", href: "/viec-lam-it/typescript", category: "language" },
+          { label: "Go", href: "/viec-lam-it/go", category: "language" },
+        ]}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: /Tạm dừng|Chạy tiếp/i })).toBeNull();
+    expect(screen.getByRole("region", { name: "Kỹ năng IT phổ biến" })).toBeInTheDocument();
   });
 });
 

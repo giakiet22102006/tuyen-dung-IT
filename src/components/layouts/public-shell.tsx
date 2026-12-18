@@ -46,6 +46,8 @@ export interface PublicShellProps {
    * and <main> becomes full-bleed so sections own their own containers.
    */
   heroTone?: "dark" | "light";
+  /** Render <main> full-bleed without max-w container padding (used by homepage). */
+  fullBleed?: boolean;
 }
 
 const PUBLIC_NAV_ITEMS = [
@@ -100,7 +102,12 @@ function SignOutMenuItem() {
   );
 }
 
-export function PublicShell({ children, user, heroTone = "light" }: PublicShellProps) {
+export function PublicShell({
+  children,
+  user,
+  heroTone = "light",
+  fullBleed = false,
+}: PublicShellProps) {
   const [copilotOpen, setCopilotOpen] = React.useState(false);
   const isScrolled = useIsScrolled();
   const isDark = heroTone === "dark" && !isScrolled;
@@ -242,7 +249,9 @@ export function PublicShell({ children, user, heroTone = "light" }: PublicShellP
       <main
         className={cn(
           "w-full flex-1",
-          heroTone === "dark" ? null : "mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8",
+          heroTone === "dark" || fullBleed
+            ? null
+            : "mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8",
         )}
       >
         {children}

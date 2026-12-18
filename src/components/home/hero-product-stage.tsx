@@ -38,21 +38,21 @@ const STAGE_TABS: ReadonlyArray<{
     label: "Mini-ATS 3 cột",
     shortLabel: "Mini-ATS",
     icon: Columns3,
-    activeIconClass: "text-[var(--accent-coral-bright)]",
+    activeIconClass: "text-[var(--accent-coral)]",
   },
   {
     id: "fit",
     label: "JD–CV Fit & SLA",
     shortLabel: "Fit & SLA",
     icon: Gauge,
-    activeIconClass: "text-[var(--accent-sky-bright)]",
+    activeIconClass: "text-[var(--accent-sky)]",
   },
   {
     id: "salary",
     label: "Lương Gross ↔ Net 2026",
     shortLabel: "Gross ↔ Net",
     icon: Calculator,
-    activeIconClass: "text-[var(--accent-signal-bright)]",
+    activeIconClass: "text-[var(--accent-primary)]",
   },
 ];
 
@@ -612,14 +612,14 @@ export function HeroProductStage() {
   return (
     <section
       aria-labelledby={`${baseId}-title`}
-      className="rounded-2xl border border-[var(--stage-border)] bg-[var(--stage-surface)] p-2 shadow-[0_40px_80px_-48px_rgba(0,0,0,0.9)] sm:p-3"
+      className="rounded-2xl border border-[#e2e8f0] bg-white/95 p-2 shadow-[0_28px_70px_-34px_rgba(15,23,42,0.18),0_0_0_1px_rgba(15,23,42,0.03)] backdrop-blur-sm sm:p-3"
     >
-      <div className="flex flex-col gap-3 px-2 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 px-2 pb-3 pt-1.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--stage-border)] bg-[var(--stage-elevated)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-sky-bright)]">
+          <span className="shrink-0 whitespace-nowrap rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--accent-sky-text)]">
             {t("home.stageLabel")}
           </span>
-          <h2 id={`${baseId}-title`} className="text-sm font-medium text-[var(--stage-text-muted)]">
+          <h2 id={`${baseId}-title`} className="text-sm font-medium text-[var(--text-secondary)]">
             {t("home.stageTitle")}
           </h2>
         </div>
@@ -627,7 +627,7 @@ export function HeroProductStage() {
         <div
           role="tablist"
           aria-label="Chọn màn hình sản phẩm"
-          className="relative grid w-full grid-cols-3 rounded-lg border border-[var(--stage-border)] bg-[var(--stage-bg)] p-1 sm:w-auto sm:min-w-[480px]"
+          className="relative grid w-full grid-cols-3 rounded-xl border border-[#e2e8f0] bg-[#f1f5f9] p-1 sm:w-auto sm:min-w-[480px]"
         >
           {/* Sliding pill: translateX(index * 100%) with --ease-spring. */}
           <span
@@ -635,7 +635,7 @@ export function HeroProductStage() {
             className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)]"
           >
             <span
-              className="vn-tab-pill block h-full w-full rounded-md border border-[var(--stage-border-strong)] bg-[var(--stage-elevated)]"
+              className="vn-tab-pill block h-full w-full rounded-lg border border-[#e2e8f0]/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.09)]"
               style={pillStyle}
             />
           </span>
@@ -657,10 +657,10 @@ export function HeroProductStage() {
                 onClick={() => setActiveIndex(index)}
                 onKeyDown={handleKeyDown}
                 className={cn(
-                  "relative z-10 inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition-colors duration-150",
+                  "relative z-10 inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium transition-colors duration-150",
                   selected
-                    ? "text-[var(--stage-text)]"
-                    : "text-[var(--stage-text-muted)] hover:text-[var(--stage-text)]"
+                    ? "font-semibold text-[var(--text-primary)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 )}
               >
                 <Icon
@@ -684,7 +684,7 @@ export function HeroProductStage() {
         id={`${baseId}-panel`}
         aria-labelledby={`${baseId}-tab-${activeTab.id}`}
         tabIndex={0}
-        className="rounded-xl bg-[var(--bg-canvas)] p-2 text-[var(--text-primary)] sm:p-3"
+        className="rounded-xl border border-[var(--border-default)]/70 bg-[var(--bg-canvas)] p-2 text-[var(--text-primary)] sm:p-3"
       >
         <div key={activeTab.id} className="vn-panel-in">
           {activeTab.id === "ats" ? <AtsPreview /> : null}

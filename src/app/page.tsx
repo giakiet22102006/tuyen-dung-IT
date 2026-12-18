@@ -79,27 +79,26 @@ const QUICK_CHIPS = [
     href: "/viec-lam-it/remote",
     label: "Remote",
     icon: Globe,
-    dotClass: "bg-[var(--accent-sky-bright)]",
-    iconClass: "text-[var(--accent-sky-bright)]",
-    hoverClass: "hover:border-[var(--accent-sky-bright)]/45",
+    iconClass: "text-[var(--accent-sky)]",
+    hoverClass: "hover:border-[#7dd3fc] hover:bg-[#f0f9ff]",
   },
   {
     href: "/viec-lam-it/tai-ho-chi-minh",
     label: "TP.HCM",
     icon: MapPin,
-    dotClass: "bg-[var(--accent-coral-bright)]",
-    iconClass: "text-[var(--accent-coral-bright)]",
-    hoverClass: "hover:border-[var(--accent-coral-bright)]/45",
+    iconClass: "text-[var(--accent-coral)]",
+    hoverClass: "hover:border-[#fdba74] hover:bg-[#fff7ed]",
   },
   {
     href: "/viec-lam-it/tai-ha-noi",
     label: "Hà Nội",
     icon: MapPin,
-    dotClass: "bg-[var(--accent-signal-bright)]",
-    iconClass: "text-[var(--accent-signal-bright)]",
-    hoverClass: "hover:border-[var(--accent-signal-bright)]/45",
+    iconClass: "text-[var(--accent-primary)]",
+    hoverClass: "hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
   },
 ];
+
+const SHOWCASE_ORG_SLUGS = new Set(["techviet-labs", "saigoncloud", "hanoi-ai-labs"]);
 
 function getCompanyInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -114,19 +113,24 @@ function formatNumberTrimmed(value: number): string {
 
 function SectionHeading({
   title,
+  badge,
   description,
   action,
 }: {
   title: string;
+  badge?: ReactNode;
   description?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-[60ch]">
-        <h2 className="font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
-          {title}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
+            {title}
+          </h2>
+          {badge}
+        </div>
         {description ? (
           <p className="mt-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">{description}</p>
         ) : null}
@@ -166,6 +170,9 @@ export default async function HomePage() {
   }
 
   const hasLiveJobs = stats.activeJobsCount > 0;
+  const hasShowcaseData = featuredJobsResult.items.some((job) =>
+    SHOWCASE_ORG_SLUGS.has(job.organization.slug)
+  );
   const slaDisplay =
     stats.avgResponseRate !== null && stats.medianResponseHours !== null
       ? `${formatNumberTrimmed(stats.avgResponseRate)}% · ~${formatNumberTrimmed(stats.medianResponseHours)}h`
@@ -177,30 +184,31 @@ export default async function HomePage() {
   const heroTitleAccent = commaIdx !== -1 ? fullHeroTitle.slice(commaIdx + 2) : null;
 
   return (
-    <PublicShellServer heroTone="dark">
+    <PublicShellServer heroTone="light" fullBleed>
       {/* ------------------------------------------------------------ */}
-      {/* Obsidian stage: hero + interactive product preview + marquee */}
+      {/* Bright Kinetic Daylight Hero + interactive preview + marquee  */}
       {/* ------------------------------------------------------------ */}
-      <div className="vn-stage relative isolate overflow-hidden bg-[var(--stage-bg)] text-[var(--stage-text)]">
-        <div aria-hidden="true" className="vn-arch-grid pointer-events-none absolute inset-0 -z-10" />
-        <div
-          aria-hidden="true"
-          className="vn-focus-light pointer-events-none absolute left-1/2 top-[-160px] -z-10 h-[640px] w-[min(1100px,150vw)] -translate-x-1/2"
-        />
+      <div className="vn-daylight-hero relative isolate overflow-hidden border-b border-[var(--border-default)] text-[var(--text-primary)]">
+        <div aria-hidden="true" className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-10" />
 
-        <section className="mx-auto w-full max-w-[1200px] px-4 pb-12 pt-16 text-center sm:px-6 sm:pt-24 lg:px-8">
-          <h1 className="mx-auto max-w-[20ch] font-display text-[clamp(2.5rem,5.2vw,4.25rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[var(--stage-text)]">
+        <section className="mx-auto w-full max-w-[1200px] px-4 pb-12 pt-14 text-center sm:px-6 sm:pt-20 lg:px-8">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-white/90 px-3.5 py-1 text-xs font-semibold text-[var(--status-success-text)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm">
+            <span className="h-2 w-2 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
+            <span>Công khai lương 2026 · Đo SLA phản hồi thật</span>
+          </div>
+
+          <h1 className="mx-auto max-w-[20ch] font-display text-[clamp(2.35rem,5vw,4.1rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-[var(--text-primary)]">
             {heroTitleLead}
             {heroTitleAccent ? (
               <>
                 {" "}
-                <span className="bg-gradient-to-r from-[#34d399] via-[#38bdf8] to-[#7dd3fc] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-[#059669] via-[#0284c7] to-[#0ea5e9] bg-clip-text text-transparent">
                   {heroTitleAccent}
                 </span>
               </>
             ) : null}
           </h1>
-          <p className="mx-auto mt-5 max-w-[56ch] text-base leading-relaxed text-[var(--stage-text-muted)] sm:text-lg">
+          <p className="mx-auto mt-5 max-w-[56ch] text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
             {t("home.heroSubtitle")}
           </p>
 
@@ -208,11 +216,11 @@ export default async function HomePage() {
             action="/search"
             method="get"
             role="search"
-            className="mx-auto mt-9 flex max-w-[780px] flex-col gap-1.5 rounded-xl border border-[var(--stage-border)] bg-[var(--stage-surface)] p-1.5 text-left shadow-[0_24px_60px_-32px_rgba(0,0,0,0.9)] sm:flex-row sm:items-center"
+            className="mx-auto mt-9 flex max-w-[780px] flex-col gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white/95 p-1.5 text-left shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16),0_0_0_1px_rgba(15,23,42,0.03)] backdrop-blur-sm sm:flex-row sm:items-center"
           >
             <div className="relative min-w-0 flex-1">
               <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--stage-text-muted)]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -221,13 +229,13 @@ export default async function HomePage() {
                 name="q"
                 placeholder={t("jobs.searchPlaceholder")}
                 aria-label={t("jobs.searchTitle")}
-                className="h-12 w-full rounded-lg bg-transparent pl-10 pr-3 text-[15px] text-[var(--stage-text)] placeholder:text-[var(--stage-text-muted)] transition-colors duration-150 hover:bg-white/[0.03]"
+                className="h-12 w-full rounded-xl bg-transparent pl-10 pr-3 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60"
               />
             </div>
 
             <div className="relative sm:w-56">
               <MapPin
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--stage-text-muted)]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -235,7 +243,7 @@ export default async function HomePage() {
                 name="city"
                 aria-label={t("jobs.cityLabel")}
                 defaultValue=""
-                className="h-12 w-full cursor-pointer appearance-none rounded-lg border-t border-[var(--stage-border)] bg-transparent pl-10 pr-9 text-sm text-[var(--stage-text)] transition-colors duration-150 hover:bg-white/[0.03] sm:border-l sm:border-t-0 sm:rounded-l-none [&>option]:bg-[var(--stage-surface)] [&>option]:text-[var(--stage-text)]"
+                className="h-12 w-full cursor-pointer appearance-none rounded-xl border-t border-[var(--border-default)] bg-transparent pl-10 pr-9 text-sm text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 sm:rounded-l-none sm:border-l sm:border-t-0 [&>option]:bg-white [&>option]:text-[var(--text-primary)]"
               >
                 <option value="">{t("jobs.allCities")}</option>
                 {VN_LOCATIONS.map((loc) => (
@@ -245,29 +253,31 @@ export default async function HomePage() {
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--stage-text-muted)]"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
             </div>
 
-            <button type="submit" className={cn(buttonVariants({ size: "lg" }), "h-12 px-6")}>
+            <button
+              type="submit"
+              className={cn(buttonVariants({ size: "lg" }), "h-12 rounded-xl px-6")}
+            >
               <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("jobs.searchButton")}</span>
             </button>
           </form>
 
           <nav aria-label="Khám phá nhanh" className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            {QUICK_CHIPS.map(({ href, label, icon: Icon, dotClass, iconClass, hoverClass }) => (
+            {QUICK_CHIPS.map(({ href, label, icon: Icon, iconClass, hoverClass }) => (
               <Link
                 key={href}
                 href={href}
                 className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--stage-border)] bg-white/[0.03] px-3.5 text-sm font-medium text-[var(--stage-text-muted)] transition-colors duration-150 hover:text-[var(--stage-text)]",
+                  "inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-white/90 px-3.5 text-sm font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:text-[var(--text-primary)] hover:shadow-sm",
                   hoverClass,
                 )}
               >
-                <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} aria-hidden="true" />
                 <Icon className={cn("h-4 w-4", iconClass)} strokeWidth={1.75} aria-hidden="true" />
                 <span>{label}</span>
               </Link>
@@ -275,11 +285,11 @@ export default async function HomePage() {
           </nav>
         </section>
 
-        <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 sm:px-6 lg:px-8">
           <HeroProductStage />
         </div>
 
-        <div className="border-t border-white/[0.06] py-8">
+        <div className="border-t border-[var(--border-default)]/70 bg-white/60 py-7 backdrop-blur-xs">
           <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
             <HomeMarqueeBand skills={marqueeSkills} />
           </div>
@@ -325,6 +335,16 @@ export default async function HomePage() {
               <section aria-label="Việc làm IT nổi bật" className="vn-reveal">
                 <SectionHeading
                   title="Việc làm IT mới nhất"
+                  badge={
+                    hasShowcaseData ? (
+                      <Badge
+                        variant="sky"
+                        title="Dữ liệu minh họa giai đoạn Beta để trải nghiệm đầy đủ tìm việc, lương Gross/Net và Mini-ATS."
+                      >
+                        Dữ liệu mẫu Beta
+                      </Badge>
+                    ) : null
+                  }
                   description="Công khai mức lương, kỹ năng bắt buộc và tốc độ phản hồi CV 90 ngày."
                   action={
                     <Link href="/search" className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -546,27 +566,26 @@ export default async function HomePage() {
       </div>
 
       {/* ------------------------------------------------------------ */}
-      {/* Obsidian bottom CTA band                                      */}
+      {/* Bright Kinetic Daylight bottom CTA band                       */}
       {/* ------------------------------------------------------------ */}
-      <section className="vn-stage relative isolate overflow-hidden bg-[var(--stage-bg)] text-[var(--stage-text)]">
-        <div aria-hidden="true" className="vn-arch-grid pointer-events-none absolute inset-0 -z-10 opacity-70" />
+      <section className="vn-daylight-hero relative isolate overflow-hidden border-t border-[var(--border-default)] text-[var(--text-primary)]">
         <div
           aria-hidden="true"
-          className="vn-focus-light pointer-events-none absolute left-1/2 top-[-140px] -z-10 h-[520px] w-[min(1000px,140vw)] -translate-x-1/2 opacity-80"
+          className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-10 opacity-90"
         />
         <div className="mx-auto flex w-full max-w-[1200px] flex-col items-center gap-6 px-4 py-20 text-center sm:px-6 lg:px-8">
-          <h2 className="max-w-[24ch] font-display text-[30px] font-semibold leading-[1.12] tracking-[-0.03em] sm:text-[38px]">
+          <h2 className="max-w-[24ch] font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[38px]">
             {t("home.ctaTitle")}
           </h2>
-          <p className="max-w-[52ch] text-base text-[var(--stage-text-muted)]">{t("home.ctaSubtitle")}</p>
+          <p className="max-w-[52ch] text-base text-[var(--text-secondary)]">{t("home.ctaSubtitle")}</p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <Link href="/auth/sign-up" className={cn(buttonVariants({ size: "lg" }), "px-6")}>
+            <Link href="/auth/sign-up" className={cn(buttonVariants({ size: "lg" }), "rounded-xl px-6")}>
               Tạo tài khoản miễn phí
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
             <Link
               href="/search"
-              className="text-sm font-semibold text-[var(--stage-text-muted)] underline-offset-4 transition-colors duration-150 hover:text-[var(--stage-text)] hover:underline"
+              className="text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 transition-colors duration-150 hover:text-[var(--accent-primary)] hover:underline"
             >
               Xem việc làm đang tuyển
             </Link>
