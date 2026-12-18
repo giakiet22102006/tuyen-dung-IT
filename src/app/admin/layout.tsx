@@ -4,11 +4,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowLeft,
-  Shield,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
+import { NavAdminConsoleCraftIcon } from "@/components/icons/craft-icons";
 import { AdminNavLinks } from "@/components/layouts/admin-nav-links";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
@@ -72,7 +72,7 @@ export default async function AdminLayout({
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 w-full max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
@@ -87,13 +87,9 @@ export default async function AdminLayout({
             </span>
             <Link
               href="/admin"
-              className="inline-flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+              className="inline-flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-sky)]"
             >
-              <Shield
-                className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              <NavAdminConsoleCraftIcon className="h-[18px] w-[18px] shrink-0" />
               <span className="truncate">{t("nav.admin")}</span>
             </Link>
           </div>

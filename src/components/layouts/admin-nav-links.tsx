@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Briefcase,
-  Building2,
-  Flag,
-  LayoutDashboard,
-  ScrollText,
-  Tag,
-} from "lucide-react";
+  NavAdminConsoleCraftIcon,
+  NavAuditLogsCraftIcon,
+  NavJobModerationCraftIcon,
+  NavOrgModerationCraftIcon,
+  NavReportsCraftIcon,
+  NavSkillsCraftIcon,
+} from "@/components/icons/craft-icons";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,16 @@ export interface AdminNavLinksProps {
   openReportsCount: number;
 }
 
+type AdminNavTone = "emerald" | "sky" | "coral";
+
+const ADMIN_ACTIVE_TONE: Record<AdminNavTone, string> = {
+  emerald:
+    "border-[#a7f3d0] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)] shadow-[0_1px_2px_rgba(5,150,105,0.10)]",
+  sky: "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)] shadow-[0_1px_2px_rgba(2,132,199,0.10)]",
+  coral:
+    "border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)] shadow-[0_1px_2px_rgba(234,88,12,0.10)]",
+};
+
 export function AdminNavLinks({
   pendingOrgsCount,
   pendingJobsCount,
@@ -27,39 +37,51 @@ export function AdminNavLinks({
   const pathname = usePathname() ?? "";
 
   const items = [
-    { href: "/admin", label: "Tổng quan", icon: LayoutDashboard, exact: true, count: null },
+    {
+      href: "/admin",
+      label: "Tổng quan",
+      icon: NavAdminConsoleCraftIcon,
+      tone: "sky" as const,
+      exact: true,
+      count: null,
+    },
     {
       href: "/admin/organizations",
       label: "Duyệt Công ty",
-      icon: Building2,
+      icon: NavOrgModerationCraftIcon,
+      tone: "sky" as const,
       exact: false,
       count: pendingOrgsCount,
     },
     {
       href: "/admin/jobs",
       label: "Duyệt Tin tuyển dụng",
-      icon: Briefcase,
+      icon: NavJobModerationCraftIcon,
+      tone: "coral" as const,
       exact: false,
       count: pendingJobsCount,
     },
     {
       href: "/admin/skills",
       label: t("adminOps.navSkills"),
-      icon: Tag,
+      icon: NavSkillsCraftIcon,
+      tone: "emerald" as const,
       exact: false,
       count: null,
     },
     {
       href: "/admin/reports",
       label: t("adminOps.navReports"),
-      icon: Flag,
+      icon: NavReportsCraftIcon,
+      tone: "coral" as const,
       exact: false,
       count: openReportsCount,
     },
     {
       href: "/admin/audit-logs",
       label: t("adminOps.navAuditLogs"),
-      icon: ScrollText,
+      icon: NavAuditLogsCraftIcon,
+      tone: "sky" as const,
       exact: false,
       count: null,
     },
@@ -68,10 +90,10 @@ export function AdminNavLinks({
   return (
     <nav
       aria-label="Điều hướng quản trị hệ thống"
-      className="border-t border-[var(--border-default)] bg-[var(--bg-surface)]"
+      className="border-t border-[var(--border-default)] bg-[var(--bg-surface)]/90"
     >
-      <div className="mx-auto flex w-full max-w-[1400px] items-center gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
-        {items.map(({ href, label, icon: Icon, exact, count }) => {
+      <div className="mx-auto flex w-full max-w-[1400px] items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
+        {items.map(({ href, label, icon: Icon, tone, exact, count }) => {
           const isActive = exact
             ? pathname === href
             : pathname === href || pathname.startsWith(`${href}/`);
@@ -83,18 +105,11 @@ export function AdminNavLinks({
               className={cn(
                 "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
                 isActive
-                  ? "border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
-                  : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+                  ? ADMIN_ACTIVE_TONE[tone]
+                  : "border-transparent text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-subtle)]/80 hover:text-[var(--text-primary)]",
               )}
             >
-              <Icon
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  isActive ? "text-[var(--accent-primary)]" : "text-[var(--text-muted)]",
-                )}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              <Icon className="h-[18px] w-[18px] shrink-0" />
               <span>{label}</span>
               {count !== null ? (
                 <span

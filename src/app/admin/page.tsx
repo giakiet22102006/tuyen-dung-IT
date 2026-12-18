@@ -3,14 +3,19 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
-  Briefcase,
-  Building2,
-  ClipboardList,
-  FileCheck2,
-  ShieldAlert,
   ShieldCheck,
   Users,
 } from "lucide-react";
+import {
+  KpiActiveJobsSticker,
+  KpiPendingJobsSticker,
+  KpiPendingOrgsSticker,
+  KpiVerifiedOrgsSticker,
+  NavAdminConsoleCraftIcon,
+  NavAuditLogsCraftIcon,
+  NavJobModerationCraftIcon,
+  NavOrgModerationCraftIcon,
+} from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -96,79 +101,110 @@ export default async function AdminDashboardPage() {
       label: t("moderation.pendingOrgsCount"),
       value: summary.pendingOrgsCount,
       subtext: `Tổng ${summary.totalOrgsCount} tổ chức`,
-      icon: Building2,
-      tone:
+      sticker: KpiPendingOrgsSticker,
+      iconWellClass:
         summary.pendingOrgsCount > 0
-          ? "text-[var(--accent-coral)]"
-          : "text-[var(--accent-sky)]",
+          ? "border-[#fed7aa] bg-[var(--accent-coral-soft)]"
+          : "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
+      hoverBorderClass:
+        summary.pendingOrgsCount > 0 ? "hover:border-[#fdba74]" : "hover:border-[#7dd3fc]",
     },
     {
       label: t("moderation.pendingJobsCount"),
       value: summary.pendingJobsCount,
       subtext: `${summary.pausedJobsCount} tin đang tạm dừng`,
-      icon: ShieldAlert,
-      tone:
+      sticker: KpiPendingJobsSticker,
+      iconWellClass:
         summary.pendingJobsCount > 0
-          ? "text-[var(--accent-coral)]"
-          : "text-[var(--accent-sky)]",
+          ? "border-[#fde68a] bg-[#fffbeb]"
+          : "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
+      hoverBorderClass:
+        summary.pendingJobsCount > 0 ? "hover:border-[#fcd34d]" : "hover:border-[#7dd3fc]",
     },
     {
       label: t("moderation.verifiedOrgsCount"),
       value: summary.verifiedOrgsCount,
       subtext: `${summary.suspendedOrgsCount} đang tạm khóa`,
-      icon: ShieldCheck,
-      tone: "text-[var(--accent-sky)]",
+      sticker: KpiVerifiedOrgsSticker,
+      iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
+      hoverBorderClass: "hover:border-[#7dd3fc]",
     },
     {
       label: t("moderation.activeJobsCount"),
       value: summary.activeJobsCount,
       subtext: `Tổng ${summary.totalJobsCount} tin · ${summary.totalUsersCount} người dùng`,
-      icon: FileCheck2,
-      tone: "text-[var(--accent-primary)]",
+      sticker: KpiActiveJobsSticker,
+      iconWellClass: "border-[#a7f3d0] bg-[var(--accent-primary-soft)]",
+      hoverBorderClass: "hover:border-[#6ee7b7]",
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
-            Trung tâm Quản trị Hệ thống
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Phiên quản trị:{" "}
-            <span className="font-medium text-[var(--text-primary)]">{roleDisplayLabel}</span> (
-            {session.user.email}) · Đã xác thực 2FA.
-          </p>
+      <section className="relative overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] sm:p-6">
+        <div
+          aria-hidden="true"
+          className="vn-daylight-mesh pointer-events-none absolute inset-0 opacity-75"
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge variant="sky" className="gap-1.5">
+                <NavAdminConsoleCraftIcon className="h-3.5 w-3.5" />
+                <span>{roleDisplayLabel}</span>
+              </Badge>
+              <Badge variant="success" className="gap-1">
+                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Xác thực 2FA</span>
+              </Badge>
+            </div>
+            <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
+              Trung tâm Quản trị Hệ thống
+            </h1>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Phiên quản trị:{" "}
+              <span className="font-medium text-[var(--text-primary)]">{roleDisplayLabel}</span> (
+              {session.user.email}) · Kiểm duyệt tổ chức, tin tuyển dụng và nhật ký bảo mật.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Link
+              href="/admin/organizations?status=pending"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <NavOrgModerationCraftIcon className="h-4 w-4" />
+              <span>Duyệt Công ty</span>
+              <span className="tabular-nums">({summary.pendingOrgsCount})</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+            <Link
+              href="/admin/jobs?status=pending_moderation"
+              className={buttonVariants({ variant: "default", size: "sm" })}
+            >
+              <NavJobModerationCraftIcon className="h-4 w-4" />
+              <span>Duyệt Tin tuyển dụng</span>
+              <span className="tabular-nums">({summary.pendingJobsCount})</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/admin/organizations?status=pending"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <Building2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Duyệt Công ty</span>
-            <span className="tabular-nums">({summary.pendingOrgsCount})</span>
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-          <Link
-            href="/admin/jobs?status=pending_moderation"
-            className={buttonVariants({ variant: "default", size: "sm" })}
-          >
-            <Briefcase className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Duyệt Tin tuyển dụng</span>
-            <span className="tabular-nums">({summary.pendingJobsCount})</span>
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map(({ label, value, subtext, icon: Icon, tone }) => (
-          <Card key={label}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardDescription className="text-xs font-medium">{label}</CardDescription>
-              <Icon className={`h-4 w-4 ${tone}`} strokeWidth={1.75} aria-hidden="true" />
+        {metrics.map(({ label, value, subtext, sticker: Sticker, iconWellClass, hoverBorderClass }) => (
+          <Card
+            key={label}
+            className={`vn-spring-lift shadow-[var(--shadow-crisp)] ${hoverBorderClass}`}
+          >
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+              <CardDescription className="text-xs font-semibold text-[var(--text-secondary)]">
+                {label}
+              </CardDescription>
+              <span
+                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWellClass}`}
+              >
+                <Sticker className="h-8 w-8" />
+              </span>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
               <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums">
@@ -180,15 +216,11 @@ export default async function AdminDashboardPage() {
         ))}
       </div>
 
-      <Card>
+      <Card className="shadow-[var(--shadow-crisp)]">
         <CardHeader className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="inline-flex items-center gap-2">
-              <ClipboardList
-                className="h-4 w-4 text-[var(--accent-sky)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              <NavAuditLogsCraftIcon className="h-5 w-5" />
               <span>Nhật ký kiểm toán gần đây</span>
             </CardTitle>
             <CardDescription>

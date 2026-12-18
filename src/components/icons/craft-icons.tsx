@@ -700,3 +700,381 @@ export function GoogleLogoIcon({ className }: CraftIconProps) {
     </svg>
   );
 }
+
+/* ========================================================================== */
+/* 5. Authenticated Navigation Duotone Micro-Icons (viewBox 0 0 20 20)        */
+/* ========================================================================== */
+
+/* --- Candidate Navigation Icons --- */
+
+/** Candidate: Hồ sơ IT (Emerald/Sky ID profile badge). */
+export function NavProfileCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="2.5" y="3.2" width="15" height="13.6" rx="3.2" fill="#D1FAE5" stroke="#18181B" strokeWidth="1.5" />
+      <circle cx="7.4" cy="8.4" r="2.1" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.4" />
+      <path d="M4.6 13.8C5.1 12.2 6.1 11.5 7.4 11.5C8.7 11.5 9.7 12.2 10.2 13.8" stroke="#18181B" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M11.6 7.8H15M11.6 10.8H14.2" stroke="#059669" strokeWidth="1.55" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Candidate: Kho CV (Sky folder vault + crisp PDF page). */
+export function NavCvVaultCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M2.5 6.2C2.5 5 3.4 4.1 4.6 4.1H8.1L9.7 5.8H15.4C16.6 5.8 17.5 6.7 17.5 7.9V14.4C17.5 15.6 16.6 16.5 15.4 16.5H4.6C3.4 16.5 2.5 15.6 2.5 14.4V6.2Z" fill="#BAE6FD" stroke="#18181B" strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x="6" y="8.2" width="8" height="5.4" rx="1.2" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.35" />
+      <path d="M8.2 10.9H11.8" stroke="#0284C7" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Candidate: Đơn ứng tuyển (Coral briefcase + Emerald status dot). */
+export function NavApplicationsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M7.2 5.8V4.4C7.2 3.6 7.8 3 8.6 3H11.4C12.2 3 12.8 3.6 12.8 4.4V5.8" stroke="#18181B" strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="2.6" y="5.8" width="14.8" height="10.8" rx="2.8" fill="#FED7AA" stroke="#18181B" strokeWidth="1.5" />
+      <path d="M2.8 10.3H17.2" stroke="#18181B" strokeWidth="1.4" />
+      <rect x="8.3" y="8.8" width="3.4" height="3" rx="0.9" fill="#FFFFFF" stroke="#EA580C" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+/** Candidate: Lời mời Talent Pool (Sky envelope + Emerald wax dot). */
+export function NavInvitesCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="2.5" y="4.2" width="15" height="11.6" rx="2.6" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.5" />
+      <path d="M3.4 5.4L10 10.6L16.6 5.4" stroke="#18181B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="15" cy="13.8" r="2.4" fill="#10B981" stroke="#18181B" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+/** Candidate: Việc đã lưu (Amber/Coral bookmark ribbon). */
+export function NavSavedCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M5 3.6C5 2.8 5.6 2.2 6.4 2.2H13.6C14.4 2.2 15 2.8 15 3.6V17.4L10 14.1L5 17.4V3.6Z" fill="#FEF3C7" stroke="#18181B" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M8.2 7.5H11.8" stroke="#EA580C" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Candidate: Quyền riêng tư & Chặn công ty (Coral masked eye-shield). */
+export function NavPrivacyCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M2.5 10C4.6 6.8 7.2 5.4 10 5.4C12.8 5.4 15.4 6.8 17.5 10C15.4 13.2 12.8 14.6 10 14.6C7.2 14.6 4.6 13.2 2.5 10Z" fill="#FFEDD5" stroke="#18181B" strokeWidth="1.45" />
+      <circle cx="10" cy="10" r="2.2" fill="#FFFFFF" stroke="#EA580C" strokeWidth="1.4" />
+      <path d="M4.2 15.8L15.8 4.2" stroke="#18181B" strokeWidth="1.55" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Candidate: Bảo mật 2FA (Emerald security shield with check). */
+export function NavSecurityCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M10 2.3L16.2 4.8V9.6C16.2 13.6 13.5 16.5 10 17.7C6.5 16.5 3.8 13.6 3.8 9.6V4.8L10 2.3Z" fill="#D1FAE5" stroke="#18181B" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M7.5 10L9.2 11.7L12.7 8.2" stroke="#059669" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/* --- Workspace HR Navigation Icons --- */
+
+/** Workspace: Tổng quan (Tri-Tone 3-tile bento dashboard). */
+export function NavOverviewCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="2.6" y="2.8" width="6.4" height="8" rx="2" fill="#A7F3D0" stroke="#18181B" strokeWidth="1.45" />
+      <rect x="11" y="2.8" width="6.4" height="5.2" rx="1.8" fill="#BAE6FD" stroke="#18181B" strokeWidth="1.45" />
+      <rect x="11" y="10" width="6.4" height="7.2" rx="2" fill="#FED7AA" stroke="#18181B" strokeWidth="1.45" />
+      <rect x="2.6" y="12.8" width="6.4" height="4.4" rx="1.6" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.45" />
+    </svg>
+  );
+}
+
+/** Workspace: Tin tuyển dụng (Emerald job board card + accent pin). */
+export function NavJobsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M7.2 5.6V4.2C7.2 3.5 7.8 3 8.5 3H11.5C12.2 3 12.8 3.5 12.8 4.2V5.6" stroke="#18181B" strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="2.6" y="5.6" width="14.8" height="11" rx="2.8" fill="#D1FAE5" stroke="#18181B" strokeWidth="1.5" />
+      <path d="M6.2 10.6H13.8M6.2 13.4H10.6" stroke="#059669" strokeWidth="1.55" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Workspace: Ứng viên / 3-Pane ATS (Tri-tone kanban columns). */
+export function NavAtsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="2.5" y="3.2" width="4.2" height="13.6" rx="1.4" fill="#A7F3D0" stroke="#18181B" strokeWidth="1.4" />
+      <rect x="7.9" y="3.2" width="4.2" height="10.2" rx="1.4" fill="#BAE6FD" stroke="#18181B" strokeWidth="1.4" />
+      <rect x="13.3" y="3.2" width="4.2" height="7.4" rx="1.4" fill="#FED7AA" stroke="#18181B" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+/** Workspace: Lịch phỏng vấn (Coral/Sky calendar with emerald tick). */
+export function NavAvailabilityCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="2.8" y="4.5" width="14.4" height="12.5" rx="2.8" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
+      <path d="M3.4 7.3C3.4 5.7 4.4 5.1 5.6 5.1H14.4C15.6 5.1 16.6 5.7 16.6 7.3V8.2H3.4V7.3Z" fill="#FED7AA" />
+      <path d="M2.8 8.2H17.2M6.8 2.8V5.5M13.2 2.8V5.5" stroke="#18181B" strokeWidth="1.45" strokeLinecap="round" />
+      <path d="M7.5 12.4L9.2 14.1L12.7 10.6" stroke="#059669" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Workspace: Talent Pool (Sky search lens + candidate bust). */
+export function NavTalentPoolCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <circle cx="9.2" cy="9.2" r="6" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.5" />
+      <circle cx="9.2" cy="7.8" r="1.8" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.35" />
+      <path d="M6.7 12C7.2 10.8 8.1 10.3 9.2 10.3C10.3 10.3 11.2 10.8 11.7 12" stroke="#0284C7" strokeWidth="1.35" strokeLinecap="round" />
+      <path d="M13.8 13.8L17.2 17.2" stroke="#18181B" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Workspace: Thành viên (Coral/Sky dual member badges). */
+export function NavTeamCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <circle cx="7.8" cy="7.2" r="2.7" fill="#BAE6FD" stroke="#18181B" strokeWidth="1.45" />
+      <path d="M3.2 15.6C3.7 13 5.5 11.8 7.8 11.8C10.1 11.8 11.9 13 12.4 15.6" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.45" strokeLinecap="round" />
+      <circle cx="14.2" cy="8.4" r="2.1" fill="#FED7AA" stroke="#18181B" strokeWidth="1.4" />
+      <path d="M13.5 12.4C15.1 12.6 16.4 13.6 16.8 15.6" stroke="#EA580C" strokeWidth="1.45" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Workspace: Cài đặt doanh nghiệp (Emerald/Slate precision sliders). */
+export function NavSettingsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M3.2 6.2H16.8M3.2 13.8H16.8" stroke="#18181B" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="7.4" cy="6.2" r="2.4" fill="#A7F3D0" stroke="#18181B" strokeWidth="1.45" />
+      <circle cx="12.8" cy="13.8" r="2.4" fill="#BAE6FD" stroke="#18181B" strokeWidth="1.45" />
+    </svg>
+  );
+}
+
+/* --- Admin Navigation Icons --- */
+
+/** Admin: Tổng quan quản trị (Sky/Emerald shield console). */
+export function NavAdminConsoleCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M10 2.3L16.3 4.8V9.7C16.3 13.6 13.6 16.5 10 17.7C6.4 16.5 3.7 13.6 3.7 9.7V4.8L10 2.3Z" fill="#BAE6FD" stroke="#18181B" strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x="7" y="7.5" width="6" height="4.8" rx="1.2" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.35" />
+      <circle cx="10" cy="9.9" r="1" fill="#10B981" />
+    </svg>
+  );
+}
+
+/** Admin & Org switcher: Duyệt Công ty (Sky tower building + accent roof). */
+export function NavOrgModerationCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="3.2" y="3.2" width="9.4" height="13.8" rx="2" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.5" />
+      <path d="M12.6 8.2H15.6C16.4 8.2 17 8.8 17 9.6V17H12.6V8.2Z" fill="#A7F3D0" stroke="#18181B" strokeWidth="1.45" strokeLinejoin="round" />
+      <path d="M6.2 6.8H9.6M6.2 10H9.6M6.2 13.2H8.4" stroke="#0284C7" strokeWidth="1.45" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Admin: Duyệt Tin tuyển dụng (Coral moderation checklist). */
+export function NavJobModerationCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="3.4" y="3.6" width="13.2" height="13.8" rx="2.6" fill="#FFEDD5" stroke="#18181B" strokeWidth="1.5" />
+      <rect x="7.2" y="2.2" width="5.6" height="2.8" rx="1.2" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.35" />
+      <path d="M6.8 10.4L8.6 12.2L12.8 8" stroke="#EA580C" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Admin: Kỹ năng IT (Emerald/Sky tech tag). */
+export function NavSkillsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M3.2 9.4V4.5C3.2 3.8 3.8 3.2 4.5 3.2H9.4L16.6 10.4C17.1 10.9 17.1 11.8 16.6 12.3L12.3 16.6C11.8 17.1 10.9 17.1 10.4 16.6L3.2 9.4Z" fill="#D1FAE5" stroke="#18181B" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="6.8" cy="6.8" r="1.4" fill="#FFFFFF" stroke="#059669" strokeWidth="1.35" />
+    </svg>
+  );
+}
+
+/** Admin: Báo cáo vi phạm (Coral/Amber alert flag). */
+export function NavReportsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path d="M4.6 3V17.2" stroke="#18181B" strokeWidth="1.65" strokeLinecap="round" />
+      <path d="M4.6 3.8H14.8C15.5 3.8 15.9 4.6 15.4 5.2L13.5 7.6L15.4 10C15.9 10.6 15.5 11.4 14.8 11.4H4.6V3.8Z" fill="#FED7AA" stroke="#18181B" strokeWidth="1.45" strokeLinejoin="round" />
+      <circle cx="9.2" cy="7.6" r="1.2" fill="#EA580C" />
+    </svg>
+  );
+}
+
+/** Admin: Nhật ký kiểm toán (Sky ledger scroll). */
+export function NavAuditLogsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <rect x="3.5" y="2.8" width="13" height="14.4" rx="2.6" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.5" />
+      <path d="M6.6 6.8H13.4M6.6 10H13.4M6.6 13.2H10.6" stroke="#0284C7" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* ========================================================================== */
+/* 6. Authenticated Dashboard KPI Spot Stickers (viewBox 0 0 36 36)           */
+/* ========================================================================== */
+
+/** Candidate KPI: Profile Completeness Sticker. */
+export function KpiProfileSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="5" y="5" width="24" height="26" rx="6" transform="rotate(-5 17 18)" fill="#A7F3D0" />
+      <rect x="6" y="4.5" width="23" height="26" rx="5.5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <circle cx="14" cy="13.2" r="3.4" fill="#ECFDF5" stroke="#18181B" strokeWidth="1.6" />
+      <path d="M10.5 21.5H24.5M10.5 25.5H19" stroke="#18181B" strokeWidth="1.65" strokeLinecap="round" />
+      <circle cx="27.5" cy="25.5" r="5.5" fill="#10B981" stroke="#18181B" strokeWidth="1.65" />
+      <path d="M25.2 25.6L26.8 27.2L30 24" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Candidate KPI: Multi-CV Vault Sticker. */
+export function KpiCvVaultSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="7" y="5" width="22" height="24" rx="5.5" transform="rotate(5 18 17)" fill="#BAE6FD" />
+      <path d="M4.5 11.2C4.5 9.4 5.9 8 7.7 8H14L16.5 10.6H28.3C30.1 10.6 31.5 12 31.5 13.8V26.3C31.5 28.1 30.1 29.5 28.3 29.5H7.7C5.9 29.5 4.5 28.1 4.5 26.3V11.2Z" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" strokeLinejoin="round" />
+      <rect x="9.5" y="14.5" width="17" height="10.5" rx="2.5" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.5" />
+      <path d="M13 18.4H23M13 21.6H19" stroke="#0369A1" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Candidate KPI: Active Applications Sticker. */
+export function KpiApplicationsSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="6" y="8" width="25" height="21" rx="6" transform="rotate(-4 18 18)" fill="#FED7AA" />
+      <path d="M13 10.5V8.2C13 6.9 14 5.8 15.4 5.8H20.6C22 5.8 23 6.9 23 8.2V10.5" stroke="#18181B" strokeWidth="1.75" strokeLinecap="round" />
+      <rect x="5" y="10.5" width="26" height="19" rx="5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <path d="M5.5 18.2H30.5" stroke="#18181B" strokeWidth="1.6" />
+      <rect x="14.5" y="15.6" width="7" height="5.2" rx="1.6" fill="#FB923C" stroke="#18181B" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Candidate KPI: Talent Pool Invites Sticker. */
+export function KpiInvitesSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="5" y="8" width="26" height="20" rx="5.5" transform="rotate(4 18 18)" fill="#BAE6FD" />
+      <rect x="4.5" y="8.5" width="26" height="19.5" rx="5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <path d="M6.2 10.6L17.5 19.2L28.8 10.6" stroke="#18181B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="27.5" cy="24.5" r="5.5" fill="#38BDF8" stroke="#18181B" strokeWidth="1.65" />
+      <path d="M25.3 24.6L26.8 26.1L29.8 23.1" stroke="#FFFFFF" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Candidate KPI: Saved Jobs Sticker. */
+export function KpiSavedSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="9" y="5" width="19" height="25" rx="5" transform="rotate(-6 18 17)" fill="#FEF3C7" />
+      <path d="M9.5 6.5C9.5 5.1 10.6 4 12 4H24C25.4 4 26.5 5.1 26.5 6.5V31L18 25.4L9.5 31V6.5Z" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" strokeLinejoin="round" />
+      <path d="M14 11.5H22M14 16H19.5" stroke="#EA580C" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Workspace & Admin KPI: Active Jobs Broadcast Sticker (Emerald). */
+export function KpiActiveJobsSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="5" y="7" width="25" height="22" rx="6" transform="rotate(-5 17 18)" fill="#A7F3D0" />
+      <rect x="5.5" y="6.5" width="25" height="22" rx="5.5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <rect x="9.5" y="11" width="11" height="3.2" rx="1.6" fill="#10B981" />
+      <path d="M9.5 18.2H25.5M9.5 22.8H20" stroke="#18181B" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="27.5" cy="11.5" r="4.5" fill="#34D399" stroke="#18181B" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+/** Workspace KPI: 30-Day Publish Velocity Sticker (Coral). */
+export function KpiPublishVelocitySticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="6" y="7" width="24" height="22" rx="6" transform="rotate(5 18 18)" fill="#FED7AA" />
+      <rect x="5.5" y="8" width="24" height="21.5" rx="5.5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <path d="M6.4 13C6.4 10.4 8.2 9 10.6 9H24.4C26.8 9 28.6 10.4 28.6 13V14.5H6.4V13Z" fill="#FB923C" />
+      <path d="M5.5 14.5H29.5M12 5.2V10M23 5.2V10" stroke="#18181B" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M11 23.2L15.2 19.4L18.4 22L24 17.5" stroke="#EA580C" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Workspace KPI: Talent Pool Radar Sticker (Sky). */
+export function KpiTalentRadarSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <circle cx="17" cy="17" r="12" fill="#BAE6FD" />
+      <circle cx="16.5" cy="16.5" r="10.5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <circle cx="16.5" cy="13.8" r="3" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" />
+      <path d="M11.8 21.8C12.7 19.6 14.3 18.6 16.5 18.6C18.7 18.6 20.3 19.6 21.2 21.8" stroke="#0284C7" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M24.2 24.2L30.5 30.5" stroke="#18181B" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Admin KPI: Pending Orgs Moderation Sticker (Coral/Sky). */
+export function KpiPendingOrgsSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="6" y="6" width="18" height="24" rx="4.5" transform="rotate(-4 15 18)" fill="#FED7AA" />
+      <rect x="6.5" y="5.5" width="18.5" height="25" rx="4.2" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <path d="M11.5 11.5H20M11.5 16.5H20M11.5 21.5H16.5" stroke="#EA580C" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="27" cy="25" r="6" fill="#FB923C" stroke="#18181B" strokeWidth="1.7" />
+      <path d="M27 22V25.2L29.2 26.5" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Admin KPI: Pending Jobs Moderation Sticker (Coral/Amber). */
+export function KpiPendingJobsSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="7" y="6" width="22" height="24" rx="5.5" transform="rotate(4 18 18)" fill="#FEF3C7" />
+      <rect x="6.5" y="6.5" width="22" height="24" rx="5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <rect x="13" y="4" width="9" height="4.5" rx="2" fill="#FED7AA" stroke="#18181B" strokeWidth="1.6" />
+      <path d="M11.5 14.5H23.5M11.5 19.5H19" stroke="#18181B" strokeWidth="1.65" strokeLinecap="round" />
+      <circle cx="27" cy="25.5" r="5.5" fill="#FBBF24" stroke="#18181B" strokeWidth="1.65" />
+      <path d="M27 23V26M27 28H27.01" stroke="#18181B" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Admin KPI: Verified Organizations Sticker (Sky). */
+export function KpiVerifiedOrgsSticker({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" focusable="false" className={cn("h-9 w-9 shrink-0", className)}>
+      <rect x="6" y="6" width="18" height="24" rx="4.5" transform="rotate(-4 15 18)" fill="#BAE6FD" />
+      <rect x="6.5" y="5.5" width="18.5" height="25" rx="4.2" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.75" />
+      <path d="M11.5 11.5H20M11.5 16.5H20M11.5 21.5H16.5" stroke="#0284C7" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="27" cy="25" r="6" fill="#0284C7" stroke="#18181B" strokeWidth="1.7" />
+      <path d="M24.6 25.1L26.3 26.8L29.6 23.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
