@@ -13,6 +13,7 @@ import {
   NavSecurityCraftIcon,
 } from "@/components/icons/craft-icons";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
+import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -151,6 +152,7 @@ export function CandidateShell({ children, user, currentPath }: CandidateShellPr
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </main>
+      <LoginWelcomeSplash userName={user.name} role="candidate" />
     </div>
   );
 }

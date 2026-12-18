@@ -11,6 +11,7 @@ import {
   Check,
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
+import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import {
   NavAtsCraftIcon,
   NavAvailabilityCraftIcon,
@@ -46,6 +47,7 @@ export interface WorkspaceShellProps {
   children: React.ReactNode;
   org: WorkspaceOrgSummary;
   memberRole: WorkspaceMemberRole;
+  userName?: string;
   userOrgs?: readonly WorkspaceOrgSummary[];
   currentPath?: string;
 }
@@ -78,6 +80,7 @@ export function WorkspaceShell({
   children,
   org,
   memberRole,
+  userName,
   userOrgs = [],
   currentPath,
 }: WorkspaceShellProps) {
@@ -316,6 +319,11 @@ export function WorkspaceShell({
           <main className={cn("flex-1", isFullBleedAts ? "p-0" : "p-4 sm:p-6")}>{children}</main>
         </div>
       </div>
+      <LoginWelcomeSplash
+        userName={userName}
+        role="workspace"
+        roleLabel={`Workspace HR · ${org.name}`}
+      />
     </div>
   );
 }

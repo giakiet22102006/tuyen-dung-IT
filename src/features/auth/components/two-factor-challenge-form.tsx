@@ -13,6 +13,7 @@ import { twoFactorBackupSchema, twoFactorTotpSchema } from "@/features/auth/sche
 import { authClient } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
+import { markLoginWelcomePending } from "@/lib/welcome-splash";
 
 export interface TwoFactorChallengeFormProps {
   nextPath?: string;
@@ -72,6 +73,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
         return;
       }
 
+      markLoginWelcomePending();
       toast.success("Xác thực hai lớp thành công.");
       router.push(safeNext);
       router.refresh();

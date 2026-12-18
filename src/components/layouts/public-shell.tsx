@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
+import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -314,6 +315,16 @@ export function PublicShell({
       </footer>
 
       <CopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />
+      {user ? (
+        <LoginWelcomeSplash
+          userName={user.name}
+          role={
+            user.platformRole === "admin" || user.platformRole === "superadmin"
+              ? "admin"
+              : "candidate"
+          }
+        />
+      ) : null}
     </div>
   );
 }

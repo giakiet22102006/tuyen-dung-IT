@@ -15,6 +15,11 @@ import { signInSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
+import {
+  appendWelcomeQuery,
+  clearLoginWelcomePending,
+  markLoginWelcomePending,
+} from "@/lib/welcome-splash";
 
 export interface SignInFormProps {
   nextPath?: string;
@@ -91,6 +96,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
         return;
       }
 
+      markLoginWelcomePending();
       toast.success("Đăng nhập thành công.");
       router.push(safeNext);
       router.refresh();
@@ -108,17 +114,20 @@ export function SignInForm({ nextPath }: SignInFormProps) {
     setFormError(null);
     setIsSocialLoading(true);
     try {
+      markLoginWelcomePending();
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: safeNext,
+        callbackURL: appendWelcomeQuery(safeNext),
       });
       if (result.error) {
+        clearLoginWelcomePending();
         const message =
           result.error.message || "Đăng nhập Google chưa khả dụng trong môi trường này.";
         setFormError(message);
         toast.error(message);
       }
     } catch {
+      clearLoginWelcomePending();
       const message = "Không thể khởi tạo đăng nhập Google. Vui lòng thử lại.";
       setFormError(message);
       toast.error(message);

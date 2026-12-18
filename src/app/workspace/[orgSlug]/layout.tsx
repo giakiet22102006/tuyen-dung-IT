@@ -71,6 +71,7 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
     <WorkspaceShell
       org={{ name: ctx.organization.name, slug: ctx.organization.slug }}
       memberRole={ctx.member.role}
+      userName={ctx.session.user.name}
       userOrgs={userOrgs}
     >
       {children}

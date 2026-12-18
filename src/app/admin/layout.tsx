@@ -10,6 +10,7 @@ import {
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { NavAdminConsoleCraftIcon } from "@/components/icons/craft-icons";
 import { AdminNavLinks } from "@/components/layouts/admin-nav-links";
+import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -116,6 +117,7 @@ export default async function AdminLayout({
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </main>
+      <LoginWelcomeSplash userName={session.user.name} role="admin" />
     </div>
   );
 }
