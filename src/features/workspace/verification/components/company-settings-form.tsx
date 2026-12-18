@@ -41,6 +41,7 @@ import {
   type OrgVerificationStatus,
 } from "@/db/schema/workspace";
 import {
+  htmlToEditableMarkdown,
   plainTextToSafeHtml,
   RichTextToolbarTextarea,
 } from "@/features/workspace/components/rich-text-toolbar-textarea";
@@ -107,7 +108,7 @@ const SIZE_LABEL_KEYS: Record<CompanySize, MessageKey> = {
 };
 
 const SELECT_CLASS =
-  "flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
+  "block h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-0 text-sm leading-normal text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
 
 function renderStatusIcon(status: OrgVerificationStatus) {
   if (status === "verified") {
@@ -139,7 +140,9 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
   const [workingTime, setWorkingTime] = React.useState(organization.workingTime ?? "");
   const [overtimePolicy, setOvertimePolicy] = React.useState(organization.overtimePolicy ?? "");
   const [taxCode, setTaxCode] = React.useState(organization.taxCode ?? "");
-  const [descriptionHtml, setDescriptionHtml] = React.useState(organization.descriptionHtml ?? "");
+  const [descriptionHtml, setDescriptionHtml] = React.useState(() =>
+    htmlToEditableMarkdown(organization.descriptionHtml ?? ""),
+  );
 
   const [isSaving, setIsSaving] = React.useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = React.useState(false);

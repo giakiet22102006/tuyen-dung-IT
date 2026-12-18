@@ -40,6 +40,62 @@ function escapeHtmlText(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function decodeBasicHtmlEntities(raw: string): string {
+  // Decode &amp; last so encoded entities such as "&amp;lt;" are never double-unescaped.
+  return raw
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+/**
+ * Converts stored semantic HTML (such as `<p>`, `<h3>`, `<ul><li>`, `<strong>`, `<br />`)
+ * into clean editable Markdown/plain text so HR never sees raw `<p>...</p>` tags inside
+ * the rich-text toolbar editor. Plain text/Markdown inputs pass through untouched.
+ */
+export function htmlToEditableMarkdown(raw: string): string {
+  if (!raw.trim()) {
+    return "";
+  }
+  if (!BLOCK_HTML_RE.test(raw) && !INLINE_HTML_RE.test(raw)) {
+    return raw;
+  }
+
+  const normalized = raw
+    .replace(/\r\n?/g, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_m, inner: string) => {
+      const cleaned = inner.replace(/<[^>]+>/g, "").trim();
+      return cleaned ? `**${cleaned}**` : "";
+    })
+    .replace(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi, (_m, inner: string) => {
+      const cleaned = inner.replace(/<[^>]+>/g, "").trim();
+      return cleaned ? `\n\n## ${cleaned}\n\n` : "\n\n";
+    })
+    .replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_m, inner: string) => {
+      const cleaned = inner
+        .replace(/<[^>]+>/g, "")
+        .replace(/\s*\n\s*/g, " ")
+        .trim();
+      return cleaned ? `\n- ${cleaned}` : "";
+    })
+    .replace(/<\/(?:ul|ol)>/gi, "\n\n")
+    .replace(/<(?:ul|ol)\b[^>]*>/gi, "\n")
+    .replace(/<\/(?:p|div|blockquote|section|article)>/gi, "\n\n")
+    .replace(/<(?:p|div|blockquote|section|article)\b[^>]*>/gi, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "");
+
+  return decodeBasicHtmlEntities(normalized)
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/g, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function formatInlinePlainLine(line: string, preserveInlineHtml: boolean): string {
   const base = preserveInlineHtml ? line : escapeHtmlText(line);
   return base.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

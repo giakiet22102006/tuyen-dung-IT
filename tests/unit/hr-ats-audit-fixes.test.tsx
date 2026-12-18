@@ -10,6 +10,7 @@ import { AtsWorkspace, type AtsWorkspaceProps } from "@/features/ats/components/
 import { SentInvitesTable } from "@/features/talent-pool/components/sent-invites-table";
 import type { OrgSentTalentInviteItem } from "@/features/talent-pool/schemas";
 import {
+  htmlToEditableMarkdown,
   plainTextToSafeHtml,
   RichTextToolbarTextarea,
 } from "@/features/workspace/components/rich-text-toolbar-textarea";
@@ -433,6 +434,7 @@ describe("WorkspaceShell audit fixes (P0-1, P1-P2-1, P1-SYS-7)", () => {
 
     // Highlights "Ứng viên (ATS)" and NOT "Tin tuyển dụng" on /jobs/[jobId]/ats
     const mobileNav = screen.getByLabelText("Điều hướng Workspace di động");
+    expect(mobileNav.className).toContain("vn-no-scrollbar");
     const jobsLink = within(mobileNav).getByRole("link", { name: /Tin tuyển dụng/i });
     const atsLink = within(mobileNav).getByRole("link", { name: /Ứng viên \(ATS\)/i });
     expect(jobsLink.getAttribute("aria-current")).toBeNull();
@@ -465,8 +467,14 @@ describe("ATS Workspace, Applicant List & CV Pane fixes (P0-1, P0-6, P1-P2-1, P2
     expect(topBar.className).toContain("flex-col");
     expect(topBar.className).toContain("sm:flex-row");
 
+    const jobSwitcher = screen.getByLabelText("Chọn vị trí tuyển dụng...");
+    expect(jobSwitcher.className).toContain("appearance-none");
+    expect(jobSwitcher.className).toContain("pr-8");
+
     const stageSelect = screen.getByLabelText("Lọc theo vòng tuyển dụng");
     expect(stageSelect.tagName).toBe("SELECT");
+    expect(stageSelect.className).toContain("appearance-none");
+    expect(stageSelect.className).toContain("pr-8");
 
     fireEvent.change(stageSelect, { target: { value: STAGE_SCREENING_ID } });
     expect(screen.getByText("Trần Thị Lan")).toBeInTheDocument();
@@ -609,6 +617,18 @@ describe("Workspace Jobs Table, JobForm, RichTextToolbar & CompanySettingsForm (
     const pastedHtml = "<h3>Yêu cầu</h3><ul><li>3 năm kinh nghiệm</li></ul>";
     expect(plainTextToSafeHtml(pastedHtml)).toBe(pastedHtml);
 
+    // Stored HTML converts cleanly to editable Markdown without raw <p>/<h3>/<ul> tags
+    const editable = htmlToEditableMarkdown(
+      "<p>TechViet Labs là công ty SaaS &amp; Cloud.</p><h3>Yêu cầu</h3><ul><li>3 năm <strong>TypeScript</strong></li><li>PostgreSQL</li></ul>",
+    );
+    expect(editable).not.toContain("<p>");
+    expect(editable).not.toContain("<h3>");
+    expect(editable).toContain("TechViet Labs là công ty SaaS & Cloud.");
+    expect(editable).toContain("## Yêu cầu");
+    expect(editable).toContain("- 3 năm **TypeScript**");
+    expect(plainTextToSafeHtml(editable)).toContain("<h3>Yêu cầu</h3>");
+    expect(plainTextToSafeHtml(editable)).toContain("<strong>TypeScript</strong>");
+
     function Harness() {
       const [val, setVal] = React.useState(
         "<p>Xin chào</p><script>window.__xss=1</script><img src=x onerror=alert(1)>",
@@ -677,11 +697,15 @@ describe("Workspace Jobs Table, JobForm, RichTextToolbar & CompanySettingsForm (
           workingTime: null,
           overtimePolicy: null,
           taxCode: null,
-          descriptionHtml: null,
+          descriptionHtml: "<p>Công ty sản phẩm SaaS &amp; Cloud hàng đầu.</p>",
           verificationStatus: "verified",
         }}
       />,
     );
+
+    const descInput = screen.getByLabelText(/Giới thiệu công ty/i) as HTMLTextAreaElement;
+    expect(descInput.value).toBe("Công ty sản phẩm SaaS & Cloud hàng đầu.");
+    expect(descInput.value).not.toContain("<p>");
 
     fireEvent.click(screen.getByRole("button", { name: /Gỡ logo/i }));
     expect(fetchSpy).not.toHaveBeenCalled();

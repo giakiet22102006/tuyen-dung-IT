@@ -48,6 +48,7 @@ import {
   normalizeJobSalaryToVndGrossEquiv,
 } from "@/features/salary/calculator-2026";
 import {
+  htmlToEditableMarkdown,
   plainTextToSafeHtml,
   RichTextToolbarTextarea,
 } from "@/features/workspace/components/rich-text-toolbar-textarea";
@@ -117,7 +118,7 @@ const SCREENING_TYPE_LABELS: Record<ScreeningAnswerType, string> = {
 };
 
 const SELECT_CLASS =
-  "flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
+  "block h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-0 text-sm leading-normal text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
 
 const TEXTAREA_CLASS =
   "flex w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
@@ -307,7 +308,9 @@ export function JobForm({
   const [skillQuery, setSkillQuery] = React.useState("");
 
   const [benefitsText, setBenefitsText] = React.useState((initialJob?.benefits ?? []).join("\n"));
-  const [descriptionHtml, setDescriptionHtml] = React.useState(initialJob?.descriptionHtml ?? "");
+  const [descriptionHtml, setDescriptionHtml] = React.useState(() =>
+    htmlToEditableMarkdown(initialJob?.descriptionHtml ?? ""),
+  );
 
   const [questions, setQuestions] = React.useState<ScreeningQuestionDraft[]>(() =>
     toInitialQuestions(initialJob)
@@ -437,7 +440,7 @@ export function JobForm({
   };
 
   const handleApplyAiJd = (generated: AiJdApplyPayload) => {
-    setDescriptionHtml(generated.descriptionHtml);
+    setDescriptionHtml(htmlToEditableMarkdown(generated.descriptionHtml));
 
     const validSkillIds = new Set(skillsCatalog.map((skill) => skill.id));
     const mergedMust: string[] = [];
