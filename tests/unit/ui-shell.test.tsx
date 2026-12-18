@@ -576,7 +576,7 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
     expect(css).toContain("prefers-reduced-motion: no-preference");
     expect(css).not.toContain("animation-duration: 0.01ms");
     expect(css).not.toMatch(/transition:\s*all/);
-    expect(css).toContain("@view-transition");
+    expect(css).not.toContain("@view-transition");
     expect(css).toMatch(/::view-transition-old\(\*\)[\s\S]*animation:\s*none\s*!important/);
   });
 

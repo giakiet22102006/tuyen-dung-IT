@@ -887,12 +887,8 @@
 }
 
 /* ------------------------------------------------------------------------ */
-/* Pillar 4: page transitions (template wrapper + native View Transitions)  */
+/* Pillar 4: page transitions (template wrapper + route progress bar)       */
 /* ------------------------------------------------------------------------ */
-
-@view-transition {
-  navigation: auto;
-}
 
 .vn-route-progress {
   position: fixed;
@@ -1485,21 +1481,7 @@ html[data-vn-welcome-pending="1"]::after {
     animation: vn-mascot-3d-shadow 2.4s ease-in-out infinite;
   }
 
-  /* Zero-flash Daylight transition veil while router navigates to authenticated shell */
-html[data-vn-welcome-pending="1"]::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 56% 58% at 12% 16%, rgba(16, 185, 129, 0.24), transparent 66%),
-    radial-gradient(ellipse 56% 58% at 88% 16%, rgba(14, 165, 233, 0.24), transparent 66%),
-    radial-gradient(ellipse 58% 50% at 50% 88%, rgba(251, 146, 60, 0.18), transparent 68%),
-    #fafaf9;
-}
-
-.vn-splash-backdrop {
+  .vn-splash-backdrop {
     animation: vn-mesh-drift 16s ease-in-out infinite;
   }
 
