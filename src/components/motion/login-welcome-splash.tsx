@@ -480,7 +480,7 @@ export function LoginWelcomeSplash({
                   ? "Combo 3/3 · Turbo Jetpack kích hoạt! Bấm Vào ngay khi bạn sẵn sàng"
                   : isPaused
                     ? "Đang tạm dừng để bạn nghịch Dev-Bot · Chạm linh vật hoặc sticker xung quanh nhé!"
-                    : "Mẹo: Di chuột xem Dev-Bot liếc mắt · Chạm liên tiếp 3 lần để mở combo!"}
+                    : "Mẹo: Di chuột xem Dev-Bot nghiêng 3D · Chạm liên tiếp 3 lần để đổi tư thế!"}
           </p>
         </div>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import {
   CalendarPinIcon,
   CopilotPrismIcon,
@@ -18,13 +19,13 @@ export interface MascotStickerEvent {
 }
 
 export interface BrandMascotProps {
-  /** Enable physics hop, winking eyes, waving hand, radar pulse & confetti burst (reduced-motion safe). */
+  /** Enable 3D cartoon float, poof clouds, shockwave, comic notes & confetti burst (reduced-motion safe). */
   animated?: boolean;
   /** Compact size for inline embeds, `lg` for medium stage, or `xl` for full-screen welcome stage. */
   size?: "md" | "lg" | "xl";
   /** Optional cartoon speech bubble popped above the mascot head. */
   speechBubble?: string | null;
-  /** Enable click/tap combo Easter eggs, live eye-tracking, and clickable orbiting stickers. */
+  /** Enable click/tap 3-pose combo Easter eggs, 3D pointer tilt, and clickable orbiting stickers. */
   interactive?: boolean;
   /** Fired whenever the user clicks the mascot (passes the newly triggered mood & combo index 1..3). */
   onInteract?: (mood: Exclude<MascotMood, "idle">, comboStep: 1 | 2 | 3) => void;
@@ -44,18 +45,18 @@ interface ConfettiPiece {
 }
 
 const CONFETTI_BURST: readonly ConfettiPiece[] = [
-  { id: "c1", shape: "pill", color: "#10B981", tx: "-180px", ty: "-84px", rot: "-28deg", delay: "40ms" },
-  { id: "c2", shape: "diamond", color: "#38BDF8", tx: "184px", ty: "-78px", rot: "42deg", delay: "70ms" },
-  { id: "c3", shape: "dot", color: "#FB923C", tx: "-220px", ty: "14px", rot: "0deg", delay: "100ms" },
-  { id: "c4", shape: "tri", color: "#FBBF24", tx: "224px", ty: "22px", rot: "22deg", delay: "120ms" },
-  { id: "c5", shape: "ring", color: "#0284C7", tx: "-136px", ty: "88px", rot: "0deg", delay: "150ms" },
-  { id: "c6", shape: "dot", color: "#059669", tx: "142px", ty: "84px", rot: "0deg", delay: "170ms" },
-  { id: "c7", shape: "pill", color: "#FB923C", tx: "-76px", ty: "-104px", rot: "18deg", delay: "90ms" },
-  { id: "c8", shape: "diamond", color: "#10B981", tx: "84px", ty: "-100px", rot: "-32deg", delay: "130ms" },
-  { id: "c9", shape: "ring", color: "#EA580C", tx: "-158px", ty: "-28px", rot: "0deg", delay: "160ms" },
-  { id: "c10", shape: "tri", color: "#38BDF8", tx: "162px", ty: "-22px", rot: "-26deg", delay: "190ms" },
-  { id: "c11", shape: "pill", color: "#0284C7", tx: "-268px", ty: "-44px", rot: "14deg", delay: "140ms" },
-  { id: "c12", shape: "diamond", color: "#FB923C", tx: "272px", ty: "-38px", rot: "-24deg", delay: "180ms" },
+  { id: "c1", shape: "pill", color: "#10B981", tx: "-186px", ty: "-86px", rot: "-28deg", delay: "40ms" },
+  { id: "c2", shape: "diamond", color: "#38BDF8", tx: "190px", ty: "-80px", rot: "42deg", delay: "70ms" },
+  { id: "c3", shape: "dot", color: "#FB923C", tx: "-228px", ty: "16px", rot: "0deg", delay: "100ms" },
+  { id: "c4", shape: "tri", color: "#FBBF24", tx: "232px", ty: "22px", rot: "22deg", delay: "120ms" },
+  { id: "c5", shape: "ring", color: "#0284C7", tx: "-142px", ty: "92px", rot: "0deg", delay: "150ms" },
+  { id: "c6", shape: "dot", color: "#059669", tx: "148px", ty: "88px", rot: "0deg", delay: "170ms" },
+  { id: "c7", shape: "pill", color: "#FB923C", tx: "-78px", ty: "-112px", rot: "18deg", delay: "90ms" },
+  { id: "c8", shape: "diamond", color: "#10B981", tx: "86px", ty: "-108px", rot: "-32deg", delay: "130ms" },
+  { id: "c9", shape: "ring", color: "#EA580C", tx: "-164px", ty: "-30px", rot: "0deg", delay: "160ms" },
+  { id: "c10", shape: "tri", color: "#38BDF8", tx: "168px", ty: "-24px", rot: "-26deg", delay: "190ms" },
+  { id: "c11", shape: "pill", color: "#0284C7", tx: "-274px", ty: "-44px", rot: "14deg", delay: "140ms" },
+  { id: "c12", shape: "diamond", color: "#FB923C", tx: "278px", ty: "-38px", rot: "-24deg", delay: "180ms" },
 ];
 
 interface StickerConfig extends MascotStickerEvent {
@@ -129,21 +130,35 @@ const ORBIT_STICKERS: readonly StickerConfig[] = [
   },
 ];
 
+const POSE_ASSETS = {
+  idle: {
+    src: "/images/mascot/devbot-idle.webp",
+    testId: "brand-mascot-pose-idle",
+  },
+  cool: {
+    src: "/images/mascot/devbot-cool.webp",
+    testId: "brand-mascot-pose-cool",
+  },
+  jetpack: {
+    src: "/images/mascot/devbot-jetpack.webp",
+    testId: "brand-mascot-pose-jetpack",
+  },
+} as const;
+
 const CHEER_DURATION_MS = 920;
 const SPECIAL_MOOD_DURATION_MS = 2800;
 const MAX_LOOK_X = 5.2;
 const MAX_LOOK_Y = 3.2;
 
 /**
- * Animated VN.ITJobs "Dev-Bot Đeo Tai Nghe" Brand Mascot evolved from `<BrandMark />`:
- * - Obsidian rounded-square body (`#09090B`) with glossy OLED visor bezel + micro terminal LEDs
- * - Over-ear Electric Sky developer headphones, Emerald EQ ear-cups & curved boom mic
- * - Live 60fps pointer eye-tracking via rAF + CSS custom properties (`--vn-look-x/y`, zero React re-renders)
- * - 3-tier Easter-Egg click combo: (1) Cheer `> ^` hop → (2) 8-bit Pixel Sunglasses → (3) Turbo Jetpack flames
- * - 4 clickable/hoverable Duotone craft stickers that make Dev-Bot glance toward them and quip
- *
- * All keyframes live in `globals.css` using ONLY compositor-friendly `transform` and `opacity`
- * behind `@media (prefers-reduced-motion: no-preference)`.
+ * Animated 3D Clay VN.ITJobs Dev-Bot Mascot:
+ * - Pre-matted 512×512 transparent WebP 3D clay renders (26–30 KB each) featuring pearl-white
+ *   floating capsule silhouette, Emerald/Sky ear-fins, glossy dark visor, and embossed `>_` chest shield
+ * - 60fps 3D perspective tilt tracking (`--vn-tilt-x/y` + `--vn-look-x/y`) via rAF with zero React re-renders
+ * - Cartoon FX layers: landing puff clouds ("poof!"), shockwave ring, floating musical/code notes,
+ *   comic hand-wave arcs, Jetpack speed lines, and 12-piece 360-degree Tri-Tone confetti burst
+ * - 3-pose interactive combo: (1) Cheer jump → (2) 3D Pixel Sunglasses + Thumbs-up → (3) Turbo Jetpack Launch
+ * - 4 stationary-target orbiting Duotone stickers that tilt Dev-Bot toward them and quip
  */
 export function BrandMascot({
   animated = true,
@@ -158,7 +173,7 @@ export function BrandMascot({
   const isLarge = size === "lg" || isXl;
 
   const rootRef = React.useRef<HTMLDivElement | null>(null);
-  const svgRef = React.useRef<SVGSVGElement | null>(null);
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
   const moodTimerRef = React.useRef<number | null>(null);
   const rafIdRef = React.useRef<number | null>(null);
   const glanceLockedRef = React.useRef(false);
@@ -175,8 +190,12 @@ export function BrandMascot({
     if (!el) {
       return;
     }
+    const tiltY = (x / MAX_LOOK_X) * 15;
+    const tiltX = -(y / MAX_LOOK_Y) * 10;
     el.style.setProperty("--vn-look-x", `${x.toFixed(2)}px`);
     el.style.setProperty("--vn-look-y", `${y.toFixed(2)}px`);
+    el.style.setProperty("--vn-tilt-x", `${tiltX.toFixed(2)}deg`);
+    el.style.setProperty("--vn-tilt-y", `${tiltY.toFixed(2)}deg`);
   }, []);
 
   React.useEffect(() => {
@@ -190,7 +209,7 @@ export function BrandMascot({
     };
   }, []);
 
-  // 60fps compositor-only eye tracking via CSS custom properties (zero React re-renders)
+  // 60fps compositor-only 3D tilt tracking via CSS custom properties (zero React re-renders)
   React.useEffect(() => {
     if (!interactive || !animated) {
       setLookOffset(0, 0);
@@ -215,11 +234,11 @@ export function BrandMascot({
       if (glanceLockedRef.current) {
         return;
       }
-      const svg = svgRef.current;
-      if (!svg) {
+      const stage = stageRef.current;
+      if (!stage) {
         return;
       }
-      const rect = svg.getBoundingClientRect();
+      const rect = stage.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) {
         return;
       }
@@ -318,401 +337,199 @@ export function BrandMascot({
   const isCheering = mood !== "idle";
   const isCool = mood === "cool";
   const isJetpack = mood === "jetpack";
+  const activePose: keyof typeof POSE_ASSETS = isCool
+    ? "cool"
+    : isJetpack
+      ? "jetpack"
+      : "idle";
 
-  const mascotSvg = (
-    <svg
-      ref={svgRef}
-      viewBox="-24 -26 208 194"
-      fill="none"
-      focusable="false"
-      aria-hidden="true"
+  const characterBoxClass = isXl
+    ? "h-[212px] w-[212px] sm:h-[268px] sm:w-[268px]"
+    : isLarge
+      ? "h-[172px] w-[172px] sm:h-[188px] sm:w-[188px]"
+      : "h-[126px] w-[126px]";
+
+  const mascotCharacter = (
+    <div
+      ref={stageRef}
+      data-testid="brand-mascot-3d-stage"
       className={cn(
-        "relative z-10 shrink-0 overflow-visible",
-        isXl
-          ? "h-[196px] w-[206px] sm:h-[238px] sm:w-[250px]"
-          : isLarge
-            ? "h-[164px] w-[172px] sm:h-[176px] sm:w-[186px]"
-            : "h-[120px] w-[126px]",
+        "relative z-10 inline-flex shrink-0 items-center justify-center overflow-visible",
+        characterBoxClass,
       )}
     >
-      {/* Dynamic ground shadow synced with gravity hop / jetpack hover */}
-      <ellipse
-        className="vn-mascot-shadow"
-        cx="80"
-        cy="148"
-        rx="40"
-        ry="7"
-        fill="#09090B"
-        fillOpacity="0.12"
+      {/* Re-triggerable cartoon shockwave ring & puff ("poof!") landing clouds */}
+      <div
+        key={`fx-${burstKey}`}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
+      >
+        <span
+          className={cn(
+            "vn-mascot-shockwave absolute h-36 w-36 rounded-full border-2 sm:h-44 sm:w-44",
+            isCool
+              ? "border-[#38BDF8]/70"
+              : isJetpack
+                ? "border-[#FB923C]/75"
+                : "border-[#10B981]/65",
+          )}
+        />
+        {/* Left cartoon poof cloud */}
+        <svg
+          viewBox="0 0 48 30"
+          fill="none"
+          className="vn-mascot-poof-left absolute bottom-5 left-4 h-7 w-11 sm:bottom-6 sm:left-6 sm:h-8 sm:w-12"
+        >
+          <path
+            d="M12 24H37C41.4 24 45 20.6 45 16.4C45 12.5 42 9.3 38.2 8.9C36.9 4.4 32.7 1 27.6 1C22.2 1 17.8 4.9 16.9 10.1C15.8 9.6 14.5 9.3 13.2 9.3C8.7 9.3 5 12.7 5 16.9C5 20.8 8.1 24 12 24Z"
+            fill="#FFFFFF"
+            fillOpacity="0.92"
+            stroke="#BAE6FD"
+            strokeWidth="1.8"
+          />
+        </svg>
+        {/* Right cartoon poof cloud */}
+        <svg
+          viewBox="0 0 48 30"
+          fill="none"
+          className="vn-mascot-poof-right absolute bottom-5 right-4 h-7 w-11 sm:bottom-6 sm:right-6 sm:h-8 sm:w-12"
+        >
+          <path
+            d="M12 24H37C41.4 24 45 20.6 45 16.4C45 12.5 42 9.3 38.2 8.9C36.9 4.4 32.7 1 27.6 1C22.2 1 17.8 4.9 16.9 10.1C15.8 9.6 14.5 9.3 13.2 9.3C8.7 9.3 5 12.7 5 16.9C5 20.8 8.1 24 12 24Z"
+            fill="#FFFFFF"
+            fillOpacity="0.92"
+            stroke="#A7F3D0"
+            strokeWidth="1.8"
+          />
+        </svg>
+      </div>
+
+      {/* Cartoon ambient music note & code spark floating near headphones */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        className="vn-mascot-note-1 pointer-events-none absolute -right-1 top-3 h-5 w-5 text-[#0284C7] sm:right-0 sm:top-4 sm:h-6 sm:w-6"
+      >
+        <path
+          d="M9 18V6L19 4V16"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="6.5" cy="18" r="2.8" fill="#10B981" />
+        <circle cx="16.5" cy="16" r="2.8" fill="#38BDF8" />
+      </svg>
+
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 28 20"
+        fill="none"
+        className="vn-mascot-note-2 pointer-events-none absolute left-1 top-2 h-5 w-7 text-[#059669] sm:left-2 sm:top-3"
+      >
+        <path
+          d="M9 5L4 10L9 15M19 5L24 10L19 15M15.5 3.5L12.5 16.5"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+
+      {/* Comic waving motion arcs beside raised waving hand (idle/cheer) */}
+      {activePose === "idle" ? (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 28 36"
+          fill="none"
+          className="vn-mascot-comic-wave pointer-events-none absolute left-0 top-[44%] h-8 w-6 text-[#10B981] sm:-left-1 sm:h-9 sm:w-7"
+        >
+          <path
+            d="M18 6C12 12 12 24 18 30"
+            stroke="currentColor"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M10 10C6 14.5 6 21.5 10 26"
+            stroke="#38BDF8"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : null}
+
+      {/* Comic vertical speedlines flanking Dev-Bot in Combo 3 Turbo Jetpack */}
+      {isJetpack ? (
+        <svg
+          aria-hidden="true"
+          data-testid="brand-mascot-jetpack"
+          viewBox="0 0 220 220"
+          fill="none"
+          className="vn-mascot-speedlines pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+        >
+          <path
+            d="M16 42V94M28 118V166M204 38V92M192 114V162"
+            stroke="#38BDF8"
+            strokeOpacity="0.72"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M8 96V132M212 92V128"
+            stroke="#FB923C"
+            strokeOpacity="0.65"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : null}
+
+      {/* Soft dynamic oval ground shadow synced with floating bob */}
+      <div
+        aria-hidden="true"
+        className="vn-mascot-shadow pointer-events-none absolute bottom-1.5 h-3.5 w-28 rounded-full bg-[#09090B]/12 blur-[2px] sm:bottom-2 sm:h-4 sm:w-36"
       />
 
-      {/* Whole hopping / hovering mascot body */}
-      <g className="vn-mascot-body">
-        {/* Combo 3: Turbo Jetpack Booster Pods + Tri-Tone Thruster Flames */}
-        {isJetpack ? (
-          <g data-testid="brand-mascot-jetpack">
-            {/* Speed streaks */}
-            <path
-              d="M6 52V78M154 50V76M14 96V112M146 94V110"
-              stroke="#38BDF8"
-              strokeOpacity="0.55"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-            />
-            {/* Left & right metallic thruster nozzles */}
-            <rect
-              x="44"
-              y="114"
-              width="16"
-              height="16"
-              rx="5"
-              fill="#18181B"
-              stroke="#38BDF8"
-              strokeWidth="2"
-            />
-            <rect
-              x="100"
-              y="114"
-              width="16"
-              height="16"
-              rx="5"
-              fill="#18181B"
-              stroke="#38BDF8"
-              strokeWidth="2"
-            />
-            {/* Left thruster flame */}
-            <g className="vn-mascot-thruster-flame">
-              <path d="M46 130C46 144 50 154 52 158C54 154 58 144 58 130Z" fill="#FB923C" />
-              <path d="M48.5 130C48.5 139 50.8 147 52 150C53.2 147 55.5 139 55.5 130Z" fill="#FBBF24" />
-              <path d="M50.3 130C50.3 135 51.4 140 52 142C52.6 140 53.7 135 53.7 130Z" fill="#34D399" />
-            </g>
-            {/* Right thruster flame */}
-            <g className="vn-mascot-thruster-flame">
-              <path d="M102 130C102 144 106 154 108 158C110 154 114 144 114 130Z" fill="#FB923C" />
-              <path d="M104.5 130C104.5 139 106.8 147 108 150C109.2 147 111.5 139 111.5 130Z" fill="#FBBF24" />
-              <path d="M106.3 130C106.3 135 107.4 140 108 142C108.6 140 109.7 135 109.7 130Z" fill="#34D399" />
-            </g>
-          </g>
-        ) : null}
-
-        {/* Left expressive arm (raises up in triumph during Jetpack, bobs gently otherwise) */}
-        <g className="vn-mascot-hand-left">
-          {isJetpack ? (
-            <>
-              <path
-                d="M35 92C18 82 10 66 7 49"
-                stroke="#18181B"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <circle cx="6.5" cy="46" r="8" fill="#18181B" />
-              <circle cx="6.5" cy="46" r="3.4" fill="#38BDF8" />
-            </>
-          ) : (
-            <>
-              <path
-                d="M35 98C21 103 11 98 7.5 89"
-                stroke="#18181B"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <circle cx="7" cy="86.5" r="7.5" fill="#18181B" />
-              <circle cx="7" cy="86.5" r="3.2" fill="#38BDF8" />
-            </>
-          )}
-        </g>
-
-        {/* Right cheering waving hand */}
-        <g className="vn-mascot-hand-right">
-          <path
-            d={isJetpack ? "M125 90C142 80 150 64 153 47" : "M126 94C141 86 149 71 152 54"}
-            stroke="#18181B"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          <circle cx={isJetpack ? "153.5" : "152.5"} cy={isJetpack ? "44" : "51"} r="8" fill="#18181B" />
-          <circle cx={isJetpack ? "153.5" : "152.5"} cy={isJetpack ? "44" : "51"} r="3.4" fill="#10B981" />
-        </g>
-
-        {/* Little hopping sneakers / feet with crisp Tri-Tone accents */}
-        <g>
-          <rect x="52" y="122" width="19" height="11" rx="5.5" fill="#18181B" />
-          <rect x="89" y="122" width="19" height="11" rx="5.5" fill="#18181B" />
-          <rect x="55" y="125" width="8" height="2.8" rx="1.4" fill="#10B981" />
-          <rect x="92" y="125" width="8" height="2.8" rx="1.4" fill="#38BDF8" />
-          <circle cx="66.5" cy="126.4" r="1.4" fill="#FAFAFA" />
-          <circle cx="103.5" cy="126.4" r="1.4" fill="#FAFAFA" />
-        </g>
-
-        {/* Top-right Emerald Idea Antenna + expanding radar ripple (peeking cleanly over headband) */}
-        <g className="vn-mascot-antenna">
-          <path
-            d="M111 32L120 11"
-            stroke="#18181B"
-            strokeWidth="4.2"
-            strokeLinecap="round"
-          />
-          <circle
-            className="vn-mascot-signal-ring"
-            cx="122"
-            cy="6"
-            r="10"
-            stroke="#10B981"
-            strokeWidth="2.2"
-            fill="none"
-          />
-          <circle
-            className="vn-mascot-bulb-glow"
-            cx="122"
-            cy="6"
-            r="11.5"
-            fill="#10B981"
-            fillOpacity="0.22"
-          />
-          <circle
-            cx="122"
-            cy="6"
-            r="7"
-            fill="#10B981"
-            stroke="#18181B"
-            strokeWidth="2.4"
-          />
-          <circle cx="119.8" cy="3.8" r="2" fill="#ECFDF5" />
-        </g>
-
-        {/* Signature Phong cách 1: Over-Ear Developer Headphones (subtle inverse parallax) */}
-        <g className="vn-mascot-headset-track" data-testid="brand-mascot-headphones">
-          {/* Outer ink headband arch */}
-          <path
-            d="M27 76C27 17 133 17 133 76"
-            stroke="#18181B"
-            strokeWidth="12"
-            strokeLinecap="round"
-            fill="none"
-          />
-          {/* Electric Sky main headband */}
-          <path
-            d="M27 76C27 17 133 17 133 76"
-            stroke="#0284C7"
-            strokeWidth="6.8"
-            strokeLinecap="round"
-            fill="none"
-          />
-          {/* Top comfort cushion & glossy highlight */}
-          <path
-            d="M57 25C71 19 89 19 103 25"
-            stroke="#38BDF8"
-            strokeWidth="5.2"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <path
-            d="M64 22.5C74 19.5 86 19.5 96 22.5"
-            stroke="#E0F2FE"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            fill="none"
-          />
-
-          {/* Left earcup shell + cushion + Emerald EQ indicator */}
-          <rect
-            x="19"
-            y="63"
-            width="16"
-            height="34"
-            rx="8"
-            fill="#18181B"
-            stroke="#38BDF8"
-            strokeWidth="2.2"
-          />
-          <rect x="29" y="67" width="6" height="26" rx="3" fill="#27272A" />
-          <rect className="vn-mascot-eq-bar" x="23.5" y="72" width="3" height="16" rx="1.5" fill="#10B981" />
-
-          {/* Right earcup shell + cushion + Coral/Sky EQ indicator */}
-          <rect
-            x="125"
-            y="63"
-            width="16"
-            height="34"
-            rx="8"
-            fill="#18181B"
-            stroke="#38BDF8"
-            strokeWidth="2.2"
-          />
-          <rect x="125" y="67" width="6" height="26" rx="3" fill="#27272A" />
-          <rect
-            className="vn-mascot-eq-bar"
-            x="133.5"
-            y="72"
-            width="3"
-            height="16"
-            rx="1.5"
-            fill="#FB923C"
-          />
-        </g>
-
-        {/* Signature BrandMark Obsidian Rounded-Square Body */}
-        <rect
-          x="35"
-          y="38"
-          width="90"
-          height="88"
-          rx="25"
-          fill="#09090B"
-          stroke="#27272A"
-          strokeWidth="2.5"
-        />
-
-        {/* Glossy OLED Terminal Visor Faceplate */}
-        <rect
-          x="42"
-          y="46"
-          width="76"
-          height="72"
-          rx="18"
-          fill="#111827"
-          stroke="#1F2937"
-          strokeWidth="1.5"
-        />
-        {/* Diagonal glass sheen across OLED visor */}
-        <path
-          d="M52 47H78L55 72H43V56C43 51 47 47 52 47Z"
-          fill="#FFFFFF"
-          fillOpacity="0.08"
-        />
-        {/* Micro terminal window status dots (Emerald · Sky · Coral) */}
-        <circle cx="52" cy="54" r="2.2" fill="#10B981" />
-        <circle cx="59" cy="54" r="2.2" fill="#38BDF8" />
-        <circle cx="66" cy="54" r="2.2" fill="#FB923C" />
-
-        {/* Live Eye-Tracking Face Cluster (moves smoothly via --vn-look-x / --vn-look-y) */}
-        <g className="vn-mascot-face-track">
-          {/* Warm cheek blushes (brighter when cheering/jetpack) */}
-          <ellipse
-            cx="53"
-            cy="95"
-            rx={isCheering ? 6.5 : 5.2}
-            ry={isCheering ? 3.6 : 2.9}
-            fill="#FB923C"
-            fillOpacity={isCheering ? 0.78 : 0.45}
-          />
-          <ellipse
-            cx="107"
-            cy="95"
-            rx={isCheering ? 6.5 : 5.2}
-            ry={isCheering ? 3.6 : 2.9}
-            fill="#38BDF8"
-            fillOpacity={isCheering ? 0.78 : 0.45}
-          />
-
-          {/* Expressive Eyes: Left ">" chevron + Right expressive eye */}
-          <g className="vn-mascot-eyes">
-            <path
-              d="M54 69L66 78L54 87"
-              fill="none"
-              stroke="#FAFAFA"
-              strokeWidth="5.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {mood === "cheer" ? (
-              <path
-                d="M90 80C93 72 103 72 106 80"
-                fill="none"
-                stroke="#FAFAFA"
-                strokeWidth="5.6"
-                strokeLinecap="round"
-              />
-            ) : isJetpack ? (
-              <g className="vn-mascot-pupil-track">
-                {/* Thrilled bright star-spark eye for Turbo Jetpack */}
-                <path
-                  d="M98 67L100.8 74.2L108 77L100.8 79.8L98 87L95.2 79.8L88 77L95.2 74.2Z"
-                  fill="#38BDF8"
+      {/* Floating + 3D perspective-tilted 3D Clay Dev-Bot sprite container */}
+      <div className="vn-mascot-body relative z-10 h-full w-full">
+        <div
+          className="vn-mascot-3d-tilt relative h-full w-full"
+          data-testid={isCool ? "brand-mascot-sunglasses" : "brand-mascot-headphones"}
+        >
+          {(["idle", "cool", "jetpack"] as const).map((poseKey) => {
+            const isCurrent = activePose === poseKey;
+            const asset = POSE_ASSETS[poseKey];
+            return (
+              <div
+                key={isCurrent ? `${poseKey}-${burstKey}` : poseKey}
+                data-testid={asset.testId}
+                data-active={isCurrent ? "true" : "false"}
+                aria-hidden={!isCurrent}
+                className={cn(
+                  "absolute inset-0 flex items-center justify-center",
+                  isCurrent
+                    ? "vn-mascot-3d-pose-active opacity-100"
+                    : "pointer-events-none opacity-0",
+                )}
+              >
+                <Image
+                  src={asset.src}
+                  alt=""
+                  width={512}
+                  height={512}
+                  priority
+                  unoptimized
+                  draggable={false}
+                  className="h-full w-full select-none object-contain drop-shadow-[0_14px_22px_rgba(9,9,11,0.12)]"
                 />
-                <circle cx="98" cy="77" r="2.4" fill="#FAFAFA" />
-              </g>
-            ) : (
-              <g>
-                <rect x="92" y="68" width="12.5" height="19" rx="6.25" fill="#FAFAFA" />
-                <g className="vn-mascot-pupil-track">
-                  <circle cx="98.2" cy="76.5" r="3.6" fill="#0284C7" />
-                  <circle cx="96.8" cy="74.2" r="1.5" fill="#E0F2FE" />
-                </g>
-              </g>
-            )}
-          </g>
-
-          {/* Combo 2: 8-bit Pixel "Deal With It" Sunglasses */}
-          {isCool ? (
-            <g className="vn-mascot-shades" data-testid="brand-mascot-sunglasses">
-              {/* Bridge + outer temples */}
-              <rect x="44" y="69" width="72" height="4.5" fill="#09090B" />
-              {/* Left pixel lens */}
-              <rect x="48" y="69" width="28" height="15" rx="2" fill="#09090B" stroke="#38BDF8" strokeWidth="1.5" />
-              <rect x="52" y="84" width="20" height="3.5" fill="#09090B" />
-              {/* Left diagonal pixel shine */}
-              <rect x="52" y="72" width="4.5" height="4.5" fill="#FAFAFA" />
-              <rect x="56.5" y="76.5" width="4.5" height="4.5" fill="#38BDF8" />
-              {/* Right pixel lens */}
-              <rect x="84" y="69" width="28" height="15" rx="2" fill="#09090B" stroke="#38BDF8" strokeWidth="1.5" />
-              <rect x="88" y="84" width="20" height="3.5" fill="#09090B" />
-              {/* Right diagonal pixel shine */}
-              <rect x="88" y="72" width="4.5" height="4.5" fill="#FAFAFA" />
-              <rect x="92.5" y="76.5" width="4.5" height="4.5" fill="#38BDF8" />
-            </g>
-          ) : null}
-
-          {/* Signature Emerald "_" evolved into expressive mouth per mood */}
-          {mood === "cheer" || isJetpack ? (
-            <path
-              d="M66 96C72 110 88 110 94 96Z"
-              fill="#10B981"
-              stroke="#10B981"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-          ) : isCool ? (
-            <path
-              d="M68 100C76 105 87 103 94 97"
-              fill="none"
-              stroke="#10B981"
-              strokeWidth="5.4"
-              strokeLinecap="round"
-            />
-          ) : (
-            <path
-              d="M68 99C74 107 86 107 92 99"
-              fill="none"
-              stroke="#10B981"
-              strokeWidth="5.6"
-              strokeLinecap="round"
-            />
-          )}
-        </g>
-
-        {/* Curved Boom Mic sweeping from Left Earcup (in front of body rim) */}
-        <g className="vn-mascot-headset-track">
-          <path
-            d="M27 94C29 110 43 114 57 112"
-            stroke="#18181B"
-            strokeWidth="3.8"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <rect
-            x="54"
-            y="107.5"
-            width="11"
-            height="7.5"
-            rx="3.75"
-            fill="#18181B"
-            stroke="#FB923C"
-            strokeWidth="1.6"
-          />
-        </g>
-      </g>
-    </svg>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 
   return (
@@ -726,9 +543,9 @@ export function BrandMascot({
       className={cn(
         "vn-mascot relative inline-flex select-none flex-col items-center justify-center",
         isXl
-          ? "min-h-[258px] w-full max-w-[348px] sm:min-h-[308px] sm:max-w-[680px]"
+          ? "min-h-[268px] w-full max-w-[348px] sm:min-h-[328px] sm:max-w-[680px]"
           : isLarge
-            ? "min-h-[214px] w-[280px] sm:min-h-[228px] sm:w-[316px]"
+            ? "min-h-[214px] w-[280px] sm:min-h-[236px] sm:w-[316px]"
             : "min-h-[144px] w-[204px]",
         className,
       )}
@@ -767,10 +584,10 @@ export function BrandMascot({
         className={cn(
           "relative inline-flex items-center justify-center",
           isXl
-            ? "h-[216px] w-full sm:h-[254px]"
+            ? "h-[224px] w-full sm:h-[278px]"
             : isLarge
-              ? "h-[178px] w-full sm:h-[190px]"
-              : "h-[132px] w-full",
+              ? "h-[184px] w-full sm:h-[200px]"
+              : "h-[134px] w-full",
         )}
       >
         {/* 360-degree Tri-Tone geometric confetti burst (re-triggers on cheer & combo) */}
@@ -825,7 +642,7 @@ export function BrandMascot({
           ))}
         </div>
 
-        {/* Orbiting Duotone Craft Stickers (interactive buttons in splash, decorative spans when static) */}
+        {/* Orbiting Duotone Craft Stickers (stationary hit-targets + floating inner badges) */}
         {ORBIT_STICKERS.map((sticker) => {
           const iconSizeClass =
             sticker.id === "verified"
@@ -896,19 +713,19 @@ export function BrandMascot({
           );
         })}
 
-        {/* Core Mascot Character (clickable 3-combo Easter egg button when interactive) */}
+        {/* Core 3D Mascot Character (clickable 3-combo Easter egg button when interactive) */}
         {interactive ? (
           <button
             type="button"
             onClick={handleCheer}
             aria-label="Chạm vào linh vật VN.ITJobs để cổ vũ"
-            title="Chạm liên tiếp 3 lần để mở combo!"
+            title="Chạm liên tiếp 3 lần để mở combo 3D!"
             className="group relative z-10 inline-flex cursor-pointer items-center justify-center rounded-3xl p-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-primary)]"
           >
-            {mascotSvg}
+            {mascotCharacter}
           </button>
         ) : (
-          mascotSvg
+          mascotCharacter
         )}
       </div>
     </div>

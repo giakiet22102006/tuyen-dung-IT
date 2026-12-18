@@ -357,10 +357,19 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     const mascot = screen.getByTestId("brand-mascot");
     expect(mascot.getAttribute("data-animate")).toBe("true");
     expect(mascot.getAttribute("data-mood")).toBe("idle");
-    expect(screen.getByTestId("brand-mascot-headphones")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-3d-stage")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-pose-idle").getAttribute("data-active")).toBe("true");
+    expect(screen.getByTestId("brand-mascot-pose-cool").getAttribute("data-active")).toBe("false");
+    expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("false");
     expect(mascot.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
     expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(emojiRe.test(container.textContent ?? "")).toBe(false);
+
+    // Ensure all 3 pre-matted 3D WebP mascot poses exist under public/images/mascot/
+    for (const file of ["devbot-idle.webp", "devbot-cool.webp", "devbot-jetpack.webp"]) {
+      const fullPath = path.resolve(process.cwd(), "public/images/mascot", file);
+      expect(fs.existsSync(fullPath)).toBe(true);
+    }
   });
 
   it("safely appends ?welcome=1 while preserving query params, hashes, and blocking external paths", () => {
@@ -431,11 +440,13 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
 
     fireEvent.click(mascotBtn);
     expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("cool");
+    expect(screen.getByTestId("brand-mascot-pose-cool").getAttribute("data-active")).toBe("true");
     expect(screen.getByTestId("brand-mascot-sunglasses")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent("Trùm IT lên sóng!");
 
     fireEvent.click(mascotBtn);
     expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("jetpack");
+    expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("true");
     expect(screen.getByTestId("brand-mascot-jetpack")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(
       "Full năng lượng, săn offer xịn thôi!",
@@ -552,6 +563,11 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "vn-shake",
       "vn-logo-draw",
       "vn-scroll-reveal",
+      "vn-mascot-3d-float",
+      "vn-mascot-3d-cheer",
+      "vn-mascot-3d-swap",
+      "vn-mascot-poof-left",
+      "vn-mascot-shockwave",
       "vn-mascot-hop",
       "vn-mascot-cheer-hop",
       "vn-mascot-jetpack-float",
