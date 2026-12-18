@@ -48,7 +48,7 @@ export default function PrivacyPage() {
       <div className="mx-auto max-w-[920px] space-y-8 py-4">
         <header className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="success">
+            <Badge variant="sky">
               <Scale className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>Luật 91/2025/QH15 (Điều 25)</span>
             </Badge>
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
             </Badge>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
             {t("staticPages.privacyTitle")}
           </h1>
 
@@ -68,9 +68,9 @@ export default function PrivacyPage() {
 
         {/* Core Legal Pillars */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Card>
+          <Card className="shadow-[var(--shadow-crisp)]">
             <CardHeader>
-              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
                 <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <CardTitle className="text-base">Ẩn danh PII (redactCvPii) &amp; AI Opt-in</CardTitle>
@@ -94,9 +94,9 @@ export default function PrivacyPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="shadow-[var(--shadow-crisp)]">
             <CardHeader>
-              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--status-success-soft)] text-[var(--status-success-text)]">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]">
                 <Clock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <CardTitle className="text-base">
@@ -123,11 +123,11 @@ export default function PrivacyPage() {
         </div>
 
         {/* Detailed Editorial Sections */}
-        <article className="space-y-6 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6">
+        <article className="space-y-6 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-crisp)]">
           <section className="max-w-[68ch] space-y-2">
             <div className="flex items-center gap-2">
               <FileLock2 className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
                 1. Lưu trữ CV an toàn &amp; Kiểm soát truy cập
               </h2>
             </div>
@@ -145,8 +145,8 @@ export default function PrivacyPage() {
 
           <section className="max-w-[68ch] space-y-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              <ShieldCheck className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
                 2. Nhật ký đồng ý bất biến &amp; Quyền kiểm soát Talent Pool
               </h2>
             </div>
@@ -165,8 +165,8 @@ export default function PrivacyPage() {
 
           <section className="max-w-[68ch] space-y-2">
             <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              <KeyRound className="h-4 w-4 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
                 3. Quyền xuất dữ liệu (Export JSON) &amp; Xóa tài khoản (Delete Account)
               </h2>
             </div>

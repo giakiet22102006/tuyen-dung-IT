@@ -85,7 +85,7 @@ export function TabsTrigger({ value, className, onClick, ...props }: TabsTrigger
       className={cn(
         "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150",
         isActive
-          ? "bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+          ? "bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-[0_0_0_1px_rgba(9,9,11,0.04),0_1px_2px_rgba(9,9,11,0.08)]"
           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
         className,
       )}

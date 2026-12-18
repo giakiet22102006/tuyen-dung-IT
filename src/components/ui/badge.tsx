@@ -8,13 +8,17 @@ export const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          "border-transparent bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]",
+          "border-[var(--accent-primary)]/15 bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]",
         secondary:
           "border-transparent bg-[var(--bg-subtle)] text-[var(--text-secondary)]",
         outline:
           "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)]",
         success:
           "border-[var(--status-success)]/20 bg-[var(--status-success-soft)] text-[var(--status-success-text)]",
+        sky:
+          "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]",
+        coral:
+          "border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)]",
         warning:
           "border-[var(--status-warning)]/20 bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]",
         danger:

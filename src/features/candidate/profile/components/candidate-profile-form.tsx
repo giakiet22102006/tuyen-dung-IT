@@ -389,7 +389,7 @@ export function CandidateProfileForm({
               className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
             >
               <div
-                className={cn("h-full rounded-full transition-all duration-200", barColorClass)}
+                className={cn("h-full rounded-full transition-colors duration-200", barColorClass)}
                 style={{ width: `${Math.min(100, Math.max(0, completeness.score))}%` }}
               />
             </div>

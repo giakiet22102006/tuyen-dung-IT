@@ -67,7 +67,7 @@ export interface AiJdAssistantPanelProps {
 
 const GRADE_BADGE_VARIANT: Record<JdLintGrade, BadgeProps["variant"]> = {
   A: "success",
-  B: "default",
+  B: "sky",
   C: "warning",
   D: "danger",
 };
@@ -77,7 +77,7 @@ const WARNING_BOX_STYLES: Record<JdLintSeverity, string> = {
     "border-[var(--status-danger)]/30 bg-[var(--status-danger-soft)] text-[var(--status-danger-text)]",
   warning:
     "border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]",
-  info: "border-[var(--accent-primary)]/25 bg-[var(--accent-primary-soft)] text-[var(--text-primary)]",
+  info: "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]",
 };
 
 function parseBulletLines(raw: string): string[] {
@@ -100,7 +100,7 @@ function WarningIcon({ severity }: { severity: JdLintSeverity }) {
   }
   return (
     <Info
-      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-sky)]"
       strokeWidth={1.75}
       aria-hidden="true"
     />
@@ -220,7 +220,7 @@ export function AiJdAssistantPanel({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
               <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <CardTitle className="text-base">{t("aiJd.title")}</CardTitle>
@@ -242,7 +242,7 @@ export function AiJdAssistantPanel({
               />
             ) : (
               <ClipboardCheck
-                className="h-4 w-4 text-[var(--accent-primary)]"
+                className="h-4 w-4 text-[var(--accent-sky)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />

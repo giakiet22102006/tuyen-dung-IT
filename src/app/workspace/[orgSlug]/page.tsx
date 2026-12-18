@@ -53,7 +53,7 @@ const ROLE_LABEL_KEYS: Record<OrgRole, MessageKey> = {
 function renderVerificationBadge(status: OrgVerificationStatus) {
   if (status === "verified") {
     return (
-      <Badge variant="success" className="gap-1">
+      <Badge variant="sky" className="gap-1">
         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         <span>Verified Domain</span>
       </Badge>
@@ -153,6 +153,8 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       limit: activeJobLimit,
       unitText: `${activeJobsCount}/${activeJobLimit} tin đang mở`,
       icon: Briefcase,
+      iconColor: "text-[var(--accent-primary)]",
+      barColor: "bg-[var(--accent-primary)]",
     },
     {
       label: "Lượt đăng mới trong 30 ngày",
@@ -160,6 +162,8 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       limit: monthlyPublishCap,
       unitText: `${monthlyPublishedCount}/${monthlyPublishCap} lượt đăng / 30 ngày`,
       icon: CalendarClock,
+      iconColor: "text-[var(--accent-coral)]",
+      barColor: "bg-[var(--accent-coral)]",
     },
     {
       label: "Lời mời Talent Pool hôm nay",
@@ -167,6 +171,8 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       limit: dailyInviteCap,
       unitText: `${dailyInvitesCount}/${dailyInviteCap} lời mời Talent Pool / ngày`,
       icon: Sparkles,
+      iconColor: "text-[var(--accent-sky)]",
+      barColor: "bg-[var(--accent-sky)]",
     },
   ];
 
@@ -175,7 +181,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
               {ctx.organization.name}
             </h1>
             {renderVerificationBadge(ctx.organization.verificationStatus)}
@@ -197,17 +203,13 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        {quotaMeters.map(({ label, used, limit, unitText, icon: Icon }) => {
+        {quotaMeters.map(({ label, used, limit, unitText, icon: Icon, iconColor, barColor }) => {
           const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
           return (
             <Card key={label}>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardDescription className="text-xs font-medium">{label}</CardDescription>
-                <Icon
-                  className="h-4 w-4 text-[var(--accent-primary)]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
+                <Icon className={`h-4 w-4 ${iconColor}`} strokeWidth={1.75} aria-hidden="true" />
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 <p className="font-mono text-lg font-semibold text-[var(--text-primary)] tabular-nums">
@@ -222,7 +224,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
                   className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
                 >
                   <div
-                    className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-200"
+                    className={`h-full rounded-full ${barColor}`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -236,14 +238,14 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
         <CardHeader>
           <CardTitle>Xác minh tên miền doanh nghiệp (Verified Domain)</CardTitle>
           <CardDescription>
-            Công ty đã xác minh tên miền email sẽ hiển thị huy hiệu Verified Emerald và được xuất
+            Công ty đã xác minh tên miền email sẽ hiển thị huy hiệu Verified Domain và được xuất
             bản tin tuyển dụng ngay lập tức.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2 text-sm">
           {orgDetails && orgDetails.verifiedEmailDomains.length > 0 ? (
             orgDetails.verifiedEmailDomains.map((domain) => (
-              <Badge key={domain} variant="success" className="font-mono">
+              <Badge key={domain} variant="sky" className="font-mono">
                 @{domain}
               </Badge>
             ))

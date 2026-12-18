@@ -16,9 +16,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { COMPANY_MODELS, type CompanyModel } from "@/db/schema";
 import { listVerifiedCompanies } from "@/features/companies/queries";
+import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -84,23 +86,36 @@ export default async function CompaniesPage({
   };
 
   return (
-    <PublicShellServer>
-      <div className="mx-auto max-w-[1000px]">
-        <header className="mb-6">
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
+    <PublicShellServer heroTone="dark">
+      {/* Compact Deep Carbon-Slate Header Band */}
+      <section className="vn-stage relative isolate overflow-hidden bg-[var(--stage-bg)] text-[var(--stage-text)]">
+        <div aria-hidden="true" className="vn-arch-grid pointer-events-none absolute inset-0 -z-10" />
+        <div
+          aria-hidden="true"
+          className="vn-focus-light pointer-events-none absolute left-1/2 top-[-160px] -z-10 h-[520px] w-[min(1040px,140vw)] -translate-x-1/2"
+        />
+        <div className="mx-auto w-full max-w-[1100px] px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--stage-border)] bg-[var(--stage-surface)] px-3 py-1 text-xs font-medium text-[var(--accent-sky-bright)]">
+            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Xác minh tên miền · Đo SLA phản hồi 90 ngày</span>
+          </div>
+          <h1 className="font-display text-[30px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--stage-text)] sm:text-[40px]">
             {t("companies.title")}
           </h1>
-          <p className="mt-1.5 max-w-[68ch] text-sm text-[var(--text-secondary)]">
+          <p className="mt-2.5 max-w-[64ch] text-[15px] leading-relaxed text-[var(--stage-text-muted)]">
             {t("companies.subtitle")}
           </p>
-        </header>
+        </div>
+      </section>
 
-        {/* Filter Form */}
-        <form
-          action="/companies"
-          method="get"
-          className="mb-6 flex flex-col gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center"
-        >
+      <div className="bg-[var(--bg-canvas)] py-8 sm:py-10">
+        <div className="mx-auto w-full max-w-[1100px] px-4 sm:px-6 lg:px-8">
+          {/* Filter Form */}
+          <form
+            action="/companies"
+            method="get"
+            className="mb-6 flex flex-col gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)] sm:flex-row sm:items-center"
+          >
           <div className="relative flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -159,16 +174,22 @@ export default async function CompaniesPage({
                 Boolean(trust?.sampleQualified) &&
                 trust?.responseRate90d !== null &&
                 trust?.medianResponseHours90d !== null;
+              const monogramTone = getCompanyMonogramTone(company.slug || company.name);
 
               return (
                 <article
                   key={company.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+                  className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)]"
                 >
                   <div className="flex items-start gap-3.5">
                     <Link
                       href={`/companies/${company.slug}`}
-                      className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-subtle)] font-mono text-sm font-semibold text-[var(--text-primary)]"
+                      className={cn(
+                        "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold",
+                        company.logoUrl
+                          ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                          : monogramTone.className,
+                      )}
                     >
                       {company.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -187,13 +208,13 @@ export default async function CompaniesPage({
                         <h2 className="truncate text-base font-semibold text-[var(--text-primary)]">
                           <Link
                             href={`/companies/${company.slug}`}
-                            className="hover:text-[var(--accent-primary)]"
+                            className="transition-colors duration-150 hover:text-[var(--accent-primary)]"
                           >
                             {company.name}
                           </Link>
                         </h2>
                         {company.hasVerifiedDomain ? (
-                          <Badge variant="success">
+                          <Badge variant="sky">
                             <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             Verified Domain
                           </Badge>
@@ -224,8 +245,8 @@ export default async function CompaniesPage({
                     </Link>
 
                     {qualified ? (
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--status-success-text)]">
-                        <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--accent-coral-text)]">
+                        <Clock className="h-3.5 w-3.5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                         <span>
                           Phản hồi {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
                           {formatNumberTrimmed(trust!.medianResponseHours90d!)}h
@@ -295,6 +316,7 @@ export default async function CompaniesPage({
             )}
           </nav>
         ) : null}
+        </div>
       </div>
     </PublicShellServer>
   );

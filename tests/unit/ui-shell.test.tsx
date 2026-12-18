@@ -1,13 +1,36 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { PublicShell } from "@/components/layouts/public-shell";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { WorkspaceShell } from "@/components/layouts/workspace-shell";
+import { KineticMarquee } from "@/components/motion/kinetic-marquee";
+import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
+
+const mockPush = vi.fn();
+const mockRefresh = vi.fn();
+const mockSignOut = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+    refresh: mockRefresh,
+    replace: vi.fn(),
+  }),
+  usePathname: () => null,
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock("@/lib/auth-client", () => ({
+  authClient: {
+    signOut: (...args: unknown[]) => mockSignOut(...args),
+  },
+}));
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
 });
 
 describe("PublicShell and CopilotDrawerPlaceholder", () => {
@@ -42,11 +65,86 @@ describe("PublicShell and CopilotDrawerPlaceholder", () => {
     fireEvent.click(screen.getByTestId("sheet-backdrop"));
     expect(screen.queryByRole("dialog", { name: /Trợ lý nghề nghiệp AI/i })).not.toBeInTheDocument();
   });
+
+  it("renders the inline SVG BrandMark inside the brand link with a single view-transition-name", () => {
+    const { container } = render(
+      <PublicShell heroTone="dark">
+        <div>Trang chủ</div>
+      </PublicShell>,
+    );
+
+    const brandLink = screen.getByRole("link", { name: /VN\.ITJobs/i });
+    expect(brandLink.querySelector("svg.vn-brand")).not.toBeNull();
+    expect(container.querySelector("header")?.getAttribute("data-tone")).toBe("dark");
+
+    const named = Array.from(container.querySelectorAll<SVGElement>("svg.vn-brand")).filter(
+      (node) => node.style.getPropertyValue("view-transition-name") === "brand-mark",
+    );
+    expect(named.length).toBeLessThanOrEqual(1);
+  });
+
+  it("exposes a direct Đăng xuất action in the user menu without nested button>a elements", async () => {
+    mockSignOut.mockResolvedValue({ data: { success: true }, error: null });
+
+    const { container } = render(
+      <PublicShell user={{ name: "Nguyễn Minh", email: "dev.minh@example.com" }}>
+        <div>Trang công khai</div>
+      </PublicShell>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Nguyễn Minh/i }));
+    expect(container.querySelector("button a")).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /Ứng viên/i }).tagName).toBe("A");
+
+    const signOutItem = screen.getByRole("menuitem", { name: /Đăng xuất/i });
+    expect(signOutItem).toBeInTheDocument();
+
+    fireEvent.click(signOutItem);
+
+    await waitFor(() => {
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith("/");
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe("KineticMarquee WCAG 2.2.2 pause control", () => {
+  it("renders a keyboard button that flips Tạm dừng / Chạy tiếp without aria-pressed and pauses the track", () => {
+    const { container } = render(
+      <KineticMarquee
+        label="Kỹ năng IT phổ biến"
+        items={[<span key="ts">TypeScript</span>, <span key="go">Go</span>]}
+      />,
+    );
+
+    const region = screen.getByRole("region", { name: "Kỹ năng IT phổ biến" });
+    expect(region.getAttribute("data-paused")).toBe("false");
+
+    // Clone row is hidden from assistive tech and from the tab order.
+    const clone = container.querySelector(".vn-marquee-clone");
+    expect(clone?.getAttribute("aria-hidden")).toBe("true");
+    expect(clone?.hasAttribute("inert")).toBe(true);
+
+    const pauseButton = screen.getByRole("button", { name: "Tạm dừng" });
+    expect(pauseButton.tagName).toBe("BUTTON");
+    expect(pauseButton.hasAttribute("aria-pressed")).toBe(false);
+
+    fireEvent.click(pauseButton);
+    expect(region.getAttribute("data-paused")).toBe("true");
+
+    const resumeButton = screen.getByRole("button", { name: "Chạy tiếp" });
+    expect(resumeButton.hasAttribute("aria-pressed")).toBe(false);
+
+    fireEvent.click(resumeButton);
+    expect(region.getAttribute("data-paused")).toBe("false");
+    expect(screen.getByRole("button", { name: "Tạm dừng" })).toBeInTheDocument();
+  });
 });
 
 describe("CandidateShell", () => {
-  it("renders all candidate sub-navigation links", () => {
-    render(
+  it("renders BrandMark, all candidate sub-navigation links, and direct sign-out button", () => {
+    const { container } = render(
       <CandidateShell
         user={{ name: "Nguyễn Minh", email: "dev.minh@example.com" }}
         currentPath="/candidate/profile"
@@ -55,16 +153,18 @@ describe("CandidateShell", () => {
       </CandidateShell>,
     );
 
+    expect(container.querySelector("svg.vn-brand")).not.toBeNull();
     expect(screen.getByRole("link", { name: /Hồ sơ & CV/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đơn ứng tuyển/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Lời mời/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Bảo mật 2FA/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Đăng xuất/i })).toBeInTheDocument();
   });
 });
 
 describe("WorkspaceShell", () => {
-  it("renders active org name, slug context, and mapped Vietnamese role label", () => {
-    render(
+  it("renders BrandMark, active org name, slug context, Vietnamese role label, and valid menu items", () => {
+    const { container } = render(
       <WorkspaceShell
         org={{ name: "FPT Software", slug: "fpt-software" }}
         memberRole="recruiter"
@@ -77,41 +177,119 @@ describe("WorkspaceShell", () => {
       </WorkspaceShell>,
     );
 
+    expect(container.querySelector("svg.vn-brand")).not.toBeNull();
     expect(screen.getByText("FPT Software")).toBeInTheDocument();
     expect(screen.getByText("/workspace/fpt-software")).toBeInTheDocument();
     expect(screen.getByText("HR Recruiter")).toBeInTheDocument();
     expect(screen.getByText("Bảng điều khiển ATS")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Đăng xuất/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /FPT Software/i }));
+    expect(container.querySelector("button a")).toBeNull();
   });
 });
 
-describe("globals.css design system tokens", () => {
-  it("contains all required semantic CSS custom properties, :user-invalid, and reduced-motion rule", () => {
-    const cssPath = path.resolve(process.cwd(), "src/app/globals.css");
-    const css = fs.readFileSync(cssPath, "utf8");
+describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
+  const cssPath = path.resolve(process.cwd(), "src/app/globals.css");
+  const css = fs.readFileSync(cssPath, "utf8");
+  const lower = css.toLowerCase();
 
+  it("contains all required v2.1 Kinetic Tri-Tone semantic CSS custom properties", () => {
     const requiredTokens = [
-      "--bg-canvas: #fafaf8",
+      "--bg-canvas: #fafafa",
       "--bg-surface: #ffffff",
-      "--bg-subtle: #f3f2ee",
-      "--border-default: #e7e5e4",
-      "--border-strong: #d6d3d1",
-      "--text-primary: #0f172a",
-      "--text-secondary: #334155",
-      "--text-muted: #526074",
-      "--accent-primary: #1d4ed8",
-      "--accent-primary-hover: #1e40af",
-      "--accent-primary-soft: #eff6ff",
+      "--bg-subtle: #f4f4f5",
+      "--border-default: #e4e4e7",
+      "--border-strong: #d4d4d8",
+      "--text-primary: #09090b",
+      "--text-secondary: #3f3f46",
+      "--text-muted: #52525b",
+      "--stage-bg: #0b101b",
+      "--stage-surface: #111827",
+      "--stage-elevated: #1a2234",
+      "--stage-text: #fafafa",
+      "--stage-text-muted: #a1a1aa",
+      "--accent-primary: #059669",
+      "--accent-primary-hover: #047857",
+      "--accent-primary-soft: #ecfdf5",
+      "--accent-signal: #10b981",
+      "--accent-signal-bright: #34d399",
+      "--accent-sky: #0284c7",
+      "--accent-sky-hover: #0369a1",
+      "--accent-sky-soft: #e0f2fe",
+      "--accent-sky-text: #075985",
+      "--accent-sky-bright: #38bdf8",
+      "--accent-coral: #ea580c",
+      "--accent-coral-hover: #c2410c",
+      "--accent-coral-soft: #fff7ed",
+      "--accent-coral-text: #9a3412",
+      "--accent-coral-bright: #fb923c",
+      "--accent-amber-bright: #fbbf24",
       "--on-primary: #ffffff",
       "--status-success: #059669",
       "--status-warning: #d97706",
       "--status-danger: #dc2626",
+      "--ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1)",
+      "--font-display: var(--font-display)",
     ];
 
     for (const token of requiredTokens) {
-      expect(css.toLowerCase()).toContain(token);
+      expect(lower).toContain(token);
     }
 
+    // Spring easing: linear() upgrade with a cubic-bezier fallback.
+    expect(css).toMatch(/--ease-spring:\s*cubic-bezier\(/);
+    expect(css).toMatch(/--ease-spring:\s*linear\(/);
     expect(css).toContain(":user-invalid");
+    expect(css).toMatch(/html,\s*body\s*\{\s*overflow-x:\s*clip;/);
+  });
+
+  it("maps deterministic company monogram and skill category tones cleanly", () => {
+    const toneA = getCompanyMonogramTone("techviet-labs");
+    const toneB = getCompanyMonogramTone("techviet-labs");
+    expect(toneA).toEqual(toneB);
+    expect(toneA.bg).toMatch(/^bg-\[#/);
+    expect(toneA.text).toMatch(/^text-\[#/);
+    expect(toneA.border).toMatch(/^border-\[#/);
+
+    expect(getSkillCategoryTone("TypeScript").family).toBe("sky");
+    expect(getSkillCategoryTone("language", "Next.js").family).toBe("sky");
+    expect(getSkillCategoryTone("Go").family).toBe("emerald");
+    expect(getSkillCategoryTone("database", "PostgreSQL").family).toBe("emerald");
+    expect(getSkillCategoryTone("cloud_devops", "Docker").family).toBe("coral");
+    expect(getSkillCategoryTone("Kubernetes").family).toBe("coral");
+    expect(getSkillCategoryTone("Python AI").family).toBe("amber");
+    expect(getSkillCategoryTone("ai_data", "Kafka").family).toBe("amber");
+  });
+
+  it("uses opt-in reduced motion instead of the global 0.01ms override", () => {
     expect(css).toContain("prefers-reduced-motion: reduce");
+    expect(css).toContain("prefers-reduced-motion: no-preference");
+    expect(css).not.toContain("animation-duration: 0.01ms");
+    expect(css).not.toMatch(/transition:\s*all/);
+    expect(css).toContain("@view-transition");
+    expect(css).toMatch(/::view-transition-old\(\*\)[\s\S]*animation:\s*none\s*!important/);
+  });
+
+  it("declares GPU-only kinetic keyframes and scroll-driven reveal with timeline after shorthand", () => {
+    for (const name of [
+      "vn-marquee-x",
+      "vn-marquee-y",
+      "vn-page-enter",
+      "vn-shake",
+      "vn-logo-draw",
+      "vn-scroll-reveal",
+    ]) {
+      expect(css).toContain(`@keyframes ${name}`);
+    }
+
+    expect(css).toContain("@supports ((animation-timeline: view()) and (animation-range: entry))");
+    const revealBlock = css.slice(css.indexOf(".vn-reveal {"));
+    const shorthandIdx = revealBlock.indexOf("animation: vn-scroll-reveal");
+    const timelineIdx = revealBlock.indexOf("animation-timeline: view()");
+    const rangeIdx = revealBlock.indexOf("animation-range:");
+    expect(shorthandIdx).toBeGreaterThanOrEqual(0);
+    expect(timelineIdx).toBeGreaterThan(shorthandIdx);
+    expect(rangeIdx).toBeGreaterThan(shorthandIdx);
   });
 });

@@ -149,7 +149,7 @@ export function VerifiedDomainCard({
       <CardHeader>
         <div className="flex items-center gap-2">
           <ShieldCheck
-            className="h-5 w-5 text-[var(--status-success)]"
+            className="h-5 w-5 text-[var(--accent-sky)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -166,7 +166,7 @@ export function VerifiedDomainCard({
           {verifiedDomains.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
               {verifiedDomains.map((domain) => (
-                <Badge key={domain} variant="success" className="gap-1.5 font-mono">
+                <Badge key={domain} variant="sky" className="gap-1.5 font-mono">
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>@{domain}</span>
                 </Badge>

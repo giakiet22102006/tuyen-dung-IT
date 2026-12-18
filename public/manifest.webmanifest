@@ -9,8 +9,8 @@
   "orientation": "portrait-primary",
   "lang": "vi",
   "dir": "ltr",
-  "theme_color": "#1D4ED8",
-  "background_color": "#FAFAF8",
+  "theme_color": "#0B101B",
+  "background_color": "#FAFAFA",
   "categories": ["business", "productivity"],
   "icons": [
     {

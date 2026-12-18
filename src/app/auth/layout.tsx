@@ -2,6 +2,8 @@ import * as React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { AuthKineticStream, AuthSpotlight } from "@/components/auth/auth-kinetic-stream";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -11,45 +13,66 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * Split-screen auth: Obsidian storytelling pane (desktop only) + crisp white
+ * form pane. The left pane is sticky at 100dvh so long forms (sign-up) scroll
+ * on the right while the kinetic stream stays put.
+ */
 export default function AuthLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div className="min-h-dvh bg-[var(--bg-surface)] text-[var(--text-primary)] lg:grid lg:grid-cols-[1.12fr_1fr]">
+      <AuthSpotlight className="vn-stage hidden bg-[var(--stage-bg)] text-[var(--stage-text)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:px-10 lg:py-9 xl:px-14">
+        <div aria-hidden="true" className="vn-arch-grid pointer-events-none absolute inset-0 -z-20" />
+
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 self-start rounded-md font-display text-lg font-bold tracking-[-0.025em] text-[var(--stage-text)]"
+        >
+          <BrandMark variant="dark" size={32} viewTransitionName />
+          <span>{t("common.brand")}</span>
+        </Link>
+
+        <div className="mt-12 max-w-[34ch]">
+          <p className="font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--stage-text)] xl:text-[40px]">
+            Tuyển và tìm việc IT minh bạch ngay từ dòng đầu tiên.
+          </p>
+          <p className="mt-4 text-[15px] leading-relaxed text-[var(--stage-text-muted)]">
+            Lương Gross/Net công khai, doanh nghiệp xác minh tên miền, phản hồi đo bằng dữ liệu thật.
+          </p>
+        </div>
+
+        <div className="mt-10 min-h-0 flex-1">
+          <AuthKineticStream />
+        </div>
+      </AuthSpotlight>
+
+      <div className="flex min-h-dvh flex-col">
+        <header className="flex h-16 items-center justify-between gap-4 border-b border-[var(--border-default)] px-4 sm:px-8 lg:border-b-0">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-bold tracking-[-0.02em] text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+            className="flex items-center gap-2 rounded-md font-display text-base font-bold tracking-[-0.02em] text-[var(--text-primary)] lg:hidden"
           >
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary)] font-mono text-[11px] font-semibold text-[var(--on-primary)]">
-              IT
-            </span>
+            <BrandMark size={28} />
             <span>{t("common.brand")}</span>
           </Link>
-
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--text-primary)]"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--text-primary)]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Trang chủ</span>
           </Link>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-4 py-10">
-        {children}
-      </main>
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-4 py-10">
+          {children}
+        </main>
 
-      <footer className="border-t border-[var(--border-default)] bg-[var(--bg-surface)] py-4">
-        <div className="mx-auto flex w-full max-w-[1200px] items-center justify-center gap-2 px-4 text-xs text-[var(--text-muted)]">
-          <ShieldCheck
-            className="h-3.5 w-3.5 text-[var(--status-success)]"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
+        <footer className="flex items-center justify-center gap-2 px-4 py-5 text-[13px] text-[var(--text-muted)]">
+          <ShieldCheck className="h-4 w-4 text-[var(--status-success)]" strokeWidth={1.75} aria-hidden="true" />
           <span>{t("footer.copyright")}</span>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

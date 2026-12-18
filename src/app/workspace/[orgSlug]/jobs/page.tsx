@@ -66,7 +66,7 @@ export default async function WorkspaceJobsPage({ params }: WorkspaceJobsPagePro
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
             {t("workspace.jobs")}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">

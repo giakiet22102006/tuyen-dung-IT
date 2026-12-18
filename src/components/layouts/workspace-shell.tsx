@@ -18,6 +18,8 @@ import {
   Plus,
   Check,
 } from "lucide-react";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,8 +57,8 @@ const ROLE_LABEL_KEYS: Record<WorkspaceMemberRole, MessageKey> = {
 
 const ROLE_BADGE_VARIANTS = {
   owner: "default",
-  company_admin: "success",
-  recruiter: "secondary",
+  company_admin: "sky",
+  recruiter: "coral",
   hiring_manager: "outline",
 } as const;
 
@@ -125,11 +127,9 @@ export function WorkspaceShell({
             {!collapsed ? (
               <Link
                 href="/"
-                className="flex items-center gap-2 truncate text-sm font-bold tracking-[-0.02em] text-[var(--text-primary)]"
+                className="flex items-center gap-2 truncate font-display text-[15px] font-bold tracking-[-0.02em] text-[var(--text-primary)]"
               >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] font-mono text-[11px] font-semibold text-[var(--on-primary)]">
-                  IT
-                </span>
+                <BrandMark variant="light" size={28} animated={false} />
                 <span className="truncate">{t("common.brand")}</span>
               </Link>
             ) : null}
@@ -161,14 +161,21 @@ export function WorkspaceShell({
                   title={collapsed ? t(labelKey) : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-150",
+                    "flex h-9 items-center gap-2.5 rounded-lg border px-2.5 text-sm font-medium transition-colors duration-150",
                     collapsed && "justify-center px-0",
                     isActive
-                      ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+                      ? "border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
+                      : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
                   )}
                 >
-                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Icon
+                    className={cn(
+                      "h-4 w-4 shrink-0",
+                      isActive ? "text-[var(--accent-primary)]" : "text-[var(--text-muted)]",
+                    )}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   {!collapsed ? <span className="truncate">{t(labelKey)}</span> : null}
                 </Link>
               );
@@ -177,72 +184,117 @@ export function WorkspaceShell({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <DropdownMenu>
-                <DropdownMenuTrigger className="inline-flex h-9 max-w-[260px] items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]">
-                  <Building2
-                    className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{org.name}</span>
-                  <ChevronDown
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-[260px]">
-                  <DropdownMenuLabel>{t("workspace.switchWorkspace")}</DropdownMenuLabel>
-                  {orgList.map((item) => {
-                    const isCurrent = item.slug === org.slug;
-                    return (
-                      <DropdownMenuItem key={item.slug} className="p-0">
-                        <Link
-                          href={`/workspace/${item.slug}`}
-                          className="flex w-full items-center justify-between gap-2 px-2.5 py-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-medium text-[var(--text-primary)]">
-                              {item.name}
-                            </div>
-                            <div className="truncate font-mono text-[11px] text-[var(--text-muted)]">
-                              /workspace/{item.slug}
-                            </div>
-                          </div>
-                          {isCurrent ? (
-                            <Check
-                              className="h-4 w-4 shrink-0 text-[var(--status-success)]"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                        </Link>
-                      </DropdownMenuItem>
-                    );
-                  })}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="p-0">
-                    <Link
-                      href="/workspace"
-                      className="flex w-full items-center gap-2 px-2.5 py-2 text-[var(--accent-primary)]"
-                    >
-                      <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      <span>{t("workspace.createOrganization")}</span>
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+          <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+            <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Link
+                  href="/"
+                  aria-label={t("common.brand")}
+                  className="inline-flex shrink-0 items-center md:hidden"
+                >
+                  <BrandMark variant="light" size={28} animated={false} />
+                </Link>
 
-              <span className="hidden rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--text-muted)] sm:inline-block">
-                /workspace/{org.slug}
-              </span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="inline-flex h-9 max-w-[240px] items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.04)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] sm:max-w-[260px]">
+                    <Building2
+                      className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{org.name}</span>
+                    <ChevronDown
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-[260px]">
+                    <DropdownMenuLabel>{t("workspace.switchWorkspace")}</DropdownMenuLabel>
+                    {orgList.map((item) => {
+                      const isCurrent = item.slug === org.slug;
+                      return (
+                        <DropdownMenuItem key={item.slug} asChild>
+                          <Link
+                            href={`/workspace/${item.slug}`}
+                            className="justify-between"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium text-[var(--text-primary)]">
+                                {item.name}
+                              </div>
+                              <div className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                                /workspace/{item.slug}
+                              </div>
+                            </div>
+                            {isCurrent ? (
+                              <Check
+                                className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </Link>
+                        </DropdownMenuItem>
+                      );
+                    })}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href="/workspace"
+                        className="text-[var(--accent-primary)] hover:text-[var(--accent-primary-hover)]"
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{t("workspace.createOrganization")}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <span className="hidden items-center rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)]/80 px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] sm:inline-flex">
+                  /workspace/{org.slug}
+                </span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <Badge variant={ROLE_BADGE_VARIANTS[memberRole]}>{roleLabel}</Badge>
+                <SignOutButton compact />
+              </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <Badge variant={ROLE_BADGE_VARIANTS[memberRole]}>{roleLabel}</Badge>
-            </div>
+            <nav
+              aria-label="Điều hướng Workspace di động"
+              className="flex items-center gap-1 overflow-x-auto border-t border-[var(--border-default)] px-4 py-1.5 md:hidden"
+            >
+              {navItems.map(({ href, labelKey, icon: Icon, exact }) => {
+                const isActive = exact
+                  ? activePath === href
+                  : activePath === href || activePath.startsWith(`${href}/`);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-150",
+                      isActive
+                        ? "border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
+                        : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        isActive ? "text-[var(--accent-primary)]" : "text-[var(--text-muted)]",
+                      )}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span>{t(labelKey)}</span>
+                  </Link>
+                );
+              })}
+            </nav>
           </header>
 
           <main className={cn("flex-1", isFullBleedAts ? "p-0" : "p-4 sm:p-6")}>{children}</main>

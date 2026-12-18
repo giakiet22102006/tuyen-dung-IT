@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import {
   ArrowRight,
   Bookmark,
@@ -11,14 +9,13 @@ import {
   EyeOff,
   FileText,
   FolderKanban,
-  LogOut,
   Mail,
   MailWarning,
   Shield,
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -32,7 +29,6 @@ import { listCandidateCvs } from "@/features/candidate/cvs/service";
 import { listSavedJobs } from "@/features/candidate/engagement/queries";
 import { getCandidateProfile } from "@/features/candidate/profile/service";
 import { listCandidateTalentInvites } from "@/features/talent-pool/queries";
-import { auth } from "@/lib/auth";
 import {
   APPLY_LIMIT_HIGH_24H,
   APPLY_LIMIT_LOW_24H,
@@ -66,14 +62,6 @@ export default async function CandidateHomePage() {
   const savedJobsCount = savedJobs.length;
   const completeness = profileView.completeness;
 
-  async function handleSignOut() {
-    "use server";
-    await auth.api.signOut({
-      headers: await headers(),
-    });
-    redirect("/auth/sign-in");
-  }
-
   const kpiCards = [
     {
       href: "/candidate/profile",
@@ -104,7 +92,7 @@ export default async function CandidateHomePage() {
       value: String(activeApplicationsCount),
       hint: `Tổng ${applications.length} đơn đã nộp`,
       badgeVariant: activeApplicationsCount > 0 ? ("default" as const) : ("secondary" as const),
-      badgeText: "Timeline minh bạch",
+      badgeText: "Minh bạch",
       icon: Briefcase,
     },
     {
@@ -131,23 +119,14 @@ export default async function CandidateHomePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-            {t("common.welcome", { name: session.user.name })}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Quản lý hồ sơ IT thông minh, Kho CV riêng tư, quyền riêng tư doanh nghiệp và tiến trình
-            ứng tuyển minh bạch.
-          </p>
-        </div>
-
-        <form action={handleSignOut}>
-          <Button type="submit" variant="outline" size="default" className="min-h-10">
-            <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>{t("common.signOut")}</span>
-          </Button>
-        </form>
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          {t("common.welcome", { name: session.user.name })}
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          Quản lý hồ sơ IT thông minh, Kho CV riêng tư, quyền riêng tư doanh nghiệp và tiến trình
+          ứng tuyển minh bạch.
+        </p>
       </div>
 
       <section aria-label="Chỉ số hồ sơ ứng viên" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -160,10 +139,12 @@ export default async function CandidateHomePage() {
               className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)] group-hover:bg-[var(--accent-primary-soft)] group-hover:text-[var(--accent-primary)]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)] group-hover:bg-[var(--accent-primary-soft)] group-hover:text-[var(--accent-primary)]">
                   <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </span>
-                <Badge variant={card.badgeVariant}>{card.badgeText}</Badge>
+                <Badge variant={card.badgeVariant} className="shrink-0 whitespace-nowrap">
+                  {card.badgeText}
+                </Badge>
               </div>
               <div className="mt-3 font-mono text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
                 {card.value}

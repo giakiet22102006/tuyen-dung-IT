@@ -65,9 +65,9 @@ export default async function AdminAuditLogsPage({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+        <h1 className="inline-flex items-center gap-2 font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
           <ScrollText
-            className="h-6 w-6 text-[var(--accent-primary)]"
+            className="h-6 w-6 text-[var(--accent-sky)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />

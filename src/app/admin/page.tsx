@@ -88,27 +88,36 @@ export default async function AdminDashboardPage() {
     listRecentAuditLogs(20),
   ]);
 
+  const roleDisplayLabel =
+    session.user.platformRole === "superadmin" ? "Quản trị cấp cao" : "Quản trị viên";
+
   const metrics = [
     {
       label: t("moderation.pendingOrgsCount"),
       value: summary.pendingOrgsCount,
       subtext: `Tổng ${summary.totalOrgsCount} tổ chức`,
       icon: Building2,
-      tone: summary.pendingOrgsCount > 0 ? "text-[var(--status-warning)]" : "text-[var(--accent-primary)]",
+      tone:
+        summary.pendingOrgsCount > 0
+          ? "text-[var(--accent-coral)]"
+          : "text-[var(--accent-sky)]",
     },
     {
       label: t("moderation.pendingJobsCount"),
       value: summary.pendingJobsCount,
       subtext: `${summary.pausedJobsCount} tin đang tạm dừng`,
       icon: ShieldAlert,
-      tone: summary.pendingJobsCount > 0 ? "text-[var(--status-warning)]" : "text-[var(--accent-primary)]",
+      tone:
+        summary.pendingJobsCount > 0
+          ? "text-[var(--accent-coral)]"
+          : "text-[var(--accent-sky)]",
     },
     {
       label: t("moderation.verifiedOrgsCount"),
       value: summary.verifiedOrgsCount,
       subtext: `${summary.suspendedOrgsCount} đang tạm khóa`,
       icon: ShieldCheck,
-      tone: "text-[var(--status-success)]",
+      tone: "text-[var(--accent-sky)]",
     },
     {
       label: t("moderation.activeJobsCount"),
@@ -123,12 +132,13 @@ export default async function AdminDashboardPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-            Admin Console — VN.ITJobs v2
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            Trung tâm Quản trị Hệ thống
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Đăng nhập với quyền <span className="font-mono">{session.user.platformRole}</span> (
-            {session.user.email}) — đã xác thực 2FA.
+            Phiên quản trị:{" "}
+            <span className="font-medium text-[var(--text-primary)]">{roleDisplayLabel}</span> (
+            {session.user.email}) · Đã xác thực 2FA.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -164,7 +174,7 @@ export default async function AdminDashboardPage() {
               <p className="font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
                 {value}
               </p>
-              <p className="text-xs text-[var(--text-muted)]">{subtext}</p>
+              <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">{subtext}</p>
             </CardContent>
           </Card>
         ))}
@@ -175,14 +185,14 @@ export default async function AdminDashboardPage() {
           <div>
             <CardTitle className="inline-flex items-center gap-2">
               <ClipboardList
-                className="h-4 w-4 text-[var(--accent-primary)]"
+                className="h-4 w-4 text-[var(--accent-sky)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Audit Logs gần đây</span>
+              <span>Nhật ký kiểm toán gần đây</span>
             </CardTitle>
             <CardDescription>
-              20 thao tác kiểm duyệt và bảo mật mới nhất được ghi nguyên tử vào PostgreSQL 16.
+              20 thao tác kiểm duyệt và bảo mật mới nhất trên hệ thống.
             </CardDescription>
           </div>
           <Badge variant="outline" className="font-mono text-xs tabular-nums">
@@ -217,7 +227,7 @@ export default async function AdminDashboardPage() {
                         {formatAuditTime(log.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-2.5">
-                        <Badge variant="outline" className="font-mono text-[11px]">
+                        <Badge variant="sky" className="font-mono text-[11px]">
                           {log.action}
                         </Badge>
                       </td>

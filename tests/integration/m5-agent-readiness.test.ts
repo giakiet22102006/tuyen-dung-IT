@@ -641,7 +641,7 @@ describe("M5 Agent Readiness v2 — Sitemap, Public Assets & PWA Icons", () => {
     expect(searchPostJsonMedia?.schema).toBeDefined();
   });
 
-  it("verifies public/manifest.webmanifest uses v2 DESIGN colors and all icon files are valid PNGs", () => {
+  it("verifies public/manifest.webmanifest uses v2.1 DESIGN colors and all icon files are valid PNGs", () => {
     const root = process.cwd();
     const manifest = JSON.parse(
       readFileSync(path.join(root, "public/manifest.webmanifest"), "utf8")
@@ -651,8 +651,8 @@ describe("M5 Agent Readiness v2 — Sitemap, Public Assets & PWA Icons", () => {
       icons: Array<{ src: string }>;
     };
 
-    expect(manifest.theme_color).toBe("#1D4ED8");
-    expect(manifest.background_color).toBe("#FAFAF8");
+    expect(manifest.theme_color).toBe("#0B101B");
+    expect(manifest.background_color).toBe("#FAFAFA");
     expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 
     const iconPaths = [

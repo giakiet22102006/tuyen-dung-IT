@@ -119,7 +119,7 @@ export function DropdownMenuContent({
     <div
       role="menu"
       className={cn(
-        "absolute z-40 mt-1.5 min-w-[220px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.10)]",
+        "vn-panel-in absolute z-40 mt-1.5 min-w-[220px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 shadow-[0_0_0_1px_rgba(9,9,11,0.03),0_16px_40px_-12px_rgba(9,9,11,0.22)]",
         align === "end" ? "right-0" : "left-0",
         className,
       )}
@@ -145,11 +145,11 @@ export function DropdownMenuLabel({
 export function DropdownMenuSeparator({
   className,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: React.HTMLAttributes<HTMLHRElement>) {
   return (
-    <div
-      role="separator"
-      className={cn("my-1 h-px bg-[var(--border-default)]", className)}
+    <hr
+      aria-hidden="true"
+      className={cn("my-1 border-0 border-t border-[var(--border-default)]", className)}
       {...props}
     />
   );
@@ -157,25 +157,54 @@ export function DropdownMenuSeparator({
 
 export interface DropdownMenuItemProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   inset?: boolean;
+  /**
+   * Render the child element (e.g. Next.js `<Link>`) directly with `role="menuitem"`
+   * instead of nesting an anchor inside a `<button>` (invalid HTML).
+   */
+  asChild?: boolean;
 }
+
+const MENU_ITEM_BASE_CLASS =
+  "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] focus-visible:bg-[var(--bg-subtle)] disabled:pointer-events-none disabled:opacity-50";
 
 export function DropdownMenuItem({
   className,
   inset,
+  asChild = false,
   onClick,
   children,
   ...props
 }: DropdownMenuItemProps) {
   const { setOpen } = useDropdownMenuContext();
+  const mergedClassName = cn(MENU_ITEM_BASE_CLASS, inset && "pl-8", className);
+
+  if (
+    asChild &&
+    React.isValidElement<{
+      className?: string;
+      role?: string;
+      onClick?: React.MouseEventHandler<HTMLElement>;
+    }>(children)
+  ) {
+    const childOnClick = children.props.onClick;
+    return React.cloneElement(children, {
+      role: "menuitem",
+      className: cn(mergedClassName, children.props.className),
+      onClick: (event: React.MouseEvent<HTMLElement>) => {
+        childOnClick?.(event);
+        onClick?.(event as unknown as React.MouseEvent<HTMLButtonElement>);
+        if (!event.defaultPrevented) {
+          setOpen(false);
+        }
+      },
+    });
+  }
+
   return (
     <button
       type="button"
       role="menuitem"
-      className={cn(
-        "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] focus-visible:bg-[var(--bg-subtle)] disabled:pointer-events-none disabled:opacity-50",
-        inset && "pl-8",
-        className,
-      )}
+      className={mergedClassName}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) {

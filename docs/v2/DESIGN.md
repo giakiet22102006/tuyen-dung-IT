@@ -1,60 +1,116 @@
-# Design System: VN.ITJobs v2 (`docs/DESIGN.md`)
+# Design System: VN.ITJobs v2.1 (`docs/v2/DESIGN.md`)
 
-**Hướng thẩm mỹ đã chốt:** **High-Trust Career Editorial + Modern Technical Mini-ATS** *(Kết hợp Hướng A — Warm Editorial kiểu YC Jobs cho trang công khai & Hướng C — Technical ATS sắc nét kiểu Ashby cho Workspace HR / Candidate Timeline)*.
-**Chế độ màu Phase 1:** Light Mode mặc định *(toàn bộ màu khai báo qua Semantic CSS Custom Properties trên Tailwind CSS v4, sẵn sàng bật Dark Mode ở Phase 2 không cần sửa component)*.
+**Hướng thẩm mỹ đã chốt (sau `/grill-me` + Reference Hunt + Gen Z Color Tuning):** **Kinetic Tri-Tone Dev-Native Startup & Technical Mini-ATS** *(Pha trộn nhịp **Deep Carbon-Slate Hero + Ánh sáng khí quyển đa cực + Command Bar `⌘K` của Raycast**, **Năng lượng đa sắc có kiểm soát Emerald · Electric Sky · Warm Coral của Figma / Cal.com**, và **Lưới kiến trúc hairline `1px` + Nền sáng Zinc tinh khiết cho đọc JD / 3-Pane ATS của Vercel**)*.
 
----
-
-## 1. Visual Theme & Atmosphere
-
-VN.ITJobs v2 mang tinh thần **minh bạch, trí thức, điềm đạm và giàu tín hiệu (high-signal, low-noise)** — trị dứt điểm cảm giác thô cứng, rực màu, nhiều thẻ nhồi nhét của bản v1.
-
-- **Không gian công khai (Trang chủ, Tìm việc, Chi tiết tin, Công ty, `/salary`):** Cảm giác như một **ấn phẩm tuyển dụng kỹ thuật chất lượng cao trên nền giấy ấm** — khoảng thở rộng rãi, phân cấp thông tin sắc nét, mắt ứng viên quét trái-sang-phải đọc ngay được *Công ty đã xác minh → Mức lương công khai → Chế độ làm việc → 4 kỹ năng Must-have → Chỉ số phản hồi 90 ngày* trong dưới 3 giây.
-- **Không gian làm việc (Candidate Timeline, Employer 3-Pane Mini-ATS, Admin Console):** Cảm giác như một **công cụ kỹ thuật chính xác (engineered SaaS tool)** — mật độ thông tin cao hơn nhưng ngăn nắp nhờ lưới cột rõ ràng, đường viền mảnh thay vì bóng đổ nặng, bộ đếm số căn thẳng hàng (`tabular-nums`), bộ lọc dạng token và ngăn kéo thao tác trượt mượt.
-- **Kỷ luật chống AI-Slop tuyệt đối:** Cấm hoàn toàn dải màu tím/indigo mặc định, cấm hiệu ứng phát sáng neon (`glow`), cấm nền kính mờ chồng chéo gây khó đọc, cấm dùng emoji thay thế icon chức năng (100% dùng `lucide-react` nét mảnh `1.75px`).
+**Chế độ không gian:** **Deep Carbon-Slate Hero (`#0B101B`) → Crisp Architectural Zinc Light (`#FAFAFA` / `#FFFFFF`)** với hệ màu **Tri-Tone Semantic** phân vai rõ ràng (không dồn 1 màu xanh lá gánh 5 chức năng gây đơn sắc) cho toàn bộ mặt tiền, tìm kiếm, bộ lọc và 3-Pane Mini-ATS *(mọi token đi qua `:root` CSS Custom Properties trên Tailwind CSS v4, sẵn sàng mở rộng Full Dark Mode ở Phase 2)*.
 
 ---
 
-## 2. Color Palette & Semantic Roles
+## 1. Visual Direction & 5-Line Craft Floor
 
-Mọi cặp chữ/nền đều đảm bảo độ tương phản tối thiểu **WCAG AA ≥ 4.5:1** cho chữ thường và **≥ 3:1** cho chữ lớn/icon chức năng.
+- **Product:** Nền tảng tuyển dụng IT minh bạch lương Gross/Net 2026, xác minh tên miền, đo SLA phản hồi 90 ngày và Mini-ATS 3 cột cho kỹ sư & doanh nghiệp công nghệ Việt Nam.
+- **Character:** Sắc lẹm, giàu năng lượng kỹ sư, sinh động có kiểm soát (`engineered, tactile, kinetic`).
+- **World:** Sân khấu Carbon-Slate sâu hiện đại có ánh sáng khí quyển đa cực dịu (Emerald + Electric Sky + Warm Coral) kết hợp bề mặt Zinc sáng sắc nét, avatar công ty đa sắc theo tên và tag kỹ năng phân nhóm rõ ràng.
+- **Moments:** (1) Hero Carbon-Slate liền mép trên `y = 0` với H1 nhấn màu sống động + Thanh Command Search + **Sân khấu 3-Tab Product Preview tương tác thật**, (2) **Dual-Row Horizontal Kinetic Marquee** phân màu theo hệ sinh thái công nghệ, (3) **Auth Split-Screen** với 2 cột thẻ chạy dọc ngược chiều mang đủ sắc thái semantic.
+- **Signature:** Biểu tượng **Logo SVG độc bản `<BrandMark />`** (dấu nhắc kỹ sư `>_` + nút tín hiệu Emerald vẽ nét có hoạt ảnh khi vào trang/hover), phím tắt nổi 3D mảnh `⌘K`, thanh tiến trình chuyển trang gradient **Emerald → Sky → Coral** `2px` ở mép trên cùng, và hệ thẻ tín hiệu Tri-Tone rõ ràng.
 
-### 2.1. Surfaces & Neutrals (Nền giấy ấm & Hệ chữ mực sâu)
-- **Warm Editorial Paper (`#FAFAF8`):** Nền canvas chính của toàn bộ trang công khai và nền bao ngoài workspace, tạo cảm giác dịu mắt hơn trắng gắt `#FFFFFF`.
-- **Crisp Card White (`#FFFFFF`):** Bề mặt thẻ tin tuyển dụng, hộp bộ lọc, thanh điều hướng trên cùng và các cột nội dung chính trong 3-Pane ATS.
-- **Soft Warm Stone (`#F3F2EE`):** Nền phụ cho khu vực hover nhẹ, thanh tiêu đề bảng, pill kỹ năng trung tính và vùng đọc tóm tắt AI.
-- **Hairline Warm Border (`#E7E5E4`):** Đường viền mảnh `1px` phân tách thẻ, cột ATS và ô nhập liệu — tạo cấu trúc phẳng sắc nét thay vì lạm dụng đổ bóng.
-- **Strong Interactive Border (`#D6D3D1`):** Đường viền khi di chuột vào thẻ hoặc ô input chưa focus.
-- **Deep Slate Ink (`#0F172A`):** Màu chữ chính cho tiêu đề, tên công việc, tên ứng viên và số liệu quan trọng (tương phản > 16:1 trên nền trắng).
-- **Editorial Body Slate (`#334155`):** Màu chữ nội dung mô tả JD, tin nhắn chat và ghi chú scorecard.
-- **Muted Metadata Slate (`#526074`):** Màu chữ thông tin phụ (thời gian đăng, địa điểm, gợi ý form, nhãn cột bảng, phím tắt `⌘K`, pill đếm số kỹ năng — đạt tương phản > 5.5:1 trên cả `#F3F2EE` lẫn `#FFFFFF`).
+**Kỷ luật chống AI-Slop tuyệt đối:** Cấm dải màu tím–xanh neon đại trà, cấm glow lòe loẹt mờ đục, cấm dùng emoji thay icon chức năng (`100%` `lucide-react` nét `1.75px` + `<BrandMark />` SVG), cấm nhồi thẻ lồng trong thẻ vô nghĩa, cấm giữ các ô KPI số `0` trống rỗng làm tụt mood khi mới launch.
 
-### 2.2. Brand & Semantic Accents (Màu nhấn mang nghĩa nghiệp vụ rõ ràng)
-- **Trust Cobalt (`#1D4ED8`)** *(hover `#1E40AF`, soft tint `#EFF6FF`, on-primary `#FFFFFF`)*: Màu hành động chính duy nhất — nút *Ứng tuyển ngay*, *Lưu tin*, *Tạo tin mới*, liên kết tiêu đề job khi hover, tab đang chọn và vòng focus bàn phím.
-- **Verified Emerald (`#059669`)** *(soft tint `#ECFDF5`, text-on-tint `#065F46`)*: Màu tín hiệu tích cực — badge `Verified Domain`, mức lương công khai nổi bật, điểm JD–CV Fit cao (`≥ 75%`), trạng thái `Hired` / `Đã xác nhận lịch PV`.
-- **Signal Amber (`#D97706`)** *(soft tint `#FFFBEB`, text-on-tint `#92400E`)*: Màu cảnh báo nhẹ & thời gian — chỉ số SLA phản hồi trung bình, Offer sắp hết hạn (`< 48h`), tin chờ duyệt, cảnh báo thiếu thông tin từ AI JD Linter.
-- **Critical Rose (`#DC2626`)** *(soft tint `#FEF2F2`, text-on-tint `#991B1B`)*: Màu trạng thái nguy hiểm/từ chối — câu hỏi Knockout không đạt, trạng thái `Rejected` / `Withdrawn`, nút xóa CV/hủy lịch, cảnh báo lỗi xác thực.
+---
 
-### 2.3. Tailwind CSS v4 Token Blueprint (`src/app/globals.css`)
+## 2. Color Palette & Semantic Tokens (`src/app/globals.css`)
+
+Mọi cặp chữ/nền đều bảo đảm tương phản tối thiểu **WCAG AA ≥ 4.5:1** cho chữ thường và **≥ 3:1** cho chữ lớn / icon tương tác.
+
+### 2.1. Architectural Light Surfaces (Nội dung công khai, Tìm việc, JD, Candidate, 3-Pane ATS, Admin)
+- **Architectural Zinc Canvas (`#FAFAFA`):** Nền canvas sáng tinh khiết, sắc lạnh và hiện đại hơn nền beige cũ (`#FAFAF8`).
+- **Crisp Surface White (`#FFFFFF`):** Bề mặt thẻ Job, hộp bộ lọc, cột ATS, bảng dữ liệu và form Auth bên phải.
+- **Zinc Subtle (`#F4F4F5`):** Nền hover nhẹ, pill kỹ năng trung tính, đầu bảng và nền khu đọc phụ.
+- **Hairline Zinc Border (`#E4E4E7`):** Đường viền kiến trúc `1px` mảnh và sắc.
+- **Strong Interactive Border (`#D4D4D8`):** Viền hover / input nghỉ.
+- **Obsidian Primary Ink (`#09090B`):** Màu chữ chính (tương phản > 19:1 trên nền trắng).
+- **Zinc Body Ink (`#3F3F46`):** Nội dung JD, tin nhắn chat, mô tả chi tiết.
+- **Muted Metadata Zinc (`#52525B`):** Nhãn phụ, thời gian đăng, địa điểm, gợi ý form (tương phản > 7.2:1 trên `#FFFFFF` và > 6.5:1 trên `#F4F4F5`).
+
+### 2.2. Deep Carbon-Slate Dark Stage Surfaces (Hero Trang chủ, Cột trái Auth Split-Screen, CTA Band, Header `/salary` & `/companies`)
+- **Carbon-Slate Canvas (`#0B101B`):** Nền sân khấu tối hiện đại, tươi và có chiều sâu hơn đen tuyền `#09090B` khi phối cùng ánh sáng khí quyển đa cực (`.vn-focus-light`: Emerald góc trái-trên + Electric Sky góc phải-trên + Warm Coral tâm dưới mờ dịu).
+- **Stage Surface (`#111827`):** Bề mặt thẻ nổi, Command Bar và khung Product Preview trên nền tối.
+- **Stage Elevated (`#1A2234`):** Nền tab đang chọn, phím keycap 3D tối và bề mặt hover.
+- **Stage Hairline (`rgba(255, 255, 255, 0.10)`):** Viền mảnh `1px` sắc nét trên nền tối (`rgba(255, 255, 255, 0.20)` khi hover).
+- **Stage Text Primary (`#FAFAFA`) / Secondary (`#A1A1AA`) / Muted (`#71717A`):** Phân cấp chữ chuẩn trên nền tối *(chỉ dùng `#A1A1AA` trở lên cho chữ đọc được trên `#0B101B` để đạt WCAG AA > 7:1)*.
+
+### 2.3. Kinetic Tri-Tone Semantic Accents (Phá Đơn Sắc — Mỗi Màu Đúng 1 Vai Nghiệp Vụ)
+> **Kỷ luật phân vai (Anti-Monochrome Rule):** Tuyệt đối KHÔNG dồn Signal Emerald cho cả 5 vai (CTA + Lương + Verified + SLA + Tech pill). Chia rõ 3 trụ màu hài hòa có đối nhiệt Lạnh–Ấm:
+
+- **Trụ 1 — Signal Emerald (CTA Chính, Tiền Lương & Backend/DB):**
+  - `#059669` trên nền sáng / `#10B981` & `#34D399` trên nền tối *(hover `#047857`, soft `#ECFDF5`, text-on-tint `#065F46`, on-primary `#FFFFFF`)*.
+  - *Vai trò:* Nút CTA chính (`Đăng ký`, `Tìm việc`, `Ứng tuyển ngay`), mức lương công khai (`40 – 60 triệu`), trạng thái Live/Hired, nhóm kỹ năng Backend/Database (`Go`, `PostgreSQL`, `Redis`, `Java`).
+- **Trụ 2 — Electric Sky (AI Copilot, Verified Trust, JD–CV Fit & Frontend/Remote):**
+  - `#0284C7` (icon/border/button) · `#0369A1` / `#075985` (chữ nhỏ trên nền sáng & tint `#E0F2FE`, tương phản `≥ 5.9:1`) · `#38BDF8` trên nền tối (`10.1:1` trên `#0B101B`).
+  - *Vai trò:* Badge **`Verified Domain`** (tách hẳn khỏi màu xanh lá của lương!), nút/drawer **Trợ lý AI (`⌘K`)**, chỉ số **JD–CV Fit AI**, pill **`Remote`**, nhóm kỹ năng Frontend/Mobile (`TypeScript`, `Next.js`, `React`, `React Native`).
+- **Trụ 3 — Vibrant Coral-Orange (Năng lượng Gen Z, Cloud/DevOps, Hot/Offer & Đối nhiệt ấm):**
+  - `#EA580C` (icon/border/accent) · `#C2410C` / `#9A3412` (chữ nhỏ trên nền sáng & tint `#FFF7ED`, tương phản `≥ 5.2:1`) · `#FB923C` trên nền tối (`8.7:1` trên `#0B101B`).
+  - *Vai trò:* Điểm nhấn ấm phá đơn sắc trên Hero/Stage/Auth, trạng thái **Hot / Gấp / Hết hạn sớm**, nhóm kỹ năng **Cloud / DevOps / Infra** (`AWS`, `Docker`, `Kubernetes`, `Terraform`, `CI/CD`), điểm cuối thanh `<RouteProgressBar />`.
+- **Hỗ trợ & Semantic Status:**
+  - **Monochrome Obsidian Action (`#09090B` hover `#18181B`, chữ `#FFFFFF`):** Nút hành động thứ cấp tương phản cao trên nền sáng.
+  - **Sunny Amber (`#D97706`, soft `#FFFBEB`, text `#92400E`, trên nền tối `#FBBF24`):** Đếm ngược Offer (`< 48h`), SLA trung bình, nhóm kỹ năng **AI / Data** (`Python AI`, `Kafka`), tin chờ duyệt, cảnh báo AI JD Linter.
+  - **Critical Rose (`#DC2626`, soft `#FEF2F2`, text `#991B1B`):** Knockout không đạt, Rejected/Withdrawn, nút xóa/rút đơn, lỗi xác thực.
+- **Deterministic Vibrant Company Monograms (`src/lib/brand-color.ts`):**
+  - Khi công ty chưa có `logoUrl`, ô chữ cái `.h-12.w-12.rounded-[10px]` (`TL`, `SO`...) dùng hàm hash thuần theo `slug`/`name` ánh xạ vào **5 tông pastel sắc nét đạt WCAG AA ≥ 5.5:1** (`Emerald #ECFDF5/#065F46`, `Sky #E0F2FE/#075985`, `Coral #FFF7ED/#9A3412`, `Cobalt #EFF6FF/#1E40AF`, `Amber #FFFBEB/#92400E`) kèm viền tint mảnh — **xóa sạch ô xám chết** trên Job Feed & Danh bạ công ty.
+
+### 2.4. Tailwind CSS v4 Token Blueprint (`src/app/globals.css`)
 ```css
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #fafaf8;
+  /* Light Architectural Zinc Surfaces */
+  --bg-canvas: #fafafa;
   --bg-surface: #ffffff;
-  --bg-subtle: #f3f2ee;
-  --border-default: #e7e5e4;
-  --border-strong: #d6d3d1;
+  --bg-subtle: #f4f4f5;
+  --border-default: #e4e4e7;
+  --border-strong: #d4d4d8;
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #526074;
+  /* Ink Hierarchy */
+  --text-primary: #09090b;
+  --text-secondary: #3f3f46;
+  --text-muted: #52525b;
 
-  --accent-primary: #1d4ed8;
-  --accent-primary-hover: #1e40af;
-  --accent-primary-soft: #eff6ff;
+  /* Deep Carbon-Slate Dark Stage Tokens */
+  --stage-bg: #0b101b;
+  --stage-surface: #111827;
+  --stage-elevated: #1a2234;
+  --stage-border: rgba(255, 255, 255, 0.1);
+  --stage-border-strong: rgba(255, 255, 255, 0.2);
+  --stage-text: #fafafa;
+  --stage-text-muted: #a1a1aa;
+
+  /* Tri-Tone Brand Accents */
+  /* 1. Signal Emerald (Primary CTA, Salary, Backend) */
+  --accent-primary: #059669;
+  --accent-primary-hover: #047857;
+  --accent-primary-soft: #ecfdf5;
+  --accent-signal: #10b981;
+  --accent-signal-bright: #34d399;
   --on-primary: #ffffff;
 
+  /* 2. Electric Sky (AI Copilot, Verified Domain, JD-CV Fit, Frontend/Remote) */
+  --accent-sky: #0284c7;
+  --accent-sky-hover: #0369a1;
+  --accent-sky-soft: #e0f2fe;
+  --accent-sky-text: #075985;
+  --accent-sky-bright: #38bdf8;
+
+  /* 3. Vibrant Coral-Orange (Gen Z Warmth, Cloud/DevOps, Hot/Urgent) */
+  --accent-coral: #ea580c;
+  --accent-coral-hover: #c2410c;
+  --accent-coral-soft: #fff7ed;
+  --accent-coral-text: #9a3412;
+  --accent-coral-bright: #fb923c;
+
+  /* Supporting Amber on Dark */
+  --accent-amber-bright: #fbbf24;
+
+  /* Semantic Status */
   --status-success: #059669;
   --status-success-soft: #ecfdf5;
   --status-success-text: #065f46;
@@ -66,77 +122,111 @@ Mọi cặp chữ/nền đều đảm bảo độ tương phản tối thiểu *
   --status-danger: #dc2626;
   --status-danger-soft: #fef2f2;
   --status-danger-text: #991b1b;
+
+  /* Physics-Based Spring Easing (Baseline Widely Available) */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017,
+    1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%,
+    1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
+    0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+  );
 }
 ```
 
 ---
 
-## 3. Typography Rules (Đã Kiểm Duyệt Dấu Tiếng Việt)
+## 3. Typography Rules (Đã Kiểm Duyệt Dấu Tiếng Việt Trực Quan)
 
-- **Primary UI & Heading Font — `Be Vietnam Pro`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`, `700`):
-  - *Đã kiểm chứng trực quan trên Google Fonts Specimen với chuỗi dấu chồng phức tạp* (`Kỹ sư Phần mềm — Lương 35–55 triệu Đã xác minh`): các dấu kép `ề`, `ệ`, `ỹ`, `ư`, `ơ`, `Đ` tách bạch sắc nét ở cả `400`, `500`, `600` và `700`, không lệch baseline và không rơi về font hệ thống.
-  - Dùng cho cả tiêu đề (tracking hơi khít `-0.02em` ở H1/H2) lẫn văn bản thân trang (leading thoáng `1.6` giúp đọc JD dài không mỏi mắt).
-- **Data & Technical Monospace Font — `JetBrains Mono`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`):
-  - Dùng kèm `font-variant-numeric: tabular-nums` cho **mọi con số cần so sánh theo cột hoặc theo dòng**: khoảng lương (`35–55 triệu`), điểm khớp CV (`84%`), chỉ số SLA (`92% · ~18h`), số đếm ứng viên trên từng tab ATS, đếm ngược Offer và kết quả bảng tính Gross↔Net 2026.
+- **Display / Hero & Section Heading Font — `Bricolage Grotesque`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `500`, `600`, `700`, CSS var `--font-display`):
+  - *Đã kiểm chứng trực quan trên Google Fonts Specimen với chuỗi dấu kép nặng* (`Kỹ sư Phần mềm — Lương 35–55 triệu Đã xác minh`): mọi dấu chồng `ỹ`, `ư`, `ầ`, `ề`, `ơ`, `ệ`, `Đ` tách bạch sắc nét ở `400/500/600/700`, không lệch baseline, không fallback về font hệ thống.
+  - Chỉ dùng cho `H1`, `H2` lớn và Brand Wordmark để tạo cá tính startup kỹ sư sắc nét, không lạm dụng vào đoạn văn dài.
+- **Primary UI & Body Font — `Be Vietnam Pro`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`, `700`, CSS var `--font-sans`):
+  - Dùng cho toàn bộ UI controls, thẻ Job, nội dung JD dài (`leading-[1.6]`, `max-w-[68ch]`), form, ATS và Admin.
+- **Technical & Numerical Font — `JetBrains Mono`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`, CSS var `--font-mono`):
+  - Kèm `font-variant-numeric: tabular-nums` cho mọi mức lương (`40 – 60 triệu`), `% khớp CV`, chỉ số SLA (`93.8% · ~18.5h`), đếm ngược Offer, phím tắt `⌘K` và bảng lương 2026.
 
-### Type Scale (`1.250` Major Third — Cân bằng giữa Editorial & Web App)
-| Cấp độ | Cỡ chữ / Line-height | Weight / Tracking | Vai trò sử dụng |
+### Type Scale
+| Cấp độ | Font / Cỡ chữ / Line-height | Weight / Tracking | Vai trò sử dụng |
 |---|---|---|---|
-| **Display / Hero H1** | `36px–44px` (`2.25–2.75rem`) / `1.15` | `700` / `-0.025em` | Tiêu đề trang chủ, trang SEO ngành (`/viec-lam-it/[skill]`) |
-| **Page Title H2** | `24px–28px` (`1.5–1.75rem`) / `1.25` | `700` / `-0.02em` | Tiêu đề chi tiết Job, tên Công ty, tiêu đề Workspace |
-| **Section Title H3** | `18px–20px` (`1.125–1.25rem`) / `1.35` | `600` / `-0.015em` | Nhóm nội dung JD, tên cột/panel chính trong ATS |
-| **Card Title** | `16px` (`1rem`) / `1.4` | `600` / `-0.01em` | Tên vị trí trong Job Card, tên ứng viên trong ATS list |
-| **Body Default** | `15px` (`0.9375rem`) / `1.6` | `400` / `0` | Nội dung mô tả JD, tin nhắn chat, ghi chú |
-| **UI Dense / Table** | `14px` (`0.875rem`) / `1.45` | `400–500` / `0` | Form inputs, nút bấm, hàng danh sách ATS, bộ lọc |
-| **Metadata / Badge** | `12px–13px` (`0.75–0.8125rem`) / `1.35` | `500` / `0.01em` | Tag kỹ năng, thời gian đăng, badge `Verified Domain`, SLA |
+| **Hero Display H1** | `Bricolage Grotesque` · `clamp(2.5rem, 5.2vw, 4.25rem)` / `1.06` | `700` / `-0.035em` | Tiêu đề chủ lực trên Hero Obsidian |
+| **Section Display H2** | `Bricolage Grotesque` · `28px–36px` / `1.15` | `600–700` / `-0.025em` | Tiêu đề khối lớn Trang chủ, Chi tiết Job, Công ty, `/salary` |
+| **Workspace Title H2** | `Bricolage Grotesque` · `22px–26px` / `1.25` | `600` / `-0.02em` | Tiêu đề trang Candidate / Workspace / Admin |
+| **Card & Panel Title H3** | `Be Vietnam Pro` · `16px–18px` / `1.35` | `600` / `-0.01em` | Tên vị trí trong `JobCard`, tiêu đề cột ATS |
+| **Body Default** | `Be Vietnam Pro` · `15px` / `1.6` | `400` / `0` | Mô tả JD, chat 1-1, ghi chú scorecard |
+| **UI Dense / Controls** | `Be Vietnam Pro` · `14px` / `1.45` | `400–500` / `0` | Input, nút bấm, filter bar, hàng danh sách ATS |
+| **Metadata / Keycap** | `Be Vietnam Pro` / `JetBrains Mono` · `12px–13px` / `1.35` | `500` / `0` | Tag kỹ năng, SLA, keycap `⌘K`, badge Verified *(không đặt chữ `< 13px` ở Hero)* |
 
 ---
 
-## 4. Component Stylings (Geometry, Elevation & Interaction)
+## 4. Brand Identity & 5 Kinetic Motion Pillars (Chuyển Động Vui Mắt & Chuẩn Web 2026)
 
-Triết lý hình khối: **Góc bo vừa phải, tinh gọn** (`rounded-lg` = `8px` cho nút/input/tag lớn; `rounded-xl` = `12px` cho thẻ/modal; `rounded-full` dạng pill chỉ dành cho trạng thái & bộ đếm nhỏ). Triết lý chiều sâu: **Gần như phẳng (border-first)** — dùng viền `#E7E5E4` để tách lớp thay vì shadow dày; chỉ dùng đổ bóng cực mảnh (`0 1px 2px rgba(15,23,42,0.05)`) khi hover thẻ hoặc mở Popover/Drawer (`0 12px 32px rgba(15,23,42,0.10)`).
+Toàn bộ hoạt ảnh chạy trên **GPU compositor (`transform`, `opacity`, `clip-path`)** — **tuyệt đối không** dùng `transition: all`, không animate `width`/`height`/`top`/`left`, không cài thư viện JS nặng (giữ PageSpeed Insights **98–100**).
 
-- **Buttons:**
-  - *Primary:* Góc bo nhẹ (`8px`), nền Trust Cobalt (`#1D4ED8`), chữ trắng (`#FFFFFF`), weight `600`, cao `40px` (public) hoặc `36px` (ATS dense), chuyển màu mượt `150ms` sang `#1E40AF`, hiển thị `cursor-pointer` và vòng focus rõ `2px solid #1D4ED8` cách `2px`.
-  - *Secondary / Outline:* Nền trắng (`#FFFFFF`), viền `#E7E5E4`, chữ `#0F172A`, hover chuyển nền `#F3F2EE` + viền `#D6D3D1`.
-  - *Ghost / Subtle:* Không viền mặc định, chữ `#334155`, hover nền `#F3F2EE`.
-  - *Destructive:* Nền `#DC2626` chữ trắng (hoặc outline viền đỏ nhạt `#FECACA` chữ `#991B1B` cho hành động rút đơn/xóa).
-- **High-Signal Job Card (Màn hình đinh #1):**
-  - Thẻ nền `#FFFFFF`, góc bo `12px`, viền `1px solid #E7E5E4`, padding `20px`, hover đổi viền sang `#CBD5E1` và nâng nhẹ bóng mảnh `150ms`.
-  - Cấu trúc quét nhanh 3 vùng (cảm hứng YC Jobs): Logo công ty bo tròn `10px` (`48x48px`) bên trái | Giữa là 3 dòng sắc nét: (1) Tên vị trí + badge `Verified Domain` (Emerald), (2) Tên công ty · Thành phố · `Remote/Hybrid/Onsite` · SLA công khai (`Phản hồi 92% · ~18h`), (3) Tối đa **4 pill kỹ năng Must-have** nền `#F3F2EE` + dấu `+N` nếu nhiều hơn | Bên phải là **Mức lương nổi bật bằng `JetBrains Mono`** (kèm nhãn `Gross`/`Net`) + pill `% khớp CV` (nếu ứng viên đã đăng nhập & có CV mặc định) + nút Lưu tin tinh gọn.
-- **Filter Bar & Active Filter Tokens (Cảm hứng Ashby):**
-  - Không ẩn bộ lọc trong menu sâu. Thanh lọc ngang dính nhẹ ngay trên danh sách job với dropdown chọn nhanh (Kỹ năng, Cấp bậc, Hình thức làm việc, Khoảng lương Gross/Net, Thành phố) và hàng **Filter Token** có nút `×` xóa từng điều kiện + nút `Đặt lại` rõ ràng.
-- **Inputs & Forms:**
-  - Nền `#FFFFFF`, viền `1px solid #D6D3D1`, góc bo `8px`, cao `40px`, label nằm trên rõ ràng (không dùng placeholder thay label). Khi focus: viền `#1D4ED8` kèm ring mảnh `#1D4ED8/20`. Trạng thái lỗi hiển thị thông báo rõ ngay dưới ô bằng màu `#DC2626` kèm icon cảnh báo.
-- **AI Career Copilot Slide-Over (`⌘K`):**
-  - Nút gọn trên Top Header (`Trợ lý AI · ⌘K`) — gỡ bỏ hoàn toàn nút nổi che nội dung góc phải dưới `z-[9000]` của v1. Khi mở: Right Slide-Over Drawer rộng `420px` (full-width trên mobile), nền `#FFFFFF`, viền trái `#E7E5E4`, hiển thị rõ phạm vi trợ giúp tuyển dụng IT VN.ITJobs và các nút câu hỏi mẫu nhanh.
+### 4.1. Trụ cột 1 — Animated SVG Logo (`<BrandMark />`)
+- **Thiết kế:** Biểu tượng hình học độc bản đặt trong khung bo góc vuông sắc `28×28` / `32×32` (nền Obsidian `#09090B` viền hairline trên nền sáng, hoặc nền `#18181B` viền Emerald mờ trên nền tối): nét mũi tên terminal `>` màu trắng sắc nét kết hợp thanh gạch ngang `_` / nút tín hiệu màu **Signal Emerald (`#10B981`)**.
+- **Hoạt ảnh:**
+  - Khi load/vào trang: nét `>` vẽ mượt bằng `stroke-dashoffset` + chấm Emerald bật nảy nhẹ (`--ease-spring`, chỉ chạy 1 lần khi mount).
+  - Khi hover: mũi tên trượt nhẹ sang phải (`translateX(1.5px)`) và nút Emerald nháy nhịp ngắn (tối đa 2 nhịp — tuyệt đối dưới ngưỡng WCAG 2.3.1 `< 3` lần/giây).
+  - Dùng thống nhất trên `PublicShell`, `AuthLayout`, `WorkspaceShell`, `CandidateShell`, `AdminLayout` và `opengraph-image.tsx`.
+
+### 4.2. Trụ cột 2 — Kinetic Horizontal & Vertical Ticker Banners *(Chuẩn WCAG 2.2.2)*
+- **Banner chạy ngang 2 chiều ngược nhau (`<KineticMarquee />`) trên Trang chủ:**
+  - *Hàng 1 (trái → phải, ~36s):* Tech Stack IT thực tế (`TypeScript`, `Next.js`, `Go`, `Rust`, `Kubernetes`, `PostgreSQL`, `Python AI`, `React Native`, `DevOps`...) với biểu tượng/dot **chia màu theo hệ sinh thái** *(Frontend/Mobile = Electric Sky `#38BDF8`, Backend/DB = Signal Emerald `#34D399`, Cloud/DevOps = Warm Coral `#FB923C`, Data/AI = Sunny Amber `#FBBF24`)*.
+  - *Hàng 2 (phải → trái, ~42s):* Tín hiệu minh bạch & năng lực nền tảng chia sắc thái rõ ràng (`Công khai Lương Gross/Net 2026` Emerald, `Xác minh tên miền DNS` Sky, `AI JD–CV Fit` Sky, `3-Pane Mini-ATS` Coral, `Đo SLA phản hồi 90 ngày` Amber, `Blind Scorecard` Coral, `Chat 1-1 Realtime` Emerald, `1-Click Apply` Sky).
+  - Dùng `mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent)` để tan 2 đầu mượt mà *(focus indicator đặt trên phần tử cha không bị mask)*.
+- **Banner chạy dọc 2 cột ngược chiều (`<AuthKineticStream />`) ở nửa trái Carbon-Slate của `/auth/*`:**
+  - 2 cột thẻ sản phẩm thu nhỏ trôi dọc ngược chiều nhau (`translate3d(0, -50%, 0)`), phân màu rõ theo vai nghiệp vụ (**Emerald** cho lương & SLA, **Electric Sky** cho JD–CV Fit & Lịch phỏng vấn, **Warm Coral / Amber** cho Offer đếm ngược & Blind Scorecard), mờ dần 2 đầu trên/dưới bằng `mask-image`.
+- **Kỷ luật tiếp cận bắt buộc (WCAG 2.2.2 Pause, Stop, Hide):**
+  - Mọi banner tự chạy `> 5s` **BẮT BUỘC** có: (1) tự tạm dừng khi `:hover` hoặc `:focus-within`, (2) **nút `<button>` hiện rõ `Tạm dừng` / `Chạy tiếp` thao tác được bằng bàn phím** *(đổi nhãn động, KHÔNG gắn `aria-pressed` song song để tránh screen reader đọc nhầm)*, và (3) dừng tĩnh hoàn toàn khi `prefers-reduced-motion: reduce`.
+
+### 4.3. Trụ cột 3 — Hoạt ảnh Đăng nhập & Auth Split-Screen (`/auth/*`)
+- Bố cục 2 cột `lg:grid-cols-[1.12fr_1fr]` trên desktop (mobile xếp gọn header + form):
+  - *Nửa trái (Obsidian `#09090B`):* `<BrandMark />` + thông điệp ngắn sắc nét + `<AuthKineticStream />` 2 cột chạy dọc ngược chiều + hiệu ứng pointer spotlight cực dịu (CSS `--mx/--my`, fallback tĩnh trên mobile).
+  - *Nửa phải (Crisp White `#FFFFFF`):* Card form xuất hiện với nhịp **staggered reveal** mượt (`translateY(8px) → 0`), input focus viền Emerald sắc nét, nút submit có hiệu ứng nhấn tactile (`active:scale-[0.985]`) và **micro-shake ngang nhẹ** (`vn-shake`, `320ms`) khi sai mật khẩu hoặc mã 2FA.
+
+### 4.4. Trụ cột 4 — Hoạt ảnh Chuyển trang (`<RouteProgressBar />` + View Transitions)
+- **Top Tri-Tone Route Progress Bar (`<RouteProgressBar />` ở `RootLayout`):** Thanh `2px` gradient **Signal Emerald → Electric Sky → Warm Coral** (`#10B981 → #38BDF8 → #FB923C`) lướt ngang ở mép trên cùng mỗi khi người dùng bấm link nội bộ chuyển trang.
+- **Smooth Page Enter (`src/app/template.tsx`):** Wrapper nhẹ tạo hiệu ứng `vn-page-enter` (`opacity` + `translateY(6px) → 0`, `220ms var(--ease-out-expo)`) chỉ kích hoạt bên trong `@media (prefers-reduced-motion: no-preference)` → không bao giờ kẹt `opacity: 0`.
+- **Native CSS View Transitions:** Khai báo `@view-transition { navigation: auto; }` + animation gọn cho `::view-transition-old(root)` / `::view-transition-new(root)` (tắt sạch bằng `animation: none !important` trong `@media (prefers-reduced-motion: reduce)`), giữ tối đa 1 `view-transition-name: brand-mark` duy nhất trên mỗi view.
+
+### 4.5. Trụ cột 5 — Sân khấu Interactive 3-Tab Product Preview & Scroll-Driven Reveals
+- **Sân khấu 3-Tab ngay dưới Hero Trang chủ (`<HeroProductStage />`):**
+  - Thanh tab nổi trên nền Obsidian cho phép khách bấm đổi trực tiếp giữa **3 màn hình sản phẩm thật (gắn nhãn rõ *"Trải nghiệm minh họa"*)**:
+    1. **3-Pane Mini-ATS:** Xem thử giao diện duyệt CV, vòng tuyển dụng, Blind Scorecard và Chat 1-1 Realtime.
+    2. **JD–CV Fit & SLA Minh bạch:** Xem thử thẻ Job có badge `Verified Domain`, chỉ số phản hồi 90 ngày và thanh phân tích khớp kỹ năng Must-have.
+    3. **Lương Gross ↔ Net 2026 Tương tác:** Kéo slider mức lương thực tế (gọi trực tiếp hàm tính thuế 2026 thật của dự án!) để thấy số Net `tabular-nums` nhảy mượt ngay trên trang chủ.
+  - Thanh gạch chân/pill tab trượt mượt bằng `--ease-spring`.
+- **Scroll-Driven Reveals chuẩn 2026:** Dùng tiến bộ tăng cường CSS thuần bên trong `@media (prefers-reduced-motion: no-preference)` và `@supports ((animation-timeline: view()) and (animation-range: entry))` *(luôn đặt `animation-timeline` và `animation-range` SAU shorthand `animation`)* — trình duyệt cũ hoặc tắt chuyển động hiển thị tĩnh rõ 100%, không cần JS scroll listener.
+- **Reduced Motion chuẩn mực (`modern-web-guidance`):** **Cấm** đặt `animation-duration: 0.01ms !important` toàn cục. Toàn bộ animation chuyển động không gian/chạy liên tục phải được bọc trong `@media (prefers-reduced-motion: no-preference)` hoặc hạ nhịp riêng từng lớp; giữ nguyên transition đổi màu `color`/`background-color`/`border-color` lành tính.
 
 ---
 
-## 5. Layout Principles & 2 Chế Độ Mật Độ (Dual-Density System)
+## 5. Layout Architecture & Component Polish
 
-1. **Public Editorial Mode (Trang chủ, `/search`, `/jobs/[slug]`, `/companies`, `/salary`):**
-   - Khung chứa tối đa `1200px` căn giữa, padding ngang `16px` (mobile) → `24px` (tablet) → `32px` (desktop).
-   - Danh sách tin dạng 1 cột thoáng (tối đa `860px`) kèm cột phụ nhẹ bên phải (`300px` cho Tạo Job Alert / Bộ lọc nhanh / Tóm tắt CV Fit) hoặc 1 cột rộng sạch ở trang chủ — đảm bảo mỗi màn hình chỉ phục vụ 1 mục tiêu chính, không bày ma trận thẻ dày đặc gây ngợp.
-   - Trang chi tiết Job (`/jobs/[slug]`): Bố cục 2 cột `8/4` — bên trái là nội dung JD editorial chuẩn dễ đọc (`max-w-[68ch]`), bên phải là thẻ **Apply Sticky** chứa mức lương, SLA phản hồi công ty, nút **So khớp CV trước khi nộp** và **1-Click Apply**.
-2. **Technical Workspace Mode (Candidate Timeline & Employer 3-Pane Mini-ATS):**
-   - Khung ứng dụng full-bleed (`max-w-[1600px]`, khóa chiều cao viewport `100dvh` cho 3-Pane ATS) với thanh điều hướng dọc mảnh bên trái (`220px`, thu gọn được còn `64px`) và thanh trên cùng hiển thị **Workspace Switcher (`/workspace/[orgSlug]`)** rõ ràng để không bao giờ nhầm công ty khi mở nhiều tab.
-   - **3-Pane Mini-ATS (Desktop `≥ 1280px`):**
-     - *Cột trái (`320px`):* Danh sách ứng viên cuộn độc lập, thanh tab vòng tuyển dụng kèm bộ đếm `tabular-nums` (kiểu Ashby), lọc nhanh theo Knockout & `%` Must-have.
-     - *Cột giữa (`1fr`, tối thiểu `480px`):* Xem trực tiếp CV PDF (Signed URL) + câu trả lời Screening Questions + thẻ **AI Screening Summary & 5-Question Interview Kit**.
-     - *Cột phải (`360px`):* Thanh tab gọn chuyển giữa `Timeline`, `Scorecard` *(khóa mù tới khi tự chấm)*, `Lịch PV` và `Chat 1-1 Realtime`.
-   - **Responsive Breakpoints (`375px`, `768px`, `1024px`, `1440px`):** Dưới `1280px`, cột phải ATS chuyển thành Slide-Over Drawer theo nút bấm; dưới `1024px`, danh sách ứng viên chuyển thành chế độ Master-Detail 2 bước mượt trên mobile/tablet.
+### 5.1. Public Flagship Layout (Trang chủ, `/search`, `/jobs/[slug]`, `/companies`, `/salary`)
+- **Top Header (`PublicShell`):**
+  - Ở trang chủ (`/`), Header gắn liền mượt vào nền Obsidian `y = 0` (chữ sáng, đường viền mờ `rgba(255,255,255,0.08)`), khi cuộn qua Hero hoặc ở các trang nội dung (`/search`, `/jobs/*`, `/companies`, `/salary`) chuyển nền kính sáng sạch `bg-white/90 backdrop-blur-md border-b border-[var(--border-default)]`.
+  - Cụm nút **Trợ lý AI + keycap `⌘K`** nổi 3D mảnh; User menu đã đăng nhập bổ sung nút **Đăng xuất** trực tiếp.
+- **Trang chủ (`/`):**
+  1. **Deep Carbon-Slate Hero (`y = 0`):** Lưới kiến trúc hairline mờ + ánh sáng khí quyển đa cực dịu (Emerald + Electric Sky + Warm Coral), H1 `Bricolage Grotesque` căn giữa có cụm nhấn màu sống động (`phản hồi thật.` chuyển sắc Emerald → Sky), 1–2 dòng mô tả súc tích, **Command Search Bar** (input từ khóa + chọn thành phố + nút `Tìm việc` Signal Emerald + quick chips có chấm màu riêng cho `Remote` Sky / `TP.HCM` Coral / `Hà Nội` Emerald), và ngay bên dưới là **`<HeroProductStage />` 3-Tab tương tác**.
+  2. **Dual-Row `<KineticMarquee />`:** Dải băng chạy ngang 2 chiều (Kỹ năng IT & Cam kết minh bạch) kèm nút `Tạm dừng`.
+  3. **Live Jobs & Verified Companies (Nền Zinc Light `#FAFAFA`):**
+     - Khi DB có tin thật (`activeJobsCount > 0`): hiển thị dải **Live Trust Strip** (số tin đang tuyển, công ty đã xác thực, SLA thực tế) + danh sách **`JobCard`** sắc nét + danh bạ công ty xác thực.
+     - Khi DB mới launch (`0` tin): **ẩn hoàn toàn 3 ô KPI số `0`**; thay bằng khối **Dual-Track Launch** (2 thẻ sắc nét cho *Ứng viên tạo hồ sơ / nhận Job Alert* & *Doanh nghiệp mở Workspace ATS miễn phí*).
+  4. **Obsidian Bottom CTA Band:** Dải tối tương phản kết trang trước Footer sáng gọn.
+- **High-Signal `JobCard`:** Giữ nguyên cấu trúc 3 vùng và các invariant kiểm thử (`.h-12.w-12.rounded-[10px]`, `Verified Domain`, SLA 90d, tối đa 4 pill Must-have `+N`, lương `font-mono tabular-nums`), nâng cấp chiều sâu viền + bóng mảnh 2 lớp, avatar công ty tự sinh màu pastel tươi từ `src/lib/brand-color.ts` (không còn xám chết), badge **`Verified Domain`** dùng **Electric Sky** (`#E0F2FE`/`#075985`), tag kỹ năng có micro-dot màu theo category, mức lương **Signal Emerald**, và mũi tên chi tiết trượt nhẹ khi hover.
+
+### 5.2. Technical Workspace Mode (Candidate, 3-Pane Mini-ATS, Admin — Wave 2)
+- Đồng bộ toàn bộ token về hệ **Architectural Zinc (`#FAFAFA` / `#FFFFFF` / `#E4E4E7`) + Signal Emerald (`#059669`) + `<BrandMark />`**.
+- **3-Pane Mini-ATS:** Sửa dứt điểm lỗi overlap thanh trên cùng giữa select chọn Job và nút `Pipeline & Cộng tác viên` bằng bố cục `flex-wrap`/`min-w-0` chuẩn; thay khung nền đen trống trong trình xem CV PDF bằng nền giấy kỹ thuật Zinc có khung loading/fallback sáng rõ; tinh gọn hiển thị slug workspace trong thanh điều hướng (giữ ngữ cảnh rõ ràng không thô kệch).
+- **Admin Console:** Loại bỏ toàn bộ câu chữ nội bộ kỹ thuật (*"ghi nguyên tử vào PostgreSQL 16"*, *"Admin Console — VN.ITJobs v2"*), thay bằng ngôn ngữ quản trị sản phẩm gọn gàng, mật độ số liệu sắc nét.
+- **2FA Setup (`two-factor-setup-card.tsx`):** Render trực tiếp **mã QR SVG quét được ngay** bên cạnh khóa nhập tay.
 
 ---
 
-## 6. Motion, Micro-Interactions & Accessibility Guardrails
-
-- **Motion tiết chế (`150ms–250ms`, easing `cubic-bezier(0.22, 1, 0.36, 1)`):**
-  - Hover thẻ & nút: đổi màu nền/viền trong `150ms` (không rung lắc, không zoom phóng to gây nhức mắt).
-  - Mở Slide-Over Drawer / Modal / Chọn slot PV: trượt ngang + fade nhẹ `200ms`.
-  - Cập nhật Realtime (tin nhắn Chat 1-1 mới, slot PV vừa bị ứng viên khác chọn): highlight mềm màu tint (`#EFF6FF` / `#FFFBEB`) rồi tan dần trong `1.2s` để mắt nhận biết ngay thay đổi mà không giật layout.
-  - **Bắt buộc tôn trọng `prefers-reduced-motion: reduce`:** tắt mọi transition trượt/fade khi người dùng bật giảm chuyển động.
-- **Accessibility & Interactive Hygiene:**
-  - 100% tương tác chính điều khiển được bằng bàn phím (`Tab`, `Esc` đóng Drawer/Modal, `⌘K`/`Ctrl+K` mở AI Copilot).
-  - Không bao giờ dùng màu sắc đơn độc để báo trạng thái — luôn đi kèm nhãn chữ tiếng Việt rõ nghĩa và icon `lucide-react` (`aria-hidden="true"` cho icon trang trí, `aria-label` rõ cho nút chỉ có icon).
-  - Vùng chạm tối thiểu `40×40px` trên mobile cho mọi nút bấm, bộ lọc và thẻ chọn slot phỏng vấn.
+## 6. Verification & Accessibility Gate
+- `html, body` dùng `overflow-x: clip` (tuyệt đối không tràn ngang ở `375px` / `390px` / `768px` / `1440px`).
+- Toàn bộ banner tự chạy có nút Pause/Play bàn phím (WCAG 2.2.2) và tắt an toàn khi `prefers-reduced-motion: reduce`.
+- Tương phản WCAG AA ≥ 4.5:1 cả trên nền **Obsidian (`#09090B`)** lẫn **Architectural Zinc (`#FAFAFA`/`#FFFFFF`)**.
+- Giữ nguyên tốc độ **PSI ≥ 95–100**, WAVE **0 Errors / 0 Contrast Errors**, và `100%` test unit + integration + E2E PASS.

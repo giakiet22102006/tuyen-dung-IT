@@ -158,11 +158,11 @@ export function AtsWorkspace({
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[var(--bg-canvas)] xl:h-[calc(100dvh-3.5rem)] xl:overflow-hidden">
       {/* Top ATS Action Bar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+          <div className="flex min-w-0 max-w-full flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] sm:max-w-[360px]">
             <Briefcase
-              className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+              className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -174,7 +174,7 @@ export function AtsWorkspace({
               aria-label={t("ats.selectJobPlaceholder")}
               value={activeJob.id}
               onChange={(event) => handleJobSwitch(event.target.value)}
-              className="h-9 max-w-[320px] truncate rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 min-w-0 w-full max-w-full truncate rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
             >
               {jobs.map((job) => (
                 <option key={job.id} value={job.id}>
@@ -184,7 +184,7 @@ export function AtsWorkspace({
             </select>
           </div>
 
-          <Badge variant="outline" className="font-mono text-xs tabular-nums">
+          <Badge variant="sky" className="shrink-0 font-mono text-xs tabular-nums">
             Tuyển {activeJob.hiredCount}/{activeJob.headcount}
           </Badge>
         </div>
@@ -196,9 +196,9 @@ export function AtsWorkspace({
               variant="outline"
               size="sm"
               onClick={() => setPipelineDialogOpen(true)}
-              className="min-h-[40px] xl:min-h-[36px]"
+              className="min-h-[40px] whitespace-nowrap xl:min-h-[36px]"
             >
-              <Settings2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <Settings2 className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("ats.pipelineSettingsAction")}</span>
             </Button>
           ) : null}
@@ -208,7 +208,7 @@ export function AtsWorkspace({
               href={`/api/workspace/${orgSlug}/jobs/${activeJob.id}/export-csv`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "min-h-[40px] xl:min-h-[36px]"
+                "min-h-[40px] whitespace-nowrap xl:min-h-[36px]"
               )}
             >
               <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -219,11 +219,11 @@ export function AtsWorkspace({
       </div>
 
       {/* 3-Pane Responsive Grid */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(480px,1fr)_360px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(380px,1fr)_320px] 2xl:grid-cols-[320px_minmax(480px,1fr)_360px]">
         {/* Left Pane: Applicant List */}
         <div
           className={cn(
-            "min-h-0 border-r border-[var(--border-default)] lg:block",
+            "min-h-0 min-w-0 border-r border-[var(--border-default)] lg:block",
             mobileStep === "list" ? "block" : "hidden"
           )}
         >
@@ -244,7 +244,7 @@ export function AtsWorkspace({
         {/* Center Pane: CV Viewer + Screening + Actions */}
         <div
           className={cn(
-            "min-h-0 xl:border-r xl:border-[var(--border-default)] lg:block",
+            "min-h-0 min-w-0 xl:border-r xl:border-[var(--border-default)] lg:block",
             mobileStep === "detail" ? "block" : "hidden"
           )}
         >
@@ -260,7 +260,7 @@ export function AtsWorkspace({
         </div>
 
         {/* Right Pane: Desktop >= 1280px Inline */}
-        <div className="hidden min-h-0 xl:block">
+        <div className="hidden min-h-0 min-w-0 xl:block">
           {selectedApplication ? (
             <AtsRightRail
               key={selectedApplication.id}

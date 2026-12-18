@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -36,6 +37,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isSocialLoading, setIsSocialLoading] = React.useState(false);
+  const [formRef, shake] = useShake<HTMLFormElement>();
 
   function validateField(field: "email" | "password", value: string) {
     const schema = field === "email" ? signInSchema.shape.email : signInSchema.shape.password;
@@ -60,6 +62,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
         }
       }
       setFieldErrors(nextErrors);
+      shake();
       return;
     }
 
@@ -76,6 +79,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
         const message = result.error.message || "Email hoặc mật khẩu không chính xác.";
         setFormError(message);
         toast.error(message);
+        shake();
         return;
       }
 
@@ -93,6 +97,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
       const message = "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.";
       setFormError(message);
       toast.error(message);
+      shake();
     } finally {
       setIsSubmitting(false);
     }
@@ -128,7 +133,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="vn-stagger flex flex-col gap-4">
         {formError ? (
           <div
             role="alert"
@@ -228,6 +233,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
         </Button>
       </form>
 
+      <div className="vn-rise-late flex flex-col gap-5">
       <div className="relative flex items-center gap-3">
         <Separator className="flex-1" />
         <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
@@ -270,6 +276,7 @@ export function SignInForm({ nextPath }: SignInFormProps) {
         >
           {t("auth.verifyEmailTitle")}
         </Link>
+      </div>
       </div>
     </div>
   );

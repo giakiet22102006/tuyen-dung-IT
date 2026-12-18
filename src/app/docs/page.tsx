@@ -136,7 +136,7 @@ export default function DocsPage() {
       <div className="mx-auto max-w-[960px] space-y-10 py-4">
         <header className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="default">
+            <Badge variant="sky">
               <Code2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>API &amp; AI Agent Readiness v{APP_VERSION}</span>
             </Badge>
@@ -145,7 +145,7 @@ export default function DocsPage() {
             </Badge>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
             {t("staticPages.docsTitle")}
           </h1>
 
@@ -157,7 +157,7 @@ export default function DocsPage() {
         {/* Live Discovery Endpoints */}
         <section className="space-y-4">
           <div className="max-w-[68ch] space-y-1">
-            <h2 className="text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               Điểm cuối khám phá (Live Discovery Endpoints)
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">
@@ -167,11 +167,17 @@ export default function DocsPage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {DISCOVERY_ENDPOINTS.map(({ path, title, standard, description, icon: Icon }) => (
-              <Card key={path} className="flex flex-col justify-between">
+            {DISCOVERY_ENDPOINTS.map(({ path, title, standard, description, icon: Icon }, idx) => (
+              <Card key={path} className="flex flex-col justify-between shadow-[var(--shadow-crisp)]">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+                    <div
+                      className={
+                        idx % 2 === 0
+                          ? "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]"
+                          : "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                      }
+                    >
                       <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </div>
                     <Badge variant="secondary" className="font-mono text-[11px]">
@@ -184,7 +190,7 @@ export default function DocsPage() {
                 <CardContent className="pt-0">
                   <a
                     href={path}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-xs font-medium text-[var(--accent-primary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--accent-primary-soft)]"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-xs font-medium text-[var(--accent-sky-text)] transition-colors duration-150 hover:border-[#bae6fd] hover:bg-[var(--accent-sky-soft)]"
                   >
                     <span>{path}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -198,7 +204,7 @@ export default function DocsPage() {
         {/* cURL Examples */}
         <section className="space-y-5">
           <div className="max-w-[68ch] space-y-1">
-            <h2 className="text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               Ví dụ tích hợp nhanh bằng cURL
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">
@@ -211,36 +217,36 @@ export default function DocsPage() {
           </div>
 
           <div className="space-y-4">
-            <Card>
+            <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">1. Khám phá API Catalog (RFC 9727)</CardTitle>
               </CardHeader>
               <CardContent>
-                <pre className="overflow-x-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+                <pre className="overflow-x-auto rounded-lg border border-[var(--stage-border)] bg-[var(--stage-bg)] p-4 font-mono text-xs leading-relaxed text-[var(--stage-text)]">
                   <code>{CURL_API_CATALOG}</code>
                 </pre>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">2. Liệt kê MCP Tools công khai</CardTitle>
               </CardHeader>
               <CardContent>
-                <pre className="overflow-x-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+                <pre className="overflow-x-auto rounded-lg border border-[var(--stage-border)] bg-[var(--stage-bg)] p-4 font-mono text-xs leading-relaxed text-[var(--stage-text)]">
                   <code>{CURL_MCP_LIST_TOOLS}</code>
                 </pre>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">
                   3. Gọi tool tính lương Gross → Net 2026 qua MCP
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <pre className="overflow-x-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+                <pre className="overflow-x-auto rounded-lg border border-[var(--stage-border)] bg-[var(--stage-bg)] p-4 font-mono text-xs leading-relaxed text-[var(--stage-text)]">
                   <code>{CURL_MCP_SALARY}</code>
                 </pre>
               </CardContent>

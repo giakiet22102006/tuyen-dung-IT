@@ -39,7 +39,7 @@ export default async function CandidateInvitesPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
           {t("invites.title")}
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("invites.subtitle")}</p>

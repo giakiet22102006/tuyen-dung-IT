@@ -21,10 +21,12 @@ import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import { getPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/queries";
 import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
 import { auth } from "@/lib/auth";
+import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -117,6 +119,7 @@ export default async function JobDetailPage({
   const cityLabel = formatCityLabel(job.citySlug);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
+  const monogramTone = getCompanyMonogramTone(job.organization.slug || job.organization.name);
 
   const jsonLdScript = job.isAcceptingApplications
     ? serializeJsonLdSafe(buildJobPostingJsonLd(job))
@@ -174,12 +177,17 @@ export default async function JobDetailPage({
         {/* Left Column (8/12) */}
         <div className="flex flex-col gap-6 lg:col-span-8">
           {/* Job Header Card */}
-          <Card>
+          <Card className="shadow-[var(--shadow-crisp)]">
             <CardContent className="p-6">
               <div className="flex items-start gap-4">
                 <Link
                   href={`/companies/${job.organization.slug}`}
-                  className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-subtle)] font-mono text-base font-semibold text-[var(--text-primary)]"
+                  className={cn(
+                    "flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-base font-semibold",
+                    job.organization.logoUrl
+                      ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                      : monogramTone.className,
+                  )}
                 >
                   {job.organization.logoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -195,11 +203,11 @@ export default async function JobDetailPage({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[28px]">
+                    <h1 className="font-display text-2xl font-bold leading-snug tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
                       {job.title}
                     </h1>
                     {job.organization.hasVerifiedDomain ? (
-                      <Badge variant="success">
+                      <Badge variant="sky">
                         <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         Verified Domain
                       </Badge>
@@ -241,15 +249,22 @@ export default async function JobDetailPage({
                         {t("jobs.mustHaveSkills")}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {mustHaveSkills.map((skill) => (
-                          <Link
-                            key={skill.id}
-                            href={`/viec-lam-it/${skill.canonicalSlug}`}
-                            className="rounded-md bg-[var(--accent-primary-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent-primary)] transition-colors duration-150 hover:bg-[var(--accent-primary)] hover:text-[var(--on-primary)]"
-                          >
-                            {skill.name}
-                          </Link>
-                        ))}
+                        {mustHaveSkills.map((skill) => {
+                          const tone = getSkillCategoryTone(skill.category, skill.name);
+                          return (
+                            <Link
+                              key={skill.id}
+                              href={`/viec-lam-it/${skill.canonicalSlug}`}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150",
+                                tone.hoverLight,
+                              )}
+                            >
+                              <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
+                              {skill.name}
+                            </Link>
+                          );
+                        })}
                       </div>
                     </div>
                   ) : null}
@@ -260,15 +275,22 @@ export default async function JobDetailPage({
                         {t("jobs.niceToHaveSkills")}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {niceToHaveSkills.map((skill) => (
-                          <Link
-                            key={skill.id}
-                            href={`/viec-lam-it/${skill.canonicalSlug}`}
-                            className="rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--border-default)]"
-                          >
-                            {skill.name}
-                          </Link>
-                        ))}
+                        {niceToHaveSkills.map((skill) => {
+                          const tone = getSkillCategoryTone(skill.category, skill.name);
+                          return (
+                            <Link
+                              key={skill.id}
+                              href={`/viec-lam-it/${skill.canonicalSlug}`}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--border-default)]",
+                                tone.hoverLight,
+                              )}
+                            >
+                              <span className={cn("h-1.5 w-1.5 rounded-full opacity-75", tone.dotLight)} aria-hidden="true" />
+                              {skill.name}
+                            </Link>
+                          );
+                        })}
                       </div>
                     </div>
                   ) : null}
@@ -321,7 +343,7 @@ export default async function JobDetailPage({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
-                  <HelpCircle className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                  <HelpCircle className="h-5 w-5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                   <span>{t("jobs.screeningPreviewTitle")}</span>
                 </CardTitle>
               </CardHeader>
@@ -366,7 +388,7 @@ export default async function JobDetailPage({
       {/* Related Active Jobs */}
       {relatedJobs.length > 0 ? (
         <section aria-label={t("jobs.relatedJobs")} className="mt-12">
-          <h2 className="mb-4 text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+          <h2 className="mb-4 font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
             {t("jobs.relatedJobs")}
           </h2>
           <div className="flex flex-col gap-3">

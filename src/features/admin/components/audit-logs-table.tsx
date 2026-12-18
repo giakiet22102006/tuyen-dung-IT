@@ -254,7 +254,7 @@ export function AuditLogsTable({
                           {formatTimestamp(item.createdAt)}
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant="default" className="font-mono text-[11px]">
+                          <Badge variant="sky" className="font-mono text-[11px]">
                             {item.action}
                           </Badge>
                         </td>
@@ -270,7 +270,7 @@ export function AuditLogsTable({
                             ) : null}
                             {item.organizationName ? (
                               <span className="text-xs text-[var(--text-secondary)]">
-                                Org: {item.organizationName}
+                                Công ty: {item.organizationName}
                               </span>
                             ) : null}
                           </div>

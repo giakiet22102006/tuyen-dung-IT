@@ -281,7 +281,7 @@ export function SkillsManager({
       setMergeDialog(null);
       setFeedback({
         type: "success",
-        message: `Đã gộp nguyên tử vào "${result.targetSkill.name}" (${result.stats.migratedJobCount} tin chuyển tiếp, ${result.stats.deduplicatedJobCount} tin khử trùng).`,
+        message: `Đã gộp thành công vào "${result.targetSkill.name}" (${result.stats.migratedJobCount} tin chuyển tiếp, ${result.stats.deduplicatedJobCount} tin khử trùng).`,
       });
       router.refresh();
     } finally {
@@ -413,7 +413,7 @@ export function SkillsManager({
                       </span>
                       <Badge variant="outline">{CATEGORY_LABELS[skill.category]}</Badge>
                       {skill.isFeaturedSeo ? (
-                        <Badge variant="default" className="gap-1">
+                        <Badge variant="sky" className="gap-1">
                           <Sparkles className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                           <span>SEO nổi bật</span>
                         </Badge>
@@ -653,10 +653,9 @@ export function SkillsManager({
               <DialogHeader>
                 <DialogTitle>{t("adminOps.mergeDialogTitle")}</DialogTitle>
                 <DialogDescription>
-                  Thao tác diễn ra trong một giao dịch nguyên tử (ACID): toàn bộ liên kết{" "}
-                  <code className="font-mono text-xs">job_skills</code> của kỹ năng nguồn sẽ chuyển
-                  sang kỹ năng đích (ưu tiên giữ mức <code className="font-mono text-xs">must_have</code>{" "}
-                  nếu trùng), gộp tên/slug/aliases nguồn vào kỹ năng đích và xóa bản ghi nguồn.
+                  Toàn bộ liên kết <code className="font-mono text-xs">job_skills</code> của kỹ năng
+                  nguồn sẽ chuyển đồng bộ sang kỹ năng đích (ưu tiên giữ mức kỹ năng bắt buộc nếu
+                  trùng), gộp tên/slug/bí danh nguồn vào kỹ năng đích và xóa bản ghi nguồn.
                 </DialogDescription>
               </DialogHeader>
 

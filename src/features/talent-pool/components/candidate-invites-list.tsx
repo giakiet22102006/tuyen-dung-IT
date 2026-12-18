@@ -43,9 +43,11 @@ import {
   declineTalentInviteAction,
 } from "@/features/talent-pool/actions";
 import type { CandidateTalentInviteItem } from "@/features/talent-pool/schemas";
+import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { COOLDOWN_DAYS } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
+import { cn } from "@/lib/utils";
 
 export interface CandidateCvOption {
   id: string;
@@ -60,13 +62,20 @@ export interface CandidateInvitesListProps {
   candidateCvs: readonly CandidateCvOption[];
 }
 
+function buildOrgMonogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "IT";
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
+}
+
 function getInviteStatusBadge(status: TalentInviteStatus): {
   label: string;
   variant: NonNullable<BadgeProps["variant"]>;
 } {
   switch (status) {
     case "pending":
-      return { label: t("invites.statuses.pending"), variant: "warning" };
+      return { label: t("invites.statuses.pending"), variant: "coral" };
     case "accepted":
       return { label: t("invites.statuses.accepted"), variant: "success" };
     case "declined":
@@ -356,57 +365,83 @@ export function CandidateInvitesList({
             const daysRemaining = computeDaysRemaining(invite.expiresAt);
             const expiryDateLabel = formatDateVn(invite.expiresAt);
             const salaryLabel = formatJobSalary(invite.job);
+            const monogramTone = getCompanyMonogramTone(
+              invite.organization.slug || invite.organization.name,
+            );
 
             return (
               <Card key={invite.id} data-testid={`candidate-invite-card-${invite.id}`}>
                 <CardHeader className="pb-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          href={`/companies/${invite.organization.slug}`}
-                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] hover:underline"
-                        >
-                          <Building2
-                            className="h-4 w-4 text-[var(--accent-primary)]"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div
+                        className={cn(
+                          "mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-xs font-semibold",
+                          invite.organization.logoUrl
+                            ? "border-[var(--border-default)] bg-[var(--bg-surface)]"
+                            : monogramTone.className,
+                        )}
+                        aria-hidden="true"
+                      >
+                        {invite.organization.logoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={invite.organization.logoUrl}
+                            alt={invite.organization.name}
+                            className="h-full w-full object-cover"
                           />
-                          <span>{invite.organization.name}</span>
-                        </Link>
-                        {invite.organization.hasVerifiedDomain ? (
-                          <Badge variant="success">
-                            <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Verified Domain</span>
-                          </Badge>
-                        ) : null}
+                        ) : (
+                          <span>{buildOrgMonogram(invite.organization.name)}</span>
+                        )}
                       </div>
 
-                      <CardTitle className="text-lg">
-                        <Link
-                          href={`/jobs/${invite.job.slug}`}
-                          className="hover:text-[var(--accent-primary)] hover:underline"
-                        >
-                          {invite.job.title}
-                        </Link>
-                      </CardTitle>
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/companies/${invite.organization.slug}`}
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] hover:underline"
+                          >
+                            <Building2
+                              className="h-4 w-4 text-[var(--accent-sky)]"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>{invite.organization.name}</span>
+                          </Link>
+                          {invite.organization.hasVerifiedDomain ? (
+                            <Badge variant="sky">
+                              <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>Verified Domain</span>
+                            </Badge>
+                          ) : null}
+                        </div>
 
-                      <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                        <span className="font-mono font-semibold text-[var(--status-success-text)] tabular-nums">
-                          {salaryLabel}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Briefcase className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>
-                            {t(`jobs.levels.${invite.job.level}`)} ·{" "}
-                            {t(`jobs.workingForms.${invite.job.workingForm}`)}
+                        <CardTitle className="text-lg">
+                          <Link
+                            href={`/jobs/${invite.job.slug}`}
+                            className="hover:text-[var(--accent-primary)] hover:underline"
+                          >
+                            {invite.job.title}
+                          </Link>
+                        </CardTitle>
+
+                        <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                          <span className="font-mono font-semibold text-[var(--status-success-text)] tabular-nums">
+                            {salaryLabel}
                           </span>
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>{formatCityLabel(invite.job.citySlug)}</span>
-                        </span>
-                      </CardDescription>
+                          <span className="inline-flex items-center gap-1">
+                            <Briefcase className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>
+                              {t(`jobs.levels.${invite.job.level}`)} ·{" "}
+                              {t(`jobs.workingForms.${invite.job.workingForm}`)}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{formatCityLabel(invite.job.citySlug)}</span>
+                          </span>
+                        </CardDescription>
+                      </div>
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5">

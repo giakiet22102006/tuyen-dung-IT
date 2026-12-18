@@ -91,17 +91,17 @@ function CopilotJobCardItem({
     <Link
       href={job.href}
       onClick={onNavigate}
-      className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 transition-colors duration-150 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-canvas)]"
+      className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-crisp)] transition-[border-color,background-color] duration-150 hover:border-[#7dd3fc] hover:bg-[var(--bg-canvas)]"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+          <p className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-sky-text)]">
             {job.title}
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-secondary)]">
             <span className="truncate font-medium">{job.companyName}</span>
             {job.hasVerifiedDomain ? (
-              <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+              <Badge variant="sky" className="px-1.5 py-0 text-[10px]">
                 <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                 Verified
               </Badge>
@@ -109,14 +109,14 @@ function CopilotJobCardItem({
           </div>
         </div>
         <ArrowUpRight
-          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--accent-primary)]"
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--accent-sky)]"
           strokeWidth={1.75}
           aria-hidden="true"
         />
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-xs font-semibold tabular-nums text-[var(--status-success-text)]">
+        <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
           {job.salaryDisplay}
           {job.salaryTypeLabel ? (
             <span className="ml-1 font-normal text-[var(--text-muted)]">
@@ -139,7 +139,7 @@ function CopilotJobCardItem({
             </Badge>
           ))}
           {job.responseRate90d !== null ? (
-            <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--accent-coral-text)]">
               SLA {job.responseRate90d}%
             </span>
           ) : null}
@@ -197,9 +197,9 @@ function CopilotSalarySummaryCard({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
-        <span>BH 10,5%: {formatVnd(summary.totalInsuranceVnd)}</span>
-        <span>Thuế TNCN: {formatVnd(summary.pitVnd)}</span>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums">
+        <span className="text-[var(--accent-sky-text)]">BH 10,5%: {formatVnd(summary.totalInsuranceVnd)}</span>
+        <span className="text-[var(--accent-coral-text)]">Thuế TNCN: {formatVnd(summary.pitVnd)}</span>
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2">
@@ -228,21 +228,21 @@ function CopilotCompanyTrustCardItem({
     <Link
       href={company.href}
       onClick={onNavigate}
-      className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 transition-colors duration-150 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-canvas)]"
+      className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-crisp)] transition-[border-color,background-color] duration-150 hover:border-[#7dd3fc] hover:bg-[var(--bg-canvas)]"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <Building2
-              className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+              className="h-3.5 w-3.5 shrink-0 text-[var(--accent-sky)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+            <span className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-sky-text)]">
               {company.name}
             </span>
             {company.hasVerifiedDomain ? (
-              <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+              <Badge variant="sky" className="px-1.5 py-0 text-[10px]">
                 <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                 Verified
               </Badge>
@@ -250,13 +250,13 @@ function CopilotCompanyTrustCardItem({
           </div>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             {company.cityLabel} ·{" "}
-            <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+            <span className="font-mono tabular-nums text-[var(--accent-primary)]">
               {company.activeJobsCount} việc đang mở
             </span>
           </p>
         </div>
         <ArrowUpRight
-          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)]"
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent-sky)]"
           strokeWidth={1.75}
           aria-hidden="true"
         />
@@ -264,7 +264,7 @@ function CopilotCompanyTrustCardItem({
 
       <div className="mt-2 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs">
         {company.sampleQualified && company.responseRate90d !== null ? (
-          <span className="font-mono tabular-nums text-[var(--status-success-text)]">
+          <span className="font-mono tabular-nums text-[var(--accent-coral-text)]">
             Phản hồi 90 ngày: {company.responseRate90d}%
             {company.medianResponseHours90d !== null
               ? ` · Trung vị ~${company.medianResponseHours90d} giờ`
@@ -390,13 +390,16 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full sm:max-w-[420px]">
-        <SheetHeader>
+        <SheetHeader className="border-b border-[var(--border-default)] bg-gradient-to-b from-[var(--accent-sky-soft)]/45 to-[var(--bg-surface)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
                 <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </span>
-              <SheetTitle>{t("copilot.title")}</SheetTitle>
+              <SheetTitle className="font-display">{t("copilot.title")}</SheetTitle>
+              <kbd className="hidden min-w-[28px] items-center justify-center rounded-[5px] border border-[var(--border-default)] border-b-2 border-b-[var(--border-strong)] bg-[var(--bg-surface)] px-1.5 py-px font-mono text-[10px] font-medium leading-4 text-[var(--text-muted)] sm:inline-flex">
+                {t("nav.aiShortcut")}
+              </kbd>
             </div>
             {messages.length > 0 ? (
               <Button
@@ -414,12 +417,12 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
           </div>
           <SheetDescription>{t("copilot.scopeNotice")}</SheetDescription>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Badge variant="success" className="text-[11px]">
+            <Badge variant="sky" className="text-[11px]">
               <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("copilot.domainLockedBadge")}</span>
             </Badge>
             <Badge variant="outline" className="text-[11px]">
-              <Lock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <Lock className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("copilot.piiProtectedBadge")}</span>
             </Badge>
           </div>
@@ -442,11 +445,11 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                     type="button"
                     disabled={isSending}
                     onClick={() => void sendMessage(promptText)}
-                    className="flex min-h-[44px] w-full cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-sm leading-snug text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="group flex min-h-[44px] w-full cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-sm leading-snug text-[var(--text-secondary)] shadow-[var(--shadow-crisp)] transition-colors duration-150 hover:border-[#7dd3fc] hover:bg-[var(--accent-sky-soft)]/35 hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <span>{promptText}</span>
                     <ArrowUpRight
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--accent-sky)]"
                       strokeWidth={1.75}
                       aria-hidden="true"
                     />
@@ -460,7 +463,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                 if (msg.role === "user") {
                   return (
                     <div key={msg.id} className="flex justify-end">
-                      <div className="max-w-[85%] rounded-xl rounded-tr-sm bg-[var(--accent-primary)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--on-primary)]">
+                      <div className="max-w-[85%] rounded-xl rounded-tr-sm bg-[var(--accent-sky)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--on-primary)]">
                         {msg.content}
                       </div>
                     </div>
@@ -561,10 +564,10 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
           {isSending ? (
             <div
               role="status"
-              className="inline-flex items-center gap-2 self-start rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)]"
+              className="inline-flex items-center gap-2 self-start rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)]/50 px-3.5 py-2 text-xs font-medium text-[var(--accent-sky-text)]"
             >
               <Loader2
-                className="h-3.5 w-3.5 text-[var(--accent-primary)] motion-safe:animate-spin"
+                className="h-3.5 w-3.5 text-[var(--accent-sky)] motion-safe:animate-spin"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -608,7 +611,9 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
               type="submit"
               disabled={isSending || inputValue.trim().length === 0}
               aria-label={t("copilot.sendAction")}
-              className={cn("min-h-[44px] min-w-[44px] shrink-0 px-3")}
+              className={cn(
+                "min-h-[44px] min-w-[44px] shrink-0 bg-[var(--accent-sky)] px-3 hover:bg-[var(--accent-sky-hover)]"
+              )}
             >
               <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Button>

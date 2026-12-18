@@ -150,7 +150,7 @@ export function JobDetailSidebar({
   return (
     <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
       {/* Primary Salary & Apply Card */}
-      <Card>
+      <Card className="shadow-[var(--shadow-crisp)]">
         <CardContent className="flex flex-col gap-4 p-5">
           <div>
             <p className="text-xs font-medium text-[var(--text-muted)]">Mức lương công bố</p>
@@ -158,7 +158,7 @@ export function JobDetailSidebar({
               className={cn(
                 "mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.02em]",
                 salary.typeLabel
-                  ? "text-[var(--status-success-text)]"
+                  ? "text-[var(--accent-primary)]"
                   : "text-[var(--text-primary)]",
               )}
             >
@@ -304,10 +304,10 @@ export function JobDetailSidebar({
             hasPriorAiConsent={applyContext.hasAiConsent}
           />
         ) : (
-          <Card>
+          <Card className="border-[#bae6fd] bg-gradient-to-b from-[var(--accent-sky-soft)]/35 to-[var(--bg-surface)] shadow-[var(--shadow-crisp)]">
             <CardContent className="flex flex-col gap-3 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent-sky-text)]">
+                <Sparkles className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t("jdCvFit.title")}</span>
               </div>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -325,7 +325,7 @@ export function JobDetailSidebar({
       ) : null}
 
       {/* Company 90d Trust Metrics Card */}
-      <Card>
+      <Card className="shadow-[var(--shadow-crisp)]">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
@@ -338,7 +338,7 @@ export function JobDetailSidebar({
               </Link>
             </CardTitle>
             {job.organization.hasVerifiedDomain ? (
-              <Badge variant="success">
+              <Badge variant="sky">
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Verified Domain
               </Badge>
@@ -355,13 +355,13 @@ export function JobDetailSidebar({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                 <p className="text-[11px] text-[var(--text-muted)]">Phản hồi trong 14 ngày</p>
-                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--status-success-text)]">
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-primary)]">
                   {formatNumberTrimmed(trust!.responseRate90d!)}%
                 </p>
               </div>
               <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                 <p className="text-[11px] text-[var(--text-muted)]">Trung vị phản hồi</p>
-                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-coral-text)]">
                   ~{formatNumberTrimmed(trust!.medianResponseHours90d!)}h
                 </p>
               </div>

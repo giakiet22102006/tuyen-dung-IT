@@ -7,8 +7,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { listSkillsWithActiveCounts, searchPublicJobs } from "@/features/jobs/queries";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
+import { getSkillCategoryTone } from "@/lib/brand-color";
 import { VN_LOCATIONS } from "@/lib/locations";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -72,14 +74,14 @@ export default async function RemoteJobsSeoPage({
         </nav>
 
         <header className="mb-6">
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-primary-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-primary)]">
-            <Globe className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-sky-text)]">
+            <Globe className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
             <span>Làm việc từ xa (Remote)</span>
           </div>
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[36px]">
             Việc làm IT Remote tại Việt Nam
           </h1>
-          <p className="mt-2 max-w-[68ch] text-sm text-[var(--text-secondary)]">
+          <p className="mt-2 max-w-[68ch] text-[15px] text-[var(--text-secondary)]">
             {t("seo.remotePageDescription", { count: result.total })}
           </p>
         </header>
@@ -158,7 +160,7 @@ export default async function RemoteJobsSeoPage({
 
         {/* Internal SEO Cross-links */}
         <section className="mt-12 border-t border-[var(--border-default)] pt-8">
-          <h2 className="mb-3 text-base font-semibold text-[var(--text-primary)]">
+          <h2 className="mb-3 font-display text-lg font-semibold text-[var(--text-primary)]">
             Khám phá theo thành phố &amp; kỹ năng
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -166,20 +168,27 @@ export default async function RemoteJobsSeoPage({
               <Link
                 key={loc.slug}
                 href={`/viec-lam-it/tai-${loc.slug}`}
-                className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150 hover:border-[var(--accent-coral)] hover:text-[var(--accent-coral-text)]"
               >
                 Việc làm IT tại {loc.name}
               </Link>
             ))}
-            {topSkills.map((skill) => (
-              <Link
-                key={skill.id}
-                href={`/viec-lam-it/${skill.canonicalSlug}`}
-                className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-              >
-                Việc làm {skill.name}
-              </Link>
-            ))}
+            {topSkills.map((skill) => {
+              const tone = getSkillCategoryTone(skill.category, skill.name);
+              return (
+                <Link
+                  key={skill.id}
+                  href={`/viec-lam-it/${skill.canonicalSlug}`}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150",
+                    tone.hoverLight,
+                  )}
+                >
+                  <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
+                  Việc làm {skill.name}
+                </Link>
+              );
+            })}
           </div>
         </section>
       </div>

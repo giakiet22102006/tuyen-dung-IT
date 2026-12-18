@@ -194,12 +194,39 @@ export function SalaryCalculatorClient({
   const secondaryValueVnd = mode === "gross_to_net" ? breakdown.grossVnd : breakdown.netVnd;
 
   const presets = currency === "VND" ? VND_PRESETS : USD_PRESETS;
+  const totalGrossForBar = Math.max(1, breakdown.grossVnd);
+  const ratioSegments = [
+    {
+      key: "net",
+      label: "Lương Net",
+      value: breakdown.netVnd,
+      pct: Math.round((breakdown.netVnd / totalGrossForBar) * 1000) / 10,
+      barClass: "bg-[var(--accent-primary)]",
+      textClass: "text-[var(--status-success-text)]",
+    },
+    {
+      key: "insurance",
+      label: "BHXH / BHYT / BHTN",
+      value: breakdown.totalInsuranceVnd,
+      pct: Math.round((breakdown.totalInsuranceVnd / totalGrossForBar) * 1000) / 10,
+      barClass: "bg-[var(--accent-sky)]",
+      textClass: "text-[var(--accent-sky-text)]",
+    },
+    {
+      key: "pit",
+      label: "Thuế TNCN",
+      value: breakdown.pitVnd,
+      pct: Math.round((breakdown.pitVnd / totalGrossForBar) * 1000) / 10,
+      barClass: "bg-[var(--accent-coral)]",
+      textClass: "text-[var(--accent-coral-text)]",
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Controls Panel */}
-        <Card className="lg:col-span-5">
+        <Card className="shadow-[var(--shadow-crisp)] lg:col-span-5">
           <CardHeader>
             <div className="flex items-center gap-2">
               <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
@@ -478,12 +505,12 @@ export function SalaryCalculatorClient({
 
         {/* Results & Breakdown Panel */}
         <div className="space-y-6 lg:col-span-7" aria-live="polite" aria-atomic="false">
-          {/* Primary Result Banner (Emerald Highlight) */}
-          <Card className="border-[var(--status-success)]/30 bg-[var(--status-success-soft)]/60">
+          {/* Primary Result Banner (Emerald Highlight + Tri-Tone Breakdown Bar) */}
+          <Card className="border-[var(--accent-primary)]/25 bg-gradient-to-br from-[var(--accent-primary-soft)]/75 via-[var(--bg-surface)] to-[var(--accent-sky-soft)]/25 shadow-[var(--shadow-crisp)]">
             <CardContent className="p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <Badge variant="success" className="mb-2">
+                  <Badge variant="sky" className="mb-2">
                     <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>
                       {breakdown.policy.policyCode === "vn_2026_h2_decree_161"
@@ -496,7 +523,7 @@ export function SalaryCalculatorClient({
                   </p>
                   <p
                     data-testid="primary-salary-output"
-                    className="mt-1 font-mono text-3xl font-bold tracking-[-0.02em] tabular-nums text-[var(--status-success-text)] sm:text-4xl"
+                    className="mt-1 font-mono text-3xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)] sm:text-4xl"
                   >
                     {formatVnd(primaryValueVnd)}
                   </p>
@@ -507,13 +534,13 @@ export function SalaryCalculatorClient({
                   ) : null}
                 </div>
 
-                <div className="rounded-lg border border-[var(--status-success)]/20 bg-[var(--bg-surface)] px-4 py-3 text-right">
+                <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 text-right shadow-[var(--shadow-crisp)]">
                   <p className="text-xs font-medium text-[var(--text-muted)]">
                     Trần đóng BHXH / BHYT đang áp dụng
                   </p>
                   <p
                     data-testid="active-sihi-cap"
-                    className="mt-0.5 font-mono text-base font-bold tabular-nums text-[var(--text-primary)]"
+                    className="mt-0.5 font-mono text-base font-bold tabular-nums text-[var(--accent-sky-text)]"
                   >
                     {formatVnd(breakdown.policy.siHiCap)}
                   </p>
@@ -523,8 +550,38 @@ export function SalaryCalculatorClient({
                 </div>
               </div>
 
+              {/* Realtime Horizontal Breakdown Ratio Bar (Emerald · Sky · Coral) */}
+              <div className="mt-5 space-y-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5">
+                <div
+                  className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+                  role="img"
+                  aria-label={`Tỷ trọng lương Gross: Net ${ratioSegments[0]!.pct}%, Bảo hiểm ${ratioSegments[1]!.pct}%, Thuế TNCN ${ratioSegments[2]!.pct}%`}
+                >
+                  {ratioSegments.map((segment) =>
+                    segment.value > 0 ? (
+                      <div
+                        key={segment.key}
+                        className={cn("h-full rounded-full", segment.barClass)}
+                        style={{ flexGrow: segment.value / totalGrossForBar }}
+                      />
+                    ) : null
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+                  {ratioSegments.map((segment) => (
+                    <span key={segment.key} className="inline-flex items-center gap-1.5">
+                      <span className={cn("h-2 w-2 rounded-full", segment.barClass)} aria-hidden="true" />
+                      <span className="text-[var(--text-secondary)]">{segment.label}</span>
+                      <span className={cn("font-mono font-semibold tabular-nums", segment.textClass)}>
+                        {segment.pct}%
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
               {/* 3 Companion KPI Tiles */}
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5">
                   <p className="text-xs font-medium text-[var(--text-muted)]">{secondaryLabel}</p>
                   <p
@@ -534,24 +591,24 @@ export function SalaryCalculatorClient({
                     {formatVnd(secondaryValueVnd)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5">
-                  <p className="text-xs font-medium text-[var(--text-muted)]">
+                <div className="rounded-lg border border-[#bae6fd]/80 bg-[var(--bg-surface)] p-3.5">
+                  <p className="text-xs font-medium text-[var(--accent-sky-text)]">
                     {t("salaryPage.resultInsuranceLabel")}
                   </p>
                   <p
                     data-testid="total-insurance-output"
-                    className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]"
+                    className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--accent-sky-text)]"
                   >
                     -{formatVnd(breakdown.totalInsuranceVnd)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5">
-                  <p className="text-xs font-medium text-[var(--text-muted)]">
+                <div className="rounded-lg border border-[#fed7aa]/80 bg-[var(--bg-surface)] p-3.5">
+                  <p className="text-xs font-medium text-[var(--accent-coral-text)]">
                     {t("salaryPage.resultTaxLabel")}
                   </p>
                   <p
                     data-testid="total-pit-output"
-                    className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]"
+                    className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--accent-coral-text)]"
                   >
                     -{formatVnd(breakdown.pitVnd)}
                   </p>
@@ -561,7 +618,7 @@ export function SalaryCalculatorClient({
           </Card>
 
           {/* Detailed Deduction Table */}
-          <Card>
+          <Card className="shadow-[var(--shadow-crisp)]">
             <CardHeader>
               <div className="flex items-center gap-2">
                 <ReceiptText className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
@@ -599,7 +656,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-bhxh"
-                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]"
+                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--accent-sky-text)]"
                     >
                       -{formatVnd(breakdown.socialInsuranceVnd)}
                     </td>
@@ -610,7 +667,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-bhyt"
-                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]"
+                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--accent-sky-text)]"
                     >
                       -{formatVnd(breakdown.healthInsuranceVnd)}
                     </td>
@@ -626,7 +683,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-bhtn"
-                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]"
+                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--accent-sky-text)]"
                     >
                       -{formatVnd(breakdown.unemploymentInsuranceVnd)}
                     </td>
@@ -673,7 +730,7 @@ export function SalaryCalculatorClient({
                     <td className="px-3 py-2.5 text-[var(--text-secondary)]">
                       {t("salaryPage.resultTaxLabel")}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--status-danger-text)]">
+                    <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--accent-coral-text)]">
                       -{formatVnd(breakdown.pitVnd)}
                     </td>
                   </tr>
@@ -694,7 +751,7 @@ export function SalaryCalculatorClient({
           </Card>
 
           {/* 5-Bracket Progressive PIT Table (Law 109/2025/QH15) */}
-          <Card>
+          <Card className="shadow-[var(--shadow-crisp)]">
             <CardHeader>
               <CardTitle>{t("salaryPage.taxBracketsTitle")}</CardTitle>
               <CardDescription>
@@ -717,7 +774,7 @@ export function SalaryCalculatorClient({
                     return (
                       <tr
                         key={bracket.fromVnd}
-                        className={cn(isActive ? "bg-[var(--accent-primary-soft)]/35" : "")}
+                        className={cn(isActive ? "bg-[var(--accent-coral-soft)]/55" : "")}
                       >
                         <td className="px-3 py-2.5 text-[var(--text-primary)]">
                           <span className="font-medium">Bậc {index + 1}:</span>{" "}
@@ -735,7 +792,7 @@ export function SalaryCalculatorClient({
                           className={cn(
                             "px-3 py-2.5 text-right font-mono tabular-nums",
                             isActive
-                              ? "font-semibold text-[var(--text-primary)]"
+                              ? "font-semibold text-[var(--accent-coral-text)]"
                               : "text-[var(--text-muted)]"
                           )}
                         >
@@ -750,10 +807,10 @@ export function SalaryCalculatorClient({
           </Card>
 
           {/* Employer Total Cost Card */}
-          <Card>
+          <Card className="shadow-[var(--shadow-crisp)]">
             <CardHeader>
               <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                <Building2 className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                 <CardTitle>{t("salaryPage.employerCostTitle")}</CardTitle>
               </div>
               <CardDescription>

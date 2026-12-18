@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Check, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -42,6 +43,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isSocialLoading, setIsSocialLoading] = React.useState(false);
+  const [formRef, shake] = useShake<HTMLFormElement>();
 
   const hasMinLength = password.length >= 8;
   const hasLetterAndNumber = /[A-Za-z]/.test(password) && /\d/.test(password);
@@ -69,6 +71,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
         }
       }
       setFieldErrors(nextErrors);
+      shake();
       return;
     }
 
@@ -86,6 +89,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
         const message = result.error.message || "Không thể tạo tài khoản. Vui lòng kiểm tra lại.";
         setFormError(message);
         toast.error(message);
+        shake();
         return;
       }
 
@@ -96,6 +100,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
       const message = "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.";
       setFormError(message);
       toast.error(message);
+      shake();
     } finally {
       setIsSubmitting(false);
     }
@@ -135,7 +140,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="vn-stagger flex flex-col gap-4">
         {formError ? (
           <div
             role="alert"
@@ -303,6 +308,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
         </Button>
       </form>
 
+      <div className="vn-rise-late flex flex-col gap-5">
       <div className="relative flex items-center gap-3">
         <Separator className="flex-1" />
         <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
@@ -338,6 +344,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
           {t("common.signIn")}
         </Link>
       </p>
+      </div>
     </div>
   );
 }

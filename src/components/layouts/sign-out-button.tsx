@@ -1,0 +1,49 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
+import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
+import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export interface SignOutButtonProps {
+  className?: string;
+  compact?: boolean;
+}
+
+export function SignOutButton({ className, compact = false }: SignOutButtonProps) {
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+
+  async function handleSignOut() {
+    if (pending) return;
+    setPending(true);
+    try {
+      await authClient.signOut();
+    } catch {
+      setPending(false);
+      toast.error("Không thể đăng xuất lúc này. Vui lòng thử lại.");
+      return;
+    }
+    router.push("/auth/sign-in");
+    router.refresh();
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleSignOut}
+      disabled={pending}
+      aria-label={t("common.signOut")}
+      className={cn(
+        "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--status-danger)]/30 hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger-text)] disabled:pointer-events-none disabled:opacity-50",
+        className,
+      )}
+    >
+      <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      <span className={compact ? "hidden sm:inline" : undefined}>{t("common.signOut")}</span>
+    </button>
+  );
+}

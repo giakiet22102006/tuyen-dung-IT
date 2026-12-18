@@ -261,10 +261,10 @@ export function OrgModerationList({
     <div className="flex flex-col gap-5">
       <div
         role="note"
-        className="flex items-start gap-2.5 rounded-xl border border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
+        className="flex items-start gap-2.5 rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-4 py-3 text-sm text-[var(--accent-sky-text)]"
       >
         <Info
-          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-sky)]"
           strokeWidth={1.75}
           aria-hidden="true"
         />
@@ -285,13 +285,13 @@ export function OrgModerationList({
               className={cn(
                 "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
                 isActive
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
                   : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
               )}
             >
               <span>{tab.label}</span>
               {tab.value === "pending" ? (
-                <span className="rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--status-warning-text)] tabular-nums">
+                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
                   {pendingCount}
                 </span>
               ) : null}
@@ -364,7 +364,7 @@ export function OrgModerationList({
                             href={safeWebsiteUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline"
+                            className="inline-flex items-center gap-1 text-[var(--accent-sky-hover)] hover:text-[var(--accent-sky-text)] hover:underline"
                           >
                             <Globe className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             <span>{safeWebsiteUrl.replace(/^https?:\/\//, "")}</span>
@@ -393,7 +393,7 @@ export function OrgModerationList({
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         {org.verifiedEmailDomains.length > 0 ? (
                           org.verifiedEmailDomains.map((domain) => (
-                            <Badge key={domain} variant="success" className="font-mono text-[11px]">
+                            <Badge key={domain} variant="sky" className="font-mono text-[11px]">
                               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                               <span>@{domain}</span>
                             </Badge>

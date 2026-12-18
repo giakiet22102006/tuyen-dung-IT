@@ -106,11 +106,11 @@ export default async function SearchPage({
   return (
     <PublicShellServer>
       <div className="mx-auto max-w-[1160px]">
-        <header className="mb-5">
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
+        <header className="mb-6">
+          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[34px]">
             {t("jobs.searchTitle")}
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          <p className="mt-1.5 max-w-[64ch] text-[15px] text-[var(--text-secondary)]">
             Tìm kiếm tiếng Việt hỗ trợ không dấu, chịu lỗi gõ và quy đổi mức lương Gross/Net chuẩn
             luật 2026.
           </p>
@@ -128,7 +128,8 @@ export default async function SearchPage({
         <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <div>
             <div className="flex items-center justify-between gap-2 text-sm">
-              <p className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+              <p className="inline-flex items-center gap-2 font-mono font-medium tabular-nums text-[var(--text-primary)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
                 {t("jobs.resultsCount", { count: result.total })}
               </p>
               {result.totalPages > 1 ? (
