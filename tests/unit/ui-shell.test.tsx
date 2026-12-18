@@ -356,9 +356,22 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
 
     const mascot = screen.getByTestId("brand-mascot");
     expect(mascot.getAttribute("data-animate")).toBe("true");
+    expect(mascot.getAttribute("data-mood")).toBe("idle");
+    expect(screen.getByTestId("brand-mascot-3d-stage")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-floor-glow")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-visor-sheen")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-pose-idle").getAttribute("data-active")).toBe("true");
+    expect(screen.getByTestId("brand-mascot-pose-cool").getAttribute("data-active")).toBe("false");
+    expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("false");
     expect(mascot.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
     expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(emojiRe.test(container.textContent ?? "")).toBe(false);
+
+    // Ensure all 3 pre-matted 3D WebP mascot poses exist under public/images/mascot/
+    for (const file of ["devbot-idle.webp", "devbot-cool.webp", "devbot-jetpack.webp"]) {
+      const fullPath = path.resolve(process.cwd(), "public/images/mascot", file);
+      expect(fs.existsSync(fullPath)).toBe(true);
+    }
   });
 
   it("safely appends ?welcome=1 while preserving query params, hashes, and blocking external paths", () => {
@@ -383,6 +396,10 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(screen.getByText("Chào mừng trở lại, Nguyễn Minh!")).toBeInTheDocument();
     expect(screen.getByText("Ứng viên IT")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-orbital-rings")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-ambient-glyphs")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-ambient-cards")).toHaveTextContent("45 – 65 triệu");
+    expect(screen.getByTestId("splash-tech-ribbon")).toBeInTheDocument();
     // Flag is cleared immediately on consume
     expect(window.sessionStorage.getItem(WELCOME_STORAGE_KEY)).toBeNull();
 
@@ -396,7 +413,7 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(screen.queryByTestId("login-welcome-splash")).toBeNull();
   });
 
-  it("triggers once from ?welcome=1 query, strips welcome from URL, and dismisses on Escape", async () => {
+  it("triggers once from ?welcome=1 query, strips welcome from URL, supports mascot cheer & hover pause, and dismisses on Escape", async () => {
     window.history.replaceState(null, "", "/workspace/fpt-software?tab=jobs&welcome=1#top");
 
     render(
@@ -411,11 +428,54 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(dialog).toBeInTheDocument();
     expect(screen.getByText("Chào mừng trở lại, Trần HR!")).toBeInTheDocument();
     expect(screen.getByText("Workspace HR · FPT Software")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-bubble")).toBeInTheDocument();
+    expect(screen.getByText("Mở không gian tuyển dụng")).toBeInTheDocument();
+    expect(screen.getByText("Đồng bộ 3-Pane Mini-ATS")).toBeInTheDocument();
 
     // ?welcome=1 stripped while preserving ?tab=jobs and #top
     expect(window.location.pathname).toBe("/workspace/fpt-software");
     expect(window.location.search).toBe("?tab=jobs");
     expect(window.location.hash).toBe("#top");
+
+    // Combo 3 Easter-egg clicks: (1) Cheer -> (2) Pixel Sunglasses -> (3) Turbo Jetpack
+    const mascotBtn = screen.getByRole("button", { name: /Chạm vào linh vật VN\.ITJobs để cổ vũ/i });
+    fireEvent.click(mascotBtn);
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-cheering")).toBe("true");
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("cheer");
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent("Hết mình hôm nay nha!");
+
+    fireEvent.click(mascotBtn);
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("cool");
+    expect(screen.getByTestId("brand-mascot-pose-cool").getAttribute("data-active")).toBe("true");
+    expect(screen.getByTestId("brand-mascot-sunglasses")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent("Trùm IT lên sóng!");
+
+    fireEvent.click(mascotBtn);
+    expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("jetpack");
+    expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("true");
+    expect(screen.getByTestId("brand-mascot-jetpack")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-thruster-aura")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-ambient-cards")).toHaveTextContent("3-Pane Realtime");
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(
+      "Full năng lượng, săn offer xịn thôi!",
+    );
+
+    // Clicking an orbiting Duotone sticker makes Dev-Bot glance toward it & quip
+    fireEvent.click(screen.getByTestId("brand-mascot-sticker-copilot"));
+    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(/Copilot AI/i);
+    expect(screen.getByTestId("brand-mascot").style.getPropertyValue("--vn-look-x")).toBe("5.00px");
+
+    // Hovering pauses auto-dismiss progress; leaving resumes it
+    const card = screen.getByTestId("brand-mascot").closest(".vn-splash-card");
+    expect(card).not.toBeNull();
+    if (card) {
+      fireEvent.pointerEnter(card);
+      expect(dialog.getAttribute("data-paused")).toBe("true");
+      expect(screen.getByTestId("splash-tech-ribbon").getAttribute("data-paused")).toBe("true");
+      fireEvent.pointerLeave(card);
+      expect(dialog.getAttribute("data-paused")).toBe("false");
+      expect(screen.getByTestId("splash-tech-ribbon").getAttribute("data-paused")).toBe("false");
+    }
 
     // Pressing Escape dismisses overlay immediately
     fireEvent.keyDown(window, { key: "Escape" });
@@ -513,8 +573,26 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "vn-shake",
       "vn-logo-draw",
       "vn-scroll-reveal",
+      "vn-mascot-3d-float",
+      "vn-mascot-3d-shadow",
+      "vn-mascot-3d-cheer",
+      "vn-mascot-3d-swap",
+      "vn-mascot-visor-sheen",
+      "vn-mascot-visor-aura",
+      "vn-mascot-jetpack-aura",
+      "vn-mascot-poof-left",
+      "vn-mascot-shockwave",
+      "vn-splash-orbit-cw",
+      "vn-splash-orbit-ccw",
+      "vn-splash-glyph-drift",
       "vn-mascot-hop",
+      "vn-mascot-cheer-hop",
+      "vn-mascot-jetpack-float",
+      "vn-mascot-thruster",
+      "vn-mascot-shades-drop",
       "vn-mascot-wave",
+      "vn-mascot-signal-ripple",
+      "vn-mascot-confetti-burst",
       "vn-splash-progress-fill",
     ]) {
       expect(css).toContain(`@keyframes ${name}`);
