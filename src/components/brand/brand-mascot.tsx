@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 export interface BrandMascotProps {
   /** Enable physics hop, winking eyes, waving hand, radar pulse & confetti burst (reduced-motion safe). */
   animated?: boolean;
-  /** Compact size for inline embeds vs hero stage size for the welcome splash. */
-  size?: "md" | "lg";
+  /** Compact size for inline embeds, `lg` for medium stage, or `xl` for full-screen welcome stage. */
+  size?: "md" | "lg" | "xl";
   /** Optional cartoon speech bubble popped above the mascot head. */
   speechBubble?: string | null;
   /** Enable click/tap cheer interaction (happy squint jump + fresh confetti burst). */
@@ -34,16 +34,18 @@ interface ConfettiPiece {
 }
 
 const CONFETTI_BURST: readonly ConfettiPiece[] = [
-  { id: "c1", shape: "pill", color: "#10B981", tx: "-106px", ty: "-64px", rot: "-28deg", delay: "40ms" },
-  { id: "c2", shape: "diamond", color: "#38BDF8", tx: "108px", ty: "-58px", rot: "42deg", delay: "70ms" },
-  { id: "c3", shape: "dot", color: "#FB923C", tx: "-118px", ty: "12px", rot: "0deg", delay: "100ms" },
-  { id: "c4", shape: "tri", color: "#FBBF24", tx: "118px", ty: "18px", rot: "22deg", delay: "120ms" },
-  { id: "c5", shape: "ring", color: "#0284C7", tx: "-76px", ty: "72px", rot: "0deg", delay: "150ms" },
-  { id: "c6", shape: "dot", color: "#059669", tx: "82px", ty: "68px", rot: "0deg", delay: "170ms" },
-  { id: "c7", shape: "pill", color: "#FB923C", tx: "-44px", ty: "-82px", rot: "18deg", delay: "90ms" },
-  { id: "c8", shape: "diamond", color: "#10B981", tx: "52px", ty: "-78px", rot: "-32deg", delay: "130ms" },
-  { id: "c9", shape: "ring", color: "#EA580C", tx: "-96px", ty: "-22px", rot: "0deg", delay: "160ms" },
-  { id: "c10", shape: "tri", color: "#38BDF8", tx: "96px", ty: "-16px", rot: "-26deg", delay: "190ms" },
+  { id: "c1", shape: "pill", color: "#10B981", tx: "-180px", ty: "-84px", rot: "-28deg", delay: "40ms" },
+  { id: "c2", shape: "diamond", color: "#38BDF8", tx: "184px", ty: "-78px", rot: "42deg", delay: "70ms" },
+  { id: "c3", shape: "dot", color: "#FB923C", tx: "-220px", ty: "14px", rot: "0deg", delay: "100ms" },
+  { id: "c4", shape: "tri", color: "#FBBF24", tx: "224px", ty: "22px", rot: "22deg", delay: "120ms" },
+  { id: "c5", shape: "ring", color: "#0284C7", tx: "-136px", ty: "88px", rot: "0deg", delay: "150ms" },
+  { id: "c6", shape: "dot", color: "#059669", tx: "142px", ty: "84px", rot: "0deg", delay: "170ms" },
+  { id: "c7", shape: "pill", color: "#FB923C", tx: "-76px", ty: "-104px", rot: "18deg", delay: "90ms" },
+  { id: "c8", shape: "diamond", color: "#10B981", tx: "84px", ty: "-100px", rot: "-32deg", delay: "130ms" },
+  { id: "c9", shape: "ring", color: "#EA580C", tx: "-158px", ty: "-28px", rot: "0deg", delay: "160ms" },
+  { id: "c10", shape: "tri", color: "#38BDF8", tx: "162px", ty: "-22px", rot: "-26deg", delay: "190ms" },
+  { id: "c11", shape: "pill", color: "#0284C7", tx: "-268px", ty: "-44px", rot: "14deg", delay: "140ms" },
+  { id: "c12", shape: "diamond", color: "#FB923C", tx: "272px", ty: "-38px", rot: "-24deg", delay: "180ms" },
 ];
 
 const CHEER_DURATION_MS = 780;
@@ -67,7 +69,8 @@ export function BrandMascot({
   onInteract,
   className,
 }: BrandMascotProps) {
-  const isLarge = size === "lg";
+  const isXl = size === "xl";
+  const isLarge = size === "lg" || isXl;
   const [burstKey, setBurstKey] = React.useState(0);
   const [cheering, setCheering] = React.useState(false);
   const cheerTimerRef = React.useRef<number | null>(null);
@@ -101,7 +104,11 @@ export function BrandMascot({
       aria-hidden="true"
       className={cn(
         "relative z-10 shrink-0 overflow-visible",
-        isLarge ? "h-[158px] w-[150px] sm:h-[168px] sm:w-[160px]" : "h-[116px] w-[112px]",
+        isXl
+          ? "h-[184px] w-[176px] sm:h-[224px] sm:w-[214px]"
+          : isLarge
+            ? "h-[158px] w-[150px] sm:h-[168px] sm:w-[160px]"
+            : "h-[116px] w-[112px]",
       )}
     >
       {/* Dynamic ground shadow synced with gravity hop */}
@@ -276,7 +283,11 @@ export function BrandMascot({
       data-cheering={cheering ? "true" : "false"}
       className={cn(
         "vn-mascot relative inline-flex select-none flex-col items-center justify-center",
-        isLarge ? "min-h-[214px] w-[280px] sm:min-h-[228px] sm:w-[316px]" : "min-h-[144px] w-[204px]",
+        isXl
+          ? "min-h-[246px] w-full max-w-[340px] sm:min-h-[296px] sm:max-w-[680px]"
+          : isLarge
+            ? "min-h-[214px] w-[280px] sm:min-h-[228px] sm:w-[316px]"
+            : "min-h-[144px] w-[204px]",
         className,
       )}
     >
@@ -284,7 +295,10 @@ export function BrandMascot({
       {speechBubble ? (
         <div
           data-testid="brand-mascot-bubble"
-          className="vn-mascot-bubble relative z-20 mb-1 inline-flex items-center rounded-2xl border border-[#a7f3d0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#065f46] shadow-[0_8px_20px_-10px_rgba(5,150,105,0.35)]"
+          className={cn(
+            "vn-mascot-bubble relative z-20 mb-2 inline-flex items-center rounded-2xl border border-[#a7f3d0] bg-white font-semibold text-[#065f46] shadow-[0_10px_26px_-10px_rgba(5,150,105,0.34)]",
+            isXl ? "px-4 py-2 text-sm sm:px-5 sm:py-2.5 sm:text-[15px]" : "px-3.5 py-1.5 text-xs",
+          )}
         >
           <span>{speechBubble}</span>
           <span
@@ -297,7 +311,11 @@ export function BrandMascot({
       <div
         className={cn(
           "relative inline-flex items-center justify-center",
-          isLarge ? "h-[178px] w-full sm:h-[190px]" : "h-[132px] w-full",
+          isXl
+            ? "h-[206px] w-full sm:h-[244px]"
+            : isLarge
+              ? "h-[178px] w-full sm:h-[190px]"
+              : "h-[132px] w-full",
         )}
       >
         {/* 360-degree Tri-Tone geometric confetti burst (re-triggers on cheer) */}
@@ -356,41 +374,57 @@ export function BrandMascot({
         <span
           aria-hidden="true"
           className={cn(
-            "vn-mascot-sticker-1 pointer-events-none absolute left-2 top-2 inline-flex items-center justify-center rounded-2xl border border-[#a7f3d0] bg-white p-1.5 shadow-[0_6px_16px_-6px_rgba(5,150,105,0.28)]",
-            isLarge ? "sm:left-3" : "left-1 top-1 p-1",
+            "vn-mascot-sticker-1 pointer-events-none absolute inline-flex items-center justify-center rounded-2xl border border-[#a7f3d0] bg-white shadow-[0_10px_24px_-8px_rgba(5,150,105,0.28)]",
+            isXl
+              ? "left-1 top-2 p-2 sm:left-10 sm:top-4 sm:p-2.5"
+              : isLarge
+                ? "left-2 top-2 p-1.5 sm:left-3"
+                : "left-1 top-1 p-1",
           )}
         >
-          <SalaryCoinsIcon className={isLarge ? "h-8 w-8" : "h-6 w-6"} />
+          <SalaryCoinsIcon className={isXl ? "h-8 w-8 sm:h-11 sm:w-11" : isLarge ? "h-8 w-8" : "h-6 w-6"} />
         </span>
 
         <span
           aria-hidden="true"
           className={cn(
-            "vn-mascot-sticker-2 pointer-events-none absolute right-2 top-2 inline-flex items-center justify-center rounded-2xl border border-[#bae6fd] bg-white p-1.5 shadow-[0_6px_16px_-6px_rgba(2,132,199,0.28)]",
-            isLarge ? "sm:right-3" : "right-1 top-1 p-1",
+            "vn-mascot-sticker-2 pointer-events-none absolute inline-flex items-center justify-center rounded-2xl border border-[#bae6fd] bg-white shadow-[0_10px_24px_-8px_rgba(2,132,199,0.28)]",
+            isXl
+              ? "right-1 top-2 p-2 sm:right-10 sm:top-4 sm:p-2.5"
+              : isLarge
+                ? "right-2 top-2 p-1.5 sm:right-3"
+                : "right-1 top-1 p-1",
           )}
         >
-          <CopilotPrismIcon className={isLarge ? "h-8 w-8" : "h-6 w-6"} />
+          <CopilotPrismIcon className={isXl ? "h-8 w-8 sm:h-11 sm:w-11" : isLarge ? "h-8 w-8" : "h-6 w-6"} />
         </span>
 
         <span
           aria-hidden="true"
           className={cn(
-            "vn-mascot-sticker-3 pointer-events-none absolute bottom-3 left-4 inline-flex items-center justify-center rounded-xl border border-[#bae6fd] bg-white p-1.5 shadow-[0_6px_16px_-6px_rgba(2,132,199,0.24)]",
-            isLarge ? "sm:left-6" : "bottom-1 left-2 p-1",
+            "vn-mascot-sticker-3 pointer-events-none absolute inline-flex items-center justify-center rounded-2xl border border-[#bae6fd] bg-white shadow-[0_10px_24px_-8px_rgba(2,132,199,0.24)]",
+            isXl
+              ? "bottom-2 left-3 p-2 sm:bottom-5 sm:left-20 sm:p-2.5"
+              : isLarge
+                ? "bottom-3 left-4 rounded-xl p-1.5 sm:left-6"
+                : "bottom-1 left-2 rounded-xl p-1",
           )}
         >
-          <VerifiedSealIcon className={isLarge ? "h-6 w-6" : "h-4 w-4"} />
+          <VerifiedSealIcon className={isXl ? "h-7 w-7 sm:h-9 sm:w-9" : isLarge ? "h-6 w-6" : "h-4 w-4"} />
         </span>
 
         <span
           aria-hidden="true"
           className={cn(
-            "vn-mascot-sticker-4 pointer-events-none absolute bottom-3 right-3 inline-flex items-center justify-center rounded-2xl border border-[#fed7aa] bg-white p-1.5 shadow-[0_6px_16px_-6px_rgba(234,88,12,0.24)]",
-            isLarge ? "sm:right-5" : "bottom-1 right-2 p-1",
+            "vn-mascot-sticker-4 pointer-events-none absolute inline-flex items-center justify-center rounded-2xl border border-[#fed7aa] bg-white shadow-[0_10px_24px_-8px_rgba(234,88,12,0.24)]",
+            isXl
+              ? "bottom-2 right-2 p-2 sm:bottom-5 sm:right-16 sm:p-2.5"
+              : isLarge
+                ? "bottom-3 right-3 p-1.5 sm:right-5"
+                : "bottom-1 right-2 p-1",
           )}
         >
-          <CalendarPinIcon className={isLarge ? "h-8 w-8" : "h-6 w-6"} />
+          <CalendarPinIcon className={isXl ? "h-8 w-8 sm:h-11 sm:w-11" : isLarge ? "h-8 w-8" : "h-6 w-6"} />
         </span>
 
         {/* Core Mascot Character (clickable cheer button when interactive) */}

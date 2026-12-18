@@ -345,56 +345,72 @@ export function LoginWelcomeSplash({
       data-state={phase}
       data-paused={isPaused ? "true" : "false"}
       className={cn(
-        "vn-splash-overlay fixed inset-0 z-50 flex flex-col items-center justify-center overscroll-contain bg-[#fafaf9] px-4",
+        "vn-splash-overlay fixed inset-0 z-50 flex flex-col items-center justify-between overflow-x-clip overflow-y-auto overscroll-contain bg-[#fafaf9] px-5 py-7 sm:px-10 sm:py-9",
         phase === "exiting" && "vn-splash-exiting",
       )}
     >
-      {/* Compositor-friendly static Daylight Tri-Tone Mesh backdrop (no heavy full-screen blur) */}
+      {/* Full-bleed Daylight Tri-Tone Mesh & subtle architectural dot matrix */}
       <div
         aria-hidden="true"
         className="vn-splash-backdrop pointer-events-none absolute inset-0"
       />
+      <div
+        aria-hidden="true"
+        className="vn-splash-dots pointer-events-none absolute inset-0 opacity-60"
+      />
 
+      {/* Top Bar: Full-width brand header + quick Escape hint */}
+      <header className="relative z-10 flex w-full max-w-[1160px] items-center justify-between gap-4">
+        <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border-default)] bg-white/90 px-4 py-1.5 shadow-[var(--shadow-crisp)]">
+          <BrandMark variant="light" size={26} animated={false} />
+          <BrandWordmark className="text-[17px] text-[var(--text-primary)]" />
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Badge variant={roleMeta.variant} className="px-3.5 py-1 text-xs font-semibold">
+            {roleLabel ?? roleMeta.label}
+          </Badge>
+          <button
+            type="button"
+            onClick={() => dismiss(true)}
+            className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-white/85 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-white hover:text-[var(--text-primary)] sm:inline-flex"
+          >
+            <span>Bỏ qua</span>
+            <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
+              Esc
+            </kbd>
+          </button>
+        </div>
+      </header>
+
+      {/* Center Full-Bleed Hero Stage (no boxed modal container) */}
       <div
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
-        className="vn-splash-card relative z-10 flex w-full max-w-[476px] flex-col items-center rounded-3xl border border-[var(--border-default)] bg-white px-6 py-7 text-center shadow-[0_24px_60px_-24px_rgba(9,9,11,0.16)] sm:px-8 sm:py-8"
+        className="vn-splash-card relative z-10 my-auto flex w-full max-w-[920px] flex-col items-center py-6 text-center"
       >
-        {/* Top Brand Identity */}
-        <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-1.5 shadow-[var(--shadow-crisp)]">
-          <BrandMark variant="light" size={22} animated={false} />
-          <BrandWordmark className="text-[15px] text-[var(--text-primary)]" />
-        </div>
-
-        {/* Interactive Animated Brand Mascot */}
+        {/* Full-Stage Interactive Animated Brand Mascot */}
         <BrandMascot
           animated={!reducedMotion}
-          size="lg"
+          size="xl"
           speechBubble={bubbleText}
           interactive
           onInteract={handleMascotInteract}
-          className="my-1"
+          className="mb-2"
         />
 
-        {/* Role Context Badge */}
-        <div className="mt-1">
-          <Badge variant={roleMeta.variant} className="px-3 py-1 text-xs font-semibold">
-            {roleLabel ?? roleMeta.label}
-          </Badge>
-        </div>
-
-        {/* Personalized Greeting */}
+        {/* Hero-Scale Personalized Greeting */}
         <h2
           id={titleId}
-          className="mt-2.5 font-display text-2xl font-extrabold leading-tight tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]"
+          className="mt-2 max-w-[22ch] font-display text-3xl font-extrabold leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] sm:max-w-none sm:text-5xl"
         >
           {greeting}
         </h2>
 
-        {/* Act 2: Staggered Terminal Readiness Checklist */}
+        {/* Act 2: Wide Horizontal Readiness Checklist Pills */}
         <ul
           aria-label="Tiến trình chuẩn bị không gian làm việc"
-          className="mt-4 flex w-full max-w-[330px] flex-col gap-1.5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-3.5 py-2.5 text-left"
+          className="mt-6 flex w-full max-w-[820px] flex-wrap items-center justify-center gap-2.5 sm:gap-3"
         >
           {roleMeta.steps.map((stepText, idx) => {
             const done = completedSteps > idx;
@@ -403,8 +419,10 @@ export function LoginWelcomeSplash({
                 key={stepText}
                 data-done={done ? "true" : "false"}
                 className={cn(
-                  "flex items-center gap-2 text-xs transition-colors duration-200",
-                  done ? "font-medium text-[var(--text-primary)]" : "text-[var(--text-muted)]",
+                  "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs shadow-[var(--shadow-crisp)] transition-colors duration-200 sm:text-sm",
+                  done
+                    ? "border-[#a7f3d0] bg-white font-semibold text-[var(--text-primary)]"
+                    : "border-[var(--border-default)] bg-white/75 text-[var(--text-muted)]",
                 )}
               >
                 <span
@@ -418,16 +436,42 @@ export function LoginWelcomeSplash({
                 >
                   {done ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
                 </span>
-                <span className="truncate">{stepText}</span>
+                <span>{stepText}</span>
               </li>
             );
           })}
         </ul>
 
-        {/* Smooth GPU-only Tri-Tone Progress Bar (pauses while hovering/playing with mascot) */}
+        {/* Primary CTA + Interactive Hint */}
+        <div className="mt-7 flex flex-col items-center gap-3">
+          <button
+            ref={skipBtnRef}
+            type="button"
+            onClick={() => dismiss(true)}
+            className={cn(
+              buttonVariants({ variant: "default", size: "lg" }),
+              "h-11 gap-2 rounded-full px-7 text-sm font-semibold shadow-[0_12px_28px_-10px_rgba(5,150,105,0.45)]",
+            )}
+          >
+            <span>Vào ngay</span>
+            <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          </button>
+
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            {isPaused
+              ? "Đang tạm dừng để bạn nghịch linh vật · Rời chuột hoặc bấm Vào ngay"
+              : cheerCount > 0
+                ? "Linh vật khoái chí lắm rồi! Bấm Vào ngay khi bạn sẵn sàng"
+                : "Mẹo: Chạm vào linh vật để cổ vũ nhé!"}
+          </p>
+        </div>
+      </div>
+
+      {/* Bottom Edge: Wide Tri-Tone Progress Track */}
+      <footer className="relative z-10 flex w-full max-w-[520px] flex-col items-center gap-2 pt-2">
         <div
           aria-hidden="true"
-          className="mt-4 h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]"
         >
           <div
             data-paused={isPaused ? "true" : "false"}
@@ -439,34 +483,7 @@ export function LoginWelcomeSplash({
             }
           />
         </div>
-
-        {/* Interactive hint + Instant Skip Action */}
-        <p className="mt-2.5 text-[11px] font-medium text-[var(--text-muted)]">
-          {isPaused
-            ? "Đang tạm dừng để bạn nghịch linh vật · Rời chuột hoặc bấm Vào ngay"
-            : cheerCount > 0
-              ? "Linh vật khoái chí lắm rồi! Bấm Vào ngay khi bạn sẵn sàng"
-              : "Mẹo: Chạm vào linh vật để cổ vũ nhé!"}
-        </p>
-
-        <div className="mt-3.5 flex items-center gap-2">
-          <button
-            ref={skipBtnRef}
-            type="button"
-            onClick={() => dismiss(true)}
-            className={cn(buttonVariants({ variant: "default", size: "sm" }), "gap-1.5 px-4")}
-          >
-            <span>Vào ngay</span>
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-          </button>
-          <span className="hidden items-center gap-1 text-xs text-[var(--text-muted)] sm:inline-flex">
-            hoặc nhấn{" "}
-            <kbd className="rounded border border-[var(--border-default)] border-b-2 bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
-              Esc
-            </kbd>
-          </span>
-        </div>
-      </div>
+      </footer>
     </div>
   );
 }
