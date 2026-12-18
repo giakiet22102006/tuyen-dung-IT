@@ -6,6 +6,7 @@ import { PublicShell } from "@/components/layouts/public-shell";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { WorkspaceShell } from "@/components/layouts/workspace-shell";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
+import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -178,12 +179,12 @@ describe("WorkspaceShell", () => {
   });
 });
 
-describe("globals.css design system tokens (v2.1 Obsidian · Zinc · Emerald)", () => {
+describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
   const cssPath = path.resolve(process.cwd(), "src/app/globals.css");
   const css = fs.readFileSync(cssPath, "utf8");
   const lower = css.toLowerCase();
 
-  it("contains all required v2.1 semantic CSS custom properties", () => {
+  it("contains all required v2.1 Kinetic Tri-Tone semantic CSS custom properties", () => {
     const requiredTokens = [
       "--bg-canvas: #fafafa",
       "--bg-surface: #ffffff",
@@ -193,9 +194,9 @@ describe("globals.css design system tokens (v2.1 Obsidian · Zinc · Emerald)", 
       "--text-primary: #09090b",
       "--text-secondary: #3f3f46",
       "--text-muted: #52525b",
-      "--stage-bg: #09090b",
-      "--stage-surface: #111114",
-      "--stage-elevated: #18181b",
+      "--stage-bg: #0b101b",
+      "--stage-surface: #111827",
+      "--stage-elevated: #1a2234",
       "--stage-text: #fafafa",
       "--stage-text-muted: #a1a1aa",
       "--accent-primary: #059669",
@@ -203,6 +204,17 @@ describe("globals.css design system tokens (v2.1 Obsidian · Zinc · Emerald)", 
       "--accent-primary-soft: #ecfdf5",
       "--accent-signal: #10b981",
       "--accent-signal-bright: #34d399",
+      "--accent-sky: #0284c7",
+      "--accent-sky-hover: #0369a1",
+      "--accent-sky-soft: #e0f2fe",
+      "--accent-sky-text: #075985",
+      "--accent-sky-bright: #38bdf8",
+      "--accent-coral: #ea580c",
+      "--accent-coral-hover: #c2410c",
+      "--accent-coral-soft: #fff7ed",
+      "--accent-coral-text: #9a3412",
+      "--accent-coral-bright: #fb923c",
+      "--accent-amber-bright: #fbbf24",
       "--on-primary: #ffffff",
       "--status-success: #059669",
       "--status-warning: #d97706",
@@ -220,6 +232,24 @@ describe("globals.css design system tokens (v2.1 Obsidian · Zinc · Emerald)", 
     expect(css).toMatch(/--ease-spring:\s*linear\(/);
     expect(css).toContain(":user-invalid");
     expect(css).toMatch(/html,\s*body\s*\{\s*overflow-x:\s*clip;/);
+  });
+
+  it("maps deterministic company monogram and skill category tones cleanly", () => {
+    const toneA = getCompanyMonogramTone("techviet-labs");
+    const toneB = getCompanyMonogramTone("techviet-labs");
+    expect(toneA).toEqual(toneB);
+    expect(toneA.bg).toMatch(/^bg-\[#/);
+    expect(toneA.text).toMatch(/^text-\[#/);
+    expect(toneA.border).toMatch(/^border-\[#/);
+
+    expect(getSkillCategoryTone("TypeScript").family).toBe("sky");
+    expect(getSkillCategoryTone("language", "Next.js").family).toBe("sky");
+    expect(getSkillCategoryTone("Go").family).toBe("emerald");
+    expect(getSkillCategoryTone("database", "PostgreSQL").family).toBe("emerald");
+    expect(getSkillCategoryTone("cloud_devops", "Docker").family).toBe("coral");
+    expect(getSkillCategoryTone("Kubernetes").family).toBe("coral");
+    expect(getSkillCategoryTone("Python AI").family).toBe("amber");
+    expect(getSkillCategoryTone("ai_data", "Kafka").family).toBe("amber");
   });
 
   it("uses opt-in reduced motion instead of the global 0.01ms override", () => {
