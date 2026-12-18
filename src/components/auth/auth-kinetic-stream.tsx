@@ -118,7 +118,7 @@ export function AuthKineticStream() {
     </StreamCard>,
     <StreamCard key="fit" icon={FitGaugeDialIcon} title="Độ khớp JD–CV">
       <div className="flex items-center gap-3">
-        <span className="text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-sky)]">
+        <span className="text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-sky)]">
           88%
         </span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">

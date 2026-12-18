@@ -523,7 +523,7 @@ export function SalaryCalculatorClient({
                   </p>
                   <p
                     data-testid="primary-salary-output"
-                    className="mt-1 font-mono text-3xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)] sm:text-4xl"
+                    className="mt-1 font-mono text-3xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-primary)] sm:text-4xl"
                   >
                     {formatVnd(primaryValueVnd)}
                   </p>

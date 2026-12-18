@@ -58,7 +58,7 @@ export default async function CandidateApplicationsPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
             {t("applications.title")}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">

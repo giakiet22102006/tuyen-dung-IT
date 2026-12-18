@@ -38,7 +38,7 @@ export default async function ContactPage() {
             <span>Hỗ trợ &amp; Báo cáo vi phạm</span>
           </Badge>
 
-          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
+          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[38px]">
             {t("staticPages.contactTitle")}
           </h1>
 

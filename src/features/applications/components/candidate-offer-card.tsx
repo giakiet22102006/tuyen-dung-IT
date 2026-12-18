@@ -240,7 +240,7 @@ export function CandidateOfferCard({
                   </Badge>
                 ) : null}
               </div>
-              <CardTitle className="font-mono text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--status-success-text)]">
+              <CardTitle className="font-mono text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--status-success-text)]">
                 {primaryOffer.salarySummary}
               </CardTitle>
             </div>

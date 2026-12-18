@@ -207,7 +207,7 @@ export default async function JobDetailPage({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-display text-2xl font-bold leading-snug tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
+                    <h1 className="font-display text-2xl font-bold leading-snug tracking-[-0.01em] text-[var(--text-primary)] sm:text-[30px]">
                       {job.title}
                     </h1>
                     {job.organization.hasVerifiedDomain ? (
@@ -392,7 +392,7 @@ export default async function JobDetailPage({
       {/* Related Active Jobs */}
       {relatedJobs.length > 0 ? (
         <section aria-label={t("jobs.relatedJobs")} className="mt-12">
-          <h2 className="mb-4 font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h2 className="mb-4 font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             {t("jobs.relatedJobs")}
           </h2>
           <div className="flex flex-col gap-3">

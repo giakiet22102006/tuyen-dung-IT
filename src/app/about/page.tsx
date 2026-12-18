@@ -90,7 +90,7 @@ export default function AboutPage() {
             </Badge>
           </div>
 
-          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
+          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[38px]">
             {t("staticPages.aboutTitle")}
           </h1>
 
@@ -101,7 +101,7 @@ export default function AboutPage() {
 
         {/* Phase 1 Free Beta Commitment */}
         <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-crisp)]">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             Vì sao VN.ITJobs v2 miễn phí 100% ở Phase 1?
           </h2>
           <div className="mt-3 max-w-[68ch] space-y-3 text-[15px] leading-relaxed text-[var(--text-secondary)]">
@@ -129,7 +129,7 @@ export default function AboutPage() {
 
         {/* 4 Pillars */}
         <section className="space-y-4">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             4 trụ cột cốt lõi của VN.ITJobs v2
           </h2>
 
@@ -156,7 +156,7 @@ export default function AboutPage() {
         <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-crisp)]">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
-            <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               Minh bạch chỉ số phản hồi CV (SLA {TRUST_METRICS_WINDOW_DAYS} ngày)
             </h2>
           </div>

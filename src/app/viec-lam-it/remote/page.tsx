@@ -78,7 +78,7 @@ export default async function RemoteJobsSeoPage({
             <Globe className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
             <span>Làm việc từ xa (Remote)</span>
           </div>
-          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[36px]">
+          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[36px]">
             Việc làm IT Remote tại Việt Nam
           </h1>
           <p className="mt-2 max-w-[68ch] text-[15px] text-[var(--text-secondary)]">

@@ -130,7 +130,7 @@ export default async function SkillCitySeoPage({
         </nav>
 
         <header className="mb-6">
-          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[36px]">
+          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[36px]">
             Việc làm {resolved.skill.name} tại {resolved.location.name}
           </h1>
           <p className="mt-2 max-w-[68ch] text-[15px] text-[var(--text-secondary)]">

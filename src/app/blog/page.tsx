@@ -57,7 +57,7 @@ export default function BlogLandingPage() {
           <span>Phase 1 Free Beta</span>
         </Badge>
 
-        <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
+        <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[38px]">
           {t("blog.title")}
         </h1>
 
@@ -80,7 +80,7 @@ export default function BlogLandingPage() {
         </Card>
 
         <section className="mt-10">
-          <h2 className="mb-4 font-display text-xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h2 className="mb-4 font-display text-xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             {t("blog.featuredTopicsTitle")}
           </h2>
 

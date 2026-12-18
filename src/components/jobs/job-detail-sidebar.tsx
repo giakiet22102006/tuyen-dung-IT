@@ -156,7 +156,7 @@ export function JobDetailSidebar({
             <p className="text-xs font-medium text-[var(--text-muted)]">Mức lương công bố</p>
             <p
               className={cn(
-                "mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.02em]",
+                "mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em]",
                 salary.typeLabel
                   ? "text-[var(--accent-primary)]"
                   : "text-[var(--text-primary)]",

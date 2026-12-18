@@ -107,7 +107,7 @@ export default async function SearchPage({
     <PublicShellServer>
       <div className="mx-auto max-w-[1160px]">
         <header className="mb-6">
-          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[34px]">
+          <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[34px]">
             {t("jobs.searchTitle")}
           </h1>
           <p className="mt-1.5 max-w-[64ch] text-[15px] text-[var(--text-secondary)]">
