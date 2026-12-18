@@ -27,31 +27,27 @@ export const metadata: Metadata = {
 
 export default function SalaryCalculatorPage() {
   return (
-    <PublicShellServer heroTone="dark">
-      {/* Compact Deep Carbon-Slate Hero Header */}
-      <section className="vn-stage relative isolate overflow-hidden bg-[var(--stage-bg)] text-[var(--stage-text)]">
-        <div aria-hidden="true" className="vn-arch-grid pointer-events-none absolute inset-0 -z-10" />
-        <div
-          aria-hidden="true"
-          className="vn-focus-light pointer-events-none absolute left-1/2 top-[-160px] -z-10 h-[520px] w-[min(1040px,140vw)] -translate-x-1/2"
-        />
-        <div className="mx-auto w-full max-w-[1120px] space-y-3.5 px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
+    <PublicShellServer heroTone="light" fullBleed>
+      {/* Compact Bright Kinetic Daylight Hero Header */}
+      <section className="vn-daylight-hero relative isolate overflow-hidden border-b border-[var(--border-default)] text-[var(--text-primary)]">
+        <div aria-hidden="true" className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-10" />
+        <div className="mx-auto w-full max-w-[1120px] space-y-3.5 px-4 py-11 sm:px-6 sm:py-14 lg:px-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--stage-border)] bg-[var(--stage-surface)] px-3 py-1 text-xs font-medium text-[var(--accent-signal-bright)]">
-              <Calculator className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-white/95 px-3 py-1 text-xs font-semibold text-[#065f46] shadow-2xs">
+              <Calculator className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
               <span>Luật Thuế TNCN 2026</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--stage-border)] bg-[var(--stage-surface)] px-3 py-1 text-xs font-medium text-[var(--accent-sky-bright)]">
-              <Scale className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#bae6fd] bg-white/95 px-3 py-1 text-xs font-semibold text-[var(--accent-sky-text)] shadow-2xs">
+              <Scale className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
               <span>Luật 109/2025/QH15 · NĐ 161/2026</span>
             </span>
           </div>
 
-          <h1 className="font-display text-[30px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--stage-text)] sm:text-[40px]">
+          <h1 className="font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[40px]">
             {t("salaryPage.title")}
           </h1>
 
-          <p className="max-w-[68ch] text-[15px] leading-relaxed text-[var(--stage-text-muted)] sm:text-base">
+          <p className="max-w-[68ch] text-[15px] leading-relaxed text-[var(--text-secondary)] sm:text-base">
             {t("salaryPage.subtitle")}
           </p>
         </div>

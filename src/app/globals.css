@@ -311,6 +311,55 @@
   }
 }
 
+@keyframes vn-float-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes vn-float-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 5px, 0);
+  }
+}
+
+@keyframes vn-scribble-draw {
+  from {
+    stroke-dashoffset: 320;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes vn-word-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vn-pop-confirm {
+  0% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @keyframes vn-vt-in {
   from {
     opacity: 0;
@@ -459,6 +508,31 @@
   transform: scaleX(var(--vn-meter, 0));
 }
 
+.vn-scribble-path {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 0;
+}
+
+.vn-hero-deck {
+  --px: 0px;
+  --py: 0px;
+}
+
+.vn-parallax-near {
+  transform: translate3d(calc(var(--px, 0px) * 1), calc(var(--py, 0px) * 1), 0);
+}
+
+.vn-parallax-far {
+  transform: translate3d(calc(var(--px, 0px) * -0.7), calc(var(--py, 0px) * -0.7), 0);
+}
+
+.vn-spring-lift {
+  transition:
+    border-color 180ms ease-out,
+    box-shadow 220ms ease-out,
+    background-color 180ms ease-out;
+}
+
 .vn-header {
   transition:
     background-color 200ms var(--ease-out-expo),
@@ -548,6 +622,49 @@
 
   .vn-daylight-mesh {
     animation: vn-mesh-drift 14s ease-in-out infinite;
+  }
+
+  .vn-float-a {
+    animation: vn-float-a 6.2s ease-in-out infinite;
+  }
+
+  .vn-float-b {
+    animation: vn-float-b 7.4s ease-in-out infinite;
+  }
+
+  .vn-float-a:hover,
+  .vn-float-b:hover {
+    animation-play-state: paused;
+  }
+
+  .vn-scribble-path {
+    animation: vn-scribble-draw 820ms var(--ease-out-expo) 180ms backwards;
+  }
+
+  .vn-word-swap {
+    animation: vn-word-swap 340ms var(--ease-out-expo) backwards;
+  }
+
+  /* Spring easing on transform ONLY (never opacity, avoiding overshoot flicker). */
+  .vn-pop-confirm {
+    animation: vn-pop-confirm 460ms var(--ease-spring) backwards;
+  }
+
+  .vn-parallax-near,
+  .vn-parallax-far {
+    transition: transform 260ms var(--ease-out-expo);
+  }
+
+  .vn-spring-lift {
+    transition:
+      transform 420ms var(--ease-spring),
+      border-color 180ms ease-out,
+      box-shadow 220ms ease-out,
+      background-color 180ms ease-out;
+  }
+
+  .vn-spring-lift:hover {
+    transform: translate3d(0, -3px, 0);
   }
 
   .vn-tab-pill {

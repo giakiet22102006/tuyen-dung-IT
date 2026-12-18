@@ -6,6 +6,8 @@ import { PublicShell } from "@/components/layouts/public-shell";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { WorkspaceShell } from "@/components/layouts/workspace-shell";
 import { HomeMarqueeBand } from "@/components/home/home-marquee-band";
+import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
+import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 
@@ -154,6 +156,33 @@ describe("KineticMarquee WCAG 2.2.2 pause control", () => {
 
     expect(screen.queryByRole("button", { name: /Tạm dừng|Chạy tiếp/i })).toBeNull();
     expect(screen.getByRole("region", { name: "Kỹ năng IT phổ biến" })).toBeInTheDocument();
+  });
+
+  it("renders PlayfulHeroStage and PlayfulBentoGrid interactive toys without emojis", () => {
+    const emojiRe = /\p{Extended_Pictographic}/u;
+
+    const { container: heroContainer } = render(<PlayfulHeroStage />);
+    expect(emojiRe.test(heroContainer.textContent ?? "")).toBe(false);
+    const saveDemoBtn = screen.getByRole("button", { name: "Lưu thử tin minh họa" });
+    fireEvent.click(saveDemoBtn);
+    expect(screen.getByText("Đã lưu!")).toBeInTheDocument();
+
+    cleanup();
+
+    const { container: bentoContainer } = render(<PlayfulBentoGrid />);
+    expect(emojiRe.test(bentoContainer.textContent ?? "")).toBe(false);
+    expect(bentoContainer.textContent ?? "").not.toContain("NaN");
+    fireEvent.click(screen.getByRole("button", { name: "55tr" }));
+    expect(screen.getByText("55 triệu ₫")).toBeInTheDocument();
+    expect(bentoContainer.textContent ?? "").not.toContain("NaN");
+
+    fireEvent.click(screen.getByRole("radio", { name: /Thứ Sáu/i }));
+    expect(screen.getByText(/Đã chốt Thứ Sáu/i)).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Nộp thử Scorecard để mở khóa điểm đồng đội/i }),
+    );
+    expect(screen.getByText(/Mở khóa nhận xét đồng đội/i)).toBeInTheDocument();
   });
 });
 

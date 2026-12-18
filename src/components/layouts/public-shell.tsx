@@ -112,6 +112,12 @@ export function PublicShell({
   const isScrolled = useIsScrolled();
   const isDark = heroTone === "dark" && !isScrolled;
 
+  React.useEffect(() => {
+    const onOpenCopilot = () => setCopilotOpen(true);
+    window.addEventListener("vnitjobs:open-copilot", onOpenCopilot);
+    return () => window.removeEventListener("vnitjobs:open-copilot", onOpenCopilot);
+  }, []);
+
   const navLinkClass = cn(
     "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors duration-150",
     isDark
