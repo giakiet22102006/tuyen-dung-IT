@@ -81,21 +81,69 @@ const REDUCED_MOTION_DURATION_MS = 900;
 const MIN_RESUME_MS = 950;
 const TAP_EXTEND_MS = 1800;
 
-function getTimeOfDayBubble(): string {
-  const hour = new Date().getHours();
-  if (hour >= 5 && hour < 11) {
-    return "Chào buổi sáng, săn job xịn thôi!";
+export interface TimeOfDayGreeting {
+  /** Period-aware Vietnamese greeting shown in the main headline. */
+  salutation: string;
+  /** Playful companion line displayed in Dev-Bot's speech bubble for Act 1. */
+  bubble: string;
+}
+
+/**
+ * Maps an hour of the day (0–23) to a Vietnamese time-of-day salutation
+ * and Dev-Bot opening line:
+ * - 05:00–10:59: Chào buổi sáng
+ * - 11:00–13:59: Chào buổi trưa
+ * - 14:00–17:59: Chào buổi chiều
+ * - 18:00–21:59: Chào buổi tối
+ * - 22:00–04:59: Chào buổi tối (cú đêm)
+ */
+export function getTimeOfDayGreeting(hour: number): TimeOfDayGreeting {
+  const normalized = ((Math.floor(hour) % 24) + 24) % 24;
+  if (normalized >= 5 && normalized < 11) {
+    return {
+      salutation: "Chào buổi sáng",
+      bubble: "Ngày mới năng lượng, săn job xịn thôi!",
+    };
   }
-  if (hour >= 11 && hour < 14) {
-    return "Nạp năng lượng buổi trưa nào!";
+  if (normalized >= 11 && normalized < 14) {
+    return {
+      salutation: "Chào buổi trưa",
+      bubble: "Nạp năng lượng buổi trưa nào!",
+    };
   }
-  if (hour >= 14 && hour < 18) {
-    return "Buổi chiều năng suất tối đa nhé!";
+  if (normalized >= 14 && normalized < 18) {
+    return {
+      salutation: "Chào buổi chiều",
+      bubble: "Buổi chiều năng suất tối đa nhé!",
+    };
   }
-  if (hour >= 18 && hour < 22) {
-    return "Tối rồi vẫn cực kỳ chăm chỉ nha!";
+  if (normalized >= 18 && normalized < 22) {
+    return {
+      salutation: "Chào buổi tối",
+      bubble: "Tối rồi vẫn cực kỳ chăm chỉ nha!",
+    };
   }
-  return "Cú đêm code xịn hết nấc!";
+  return {
+    salutation: "Chào buổi tối",
+    bubble: "Cú đêm chăm chỉ hết nấc!",
+  };
+}
+
+function getVietnamHour(): number {
+  try {
+    const formatted = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(new Date());
+    const parsed = Number.parseInt(formatted, 10);
+    if (!Number.isNaN(parsed)) {
+      return parsed % 24;
+    }
+  } catch {
+    // Fallback to runtime local clock when ICU timezone data is unavailable
+  }
+  return new Date().getHours();
 }
 
 /**
@@ -119,13 +167,18 @@ export function LoginWelcomeSplash({
   const [splashState, setSplashState] = React.useState<{
     phase: "hidden" | "visible" | "exiting";
     reducedMotion: boolean;
+    salutation: string;
     bubbleText: string;
     manualBubble: boolean;
-  }>({
-    phase: initialOpen ? "visible" : "hidden",
-    reducedMotion: false,
-    bubbleText: "Chào mừng bạn trở lại!",
-    manualBubble: false,
+  }>(() => {
+    const initialGreeting = getTimeOfDayGreeting(getVietnamHour());
+    return {
+      phase: initialOpen ? "visible" : "hidden",
+      reducedMotion: false,
+      salutation: initialGreeting.salutation,
+      bubbleText: initialGreeting.bubble,
+      manualBubble: false,
+    };
   });
   const [completedSteps, setCompletedSteps] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
@@ -226,10 +279,12 @@ export function LoginWelcomeSplash({
       if (cancelled || dismissedRef.current) {
         return;
       }
+      const clientGreeting = getTimeOfDayGreeting(new Date().getHours());
       setSplashState((current) => ({
         phase: "visible",
         reducedMotion: prefersReduced,
-        bubbleText: current.manualBubble ? current.bubbleText : getTimeOfDayBubble(),
+        salutation: clientGreeting.salutation,
+        bubbleText: current.manualBubble ? current.bubbleText : clientGreeting.bubble,
         manualBubble: current.manualBubble,
       }));
       if (prefersReduced) {
@@ -345,11 +400,9 @@ export function LoginWelcomeSplash({
     return null;
   }
 
-  const { phase, reducedMotion, bubbleText, manualBubble } = splashState;
+  const { phase, reducedMotion, salutation, bubbleText, manualBubble } = splashState;
   const trimmedName = userName?.trim() ?? "";
-  const greeting = trimmedName
-    ? `Chào mừng trở lại, ${trimmedName}!`
-    : "Chào mừng đến với VN.ITJobs!";
+  const greeting = trimmedName ? `${salutation}, ${trimmedName}!` : `${salutation}!`;
   const roleMeta = ROLE_CONFIG[role];
 
   // Self-animating 3-act puppet mood synchronized with progress ticks (no click required)
@@ -421,6 +474,7 @@ export function LoginWelcomeSplash({
 
         <h2
           id={titleId}
+          suppressHydrationWarning
           className="mt-2 max-w-[22ch] font-display text-3xl font-extrabold leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] sm:max-w-none sm:text-5xl"
         >
           {greeting}

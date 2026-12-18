@@ -7,7 +7,10 @@ import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { WorkspaceShell } from "@/components/layouts/workspace-shell";
 import { AdminNavLinks } from "@/components/layouts/admin-nav-links";
 import { BrandMascot } from "@/components/brand/brand-mascot";
-import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
+import {
+  getTimeOfDayGreeting,
+  LoginWelcomeSplash,
+} from "@/components/motion/login-welcome-splash";
 import { HomeMarqueeBand } from "@/components/home/home-marquee-band";
 import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
 import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
@@ -403,7 +406,8 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
 
     const dialog = await screen.findByTestId("login-welcome-splash");
     expect(dialog).toBeInTheDocument();
-    expect(screen.getByText("Chào mừng trở lại, Nguyễn Minh!")).toBeInTheDocument();
+    const expectedSalutation = getTimeOfDayGreeting(new Date().getHours()).salutation;
+    expect(screen.getByText(`${expectedSalutation}, Nguyễn Minh!`)).toBeInTheDocument();
     expect(screen.getByText("Ứng viên IT")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot")).toBeInTheDocument();
     expect(screen.queryByTestId("splash-ambient-cards")).toBeNull();
@@ -437,7 +441,8 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(dialog).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Bỏ qua/i })).toBeNull();
     expect(screen.getByRole("button", { name: /Vào ngay/i })).toBeInTheDocument();
-    expect(screen.getByText("Chào mừng trở lại, Trần HR!")).toBeInTheDocument();
+    const expectedSalutation = getTimeOfDayGreeting(new Date().getHours()).salutation;
+    expect(screen.getByText(`${expectedSalutation}, Trần HR!`)).toBeInTheDocument();
     expect(screen.getByText("Workspace HR · FPT Software")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-bubble")).toBeInTheDocument();
     expect(screen.getByText("Mở không gian tuyển dụng")).toBeInTheDocument();
@@ -481,6 +486,15 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     // Pressing Escape dismisses overlay immediately
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("login-welcome-splash")).toBeNull();
+  });
+
+  it("maps morning, noon, afternoon, evening, and late-night hours to Vietnamese greetings", () => {
+    expect(getTimeOfDayGreeting(7).salutation).toBe("Chào buổi sáng");
+    expect(getTimeOfDayGreeting(12).salutation).toBe("Chào buổi trưa");
+    expect(getTimeOfDayGreeting(15).salutation).toBe("Chào buổi chiều");
+    expect(getTimeOfDayGreeting(20).salutation).toBe("Chào buổi tối");
+    expect(getTimeOfDayGreeting(2).salutation).toBe("Chào buổi tối");
+    expect(getTimeOfDayGreeting(2).bubble).toContain("Cú đêm");
   });
 });
 
