@@ -432,7 +432,8 @@ describe("storage.ts local private storage and HMAC signed URLs", () => {
 
     expect(tokenKey).toBe(key);
     expect(verifyLocalSignedToken(tokenKey, expires, sig)).toBe(true);
-    expect(verifyLocalSignedToken(tokenKey, expires, `${sig.slice(0, -1)}0`)).toBe(false);
+    const tamperedSig = `${sig.slice(0, -1)}${sig.endsWith("a") ? "b" : "a"}`;
+    expect(verifyLocalSignedToken(tokenKey, expires, tamperedSig)).toBe(false);
     expect(verifyLocalSignedToken("candidates/other/file.pdf", expires, sig)).toBe(false);
     expect(verifyLocalSignedToken(tokenKey, String(Math.floor(Date.now() / 1000) - 5), sig)).toBe(
       false
