@@ -358,6 +358,8 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(mascot.getAttribute("data-animate")).toBe("true");
     expect(mascot.getAttribute("data-mood")).toBe("idle");
     expect(screen.getByTestId("brand-mascot-3d-stage")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-floor-glow")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-visor-sheen")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-pose-idle").getAttribute("data-active")).toBe("true");
     expect(screen.getByTestId("brand-mascot-pose-cool").getAttribute("data-active")).toBe("false");
     expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("false");
@@ -394,6 +396,10 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(screen.getByText("Chào mừng trở lại, Nguyễn Minh!")).toBeInTheDocument();
     expect(screen.getByText("Ứng viên IT")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-orbital-rings")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-ambient-glyphs")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-ambient-cards")).toHaveTextContent("45 – 65 triệu");
+    expect(screen.getByTestId("splash-tech-ribbon")).toBeInTheDocument();
     // Flag is cleared immediately on consume
     expect(window.sessionStorage.getItem(WELCOME_STORAGE_KEY)).toBeNull();
 
@@ -448,6 +454,8 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("jetpack");
     expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("true");
     expect(screen.getByTestId("brand-mascot-jetpack")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-thruster-aura")).toBeInTheDocument();
+    expect(screen.getByTestId("splash-ambient-cards")).toHaveTextContent("3-Pane Realtime");
     expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(
       "Full năng lượng, săn offer xịn thôi!",
     );
@@ -463,8 +471,10 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     if (card) {
       fireEvent.pointerEnter(card);
       expect(dialog.getAttribute("data-paused")).toBe("true");
+      expect(screen.getByTestId("splash-tech-ribbon").getAttribute("data-paused")).toBe("true");
       fireEvent.pointerLeave(card);
       expect(dialog.getAttribute("data-paused")).toBe("false");
+      expect(screen.getByTestId("splash-tech-ribbon").getAttribute("data-paused")).toBe("false");
     }
 
     // Pressing Escape dismisses overlay immediately
@@ -564,10 +574,17 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "vn-logo-draw",
       "vn-scroll-reveal",
       "vn-mascot-3d-float",
+      "vn-mascot-3d-shadow",
       "vn-mascot-3d-cheer",
       "vn-mascot-3d-swap",
+      "vn-mascot-visor-sheen",
+      "vn-mascot-visor-aura",
+      "vn-mascot-jetpack-aura",
       "vn-mascot-poof-left",
       "vn-mascot-shockwave",
+      "vn-splash-orbit-cw",
+      "vn-splash-orbit-ccw",
+      "vn-splash-glyph-drift",
       "vn-mascot-hop",
       "vn-mascot-cheer-hop",
       "vn-mascot-jetpack-float",

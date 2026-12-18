@@ -482,10 +482,93 @@
 @keyframes vn-mascot-3d-float {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(-1.4deg);
+    transform: translate3d(0, 2px, 0) scaleX(1.016) scaleY(0.986) rotate(-1.4deg);
   }
   50% {
-    transform: translate3d(0, -14px, 0) rotate(1.8deg);
+    transform: translate3d(0, -14px, 0) scaleX(0.988) scaleY(1.014) rotate(1.8deg);
+  }
+}
+
+@keyframes vn-mascot-3d-shadow {
+  0%,
+  100% {
+    transform: scaleX(1.08) scaleY(1);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scaleX(0.76) scaleY(0.84);
+    opacity: 0.08;
+  }
+}
+
+@keyframes vn-mascot-visor-sheen {
+  0%,
+  62% {
+    opacity: 0;
+    transform: translate3d(-120%, 0, 0) skewX(-22deg);
+  }
+  74% {
+    opacity: 0.72;
+  }
+  88% {
+    opacity: 0.12;
+    transform: translate3d(380%, 0, 0) skewX(-22deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(380%, 0, 0) skewX(-22deg);
+  }
+}
+
+@keyframes vn-mascot-visor-aura {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes vn-mascot-jetpack-aura {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scale(0.9);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate3d(0, 3px, 0) scale(1.16);
+  }
+}
+
+@keyframes vn-splash-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vn-splash-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes vn-splash-glyph-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
   }
 }
 
@@ -1003,6 +1086,47 @@
     translate3d(var(--vn-look-x, 0px), var(--vn-look-y, 0px), 0);
 }
 
+.vn-mascot-visor-sheen-bar {
+  opacity: 0;
+  transform: translate3d(-120%, 0, 0) skewX(-22deg);
+}
+
+.vn-mascot-visor-aura {
+  opacity: 0.45;
+}
+
+.vn-mascot-jetpack-aura {
+  opacity: 0.72;
+}
+
+.vn-splash-parallax-far {
+  transform: translate3d(
+    calc(var(--vn-stage-x, 0px) * -0.45),
+    calc(var(--vn-stage-y, 0px) * -0.45),
+    0
+  );
+}
+
+.vn-splash-parallax-mid {
+  transform: translate3d(
+    calc(var(--vn-stage-x, 0px) * -0.85),
+    calc(var(--vn-stage-y, 0px) * -0.85),
+    0
+  );
+}
+
+.vn-splash-parallax-near {
+  transform: translate3d(
+    calc(var(--vn-stage-x, 0px) * 0.5),
+    calc(var(--vn-stage-y, 0px) * 0.5),
+    0
+  );
+}
+
+.vn-splash-ribbon-mask {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+
 .vn-mascot-poof-left,
 .vn-mascot-poof-right,
 .vn-mascot-shockwave {
@@ -1289,7 +1413,45 @@
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-3d-tilt {
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .vn-mascot[data-animate="true"] .vn-mascot-visor-sheen-bar {
+    animation: vn-mascot-visor-sheen 4.4s ease-in-out 0.6s infinite;
+  }
+
+  .vn-mascot[data-animate="true"] .vn-mascot-visor-aura {
+    animation: vn-mascot-visor-aura 2.4s ease-in-out infinite;
+  }
+
+  .vn-mascot[data-animate="true"] .vn-mascot-jetpack-aura {
+    animation: vn-mascot-jetpack-aura 1.05s ease-in-out infinite;
+  }
+
+  .vn-mascot[data-animate="true"] .vn-mascot-floor-glow {
+    animation: vn-mascot-3d-shadow 2.4s ease-in-out infinite;
+  }
+
+  .vn-splash-backdrop {
+    animation: vn-mesh-drift 16s ease-in-out infinite;
+  }
+
+  .vn-splash-orbit-outer {
+    animation: vn-splash-orbit-cw 56s linear infinite;
+  }
+
+  .vn-splash-orbit-inner {
+    animation: vn-splash-orbit-ccw 40s linear infinite;
+  }
+
+  .vn-splash-glyph {
+    animation: vn-splash-glyph-drift 5.6s ease-in-out infinite;
+  }
+
+  .vn-splash-parallax-far,
+  .vn-splash-parallax-mid,
+  .vn-splash-parallax-near {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-poof-left {
@@ -1320,7 +1482,8 @@
     animation: vn-mascot-speedlines 760ms linear infinite;
   }
 
-  .vn-mascot[data-animate="true"][data-mood="jetpack"] .vn-mascot-shadow {
+  .vn-mascot[data-animate="true"][data-mood="jetpack"] .vn-mascot-shadow,
+  .vn-mascot[data-animate="true"][data-mood="jetpack"] .vn-mascot-floor-glow {
     transform: scaleX(0.62);
     opacity: 0.08;
     animation: none;
@@ -1365,7 +1528,7 @@
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-shadow {
-    animation: vn-mascot-shadow-pulse 1.75s linear infinite;
+    animation: vn-mascot-3d-shadow 2.4s ease-in-out infinite;
   }
 
   .vn-mascot[data-animate="true"] .vn-mascot-hand-right {

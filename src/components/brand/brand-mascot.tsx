@@ -486,7 +486,19 @@ export function BrandMascot({
         </svg>
       ) : null}
 
-      {/* Soft dynamic oval ground shadow synced with floating bob */}
+      {/* Soft Tri-Tone pedestal reflection + dynamic oval ground shadow synced 1:1 (2.4s) with float */}
+      <div
+        aria-hidden="true"
+        data-testid="brand-mascot-floor-glow"
+        className={cn(
+          "vn-mascot-floor-glow pointer-events-none absolute bottom-0.5 h-6 w-40 rounded-full blur-md sm:bottom-1 sm:h-7 sm:w-48",
+          isCool
+            ? "bg-[#38BDF8]/30"
+            : isJetpack
+              ? "bg-[#FB923C]/35"
+              : "bg-[#10B981]/28",
+        )}
+      />
       <div
         aria-hidden="true"
         className="vn-mascot-shadow pointer-events-none absolute bottom-1.5 h-3.5 w-28 rounded-full bg-[#09090B]/12 blur-[2px] sm:bottom-2 sm:h-4 sm:w-36"
@@ -527,6 +539,34 @@ export function BrandMascot({
               </div>
             );
           })}
+
+          {/* Living glass visor glint sweep & subtle LED aura (compositor-only, reduced-motion safe) */}
+          <div
+            aria-hidden="true"
+            data-testid="brand-mascot-visor-sheen"
+            className="pointer-events-none absolute left-[25%] top-[23%] h-[25%] w-[50%] overflow-hidden rounded-[44%]"
+          >
+            <span
+              className={cn(
+                "vn-mascot-visor-aura absolute inset-0 rounded-[44%]",
+                isCool
+                  ? "bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.22),transparent_70%)]"
+                  : isJetpack
+                    ? "bg-[radial-gradient(ellipse_at_center,rgba(251,146,60,0.22),transparent_70%)]"
+                    : "bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.2),transparent_70%)]",
+              )}
+            />
+            <span className="vn-mascot-visor-sheen-bar absolute -inset-y-2 left-0 w-10 bg-gradient-to-r from-transparent via-white/55 to-transparent" />
+          </div>
+
+          {/* Pulsing radial thruster aura beneath jetpack nozzle in Combo 3 */}
+          {isJetpack ? (
+            <span
+              aria-hidden="true"
+              data-testid="brand-mascot-thruster-aura"
+              className="vn-mascot-jetpack-aura pointer-events-none absolute bottom-[4%] left-1/2 h-10 w-16 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(251,146,60,0.55)_0%,rgba(251,191,36,0.28)_50%,transparent_75%)] blur-[3px]"
+            />
+          ) : null}
         </div>
       </div>
     </div>
