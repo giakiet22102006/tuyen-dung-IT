@@ -301,6 +301,16 @@
   }
 }
 
+@keyframes vn-mesh-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.03);
+  }
+}
+
 @keyframes vn-vt-in {
   from {
     opacity: 0;
@@ -409,6 +419,27 @@
     radial-gradient(ellipse 44% 38% at 50% 82%, rgba(249, 115, 22, 0.09), transparent 70%);
 }
 
+.vn-daylight-hero {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 74%, #fafafa 100%);
+}
+
+.vn-daylight-mesh {
+  background:
+    radial-gradient(ellipse 46% 52% at 14% 18%, rgba(16, 185, 129, 0.2), transparent 68%),
+    radial-gradient(ellipse 48% 54% at 86% 16%, rgba(14, 165, 233, 0.2), transparent 68%),
+    radial-gradient(ellipse 44% 44% at 52% 42%, rgba(251, 146, 60, 0.14), transparent 70%);
+}
+
+.vn-daylight-spotlight {
+  width: 620px;
+  height: 620px;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 42% 44%, rgba(16, 185, 129, 0.16), transparent 58%),
+    radial-gradient(circle at 62% 58%, rgba(14, 165, 233, 0.15), transparent 60%);
+  transform: translate3d(calc(var(--mx, 240px) - 50%), calc(var(--my, 220px) - 50%), 0);
+}
+
 .vn-spotlight {
   width: 640px;
   height: 640px;
@@ -510,8 +541,13 @@
     animation-play-state: paused;
   }
 
-  .vn-spotlight {
+  .vn-spotlight,
+  .vn-daylight-spotlight {
     transition: transform 420ms var(--ease-out-expo);
+  }
+
+  .vn-daylight-mesh {
+    animation: vn-mesh-drift 14s ease-in-out infinite;
   }
 
   .vn-tab-pill {

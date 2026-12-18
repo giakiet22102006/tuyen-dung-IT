@@ -21,22 +21,22 @@ export const metadata: Metadata = {
 export default function AuthLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="min-h-dvh bg-[var(--bg-surface)] text-[var(--text-primary)] lg:grid lg:grid-cols-[1.12fr_1fr]">
-      <AuthSpotlight className="vn-stage hidden bg-[var(--stage-bg)] text-[var(--stage-text)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:px-10 lg:py-9 xl:px-14">
-        <div aria-hidden="true" className="vn-arch-grid pointer-events-none absolute inset-0 -z-20" />
+      <AuthSpotlight className="vn-daylight-hero hidden border-r border-[var(--border-default)] text-[var(--text-primary)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:px-10 lg:py-9 xl:px-14">
+        <div aria-hidden="true" className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-20" />
 
         <Link
           href="/"
-          className="flex items-center gap-2.5 self-start rounded-md font-display text-lg font-bold tracking-[-0.025em] text-[var(--stage-text)]"
+          className="flex items-center gap-2.5 self-start rounded-md font-display text-lg font-bold tracking-[-0.025em] text-[var(--text-primary)]"
         >
-          <BrandMark variant="dark" size={32} viewTransitionName />
+          <BrandMark variant="light" size={32} viewTransitionName />
           <span>{t("common.brand")}</span>
         </Link>
 
         <div className="mt-12 max-w-[34ch]">
-          <p className="font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--stage-text)] xl:text-[40px]">
+          <p className="font-display text-[34px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--text-primary)] xl:text-[40px]">
             Tuyển và tìm việc IT minh bạch ngay từ dòng đầu tiên.
           </p>
-          <p className="mt-4 text-[15px] leading-relaxed text-[var(--stage-text-muted)]">
+          <p className="mt-4 text-[15px] leading-relaxed text-[var(--text-secondary)]">
             Lương Gross/Net công khai, doanh nghiệp xác minh tên miền, phản hồi đo bằng dữ liệu thật.
           </p>
         </div>

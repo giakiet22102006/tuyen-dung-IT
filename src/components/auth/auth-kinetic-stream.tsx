@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
-import { KineticMarquee, MarqueePauseButton } from "@/components/motion/kinetic-marquee";
+import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { grossToNet2026 } from "@/features/salary/calculator-2026";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +71,7 @@ export function AuthSpotlight({ children, className }: AuthSpotlightProps) {
       <div
         ref={spotRef}
         aria-hidden="true"
-        className="vn-spotlight pointer-events-none absolute left-0 top-0 -z-10"
+        className="vn-daylight-spotlight pointer-events-none absolute left-0 top-0 -z-10"
       />
       {children}
     </div>
@@ -87,10 +87,10 @@ const VND = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 type StreamAccent = "emerald" | "sky" | "coral" | "amber";
 
 const STREAM_ACCENT_ICON: Record<StreamAccent, string> = {
-  emerald: "text-[var(--accent-signal-bright)]",
-  sky: "text-[var(--accent-sky-bright)]",
-  coral: "text-[var(--accent-coral-bright)]",
-  amber: "text-[var(--accent-amber-bright)]",
+  emerald: "text-[var(--accent-primary)]",
+  sky: "text-[var(--accent-sky)]",
+  coral: "text-[var(--accent-coral)]",
+  amber: "text-[var(--status-warning)]",
 };
 
 function StreamCard({
@@ -105,8 +105,8 @@ function StreamCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--stage-border)] bg-[var(--stage-surface)] p-4 shadow-[0_12px_32px_-20px_rgba(0,0,0,0.9)]">
-      <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--stage-text-muted)]">
+    <div className="flex flex-col gap-2.5 rounded-xl border border-[#e2e8f0] bg-white/95 p-4 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.12)] backdrop-blur-sm">
+      <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-muted)]">
         <Icon
           className={cn("h-4 w-4", STREAM_ACCENT_ICON[accent])}
           strokeWidth={1.75}
@@ -120,39 +120,37 @@ function StreamCard({
 }
 
 export function AuthKineticStream() {
-  const [paused, setPaused] = React.useState(false);
-
   // Real 2026 engine for the salary card, not a hard-coded number.
   const salary = React.useMemo(() => grossToNet2026({ grossVnd: 35_000_000 }), []);
   const netMillions = VND.format(salary.netVnd / 1_000_000);
 
   const columnA = [
     <StreamCard key="job" icon={ShieldCheck} title="Tin tuyển dụng đã xác minh" accent="sky">
-      <p className="text-sm font-semibold text-[var(--stage-text)]">Senior Frontend (React)</p>
-      <p className="font-mono text-[13px] tabular-nums text-[var(--accent-signal-bright)]">
+      <p className="text-sm font-semibold text-[var(--text-primary)]">Senior Frontend (React)</p>
+      <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--accent-primary)]">
         40 – 55 triệu Gross
       </p>
     </StreamCard>,
     <StreamCard key="fit" icon={Gauge} title="Độ khớp JD–CV" accent="sky">
       <div className="flex items-center gap-3">
-        <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky-bright)]">
+        <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky)]">
           88%
         </span>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
           <span
-            className="vn-meter block h-full rounded-full bg-gradient-to-r from-[var(--accent-sky-bright)] to-[var(--accent-signal-bright)]"
+            className="vn-meter block h-full rounded-full bg-gradient-to-r from-[var(--accent-sky)] to-[var(--accent-primary)]"
             style={{ "--vn-meter": 0.88 } as React.CSSProperties}
           />
         </span>
       </div>
     </StreamCard>,
     <StreamCard key="offer" icon={Hourglass} title="Offer đang chờ phản hồi" accent="amber">
-      <p className="font-mono text-lg font-semibold tabular-nums text-[var(--accent-amber-bright)]">
+      <p className="font-mono text-lg font-semibold tabular-nums text-[var(--status-warning-text)]">
         Còn 36:12:05
       </p>
     </StreamCard>,
     <StreamCard key="sla" icon={Clock} title="SLA phản hồi 90 ngày" accent="emerald">
-      <p className="font-mono text-sm tabular-nums text-[var(--accent-signal-bright)]">
+      <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-primary)]">
         94% · ~18h
       </p>
     </StreamCard>,
@@ -160,8 +158,8 @@ export function AuthKineticStream() {
 
   const columnB = [
     <StreamCard key="schedule" icon={CalendarCheck} title="Lịch phỏng vấn tự chọn" accent="sky">
-      <p className="text-sm text-[var(--stage-text)]">Thứ Năm, 14:00</p>
-      <p className="text-[13px] text-[var(--accent-sky-bright)]">Ứng viên đã xác nhận</p>
+      <p className="text-sm font-medium text-[var(--text-primary)]">Thứ Năm, 14:00</p>
+      <p className="text-[13px] font-medium text-[var(--accent-sky-text)]">Ứng viên đã xác nhận</p>
     </StreamCard>,
     <StreamCard key="score" icon={EyeOff} title="Blind Scorecard" accent="coral">
       <div className="flex gap-1.5" aria-label="4 trên 5 điểm">
@@ -170,33 +168,33 @@ export function AuthKineticStream() {
             key={i}
             className={cn(
               "h-2 w-6 rounded-full",
-              i < 4 ? "bg-[var(--accent-coral-bright)]" : "bg-white/10"
+              i < 4 ? "bg-[var(--accent-coral)]" : "bg-[var(--border-default)]"
             )}
           />
         ))}
       </div>
     </StreamCard>,
     <StreamCard key="salary" icon={Calculator} title="Lương Gross → Net 2026" accent="emerald">
-      <p className="font-mono text-sm tabular-nums text-[var(--stage-text)]">
-        35 triệu → <span className="text-[var(--accent-signal-bright)]">{netMillions} triệu</span>
+      <p className="font-mono text-sm tabular-nums text-[var(--text-primary)]">
+        35 triệu →{" "}
+        <span className="font-semibold text-[var(--accent-primary)]">{netMillions} triệu</span>
       </p>
     </StreamCard>,
     <StreamCard key="chat" icon={MessagesSquare} title="Chat 1-1 Realtime" accent="emerald">
-      <p className="text-sm text-[var(--stage-text)]">“Em gửi thêm portfolio ạ.”</p>
+      <p className="text-sm text-[var(--text-secondary)]">“Em gửi thêm portfolio ạ.”</p>
     </StreamCard>,
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-1 gap-4">
         <KineticMarquee
           label="Minh họa tính năng ứng viên"
           axis="y"
           items={columnA}
           durationSeconds={38}
-          paused={paused}
           showControl={false}
-          tone="dark"
+          tone="light"
           className="h-full min-h-0"
         />
         <KineticMarquee
@@ -205,17 +203,9 @@ export function AuthKineticStream() {
           reverse
           items={columnB}
           durationSeconds={44}
-          paused={paused}
           showControl={false}
-          tone="dark"
+          tone="light"
           className="h-full min-h-0"
-        />
-      </div>
-      <div className="shrink-0">
-        <MarqueePauseButton
-          paused={paused}
-          onToggle={() => setPaused((prev) => !prev)}
-          tone="dark"
         />
       </div>
     </div>

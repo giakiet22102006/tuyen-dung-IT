@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
+import { Be_Vietnam_Pro, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { RouteProgressBar } from "@/components/motion/route-progress-bar";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
@@ -14,9 +14,9 @@ const beVietnamPro = Be_Vietnam_Pro({
   display: "swap",
 });
 
-// Display face for H1/H2 + wordmark only; Vietnamese stacked diacritics verified.
-const bricolageGrotesque = Bricolage_Grotesque({
-  weight: ["500", "600", "700"],
+// Display face for H1/H2 + wordmark: Plus Jakarta Sans (clean Vietnamese diacritics).
+const plusJakartaSans = Plus_Jakarta_Sans({
+  weight: ["600", "700", "800"],
   subsets: ["vietnamese", "latin"],
   variable: "--font-display",
   display: "swap",
@@ -79,7 +79,7 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${beVietnamPro.variable} ${bricolageGrotesque.variable} ${jetBrainsMono.variable}`}
+      className={`${beVietnamPro.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
         <RouteProgressBar />

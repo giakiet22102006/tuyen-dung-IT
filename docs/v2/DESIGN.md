@@ -1,8 +1,8 @@
-# Design System: VN.ITJobs v2.1 (`docs/v2/DESIGN.md`)
+# Design System: VN.ITJobs v2.2 (`docs/v2/DESIGN.md`)
 
-**Hướng thẩm mỹ đã chốt (sau `/grill-me` + Reference Hunt + Gen Z Color Tuning):** **Kinetic Tri-Tone Dev-Native Startup & Technical Mini-ATS** *(Pha trộn nhịp **Deep Carbon-Slate Hero + Ánh sáng khí quyển đa cực + Command Bar `⌘K` của Raycast**, **Năng lượng đa sắc có kiểm soát Emerald · Electric Sky · Warm Coral của Figma / Cal.com**, và **Lưới kiến trúc hairline `1px` + Nền sáng Zinc tinh khiết cho đọc JD / 3-Pane ATS của Vercel**)*.
+**Hướng thẩm mỹ đã chốt (sau Gen Z Daylight Polish):** **Bright Kinetic Daylight Tri-Tone Startup & Technical Mini-ATS** *(Nền sáng trong trẻo `#FFFFFF`/`#F8FAFC` phủ dải **Tri-Tone Daylight Mesh** dịu tươi của Emerald · Electric Sky · Warm Coral, font **`Plus Jakarta Sans` + `Be Vietnam Pro` + `JetBrains Mono`**, Command Bar `⌘K`, thẻ nổi trắng sắc nét chuẩn Stripe / Linear Light / Luma, và lưới kiến trúc hairline `1px` cho JD & 3-Pane ATS)*.
 
-**Chế độ không gian:** **Deep Carbon-Slate Hero (`#0B101B`) → Crisp Architectural Zinc Light (`#FAFAFA` / `#FFFFFF`)** với hệ màu **Tri-Tone Semantic** phân vai rõ ràng (không dồn 1 màu xanh lá gánh 5 chức năng gây đơn sắc) cho toàn bộ mặt tiền, tìm kiếm, bộ lọc và 3-Pane Mini-ATS *(mọi token đi qua `:root` CSS Custom Properties trên Tailwind CSS v4, sẵn sàng mở rộng Full Dark Mode ở Phase 2)*.
+**Chế độ không gian:** **Bright Kinetic Daylight Hero & Auth (`.vn-daylight-hero` + `.vn-daylight-mesh`) → Crisp Architectural Zinc Light (`#FAFAFA` / `#FFFFFF`)** với hệ màu **Tri-Tone Semantic** phân vai rõ ràng (không dùng nền đen caro đại trà, không phơi nút Pause lộ thiên trên băng chuyền — dừng mượt bằng `:hover`, `:focus-within` & `prefers-reduced-motion: reduce`).
 
 ---
 
