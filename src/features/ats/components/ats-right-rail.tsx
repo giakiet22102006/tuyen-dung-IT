@@ -119,10 +119,10 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
 };
 
 const ROUND_STATUS_BADGE: Record<InterviewRoundStatus, BadgeProps["variant"]> = {
-  awaiting_slot_pick: "warning",
+  awaiting_slot_pick: "coral",
   scheduled: "success",
   reschedule_requested: "warning",
-  completed: "default",
+  completed: "sky",
   cancelled: "danger",
   expired: "secondary",
 };
@@ -137,7 +137,7 @@ const ROUND_STATUS_KEY: Record<InterviewRoundStatus, MessageKey> = {
 };
 
 const OFFER_STATUS_BADGE: Record<OfferStatus, BadgeProps["variant"]> = {
-  pending: "warning",
+  pending: "coral",
   accepted: "success",
   declined: "danger",
   expired: "secondary",
@@ -326,7 +326,7 @@ function TimelineTab({
                   <span className="text-xs font-semibold text-[var(--text-primary)]">
                     {EVENT_TYPE_LABELS[ev.eventType] ?? ev.eventType}
                   </span>
-                  <Badge variant={isInternal ? "warning" : "success"} className="px-2 py-0 text-[10px]">
+                  <Badge variant={isInternal ? "warning" : "sky"} className="px-2 py-0 text-[10px]">
                     {isInternal ? (
                       <>
                         <EyeOff className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
@@ -529,7 +529,7 @@ function ScorecardTab({
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
             <ShieldAlert
-              className="h-4 w-4 text-[var(--accent-primary)]"
+              className="h-4 w-4 text-[var(--accent-coral)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -1328,7 +1328,7 @@ function ChatTab({
                 className={cn(
                   "flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs transition-colors duration-300 motion-reduce:transition-none",
                   isHighlighted
-                    ? "border-[var(--accent-primary)]/40 bg-[#EFF6FF]"
+                    ? "border-[var(--accent-sky)]/40 bg-[var(--accent-sky-soft)]"
                     : isEmployer
                       ? "ml-4 border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)]/50"
                       : "mr-4 border-[var(--border-default)] bg-[var(--bg-surface)]"

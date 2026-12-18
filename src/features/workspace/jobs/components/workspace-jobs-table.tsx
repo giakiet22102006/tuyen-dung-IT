@@ -310,7 +310,7 @@ export function WorkspaceJobsTable({
               >
                 <div
                   className={cn(
-                    "h-full rounded-full transition-all duration-200",
+                    "h-full rounded-full transition-colors duration-200",
                     activePct >= 100 ? "bg-[var(--status-warning)]" : "bg-[var(--accent-primary)]"
                   )}
                   style={{ width: `${activePct}%` }}
@@ -338,7 +338,7 @@ export function WorkspaceJobsTable({
               >
                 <div
                   className={cn(
-                    "h-full rounded-full transition-all duration-200",
+                    "h-full rounded-full transition-colors duration-200",
                     monthlyPct >= 100 ? "bg-[var(--status-warning)]" : "bg-[var(--accent-primary)]"
                   )}
                   style={{ width: `${monthlyPct}%` }}

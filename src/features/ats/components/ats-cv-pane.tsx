@@ -11,6 +11,7 @@ import {
   FileText,
   Globe,
   Info,
+  Loader2,
   Mail,
   PanelRightOpen,
   Phone,
@@ -90,6 +91,8 @@ export function AtsCvPane({
 }: AtsCvPaneProps) {
   const [stageOverride, setStageOverride] = React.useState<string | null>(null);
   const [stageBusy, setStageBusy] = React.useState(false);
+  const [pdfLoaded, setPdfLoaded] = React.useState(false);
+  const [pdfErrored, setPdfErrored] = React.useState(false);
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [rejectReason, setRejectReason] = React.useState<RejectionReasonCode | "">("");
   const [rejectNote, setRejectNote] = React.useState("");
@@ -263,7 +266,7 @@ export function AtsCvPane({
                   href={application.candidate.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex items-center gap-1 text-[var(--accent-sky-hover)] hover:text-[var(--accent-sky-text)] hover:underline"
                 >
                   <Globe className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                   GitHub
@@ -274,7 +277,7 @@ export function AtsCvPane({
                   href={application.candidate.linkedinUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex items-center gap-1 text-[var(--accent-sky-hover)] hover:text-[var(--accent-sky-text)] hover:underline"
                 >
                   <Globe className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                   LinkedIn
@@ -344,7 +347,7 @@ export function AtsCvPane({
             className="mt-3 flex items-start gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]"
           >
             <Info
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-sky)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -386,39 +389,40 @@ export function AtsCvPane({
             </div>
           ) : null}
 
-          {/* Embedded PDF Viewer */}
+          {/* Embedded PDF Viewer — light Architectural Zinc technical paper frame */}
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <FileText
-                  className="h-4 w-4 text-[var(--accent-primary)]"
+                  className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-                <CardTitle className="text-sm">{t("ats.cvSnapshotTitle")}</CardTitle>
-                <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                <CardTitle className="truncate text-sm">{t("ats.cvSnapshotTitle")}</CardTitle>
+                <Badge variant="sky" className="shrink-0 font-mono text-[11px] tabular-nums">
                   v{application.cvVersionNo}
                 </Badge>
               </div>
 
               {application.hasCvSnapshot ? (
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <a
                     href={cvUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
-                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                     <span>{t("ats.openCvNewTab")}</span>
                   </a>
                   <a
                     href={cvUrl}
                     download={application.cvSnapshotFilename ?? `cv-v${application.cvVersionNo}.pdf`}
-                    className={buttonVariants({ variant: "ghost", size: "sm" })}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
                     aria-label="Tải xuống CV PDF"
                   >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <Download className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="hidden sm:inline">Tải PDF</span>
                   </a>
                 </div>
               ) : null}
@@ -426,22 +430,89 @@ export function AtsCvPane({
 
             <CardContent className="pt-0">
               {application.hasCvSnapshot ? (
-                <iframe
-                  src={cvUrl}
-                  title={`CV PDF - ${application.candidate.name}`}
-                  className="h-[520px] w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]"
-                />
+                <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]">
+                  <div className="relative min-h-[520px] bg-[var(--bg-subtle)]">
+                    {!pdfLoaded && !pdfErrored ? (
+                      <div
+                        role="status"
+                        className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[var(--bg-subtle)] px-6 text-center"
+                      >
+                        <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-sky)] shadow-[0_1px_2px_rgba(9,9,11,0.06)]">
+                          <Loader2
+                            className="h-5 w-5 motion-safe:animate-spin"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <p className="text-sm font-medium text-[var(--text-primary)]">
+                          Đang tải bản xem trước CV PDF…
+                        </p>
+                        <p className="max-w-xs text-xs text-[var(--text-muted)]">
+                          Nếu trình duyệt không hiển thị PDF nhúng, hãy bấm &ldquo;{t("ats.openCvNewTab")}&rdquo; hoặc &ldquo;Tải PDF&rdquo; ở thanh trên.
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {pdfErrored ? (
+                      <div className="flex h-[520px] flex-col items-center justify-center gap-3 bg-[var(--bg-subtle)] px-6 text-center">
+                        <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-coral)]">
+                          <FileText className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-[var(--text-primary)]">
+                            Trình duyệt không thể xem trực tiếp tệp PDF này
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--text-muted)]">
+                            Mở CV trong tab mới hoặc tải về máy để xem đầy đủ nội dung.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <a
+                            href={cvUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={buttonVariants({ variant: "default", size: "sm" })}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{t("ats.openCvNewTab")}</span>
+                          </a>
+                          <a
+                            href={cvUrl}
+                            download={application.cvSnapshotFilename ?? `cv-v${application.cvVersionNo}.pdf`}
+                            className={buttonVariants({ variant: "outline", size: "sm" })}
+                          >
+                            <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Tải PDF</span>
+                          </a>
+                        </div>
+                      </div>
+                    ) : (
+                      <iframe
+                        src={cvUrl}
+                        title={`CV PDF - ${application.candidate.name}`}
+                        onLoad={() => setPdfLoaded(true)}
+                        onError={() => setPdfErrored(true)}
+                        className="block h-[520px] w-full bg-[var(--bg-subtle)]"
+                      />
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                    <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                      {application.cvSnapshotFilename ?? `cv-v${application.cvVersionNo}.pdf`}
+                    </span>
+                    <span className="shrink-0">Bản chụp bất biến tại thời điểm ứng tuyển</span>
+                  </div>
+                </div>
               ) : (
-                <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/50 py-10 text-center">
-                  <FileText
-                    className="h-6 w-6 text-[var(--text-muted)]"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
+                <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] py-12 text-center">
+                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)]">
+                    <FileText className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
+                  </div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">
                     Bản CV snapshot không còn khả dụng
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="max-w-sm text-xs text-[var(--text-muted)]">
                     Tệp CV có thể đã được dọn tự động sau thời hạn lưu trữ theo Luật 91/2025/QH15.
                   </p>
                 </div>

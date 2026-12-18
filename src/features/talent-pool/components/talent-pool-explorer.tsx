@@ -229,7 +229,7 @@ export function TalentPoolExplorer({
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
               <div
-                className={`h-full rounded-full transition-all duration-200 ${quotaBarColor}`}
+                className={`h-full rounded-full transition-colors duration-200 ${quotaBarColor}`}
                 style={{ width: `${quotaPct}%` }}
               />
             </div>

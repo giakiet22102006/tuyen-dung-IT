@@ -66,6 +66,16 @@ const STAGE_TYPE_LABELS: Record<string, string> = {
   withdrawn: "Đã rút",
 };
 
+const STAGE_TYPE_BADGE_VARIANT: Record<string, "sky" | "coral" | "success" | "danger" | "outline"> = {
+  applied: "sky",
+  screening: "sky",
+  interview: "coral",
+  offer: "coral",
+  hired: "success",
+  rejected: "danger",
+  withdrawn: "outline",
+};
+
 const COLLABORATOR_ROLE_LABELS: Record<JobCollaboratorRole, string> = {
   hiring_manager: "Hiring Manager",
   interviewer: "Interviewer",
@@ -312,7 +322,10 @@ export function PipelineCollaboratorsDialog({
                           <span className="truncate text-sm font-medium text-[var(--text-primary)]">
                             {stage.name}
                           </span>
-                          <Badge variant="outline" className="text-[11px]">
+                          <Badge
+                            variant={STAGE_TYPE_BADGE_VARIANT[stage.stageType] ?? "outline"}
+                            className="text-[11px]"
+                          >
                             {STAGE_TYPE_LABELS[stage.stageType] ?? stage.stageType}
                           </Badge>
                           <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">

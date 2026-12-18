@@ -38,7 +38,7 @@ export interface AtsAiScreeningCardProps {
 
 const VERDICT_BADGE_VARIANT: Record<ScreeningVerdict, BadgeProps["variant"]> = {
   strong_fit: "success",
-  potential_fit: "default",
+  potential_fit: "sky",
   needs_clarification: "warning",
   weak_fit: "danger",
 };
@@ -214,7 +214,7 @@ export function AtsAiScreeningCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles
-              className="h-4 w-4 text-[var(--accent-primary)]"
+              className="h-4 w-4 text-[var(--accent-sky)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -222,7 +222,7 @@ export function AtsAiScreeningCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="success" className="text-[11px]">
+            <Badge variant="sky" className="text-[11px]">
               <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("aiScreening.piiRedactedBadge")}</span>
             </Badge>
@@ -276,7 +276,7 @@ export function AtsAiScreeningCard({
                 />
               ) : (
                 <Sparkles
-                  className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                  className="h-3.5 w-3.5 text-[var(--accent-sky)]"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
@@ -304,7 +304,7 @@ export function AtsAiScreeningCard({
                 />
               ) : (
                 <HelpCircle
-                  className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                  className="h-3.5 w-3.5 text-[var(--accent-sky)]"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
@@ -450,7 +450,7 @@ export function AtsAiScreeningCard({
                   className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5"
                 >
                   <div className="flex items-start gap-2.5">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--accent-primary-soft)] font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--accent-sky-soft)] font-mono text-xs font-semibold tabular-nums text-[var(--accent-sky-text)]">
                       {idx + 1}
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -472,7 +472,7 @@ export function AtsAiScreeningCard({
                           {item.whatGoodLooksLike}
                         </p>
                         <p>
-                          <span className="font-semibold text-[var(--accent-primary)]">
+                          <span className="font-semibold text-[var(--accent-sky-text)]">
                             {t("aiScreening.followUpProbeLabel")}:{" "}
                           </span>
                           {item.followUpProbe}

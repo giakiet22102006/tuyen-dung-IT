@@ -56,6 +56,41 @@ const KNOCKOUT_FILTERS: readonly { value: KnockoutFilterOption; label: string }[
   { value: "failed", label: "Không đạt" },
 ];
 
+function getStageActiveClass(stageType: string): string {
+  switch (stageType) {
+    case "applied":
+    case "screening":
+      return "border-[var(--accent-sky)] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]";
+    case "interview":
+    case "offer":
+      return "border-[var(--accent-coral)] bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)]";
+    case "hired":
+      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]";
+    case "rejected":
+    case "withdrawn":
+      return "border-[var(--status-danger)]/40 bg-[var(--status-danger-soft)] text-[var(--status-danger-text)]";
+    default:
+      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]";
+  }
+}
+
+function getStageBadgeVariant(stageType: string | null): BadgeProps["variant"] {
+  switch (stageType) {
+    case "applied":
+    case "screening":
+      return "sky";
+    case "interview":
+    case "offer":
+      return "coral";
+    case "hired":
+      return "success";
+    case "rejected":
+      return "danger";
+    default:
+      return "secondary";
+  }
+}
+
 function formatShortDate(date: Date | string): string {
   const parsed = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(parsed.getTime())) {
@@ -136,11 +171,11 @@ export function AtsApplicantList({
         </div>
       </div>
 
-      {/* Stage Filter Tabs */}
+      {/* Stage Filter Tabs (single-row horizontal scroll with Tri-Tone stage accents) */}
       <div
         role="tablist"
         aria-label="Lọc theo vòng tuyển dụng"
-        className="flex shrink-0 flex-wrap gap-1.5 border-b border-[var(--border-default)] bg-[var(--bg-canvas)]/60 p-2.5"
+        className="flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-[var(--border-default)] bg-[var(--bg-canvas)]/80 px-2.5 py-2"
       >
         <button
           type="button"
@@ -148,9 +183,9 @@ export function AtsApplicantList({
           aria-selected={selectedStageId === null}
           onClick={() => onSelectStage(null)}
           className={cn(
-            "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 lg:min-h-[28px]",
+            "inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 lg:min-h-[28px]",
             selectedStageId === null
-              ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+              ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
               : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
           )}
         >
@@ -173,9 +208,9 @@ export function AtsApplicantList({
               aria-selected={isSelected}
               onClick={() => onSelectStage(stage.id)}
               className={cn(
-                "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 lg:min-h-[28px]",
+                "inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 lg:min-h-[28px]",
                 isSelected
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                  ? getStageActiveClass(stage.stageType)
                   : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               )}
             >
@@ -253,7 +288,10 @@ export function AtsApplicantList({
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <Badge variant="outline" className="px-2 py-0 text-[11px]">
+                  <Badge
+                    variant={applicant.source === "talent_invite" ? "sky" : "outline"}
+                    className="px-2 py-0 text-[11px]"
+                  >
                     {applicant.source === "talent_invite" ? (
                       <>
                         <Sparkles className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
@@ -268,7 +306,10 @@ export function AtsApplicantList({
                   </Badge>
 
                   {applicant.currentStageName ? (
-                    <Badge variant="secondary" className="max-w-[130px] truncate px-2 py-0 text-[11px]">
+                    <Badge
+                      variant={getStageBadgeVariant(applicant.currentStageType)}
+                      className="max-w-[130px] truncate px-2 py-0 text-[11px]"
+                    >
                       {applicant.currentStageName}
                     </Badge>
                   ) : null}
@@ -297,7 +338,7 @@ export function AtsApplicantList({
                   ) : null}
 
                   {applicant.pendingOfferId ? (
-                    <Badge variant="warning" className="px-2 py-0 text-[11px]">
+                    <Badge variant="coral" className="px-2 py-0 text-[11px]">
                       <FileCheck2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                       <span>Offer</span>
                     </Badge>
