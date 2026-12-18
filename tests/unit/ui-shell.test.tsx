@@ -435,6 +435,8 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
 
     const dialog = await screen.findByTestId("login-welcome-splash");
     expect(dialog).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Bỏ qua/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /Vào ngay/i })).toBeInTheDocument();
     expect(screen.getByText("Chào mừng trở lại, Trần HR!")).toBeInTheDocument();
     expect(screen.getByText("Workspace HR · FPT Software")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-bubble")).toBeInTheDocument();

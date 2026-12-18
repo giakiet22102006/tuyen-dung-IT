@@ -391,28 +391,16 @@ export function LoginWelcomeSplash({
         </div>
       </div>
 
-      {/* Top Bar: Clean brand mark + role badge + Esc skip */}
+      {/* Top Bar: Clean brand mark + role badge */}
       <header className="relative z-10 flex w-full max-w-[1120px] items-center justify-between gap-4">
         <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border-default)] bg-white/90 px-4 py-1.5 shadow-[var(--shadow-crisp)]">
           <BrandMark variant="light" size={26} animated={false} />
           <BrandWordmark className="text-[17px] text-[var(--text-primary)]" />
         </div>
 
-        <div className="flex items-center gap-3">
-          <Badge variant={roleMeta.variant} className="px-3.5 py-1 text-xs font-semibold">
-            {roleLabel ?? roleMeta.label}
-          </Badge>
-          <button
-            type="button"
-            onClick={() => dismiss(true)}
-            className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-white/85 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-white hover:text-[var(--text-primary)] sm:inline-flex"
-          >
-            <span>Bỏ qua</span>
-            <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
-              Esc
-            </kbd>
-          </button>
-        </div>
+        <Badge variant={roleMeta.variant} className="px-3.5 py-1 text-xs font-semibold">
+          {roleLabel ?? roleMeta.label}
+        </Badge>
       </header>
 
       {/* Center Minimalist Stage */}
