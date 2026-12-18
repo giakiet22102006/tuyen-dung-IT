@@ -78,7 +78,7 @@ function createMockJob(overrides: Partial<PublicJobCardItem> = {}): PublicJobCar
 }
 
 describe("JobCard", () => {
-  it("renders 3-zone high-signal layout with Verified Domain badge, qualified SLA, max 4 Must-have pills +N, and JetBrains Mono salary", () => {
+  it("renders 3-zone high-signal layout with Verified Domain badge, qualified SLA, max 4 Must-have pills +N, and tabular-nums salary", () => {
     const job = createMockJob();
     const { container } = render(<JobCard job={job} />);
 
@@ -109,9 +109,9 @@ describe("JobCard", () => {
     expect(screen.queryByText("Redis")).not.toBeInTheDocument();
     expect(screen.getByText("+2")).toBeInTheDocument();
 
-    // Zone 3: JetBrains Mono tabular-nums salary + Gross label
+    // Zone 3: Plus Jakarta Sans bold tabular-nums salary + Gross label
     const salaryEl = screen.getByText("40 – 60 triệu");
-    expect(salaryEl.className).toContain("font-mono");
+    expect(salaryEl.className).toContain("font-bold");
     expect(salaryEl.className).toContain("tabular-nums");
     expect(screen.getByText(/Gross/i)).toBeInTheDocument();
 
