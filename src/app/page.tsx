@@ -17,7 +17,7 @@ import {
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
 import { PlayfulHeroHeadline } from "@/components/home/playful-hero-headline";
-import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
+import { PlayfulHeroStage, type HeroDeckJob } from "@/components/home/playful-hero-stage";
 import { HomeMarqueeBand, type MarqueeSkillLink } from "@/components/home/home-marquee-band";
 import {
   HanoiTowerIcon,
@@ -36,6 +36,7 @@ import {
   searchPublicJobs,
 } from "@/features/jobs/queries";
 import { listVerifiedCompanies } from "@/features/companies/queries";
+import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import {
   isPortfolioDemoOrg,
@@ -174,6 +175,51 @@ export default async function HomePage() {
   const hasShowcaseData = featuredJobsResult.items.some((job) =>
     isShowcaseOrg(job.organization.slug)
   );
+  // Build rotating Hero deck with company diversity first so users see real
+  // open roles cycle smoothly with their actual logos, salaries, and links.
+  const heroPool: typeof featuredJobsResult.items = [];
+  const seenHeroOrgs = new Set<string>();
+  for (const job of featuredJobsResult.items) {
+    if (!seenHeroOrgs.has(job.organization.slug)) {
+      seenHeroOrgs.add(job.organization.slug);
+      heroPool.push(job);
+    }
+  }
+  for (const job of featuredJobsResult.items) {
+    if (heroPool.length >= 6) {
+      break;
+    }
+    if (!heroPool.some((item) => item.id === job.id)) {
+      heroPool.push(job);
+    }
+  }
+  const heroDeckJobs: HeroDeckJob[] = heroPool.slice(0, 6).map((job) => {
+    const salary = formatSalaryDisplay({
+      salaryCurrency: job.salaryCurrency,
+      salaryType: job.salaryType,
+      salaryMin: job.salaryMin,
+      salaryMax: job.salaryMax,
+      isNegotiable: job.isNegotiable,
+    });
+    const mustHaveSkills = job.skills.filter((skill) => skill.requirementType === "must_have");
+    const chosenSkills = (mustHaveSkills.length > 0 ? mustHaveSkills : job.skills).slice(0, 4);
+    return {
+      id: job.id,
+      href: `/jobs/${job.slug}`,
+      title: job.title,
+      companyName: job.organization.name,
+      companySlug: job.organization.slug,
+      companyLogoUrl: job.organization.logoUrl,
+      hasVerifiedDomain: job.organization.hasVerifiedDomain,
+      isPortfolioDemo: isPortfolioDemoOrg(job.organization.slug),
+      locationLabel: `${formatCityLabel(job.citySlug)} · ${t(`jobs.workingForms.${job.workingForm}`)}`,
+      salaryPrimary: salary.primaryText,
+      salarySubtext: salary.typeLabel
+        ? `${salary.typeLabel} / tháng · Chuẩn Luật Thuế 2026`
+        : "Trao đổi trực tiếp khi phỏng vấn",
+      skills: chosenSkills.map((skill) => ({ name: skill.name, category: skill.category })),
+    };
+  });
   const slaDisplay =
     stats.avgResponseRate !== null && stats.medianResponseHours !== null
       ? `${formatNumberTrimmed(stats.avgResponseRate)}% · ~${formatNumberTrimmed(stats.medianResponseHours)}h`
@@ -279,7 +325,7 @@ export default async function HomePage() {
           </div>
 
           {/* Right column: playful layered cards + floating stickers */}
-          <PlayfulHeroStage />
+          <PlayfulHeroStage jobs={heroDeckJobs} />
         </section>
 
         <div className="border-t border-[var(--border-default)]/70 bg-white/65 py-6 backdrop-blur-xs">
@@ -303,21 +349,21 @@ export default async function HomePage() {
               >
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)]">
+                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-primary)]">
                     {stats.activeJobsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">vị trí IT đang tuyển</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-sky)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-sky-text)]">
+                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-sky-text)]">
                     {stats.verifiedOrgsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">doanh nghiệp đã xác thực</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-coral)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap text-xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
+                  <span className="whitespace-nowrap text-xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
                     {slaDisplay}
                   </span>
                   <span className="whitespace-nowrap text-sm text-[var(--text-secondary)]">
@@ -366,7 +412,7 @@ export default async function HomePage() {
                     <UserRound className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                    <h3 className="font-display text-[22px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                       Dành cho ứng viên
                     </h3>
                     <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
@@ -403,7 +449,7 @@ export default async function HomePage() {
                     <Columns3 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                    <h3 className="font-display text-[22px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                       Dành cho nhà tuyển dụng
                     </h3>
                     <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
@@ -571,7 +617,7 @@ export default async function HomePage() {
             />
             <span
               aria-hidden="true"
-              className="hidden rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-1 text-xs font-semibold tabular-nums text-[#065f46] shadow-xs sm:inline-flex sm:rotate-[-2deg]"
+              className="hidden rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-1 text-xs font-semibold tabular-nums text-[#065f46] shadow-xs sm:inline-flex"
             >
               Free Beta · 0₫ / tháng
             </span>

@@ -18,7 +18,7 @@ import {
   Plus,
   Check,
 } from "lucide-react";
-import { BrandMark } from "@/components/brand/brand-mark";
+import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -127,10 +127,10 @@ export function WorkspaceShell({
             {!collapsed ? (
               <Link
                 href="/"
-                className="flex items-center gap-2 truncate font-display text-[15px] font-bold tracking-[-0.02em] text-[var(--text-primary)]"
+                className="flex items-center gap-2.5 truncate text-[var(--text-primary)]"
               >
-                <BrandMark variant="light" size={28} animated={false} />
-                <span className="truncate">{t("common.brand")}</span>
+                <BrandMark variant="light" size={30} animated={false} />
+                <BrandWordmark className="truncate text-[17px]" />
               </Link>
             ) : null}
 

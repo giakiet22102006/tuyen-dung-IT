@@ -160,7 +160,7 @@ export function CalendarPinIcon({ className }: CraftIconProps) {
   );
 }
 
-/** Tile 3 (Sky): Signature VN.ITJobs Orbiting Prism Compass (replaces Lucide Sparkles). */
+/** Tile 3 (Sky): Friendly VN.ITJobs AI Chatbot Mascot (Duotone Ink-Sticker). */
 export function CopilotPrismIcon({ className }: CraftIconProps) {
   return (
     <svg
@@ -171,41 +171,56 @@ export function CopilotPrismIcon({ className }: CraftIconProps) {
       className={cn("h-11 w-11 shrink-0", className)}
     >
       {/* Soft sky circular aura backplate */}
-      <circle cx="22.5" cy="23.5" r="16" fill="#BAE6FD" />
-      {/* Tilted orbital path */}
-      <ellipse
-        cx="22"
-        cy="22"
-        rx="17.5"
-        ry="7.2"
-        transform="rotate(-24 22 22)"
-        stroke="#0284C7"
-        strokeWidth="1.6"
-        strokeDasharray="3.5 3.5"
+      <circle cx="22" cy="24.5" r="15.5" fill="#BAE6FD" />
+      {/* Antenna stem + Warm Coral beacon */}
+      <path d="M22 14V9.5" stroke="#18181B" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="22" cy="7.5" r="3" fill="#FB923C" stroke="#18181B" strokeWidth="1.75" />
+      {/* Side ear-pods in Signal Emerald */}
+      <rect
+        x="5"
+        y="20.5"
+        width="4.5"
+        height="8.5"
+        rx="2.25"
+        fill="#34D399"
+        stroke="#18181B"
+        strokeWidth="1.75"
       />
-      {/* Main architectural diamond prism */}
+      <rect
+        x="34.5"
+        y="20.5"
+        width="4.5"
+        height="8.5"
+        rx="2.25"
+        fill="#34D399"
+        stroke="#18181B"
+        strokeWidth="1.75"
+      />
+      {/* Rounded bot head with subtle chat-bubble tail */}
       <path
-        d="M22 6.5L32.5 22L22 37.5L11.5 22L22 6.5Z"
+        d="M14.5 14H29.5C32.54 14 35 16.46 35 19.5V29.5C35 32.54 32.54 35 29.5 35H19.5L14 38.5V35H14.5C11.46 35 9 32.54 9 29.5V19.5C9 16.46 11.46 14 14.5 14Z"
         fill="#FFFFFF"
         stroke="#18181B"
         strokeWidth="1.85"
         strokeLinejoin="round"
       />
-      {/* Left sky facet */}
-      <path d="M22 6.5L11.5 22L22 22V6.5Z" fill="#38BDF8" />
-      {/* Bottom-right emerald facet */}
-      <path d="M22 22H32.5L22 37.5V22Z" fill="#34D399" />
-      {/* Inner facet crosshair */}
+      {/* Sky forehead band */}
       <path
-        d="M22 7.5V36.5M12.5 22H31.5"
-        stroke="#18181B"
+        d="M10.5 19.2C10.5 17 12.3 15.5 14.5 15.5H29.5C31.7 15.5 33.5 17 33.5 19.2V20H10.5V19.2Z"
+        fill="#38BDF8"
+      />
+      {/* Dark visor screen */}
+      <rect x="13" y="20.5" width="18" height="10.5" rx="4.5" fill="#0F172A" />
+      {/* Friendly glowing eyes */}
+      <circle cx="18.3" cy="25.2" r="1.7" fill="#38BDF8" />
+      <circle cx="25.7" cy="25.2" r="1.7" fill="#34D399" />
+      {/* Subtle welcoming smile */}
+      <path
+        d="M19.8 28.1C20.5 28.9 23.5 28.9 24.2 28.1"
+        stroke="#FAFAFA"
         strokeWidth="1.4"
         strokeLinecap="round"
       />
-      {/* Center ink pin */}
-      <circle cx="22" cy="22" r="2.8" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.7" />
-      {/* Orbiting coral satellite node */}
-      <circle cx="36" cy="14" r="3.4" fill="#FB923C" stroke="#18181B" strokeWidth="1.6" />
     </svg>
   );
 }
@@ -356,7 +371,7 @@ export function FitGaugeDialIcon({ className }: CraftIconProps) {
 /* 2. Editorial & Brand Micro-Icons (14–20px)                                 */
 /* ========================================================================== */
 
-/** Compact VN.ITJobs AI Prism Mark for Header "Trợ lý AI ⌘K" & buttons (replaces Sparkles). */
+/** Compact VN.ITJobs AI Chatbot Mark for Header "Trợ lý AI ⌘K", Drawer & buttons. */
 export function CopilotCompassMark({ className }: CraftIconProps) {
   return (
     <svg
@@ -366,16 +381,36 @@ export function CopilotCompassMark({ className }: CraftIconProps) {
       focusable="false"
       className={cn("h-4 w-4 shrink-0", className)}
     >
-      <path
-        d="M10 1.8L16.2 10L10 18.2L3.8 10L10 1.8Z"
+      {/* Antenna + Coral dot */}
+      <path d="M10 6.2V4.2" stroke="#0F172A" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="10" cy="3.1" r="1.5" fill="#FB923C" stroke="#0F172A" strokeWidth="1.1" />
+      {/* Bot head */}
+      <rect
+        x="3.2"
+        y="6.2"
+        width="13.6"
+        height="10.4"
+        rx="3.4"
         fill="#E0F2FE"
         stroke="#0284C7"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
+        strokeWidth="1.5"
       />
-      <path d="M10 1.8L16.2 10H10V1.8Z" fill="#38BDF8" />
-      <path d="M10 10H3.8L10 18.2V10Z" fill="#34D399" />
-      <circle cx="10" cy="10" r="2" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1.4" />
+      {/* Side ears */}
+      <path
+        d="M2 10.2V12.6M18 10.2V12.6"
+        stroke="#10B981"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      {/* Eyes + smile */}
+      <circle cx="7.6" cy="10.8" r="1.15" fill="#0F172A" />
+      <circle cx="12.4" cy="10.8" r="1.15" fill="#0F172A" />
+      <path
+        d="M8 13.7C8.6 14.3 11.4 14.3 12 13.7"
+        stroke="#0284C7"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

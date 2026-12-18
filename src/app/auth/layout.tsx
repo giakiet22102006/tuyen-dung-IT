@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
 import { AuthKineticStream, AuthSpotlight } from "@/components/auth/auth-kinetic-stream";
-import { BrandMark } from "@/components/brand/brand-mark";
+import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { t } from "@/lib/i18n";
 
@@ -27,14 +27,14 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
 
         <Link
           href="/"
-          className="flex items-center gap-2.5 self-start rounded-md font-display text-lg font-bold tracking-[-0.025em] text-[var(--text-primary)]"
+          className="flex items-center gap-3 self-start rounded-md text-[var(--text-primary)]"
         >
-          <BrandMark variant="light" size={32} viewTransitionName />
-          <span>{t("common.brand")}</span>
+          <BrandMark variant="light" size={36} viewTransitionName />
+          <BrandWordmark className="text-[22px]" />
         </Link>
 
         <div className="mt-10 max-w-[36ch]">
-          <span className="mb-4 inline-flex rotate-[-1.5deg] items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-white/90 px-3 py-1 text-xs font-semibold text-[#065f46] shadow-xs">
+          <span className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-white/90 px-3 py-1 text-xs font-semibold text-[#065f46] shadow-xs">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
             <span>Miễn phí 100% · Phase 1 Beta</span>
           </span>
@@ -74,10 +74,10 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
         <header className="flex h-16 items-center justify-between gap-4 border-b border-[var(--border-default)] px-4 sm:px-8 lg:border-b-0">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-md font-display text-base font-bold tracking-[-0.02em] text-[var(--text-primary)] lg:hidden"
+            className="flex items-center gap-2.5 rounded-md text-[var(--text-primary)] lg:hidden"
           >
-            <BrandMark size={28} />
-            <span>{t("common.brand")}</span>
+            <BrandMark size={30} />
+            <BrandWordmark className="text-[18px]" />
           </Link>
           <Link
             href="/"
