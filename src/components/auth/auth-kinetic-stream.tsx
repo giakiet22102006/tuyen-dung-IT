@@ -84,20 +84,31 @@ export function AuthSpotlight({ children, className }: AuthSpotlightProps) {
 
 const VND = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
+type StreamAccent = "emerald" | "sky" | "coral" | "amber";
+
+const STREAM_ACCENT_ICON: Record<StreamAccent, string> = {
+  emerald: "text-[var(--accent-signal-bright)]",
+  sky: "text-[var(--accent-sky-bright)]",
+  coral: "text-[var(--accent-coral-bright)]",
+  amber: "text-[var(--accent-amber-bright)]",
+};
+
 function StreamCard({
   icon: Icon,
   title,
+  accent,
   children,
 }: {
   icon: LucideIcon;
   title: string;
+  accent: StreamAccent;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--stage-border)] bg-[var(--stage-surface)] p-4 shadow-[0_12px_32px_-20px_rgba(0,0,0,0.9)]">
       <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--stage-text-muted)]">
         <Icon
-          className="h-4 w-4 text-[var(--accent-signal)]"
+          className={cn("h-4 w-4", STREAM_ACCENT_ICON[accent])}
           strokeWidth={1.75}
           aria-hidden="true"
         />
@@ -116,57 +127,61 @@ export function AuthKineticStream() {
   const netMillions = VND.format(salary.netVnd / 1_000_000);
 
   const columnA = [
-    <StreamCard key="job" icon={ShieldCheck} title="Tin tuyển dụng đã xác minh">
+    <StreamCard key="job" icon={ShieldCheck} title="Tin tuyển dụng đã xác minh" accent="sky">
       <p className="text-sm font-semibold text-[var(--stage-text)]">Senior Frontend (React)</p>
       <p className="font-mono text-[13px] tabular-nums text-[var(--accent-signal-bright)]">
         40 – 55 triệu Gross
       </p>
     </StreamCard>,
-    <StreamCard key="fit" icon={Gauge} title="Độ khớp JD–CV">
+    <StreamCard key="fit" icon={Gauge} title="Độ khớp JD–CV" accent="sky">
       <div className="flex items-center gap-3">
-        <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--stage-text)]">
+        <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky-bright)]">
           88%
         </span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
           <span
-            className="vn-meter block h-full rounded-full bg-[var(--accent-signal)]"
+            className="vn-meter block h-full rounded-full bg-gradient-to-r from-[var(--accent-sky-bright)] to-[var(--accent-signal-bright)]"
             style={{ "--vn-meter": 0.88 } as React.CSSProperties}
           />
         </span>
       </div>
     </StreamCard>,
-    <StreamCard key="offer" icon={Hourglass} title="Offer đang chờ phản hồi">
-      <p className="font-mono text-lg font-semibold tabular-nums text-[#FBBF24]">Còn 36:12:05</p>
+    <StreamCard key="offer" icon={Hourglass} title="Offer đang chờ phản hồi" accent="amber">
+      <p className="font-mono text-lg font-semibold tabular-nums text-[var(--accent-amber-bright)]">
+        Còn 36:12:05
+      </p>
     </StreamCard>,
-    <StreamCard key="sla" icon={Clock} title="SLA phản hồi 90 ngày">
-      <p className="font-mono text-sm tabular-nums text-[var(--stage-text)]">94% · ~18h</p>
+    <StreamCard key="sla" icon={Clock} title="SLA phản hồi 90 ngày" accent="emerald">
+      <p className="font-mono text-sm tabular-nums text-[var(--accent-signal-bright)]">
+        94% · ~18h
+      </p>
     </StreamCard>,
   ];
 
   const columnB = [
-    <StreamCard key="schedule" icon={CalendarCheck} title="Lịch phỏng vấn tự chọn">
+    <StreamCard key="schedule" icon={CalendarCheck} title="Lịch phỏng vấn tự chọn" accent="sky">
       <p className="text-sm text-[var(--stage-text)]">Thứ Năm, 14:00</p>
-      <p className="text-[13px] text-[var(--accent-signal-bright)]">Ứng viên đã xác nhận</p>
+      <p className="text-[13px] text-[var(--accent-sky-bright)]">Ứng viên đã xác nhận</p>
     </StreamCard>,
-    <StreamCard key="score" icon={EyeOff} title="Blind Scorecard">
+    <StreamCard key="score" icon={EyeOff} title="Blind Scorecard" accent="coral">
       <div className="flex gap-1.5" aria-label="4 trên 5 điểm">
         {Array.from({ length: 5 }, (_, i) => (
           <span
             key={i}
             className={cn(
               "h-2 w-6 rounded-full",
-              i < 4 ? "bg-[var(--accent-signal)]" : "bg-white/10"
+              i < 4 ? "bg-[var(--accent-coral-bright)]" : "bg-white/10"
             )}
           />
         ))}
       </div>
     </StreamCard>,
-    <StreamCard key="salary" icon={Calculator} title="Lương Gross → Net 2026">
+    <StreamCard key="salary" icon={Calculator} title="Lương Gross → Net 2026" accent="emerald">
       <p className="font-mono text-sm tabular-nums text-[var(--stage-text)]">
         35 triệu → <span className="text-[var(--accent-signal-bright)]">{netMillions} triệu</span>
       </p>
     </StreamCard>,
-    <StreamCard key="chat" icon={MessagesSquare} title="Chat 1-1 Realtime">
+    <StreamCard key="chat" icon={MessagesSquare} title="Chat 1-1 Realtime" accent="emerald">
       <p className="text-sm text-[var(--stage-text)]">“Em gửi thêm portfolio ạ.”</p>
     </StreamCard>,
   ];

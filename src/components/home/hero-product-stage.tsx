@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { grossToNet2026 } from "@/features/salary/calculator-2026";
+import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 import type { VnRegionCode } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -30,10 +31,29 @@ const STAGE_TABS: ReadonlyArray<{
   label: string;
   shortLabel: string;
   icon: LucideIcon;
+  activeIconClass: string;
 }> = [
-  { id: "ats", label: "Mini-ATS 3 cột", shortLabel: "Mini-ATS", icon: Columns3 },
-  { id: "fit", label: "JD–CV Fit & SLA", shortLabel: "Fit & SLA", icon: Gauge },
-  { id: "salary", label: "Lương Gross ↔ Net 2026", shortLabel: "Gross ↔ Net", icon: Calculator },
+  {
+    id: "ats",
+    label: "Mini-ATS 3 cột",
+    shortLabel: "Mini-ATS",
+    icon: Columns3,
+    activeIconClass: "text-[var(--accent-coral-bright)]",
+  },
+  {
+    id: "fit",
+    label: "JD–CV Fit & SLA",
+    shortLabel: "Fit & SLA",
+    icon: Gauge,
+    activeIconClass: "text-[var(--accent-sky-bright)]",
+  },
+  {
+    id: "salary",
+    label: "Lương Gross ↔ Net 2026",
+    shortLabel: "Gross ↔ Net",
+    icon: Calculator,
+    activeIconClass: "text-[var(--accent-signal-bright)]",
+  },
 ];
 
 const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
@@ -75,32 +95,40 @@ function AtsPreview() {
           <p className="font-mono text-[13px] tabular-nums text-[var(--text-muted)]">17 hồ sơ</p>
         </div>
         <ul className="flex flex-col gap-1.5">
-          {DEMO_CANDIDATES.map((candidate, index) => (
-            <li
-              key={candidate.name}
-              className={cn(
-                "flex items-center gap-3 rounded-lg border px-2.5 py-2",
-                index === 0
-                  ? "border-[var(--accent-primary)]/30 bg-[var(--accent-primary-soft)]"
-                  : "border-transparent"
-              )}
-            >
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--bg-subtle)] font-mono text-[12px] font-semibold text-[var(--text-secondary)]">
-                {candidate.initials}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
-                  {candidate.name}
+          {DEMO_CANDIDATES.map((candidate, index) => {
+            const avatarTone = getCompanyMonogramTone(candidate.name);
+            return (
+              <li
+                key={candidate.name}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg border px-2.5 py-2",
+                  index === 0
+                    ? "border-[#bae6fd] bg-[var(--accent-sky-soft)]/60"
+                    : "border-transparent"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border font-mono text-[12px] font-semibold",
+                    avatarTone.className
+                  )}
+                >
+                  {candidate.initials}
                 </span>
-                <span className="block truncate text-[12px] text-[var(--text-muted)]">
-                  {candidate.meta}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
+                    {candidate.name}
+                  </span>
+                  <span className="block truncate text-[12px] text-[var(--text-muted)]">
+                    {candidate.meta}
+                  </span>
                 </span>
-              </span>
-              <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--status-success-text)]">
-                {candidate.fit}%
-              </span>
-            </li>
-          ))}
+                <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--accent-sky-text)]">
+                  {candidate.fit}%
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
@@ -130,10 +158,10 @@ function AtsPreview() {
           <div className="h-2 w-full rounded-full bg-[var(--bg-subtle)]" />
           <div className="h-2 w-10/12 rounded-full bg-[var(--bg-subtle)]" />
         </div>
-        <div className="rounded-lg border border-[var(--accent-primary)]/20 bg-[var(--bg-surface)] p-3">
-          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
+        <div className="rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)]/35 p-3">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-sky-text)]">
             <Sparkles
-              className="h-4 w-4 text-[var(--accent-primary)]"
+              className="h-4 w-4 text-[var(--accent-sky)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -151,7 +179,7 @@ function AtsPreview() {
         <div>
           <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
             <EyeOff
-              className="h-4 w-4 text-[var(--text-muted)]"
+              className="h-4 w-4 text-[var(--accent-coral)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -179,7 +207,7 @@ function AtsPreview() {
         <div className="flex flex-1 flex-col gap-2 border-t border-[var(--border-default)] pt-3">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
             <MessagesSquare
-              className="h-4 w-4 text-[var(--text-muted)]"
+              className="h-4 w-4 text-[var(--accent-primary)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -213,11 +241,17 @@ const DEMO_MUST_HAVES = [
 ] as const;
 
 function FitPreview() {
+  const companyTone = getCompanyMonogramTone("techviet-labs");
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <article className="flex flex-col gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)]">
         <div className="flex items-start gap-3">
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-subtle)] font-mono text-sm font-semibold text-[var(--text-primary)]">
+          <span
+            className={cn(
+              "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border font-mono text-sm font-semibold",
+              companyTone.className
+            )}
+          >
             TV
           </span>
           <div className="min-w-0 flex-1">
@@ -226,7 +260,7 @@ function FitPreview() {
             </p>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--text-muted)]">
               <span>TechViet Labs</span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-success)]/20 bg-[var(--status-success-soft)] px-2 py-0.5 font-medium text-[var(--status-success-text)]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 font-medium text-[var(--accent-sky-text)]">
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Verified Domain
               </span>
@@ -242,13 +276,13 @@ function FitPreview() {
             />
             TP. Hồ Chí Minh · Hybrid
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[var(--accent-coral-text)]">
             <Clock
-              className="h-4 w-4 text-[var(--text-muted)]"
+              className="h-4 w-4 text-[var(--accent-coral)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span className="font-mono tabular-nums">94% · ~18h</span>
+            <span className="font-mono font-medium tabular-nums">94% · ~18h</span>
             <span className="text-[var(--text-muted)]">phản hồi 90 ngày</span>
           </span>
         </div>
@@ -257,14 +291,18 @@ function FitPreview() {
           <span className="text-[13px] font-medium text-[var(--text-muted)]">Gross</span>
         </p>
         <ul className="flex flex-wrap gap-1.5">
-          {DEMO_MUST_HAVES.map((item) => (
-            <li
-              key={item.skill}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[13px] font-medium text-[var(--text-secondary)]"
-            >
-              {item.skill}
-            </li>
-          ))}
+          {DEMO_MUST_HAVES.map((item) => {
+            const tone = getSkillCategoryTone(item.skill);
+            return (
+              <li
+                key={item.skill}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[13px] font-medium text-[var(--text-secondary)]"
+              >
+                <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
+                {item.skill}
+              </li>
+            );
+          })}
         </ul>
       </article>
 
@@ -276,7 +314,7 @@ function FitPreview() {
               So từng kỹ năng bắt buộc với CV của bạn
             </p>
           </div>
-          <p className="font-mono text-3xl font-semibold tabular-nums tracking-[-0.02em] text-[var(--status-success-text)]">
+          <p className="font-mono text-3xl font-semibold tabular-nums tracking-[-0.02em] text-[var(--accent-sky-text)]">
             88%
           </p>
         </div>
@@ -289,8 +327,8 @@ function FitPreview() {
                   className={cn(
                     "inline-flex items-center gap-1",
                     item.value >= 0.8
-                      ? "text-[var(--status-success-text)]"
-                      : "text-[var(--status-warning-text)]"
+                      ? "text-[var(--accent-sky-text)]"
+                      : "text-[var(--accent-coral-text)]"
                   )}
                 >
                   {item.value >= 0.8 ? (
@@ -304,7 +342,9 @@ function FitPreview() {
                 <div
                   className={cn(
                     "vn-meter vn-meter-in h-full rounded-full",
-                    item.value >= 0.8 ? "bg-[var(--accent-primary)]" : "bg-[var(--status-warning)]"
+                    item.value >= 0.8
+                      ? "bg-gradient-to-r from-[var(--accent-sky)] to-[var(--accent-primary)]"
+                      : "bg-[var(--accent-coral)]"
                   )}
                   style={{ "--vn-meter": item.value } as React.CSSProperties}
                 />
@@ -405,13 +445,13 @@ function SalaryPreview() {
       key: "ins",
       label: "Bảo hiểm",
       value: result.totalInsuranceVnd,
-      className: "bg-[var(--text-primary)]/70",
+      className: "bg-[var(--accent-sky)]",
     },
     {
       key: "pit",
       label: "Thuế TNCN",
       value: result.pitVnd,
-      className: "bg-[var(--status-warning)]",
+      className: "bg-[var(--accent-coral)]",
     },
   ];
 
@@ -475,28 +515,38 @@ function SalaryPreview() {
           </p>
         </div>
 
-        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-          {segments.map((segment) =>
-            segment.value > 0 ? (
-              <div
-                key={segment.key}
-                className={cn("h-full rounded-full", segment.className)}
-                style={{ flexGrow: segment.value / total }}
-              />
-            ) : null
-          )}
+        <div className="flex flex-col gap-2">
+          <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]" aria-hidden="true">
+            {segments.map((segment) =>
+              segment.value > 0 ? (
+                <div
+                  key={segment.key}
+                  className={cn("h-full rounded-full", segment.className)}
+                  style={{ flexGrow: segment.value / total }}
+                />
+              ) : null
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--text-muted)]">
+            {segments.map((segment) => (
+              <span key={segment.key} className="inline-flex items-center gap-1.5">
+                <span className={cn("h-2 w-2 rounded-full", segment.className)} aria-hidden="true" />
+                <span>{segment.label}</span>
+              </span>
+            ))}
+          </div>
         </div>
 
         <dl className="grid gap-2.5 text-[13px]">
           <div className="flex items-center justify-between gap-3">
             <dt className="text-[var(--text-secondary)]">BHXH 8%</dt>
-            <dd className="font-mono tabular-nums text-[var(--text-primary)]">
+            <dd className="font-mono tabular-nums text-[var(--accent-sky-text)]">
               {formatVnd(result.socialInsuranceVnd)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="text-[var(--text-secondary)]">BHYT 1,5% + BHTN 1%</dt>
-            <dd className="font-mono tabular-nums text-[var(--text-primary)]">
+            <dd className="font-mono tabular-nums text-[var(--accent-sky-text)]">
               {formatVnd(result.healthInsuranceVnd + result.unemploymentInsuranceVnd)}
             </dd>
           </div>
@@ -508,7 +558,7 @@ function SalaryPreview() {
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-[var(--border-default)] pt-2.5">
             <dt className="font-medium text-[var(--text-primary)]">Thuế TNCN</dt>
-            <dd className="font-mono font-semibold tabular-nums text-[var(--status-warning-text)]">
+            <dd className="font-mono font-semibold tabular-nums text-[var(--accent-coral-text)]">
               {formatVnd(result.pitVnd)}
             </dd>
           </div>
@@ -566,7 +616,7 @@ export function HeroProductStage() {
     >
       <div className="flex flex-col gap-3 px-2 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--stage-border)] bg-[var(--stage-elevated)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-signal-bright)]">
+          <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--stage-border)] bg-[var(--stage-elevated)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-sky-bright)]">
             {t("home.stageLabel")}
           </span>
           <h2 id={`${baseId}-title`} className="text-sm font-medium text-[var(--stage-text-muted)]">
@@ -614,7 +664,10 @@ export function HeroProductStage() {
                 )}
               >
                 <Icon
-                  className="hidden h-4 w-4 shrink-0 sm:block"
+                  className={cn(
+                    "hidden h-4 w-4 shrink-0 sm:block",
+                    selected ? tab.activeIconClass : undefined
+                  )}
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />

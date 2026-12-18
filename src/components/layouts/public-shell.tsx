@@ -162,7 +162,7 @@ export function PublicShell({ children, user, heroTone = "light" }: PublicShellP
               <Sparkles
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  isDark ? "text-[var(--accent-signal-bright)]" : "text-[var(--accent-primary)]",
+                  isDark ? "text-[var(--accent-sky-bright)]" : "text-[var(--accent-sky)]",
                 )}
                 strokeWidth={1.75}
                 aria-hidden="true"

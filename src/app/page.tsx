@@ -28,6 +28,7 @@ import {
   searchPublicJobs,
 } from "@/features/jobs/queries";
 import { listVerifiedCompanies } from "@/features/companies/queries";
+import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT, FREE_ACTIVE_JOB_LIMIT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
@@ -74,10 +75,38 @@ const FALLBACK_STACK = [
 ];
 
 const QUICK_CHIPS = [
-  { href: "/viec-lam-it/remote", label: "Remote", icon: Globe },
-  { href: "/viec-lam-it/tai-ho-chi-minh", label: "TP.HCM", icon: MapPin },
-  { href: "/viec-lam-it/tai-ha-noi", label: "Hà Nội", icon: MapPin },
+  {
+    href: "/viec-lam-it/remote",
+    label: "Remote",
+    icon: Globe,
+    dotClass: "bg-[var(--accent-sky-bright)]",
+    iconClass: "text-[var(--accent-sky-bright)]",
+    hoverClass: "hover:border-[var(--accent-sky-bright)]/45",
+  },
+  {
+    href: "/viec-lam-it/tai-ho-chi-minh",
+    label: "TP.HCM",
+    icon: MapPin,
+    dotClass: "bg-[var(--accent-coral-bright)]",
+    iconClass: "text-[var(--accent-coral-bright)]",
+    hoverClass: "hover:border-[var(--accent-coral-bright)]/45",
+  },
+  {
+    href: "/viec-lam-it/tai-ha-noi",
+    label: "Hà Nội",
+    icon: MapPin,
+    dotClass: "bg-[var(--accent-signal-bright)]",
+    iconClass: "text-[var(--accent-signal-bright)]",
+    hoverClass: "hover:border-[var(--accent-signal-bright)]/45",
+  },
 ];
+
+function getCompanyInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "IT";
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
+}
 
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
@@ -123,6 +152,7 @@ export default async function HomePage() {
   const marqueeSkills: MarqueeSkillLink[] = popularSkills.map((skill) => ({
     label: skill.name,
     href: `/viec-lam-it/${skill.canonicalSlug}`,
+    category: skill.category,
   }));
   const seenLabels = new Set(marqueeSkills.map((skill) => skill.label.toLowerCase()));
   for (const label of FALLBACK_STACK) {
@@ -141,6 +171,11 @@ export default async function HomePage() {
       ? `${formatNumberTrimmed(stats.avgResponseRate)}% · ~${formatNumberTrimmed(stats.medianResponseHours)}h`
       : "Đang thu thập";
 
+  const fullHeroTitle = t("home.heroTitle");
+  const commaIdx = fullHeroTitle.indexOf(", ");
+  const heroTitleLead = commaIdx !== -1 ? fullHeroTitle.slice(0, commaIdx + 1) : fullHeroTitle;
+  const heroTitleAccent = commaIdx !== -1 ? fullHeroTitle.slice(commaIdx + 2) : null;
+
   return (
     <PublicShellServer heroTone="dark">
       {/* ------------------------------------------------------------ */}
@@ -155,7 +190,15 @@ export default async function HomePage() {
 
         <section className="mx-auto w-full max-w-[1200px] px-4 pb-12 pt-16 text-center sm:px-6 sm:pt-24 lg:px-8">
           <h1 className="mx-auto max-w-[20ch] font-display text-[clamp(2.5rem,5.2vw,4.25rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[var(--stage-text)]">
-            {t("home.heroTitle")}
+            {heroTitleLead}
+            {heroTitleAccent ? (
+              <>
+                {" "}
+                <span className="bg-gradient-to-r from-[#34d399] via-[#38bdf8] to-[#7dd3fc] bg-clip-text text-transparent">
+                  {heroTitleAccent}
+                </span>
+              </>
+            ) : null}
           </h1>
           <p className="mx-auto mt-5 max-w-[56ch] text-base leading-relaxed text-[var(--stage-text-muted)] sm:text-lg">
             {t("home.heroSubtitle")}
@@ -215,13 +258,17 @@ export default async function HomePage() {
           </form>
 
           <nav aria-label="Khám phá nhanh" className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            {QUICK_CHIPS.map(({ href, label, icon: Icon }) => (
+            {QUICK_CHIPS.map(({ href, label, icon: Icon, dotClass, iconClass, hoverClass }) => (
               <Link
                 key={href}
                 href={href}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--stage-border)] bg-white/[0.02] px-3.5 text-sm font-medium text-[var(--stage-text-muted)] transition-colors duration-150 hover:border-[var(--stage-border-strong)] hover:text-[var(--stage-text)]"
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--stage-border)] bg-white/[0.03] px-3.5 text-sm font-medium text-[var(--stage-text-muted)] transition-colors duration-150 hover:text-[var(--stage-text)]",
+                  hoverClass,
+                )}
               >
-                <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} aria-hidden="true" />
+                <Icon className={cn("h-4 w-4", iconClass)} strokeWidth={1.75} aria-hidden="true" />
                 <span>{label}</span>
               </Link>
             ))}
@@ -250,20 +297,23 @@ export default async function HomePage() {
                 aria-label="Chỉ số minh bạch"
                 className="vn-reveal grid divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-crisp)] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
               >
-                <div className="flex items-baseline gap-2 px-5 py-4">
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+                <div className="flex items-baseline gap-2.5 px-5 py-4">
+                  <span className="h-2 w-2 self-center rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
+                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-primary)]">
                     {stats.activeJobsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">vị trí IT đang tuyển</span>
                 </div>
-                <div className="flex items-baseline gap-2 px-5 py-4">
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+                <div className="flex items-baseline gap-2.5 px-5 py-4">
+                  <span className="h-2 w-2 self-center rounded-full bg-[var(--accent-sky)]" aria-hidden="true" />
+                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky-text)]">
                     {stats.verifiedOrgsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">doanh nghiệp đã xác thực</span>
                 </div>
-                <div className="flex items-baseline gap-2 px-5 py-4">
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--status-success-text)]">
+                <div className="flex items-baseline gap-2.5 px-5 py-4">
+                  <span className="h-2 w-2 self-center rounded-full bg-[var(--accent-coral)]" aria-hidden="true" />
+                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-coral-text)]">
                     {slaDisplay}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">phản hồi 90 ngày</span>
@@ -296,7 +346,7 @@ export default async function HomePage() {
               />
               <div className="grid gap-4 md:grid-cols-2">
                 <article className="flex flex-col gap-5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-raised)] sm:p-7">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
                     <UserRound className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                   <div>
@@ -309,11 +359,11 @@ export default async function HomePage() {
                   </div>
                   <ul className="flex flex-col gap-2.5 text-[15px] text-[var(--text-secondary)]">
                     <li className="flex items-center gap-2.5">
-                      <FileText className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                      <FileText className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                       Kho CV bảo mật, ứng tuyển 1 chạm
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <Bell className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                      <Bell className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                       Job Alert theo kỹ năng và thành phố
                     </li>
                     <li className="flex items-center gap-2.5">
@@ -333,7 +383,7 @@ export default async function HomePage() {
                 </article>
 
                 <article className="flex flex-col gap-5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-raised)] sm:p-7">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--action-mono)] text-white">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]">
                     <Columns3 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                   <div>
@@ -346,15 +396,15 @@ export default async function HomePage() {
                   </div>
                   <ul className="flex flex-col gap-2.5 text-[15px] text-[var(--text-secondary)]">
                     <li className="flex items-center gap-2.5">
-                      <ShieldCheck className="h-4 w-4 text-[var(--text-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                      <ShieldCheck className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                       Huy hiệu xác minh tên miền doanh nghiệp
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <Clock className="h-4 w-4 text-[var(--text-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                      <Clock className="h-4 w-4 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                       Lịch phỏng vấn tự chọn, Scorecard ẩn danh
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <Building2 className="h-4 w-4 text-[var(--text-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                      <Building2 className="h-4 w-4 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                       <span>
                         <span className="font-mono tabular-nums">{FREE_ACTIVE_JOB_LIMIT}</span> tin đang mở miễn phí
                       </span>
@@ -383,18 +433,25 @@ export default async function HomePage() {
                 }
               />
               <div className="flex flex-wrap gap-2">
-                {popularSkills.map((skill) => (
-                  <Link
-                    key={skill.id}
-                    href={`/viec-lam-it/${skill.canonicalSlug}`}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.04)] transition-colors duration-150 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                  >
-                    <span>{skill.name}</span>
-                    <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                      {skill.activeJobsCount}
-                    </span>
-                  </Link>
-                ))}
+                {popularSkills.map((skill) => {
+                  const tone = getSkillCategoryTone(skill.category, skill.name);
+                  return (
+                    <Link
+                      key={skill.id}
+                      href={`/viec-lam-it/${skill.canonicalSlug}`}
+                      className={cn(
+                        "inline-flex items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.04)] transition-colors duration-150",
+                        tone.hoverLight,
+                      )}
+                    >
+                      <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
+                      <span>{skill.name}</span>
+                      <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                        {skill.activeJobsCount}
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
           ) : null}
@@ -418,31 +475,43 @@ export default async function HomePage() {
                     Boolean(trust?.sampleQualified) &&
                     trust?.responseRate90d !== null &&
                     trust?.medianResponseHours90d !== null;
+                  const monogramTone = getCompanyMonogramTone(company.slug || company.name);
 
                   return (
                     <Link
                       key={company.id}
                       href={`/companies/${company.slug}`}
-                      className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[0_1px_2px_rgba(9,9,11,0.04)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)]"
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)]"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="truncate text-base font-semibold text-[var(--text-primary)]">
-                            {company.name}
-                          </h3>
-                          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-[var(--text-muted)]">
-                            <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                            <span>
-                              {company.citySlug ? formatCityLabel(company.citySlug) : "Việt Nam"}
-                              {company.companyModel
-                                ? ` · ${t(`companies.models.${company.companyModel}`)}`
-                                : ""}
-                            </span>
-                          </p>
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span
+                            className={cn(
+                              "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border font-mono text-xs font-semibold",
+                              monogramTone.className,
+                            )}
+                            aria-hidden="true"
+                          >
+                            {getCompanyInitials(company.name)}
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="truncate text-base font-semibold text-[var(--text-primary)]">
+                              {company.name}
+                            </h3>
+                            <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[var(--text-muted)]">
+                              <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              <span className="truncate">
+                                {company.citySlug ? formatCityLabel(company.citySlug) : "Việt Nam"}
+                                {company.companyModel
+                                  ? ` · ${t(`companies.models.${company.companyModel}`)}`
+                                  : ""}
+                              </span>
+                            </p>
+                          </div>
                         </div>
 
                         {company.hasVerifiedDomain ? (
-                          <Badge variant="success" className="shrink-0">
+                          <Badge variant="sky" className="shrink-0">
                             <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             Verified
                           </Badge>
@@ -454,8 +523,8 @@ export default async function HomePage() {
                           {t("companies.openJobsCount", { count: company.activeJobsCount })}
                         </span>
                         {qualified ? (
-                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--status-success-text)]">
-                            <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--accent-coral-text)]">
+                            <Clock className="h-3.5 w-3.5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                             <span>
                               {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
                               {formatNumberTrimmed(trust!.medianResponseHours90d!)}h
@@ -479,6 +548,10 @@ export default async function HomePage() {
       {/* ------------------------------------------------------------ */}
       <section className="vn-stage relative isolate overflow-hidden bg-[var(--stage-bg)] text-[var(--stage-text)]">
         <div aria-hidden="true" className="vn-arch-grid pointer-events-none absolute inset-0 -z-10 opacity-70" />
+        <div
+          aria-hidden="true"
+          className="vn-focus-light pointer-events-none absolute left-1/2 top-[-140px] -z-10 h-[520px] w-[min(1000px,140vw)] -translate-x-1/2 opacity-80"
+        />
         <div className="mx-auto flex w-full max-w-[1200px] flex-col items-center gap-6 px-4 py-20 text-center sm:px-6 lg:px-8">
           <h2 className="max-w-[24ch] font-display text-[30px] font-semibold leading-[1.12] tracking-[-0.03em] sm:text-[38px]">
             {t("home.ctaTitle")}
