@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` · **Production Live:** `main` (`3e8a0bc`, deployment `dpl_HEkChjFJnXMErz3ajzNL5cijmHAr`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **Phase 1 Free Beta — LIVE IN PRODUCTION (`https://vnitjobs.me`)** (đã hoàn tất M1–M5, Red Team Remediation 21/21, Cloud Staging `web-production-audit`, Production Cutover & hotfix `P0-PROD-01`)
+- **Nhánh đang phát triển:** `v2` · **Production Live:** `main` (v2.1 Kinetic Tri-Tone chuẩn bị merge từ `v2`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.1 — Kinetic Tri-Tone UI Redesign READY FOR PRODUCTION (`https://vnitjobs.me`)** (đã hoàn tất M1–M5, Red Team Remediation 21/21, Cloud Staging `web-production-audit`, Production Cutover + `P0-PROD-01`, và 3 sóng v2.1 UI Redesign Wave 1A + 1B Tri-Tone + Wave 2)
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor Transaction Pooler `:6543` qua `pg`/`drizzle-orm/node-postgres` + Direct `:5432`, 39/39 RLS, Private Storage, Custom OIDC Realtime)**
 
 ## Tiến Độ Milestone 1
@@ -245,3 +245,22 @@ Chính thức chuyển đổi Production **`https://vnitjobs.me`** từ Express 
   - **Live 2-Wave Concurrent Stress Probe (`https://vnitjobs.me`):** Wave 1 cold start **12/12 `HTTP 200`** (`946ms–2321ms`), Wave 2 warm pool **8/8 `HTTP 200`** (`124ms–349ms`: `/` `269ms`, `/api/health` `124ms` trả `{"status":"ok","database":"connected","redis":"upstash"}`), **0 timeout, 0 `503`**.
   - **Live `/admin` Superadmin 2FA:** Trả `HTTP 200`, hiển thị sắc nét `2FA Verified` + `superadmin` + 4 thẻ số liệu kiểm duyệt + Audit Logs, **0 console errors / 0 failed requests**.
   - **Database & Runtime Logs:** Supabase `pg_stat_activity` (`state <> 'idle'`) = **`0` query treo**; Vercel Runtime Logs (`dpl_HEkChjFJnXMErz3ajzNL5cijmHAr`, `error/warning/fatal`) = **`0` bản ghi lỗi**.
+
+---
+
+## v2.1 UI Redesign — Kinetic Tri-Tone (`Wave 1A` + `Wave 1B` + `Wave 2`) — `DONE (RELEASE GATE PASS)`
+
+Nâng cấp toàn diện trải nghiệm thị giác theo chuẩn **`docs/v2/DESIGN.md` v2.1 (Kinetic Tri-Tone Dev-Native)**: Deep Carbon-Slate Hero (`#0B101B`) chuyển sang Architectural Zinc Light (`#FAFAFA` / `#FFFFFF` / `#E4E4E7`) với 3 trụ màu ngữ nghĩa **Signal Emerald (`#059669`/`#10B981`, CTA & Lương) · Electric Sky (`#0284C7`/`#38BDF8`, AI & Verified Domain) · Warm Coral (`#EA580C`/`#FB923C`, Cloud/Hot/Energy)**, cặp font `Bricolage Grotesque` + `Be Vietnam Pro` + `JetBrains Mono` (`tabular-nums`), `<BrandMark />` SVG, 5 trụ chuyển động GPU-only kèm nút Tạm dừng WCAG 2.2.2 & `@media (prefers-reduced-motion: no-preference)`.
+
+| Sóng (Wave) | Phạm vi hoàn tất | Ghi chú nghiệm thu |
+|---|---|---|
+| **Wave 1A** — Design System, Kinetic Hero & Auth | Tokens CSS v2.1, `Bricolage Grotesque`, `<BrandMark />`, 5 Kinetic Motion Pillars (Interactive 3-tab Hero Stage, Dual Marquee + Pause, `motion-safe`, Auth Split-Screen & Brand Intro), `SiteHeader`/`SiteFooter` | 9 atomic commits (`bd30d60..b97bf85`), 4/4 CI PASS + Playwright Visual Audit 18/18 (`1440`/`1280`/`390`) |
+| **Wave 1B + Option A Tri-Tone** — Public Discovery, Jobs, Companies, Salary & Copilot | Nâng cấp bảng màu Tri-Tone, `src/lib/brand-color.ts` monogram công ty, `/` Landing, `/search` FilterBar, `JobCard`, `/jobs/[slug]`, `/companies/*`, `/salary` thanh tỷ trọng Gross/Net 2026, `CopilotDrawer` Sky, `/opengraph-image` Tri-Tone | 6 atomic commits (`61ab520..05f438c`), 4/4 CI PASS + Playwright Visual Audit 15/15 & soi 16 ảnh Desktop/Mobile |
+| **Wave 2** — App Shells, 3-Pane Mini-ATS, Admin Polish, 2FA QR & PWA Sync | Đồng bộ `CandidateShell`/`WorkspaceShell`/`AdminLayout` + `SignOutButton`, tối ưu 3-Pane ATS responsive `1024/1280/1440` (`0` overlap/clipping, khung CV giấy sáng), Admin Việt hóa sạch dev jargon, **Zero-Network 2FA QR SVG (`uqr@0.1.3`)**, `DropdownMenuItem asChild` (0 nested `<button><a>`), `manifest.webmanifest` & `offline.html`, diệt flake HMAC | 8 atomic commits (`5adc049..d753b14`) + E2E sync fix, Playwright Visual Audit 100% PASS |
+
+### Bằng Chứng Nghiệm Thu Full Release Gate v2.1 (`v2`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **44/44 test files · 287/287 tests** — bao gồm unit test `two-factor-qr-ui.test.tsx` & deterministic HMAC tamper assertion)
+- `pnpm build` (`next build`): **PASS** (exit `0`, `1361ms`, **82 App Router routes**, `11/11` static pages gồm `/opengraph-image`, 0 warnings)
+- `pnpm test:e2e` (`playwright test`): **PASS** (exit `0`, **25/25 flows M1–M5, 0 retries, 2.8m**)
