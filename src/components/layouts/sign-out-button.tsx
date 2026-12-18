@@ -27,7 +27,7 @@ export function SignOutButton({ className, compact = false }: SignOutButtonProps
       toast.error("Không thể đăng xuất lúc này. Vui lòng thử lại.");
       return;
     }
-    router.push("/");
+    router.push("/auth/sign-in");
     router.refresh();
   }
 
