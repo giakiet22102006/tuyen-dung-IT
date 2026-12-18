@@ -142,9 +142,22 @@ const socialProviders =
       }
     : undefined;
 
+const trustedOrigins =
+  process.env.NODE_ENV !== "production"
+    ? Array.from(
+        new Set([
+          appOrigin,
+          env.BETTER_AUTH_URL.replace(/\/+$/, ""),
+          "http://localhost:3000",
+          "http://127.0.0.1:3000",
+        ]),
+      )
+    : [appOrigin];
+
 export const auth = betterAuth({
   appName: "VN.ITJobs",
   baseURL: env.BETTER_AUTH_URL,
+  trustedOrigins,
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "pg",

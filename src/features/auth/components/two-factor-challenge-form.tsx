@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
 import { twoFactorBackupSchema, twoFactorTotpSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
@@ -35,7 +36,7 @@ export function resolveTwoFactorErrorMessage(
 
 export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps) {
   const router = useRouter();
-  const safeNext = sanitizeNextPath(nextPath, "/candidate");
+  const safeNext = sanitizeNextPath(nextPath, POST_LOGIN_DEFAULT_PATH);
 
   const codeId = React.useId();
   const codeErrorId = React.useId();

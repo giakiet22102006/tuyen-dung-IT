@@ -1,6 +1,7 @@
 export interface AuthErrorLike {
   code?: string | null;
   message?: string | null;
+  status?: number | null;
 }
 
 const CODE_TO_VI: Readonly<Record<string, string>> = {
@@ -26,6 +27,12 @@ const CODE_TO_VI: Readonly<Record<string, string>> = {
     "Đăng nhập bằng Google hiện chưa được kích hoạt trên hệ thống.",
   CREDENTIAL_ACCOUNT_NOT_FOUND:
     "Tài khoản này chưa thiết lập mật khẩu. Vui lòng đăng nhập bằng Google hoặc đặt lại mật khẩu.",
+  INVALID_ORIGIN:
+    "Phiên truy cập không khớp tên miền hợp lệ. Vui lòng tải lại trang hoặc truy cập đúng địa chỉ ứng dụng.",
+  CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+    "Yêu cầu đăng nhập bị chặn do khác nguồn truy cập. Vui lòng tải lại trang và thử lại.",
+  FORBIDDEN:
+    "Yêu cầu bị từ chối bởi chính sách bảo mật. Vui lòng tải lại trang và thử lại.",
   FAILED_TO_CREATE_USER: "Không thể tạo tài khoản lúc này. Vui lòng thử lại.",
   FAILED_TO_CREATE_SESSION:
     "Không thể khởi tạo phiên đăng nhập lúc này. Vui lòng thử lại.",
@@ -57,6 +64,18 @@ const MESSAGE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/password.*too short/i, "Mật khẩu quá ngắn (tối thiểu 8 ký tự)."],
   [/password.*too long/i, "Mật khẩu vượt quá độ dài cho phép (tối đa 128 ký tự)."],
   [
+    /invalid origin|untrusted origin|origin.*not allowed/i,
+    "Phiên truy cập không khớp tên miền hợp lệ. Vui lòng tải lại trang hoặc truy cập đúng địa chỉ ứng dụng.",
+  ],
+  [
+    /csrf|cross[- ]site/i,
+    "Phiên bảo mật không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang và thử lại.",
+  ],
+  [
+    /^forbidden$/i,
+    "Yêu cầu bị từ chối bởi chính sách bảo mật. Vui lòng tải lại trang và thử lại.",
+  ],
+  [
     /provider not found|social.*not.*configured/i,
     "Đăng nhập bằng Google hiện chưa được kích hoạt trên hệ thống.",
   ],
@@ -86,6 +105,15 @@ export function translateAuthError(
     }
     if (VIETNAMESE_CHAR_RE.test(rawMessage)) {
       return rawMessage;
+    }
+  }
+
+  if (typeof error?.status === "number") {
+    if (error.status === 403) {
+      return "Yêu cầu bị từ chối bởi chính sách bảo mật. Vui lòng tải lại trang và thử lại.";
+    }
+    if (error.status >= 500) {
+      return "Máy chủ xác thực đang gặp sự cố. Vui lòng thử lại sau.";
     }
   }
 

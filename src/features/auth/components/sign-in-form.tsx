@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { translateAuthError } from "@/features/auth/error-messages";
+import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
 import { signInSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
@@ -27,7 +28,7 @@ type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormProps) {
   const router = useRouter();
-  const safeNext = sanitizeNextPath(nextPath, "/candidate");
+  const safeNext = sanitizeNextPath(nextPath, POST_LOGIN_DEFAULT_PATH);
 
   const emailId = React.useId();
   const passwordId = React.useId();
@@ -81,7 +82,10 @@ export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormPro
 
       if (result.error) {
         setFormError(
-          translateAuthError(result.error, "Email hoặc mật khẩu không chính xác."),
+          translateAuthError(
+            result.error,
+            "Đăng nhập không thành công. Vui lòng kiểm tra thông tin và thử lại.",
+          ),
         );
         shake();
         return;
@@ -133,7 +137,7 @@ export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormPro
   }
 
   const signUpHref =
-    safeNext && safeNext !== "/candidate"
+    safeNext && safeNext !== "/candidate" && safeNext !== POST_LOGIN_DEFAULT_PATH
       ? `/auth/sign-up?next=${encodeURIComponent(safeNext)}`
       : "/auth/sign-up";
 

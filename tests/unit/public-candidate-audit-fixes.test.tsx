@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -87,6 +87,7 @@ import type { CandidateProfileView } from "@/features/candidate/profile/service"
 import { PublicShell, isPublicNavActive } from "@/components/layouts/public-shell";
 import { CandidateShell, isCandidateNavActive } from "@/components/layouts/candidate-shell";
 import { translateAuthError } from "@/features/auth/error-messages";
+import { resolveDefaultPostLoginPath } from "@/features/auth/post-login";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
 import { ForgotPasswordForm } from "@/features/auth/components/forgot-password-form";
 import { TwoFactorSetupCard } from "@/features/auth/components/two-factor-setup-card";
@@ -260,7 +261,16 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
     expect(isPublicNavActive("/jobs/senior-go", ["/search", "/jobs", "/viec-lam-it"])).toBe(true);
     expect(isPublicNavActive("/blog/viet-cv-it-chuan-ats", ["/blog"])).toBe(true);
 
+    const desktopNav = screen.getByRole("navigation", { name: "Điều hướng chính" });
+    expect(desktopNav.className).toContain("lg:flex");
+    expect(desktopNav.className).not.toContain("md:flex");
+    const desktopLinks = within(desktopNav).getAllByRole("link");
+    for (const link of desktopLinks) {
+      expect(link.className).toContain("whitespace-nowrap");
+    }
+
     const menuTrigger = screen.getByRole("button", { name: "Mở menu điều hướng" });
+    expect(menuTrigger.className).toContain("lg:hidden");
     fireEvent.click(menuTrigger);
 
     const mobileNav = screen.getByRole("navigation", { name: "Điều hướng di động" });
@@ -298,6 +308,8 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
       </CandidateShell>,
     );
 
+    const candidateNav = screen.getByRole("navigation", { name: "Điều hướng ứng viên" });
+    expect(candidateNav.className).toContain("vn-no-scrollbar");
     expect(screen.getByRole("link", { name: "Tổng quan" })).toHaveAttribute("href", "/candidate");
     expect(screen.getByRole("link", { name: "Đã lưu" })).toHaveAttribute("aria-current", "page");
 
@@ -312,8 +324,37 @@ describe("[P1-P1-1] Auth Flows, Vietnamese Errors & Google OAuth Guard", () => {
     expect(translateAuthError({ message: "Invalid email or password" })).toBe(
       "Email hoặc mật khẩu không chính xác.",
     );
+    expect(translateAuthError({ message: "Invalid origin", status: 403 })).toContain(
+      "không khớp tên miền hợp lệ",
+    );
+    expect(translateAuthError({ message: "Invalid origin", status: 403 })).not.toContain(
+      "mật khẩu",
+    );
     expect(translateAuthError({ code: "OTP_EXPIRED" })).toContain("hết hạn");
     expect(translateAuthError({ message: "User already exists" })).toContain("đã được đăng ký");
+
+    // Role-aware default post-login redirect resolution
+    expect(
+      resolveDefaultPostLoginPath({
+        platformRole: "admin",
+        twoFactorEnabled: true,
+        firstOrgSlug: "techviet-labs",
+      }),
+    ).toBe("/admin");
+    expect(
+      resolveDefaultPostLoginPath({
+        platformRole: "user",
+        twoFactorEnabled: false,
+        firstOrgSlug: "techviet-labs",
+      }),
+    ).toBe("/workspace/techviet-labs");
+    expect(
+      resolveDefaultPostLoginPath({
+        platformRole: "user",
+        twoFactorEnabled: false,
+        firstOrgSlug: null,
+      }),
+    ).toBe("/candidate");
   });
 
   it("hides Google OAuth when disabled, shows inline-only VI error, and never sets white-screen veil on Google click", async () => {
