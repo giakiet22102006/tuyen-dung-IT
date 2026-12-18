@@ -28,6 +28,7 @@ export interface CandidateShellProps {
   children: React.ReactNode;
   user: CandidateShellUser;
   currentPath?: string;
+  initialWelcomeOpen?: boolean;
 }
 
 type NavTone = "emerald" | "sky" | "coral";
@@ -85,7 +86,12 @@ const CANDIDATE_NAV_ITEMS = [
   },
 ];
 
-export function CandidateShell({ children, user, currentPath }: CandidateShellProps) {
+export function CandidateShell({
+  children,
+  user,
+  currentPath,
+  initialWelcomeOpen = false,
+}: CandidateShellProps) {
   const pathname = usePathname();
   const activePath = currentPath ?? pathname ?? "";
   return (
@@ -152,7 +158,11 @@ export function CandidateShell({ children, user, currentPath }: CandidateShellPr
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </main>
-      <LoginWelcomeSplash userName={user.name} role="candidate" />
+      <LoginWelcomeSplash
+        userName={user.name}
+        role="candidate"
+        initialOpen={initialWelcomeOpen}
+      />
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import * as React from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { ForbiddenError, requireSession, UnauthorizedError } from "@/features/auth/guards";
+import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const metadata: Metadata = {
   robots: {
@@ -32,12 +34,15 @@ export default async function CandidateLayout({
     throw error;
   }
 
+  const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
+
   return (
     <CandidateShell
       user={{
         name: session.user.name,
         email: session.user.email,
       }}
+      initialWelcomeOpen={initialWelcomeOpen}
     >
       {children}
     </CandidateShell>

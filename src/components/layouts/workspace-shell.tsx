@@ -50,6 +50,7 @@ export interface WorkspaceShellProps {
   userName?: string;
   userOrgs?: readonly WorkspaceOrgSummary[];
   currentPath?: string;
+  initialWelcomeOpen?: boolean;
 }
 
 const ROLE_LABEL_KEYS: Record<WorkspaceMemberRole, MessageKey> = {
@@ -83,6 +84,7 @@ export function WorkspaceShell({
   userName,
   userOrgs = [],
   currentPath,
+  initialWelcomeOpen = false,
 }: WorkspaceShellProps) {
   const [collapsed, setCollapsed] = React.useState(false);
   const pathname = usePathname();
@@ -323,6 +325,7 @@ export function WorkspaceShell({
         userName={userName}
         role="workspace"
         roleLabel={`Workspace HR · ${org.name}`}
+        initialOpen={initialWelcomeOpen}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -21,6 +22,7 @@ import {
   UnauthorizedError,
 } from "@/features/auth/guards";
 import { t } from "@/lib/i18n";
+import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +69,7 @@ export default async function AdminLayout({
   }
 
   const summary = await getAdminModerationSummary();
+  const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
 
   const roleDisplayLabel =
     session.user.platformRole === "superadmin" ? "Quản trị cấp cao" : "Quản trị viên";
@@ -117,7 +120,11 @@ export default async function AdminLayout({
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </main>
-      <LoginWelcomeSplash userName={session.user.name} role="admin" />
+      <LoginWelcomeSplash
+        userName={session.user.name}
+        role="admin"
+        initialOpen={initialWelcomeOpen}
+      />
     </div>
   );
 }
