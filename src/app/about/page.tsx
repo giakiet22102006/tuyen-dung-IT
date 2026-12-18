@@ -47,24 +47,28 @@ export const metadata: Metadata = {
 const FOUR_PILLARS = [
   {
     icon: Briefcase,
+    iconBoxClass: "border border-[var(--accent-primary)]/20 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]",
     title: "1. Tìm việc IT minh bạch & SEO chuẩn kỹ thuật",
     description:
       "Lọc sâu theo Tech Stack (Must-have / Nice-to-have), hình thức Remote/Hybrid/Onsite, quy đổi công bằng mức lương Gross/Net VND & USD chuẩn Luật Thuế TNCN 2026.",
   },
   {
     icon: FileCheck2,
+    iconBoxClass: "border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]",
     title: "2. Candidate Smart Profile, Multi-CV Vault & Privacy",
     description:
       "Lưu tối đa 5 bản CV PDF, xem điểm khớp JD–CV kèm 3 gợi ý chỉnh sửa trước khi nộp, 1-Click Apply, ẩn khỏi công ty hiện tại và chỉ lộ thông tin liên hệ khi bấm Đồng ý trên Talent Pool.",
   },
   {
     icon: Layers,
+    iconBoxClass: "border border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]",
     title: "3. Mini-ATS 3 cấp, Self-Scheduling & Blind Scorecard",
     description:
       "Phân quyền chặt chẽ giữa Company Admin, HR Recruiter và Hiring Manager. Đặt lịch phỏng vấn tự chọn hỗ trợ Panel Interview chống trùng lịch, Scorecard khóa mù chống thiên kiến và Chat 1-1 Realtime.",
   },
   {
     icon: Sparkles,
+    iconBoxClass: "border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]",
     title: "4. Light Trust Verification, Anti-Spam & AI khóa phạm vi",
     description:
       "Xác thực tên miền email doanh nghiệp (Verified Domain), kiểm duyệt thủ công trước khi lên sóng, hạn mức đăng tin miễn phí chống spam và bộ công cụ AI Gemini ẩn danh PII.",
@@ -81,12 +85,12 @@ export default function AboutPage() {
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>Phase 1 · 100% Free Beta Cộng Đồng</span>
             </Badge>
-            <Badge variant="outline">
+            <Badge variant="sky">
               <span className="font-mono">{APP_DOMAIN}</span>
             </Badge>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
             {t("staticPages.aboutTitle")}
           </h1>
 
@@ -96,8 +100,8 @@ export default function AboutPage() {
         </header>
 
         {/* Phase 1 Free Beta Commitment */}
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6">
-          <h2 className="text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-crisp)]">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
             Vì sao VN.ITJobs v2 miễn phí 100% ở Phase 1?
           </h2>
           <div className="mt-3 max-w-[68ch] space-y-3 text-[15px] leading-relaxed text-[var(--text-secondary)]">
@@ -125,15 +129,15 @@ export default function AboutPage() {
 
         {/* 4 Pillars */}
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
             4 trụ cột cốt lõi của VN.ITJobs v2
           </h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {FOUR_PILLARS.map(({ icon: Icon, title, description }) => (
-              <Card key={title}>
+            {FOUR_PILLARS.map(({ icon: Icon, iconBoxClass, title, description }) => (
+              <Card key={title} className="shadow-[var(--shadow-crisp)]">
                 <CardHeader>
-                  <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+                  <div className={`mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg ${iconBoxClass}`}>
                     <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <CardTitle className="text-base">{title}</CardTitle>
@@ -149,10 +153,10 @@ export default function AboutPage() {
         </section>
 
         {/* 90-day SLA Transparency */}
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6">
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-crisp)]">
           <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-            <h2 className="text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+            <Clock className="h-5 w-5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               Minh bạch chỉ số phản hồi CV (SLA {TRUST_METRICS_WINDOW_DAYS} ngày)
             </h2>
           </div>

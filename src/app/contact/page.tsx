@@ -33,12 +33,12 @@ export default async function ContactPage() {
     <PublicShellServer>
       <div className="mx-auto max-w-[920px] space-y-8 py-4">
         <header className="space-y-3">
-          <Badge variant="outline">
+          <Badge variant="coral">
             <MessageSquareWarning className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>Hỗ trợ &amp; Báo cáo vi phạm</span>
           </Badge>
 
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+          <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
             {t("staticPages.contactTitle")}
           </h1>
 
@@ -48,7 +48,7 @@ export default async function ContactPage() {
         </header>
 
         <div className="grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-8">
+          <Card className="shadow-[var(--shadow-crisp)] lg:col-span-8">
             <CardHeader>
               <CardTitle>Gửi phản hồi hoặc báo cáo trực tiếp</CardTitle>
               <CardDescription className="max-w-[68ch]">
@@ -65,9 +65,9 @@ export default async function ContactPage() {
           </Card>
 
           <div className="space-y-4 lg:col-span-4">
-            <Card>
+            <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader>
-                <div className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+                <div className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
                   <Mail className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </div>
                 <CardTitle className="text-base">Kênh liên hệ chính thức</CardTitle>
@@ -77,7 +77,7 @@ export default async function ContactPage() {
                   Email hỗ trợ:{" "}
                   <a
                     href={`mailto:${CONTACT_EMAIL}`}
-                    className="font-mono font-medium text-[var(--accent-primary)] hover:underline"
+                    className="font-mono font-medium text-[var(--accent-sky-text)] hover:underline"
                   >
                     {CONTACT_EMAIL}
                   </a>
@@ -89,9 +89,9 @@ export default async function ContactPage() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader>
-                <div className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]">
+                <div className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]">
                   <ShieldAlert className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </div>
                 <CardTitle className="text-base">Ưu tiên xử lý tin lừa đảo</CardTitle>
