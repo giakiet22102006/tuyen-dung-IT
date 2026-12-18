@@ -95,10 +95,90 @@ function parseOptionalNumber(raw: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+/**
+ * Normalizes legacy/seed `workExperienceJson` records into the canonical form fields
+ * (`role`, `period`, `summary`) so existing entries never render blank or get wiped on Save.
+ */
+export function normalizeWorkExperienceItems(
+  items: readonly CandidateWorkExperienceItem[]
+): CandidateWorkExperienceItem[] {
+  return items.map((item) => {
+    const derivedPeriod = [
+      item.from?.trim(),
+      item.to === "present" ? "Hiện tại" : item.to?.trim(),
+    ]
+      .filter(Boolean)
+      .join(" – ");
+
+    const derivedSummary = Array.isArray(item.highlights)
+      ? item.highlights.filter(Boolean).join("\n")
+      : "";
+
+    return {
+      ...item,
+      role: item.role?.trim() ? item.role : (item.title ?? ""),
+      period: item.period?.trim() ? item.period : derivedPeriod,
+      summary: item.summary?.trim() ? item.summary : derivedSummary,
+    };
+  });
+}
+
+/**
+ * Normalizes legacy/seed `educationJson` records so `graduationYear` maps into `period`.
+ */
+export function normalizeEducationItems(
+  items: readonly CandidateEducationItem[]
+): CandidateEducationItem[] {
+  return items.map((item) => ({
+    ...item,
+    period: item.period?.trim()
+      ? item.period
+      : item.graduationYear
+        ? String(item.graduationYear)
+        : "",
+  }));
+}
+
+/**
+ * Resolves a human-readable skill label from `availableSkills` when a stored skill
+ * only has a canonical lowercase slug (e.g. `typescript` -> `TypeScript`).
+ */
+export function resolveSkillDisplayName(
+  item: CandidateSkillItem,
+  skillNameBySlug: ReadonlyMap<string, string>
+): string {
+  const explicitName = item.name?.trim();
+  if (explicitName) {
+    return explicitName;
+  }
+  const normalizedSlug = item.slug?.trim().toLowerCase();
+  if (normalizedSlug) {
+    return skillNameBySlug.get(normalizedSlug) ?? item.slug ?? "";
+  }
+  return "";
+}
+
 export function CandidateProfileForm({
   initialView,
   availableSkills,
 }: CandidateProfileFormProps) {
+  const skillNameBySlug = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const opt of availableSkills) {
+      map.set(opt.canonicalSlug.trim().toLowerCase(), opt.name);
+    }
+    return map;
+  }, [availableSkills]);
+
+  const initialWorkExperience = React.useMemo(
+    () => normalizeWorkExperienceItems(initialView.profile.workExperience),
+    [initialView.profile.workExperience]
+  );
+  const initialEducation = React.useMemo(
+    () => normalizeEducationItems(initialView.profile.education),
+    [initialView.profile.education]
+  );
+
   const [headline, setHeadline] = React.useState(initialView.profile.headline ?? "");
   const [level, setLevel] = React.useState<JobLevel | "">(initialView.profile.level ?? "");
   const [yearsOfExperience, setYearsOfExperience] = React.useState(
@@ -124,19 +204,20 @@ export function CandidateProfileForm({
   const [linkedinUrl, setLinkedinUrl] = React.useState(initialView.profile.linkedinUrl ?? "");
   const [portfolioUrl, setPortfolioUrl] = React.useState(initialView.profile.portfolioUrl ?? "");
   const [openToWork, setOpenToWork] = React.useState(initialView.profile.openToWork);
+  const [savedOpenToWork, setSavedOpenToWork] = React.useState(initialView.profile.openToWork);
 
   const [skills, setSkills] = React.useState<CandidateSkillItem[]>(initialView.profile.skills);
   const [skillQuery, setSkillQuery] = React.useState("");
   const [skillYearsDraft, setSkillYearsDraft] = React.useState("");
 
   const [workExperience, setWorkExperience] = React.useState<CandidateWorkExperienceItem[]>(
-    initialView.profile.workExperience
+    initialWorkExperience
   );
   const [projects, setProjects] = React.useState<CandidateProjectItem[]>(
     initialView.profile.projects
   );
   const [education, setEducation] = React.useState<CandidateEducationItem[]>(
-    initialView.profile.education
+    initialEducation
   );
   const [certificates, setCertificates] = React.useState<CandidateCertificateItem[]>(
     initialView.profile.certificates
@@ -149,6 +230,56 @@ export function CandidateProfileForm({
   const [isSaving, setIsSaving] = React.useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
   const [feedback, setFeedback] = React.useState<FeedbackState>(null);
+
+  const formSnapshot = React.useMemo(
+    () =>
+      JSON.stringify({
+        headline,
+        level,
+        yearsOfExperience,
+        expectedSalary,
+        preferredCitySlug,
+        preferredWorkingForm,
+        noticePeriod,
+        phone,
+        bio,
+        githubUrl,
+        linkedinUrl,
+        portfolioUrl,
+        openToWork,
+        skills,
+        workExperience,
+        projects,
+        education,
+        certificates,
+        languages,
+      }),
+    [
+      headline,
+      level,
+      yearsOfExperience,
+      expectedSalary,
+      preferredCitySlug,
+      preferredWorkingForm,
+      noticePeriod,
+      phone,
+      bio,
+      githubUrl,
+      linkedinUrl,
+      portfolioUrl,
+      openToWork,
+      skills,
+      workExperience,
+      projects,
+      education,
+      certificates,
+      languages,
+    ]
+  );
+
+  const [savedSnapshot, setSavedSnapshot] = React.useState(formSnapshot);
+  const isDirty = formSnapshot !== savedSnapshot;
+  const isOpenToWorkDirty = openToWork !== savedOpenToWork;
 
   const parsedYears = parseOptionalInt(yearsOfExperience);
   const parsedSalary = parseOptionalInt(expectedSalary);
@@ -242,49 +373,62 @@ export function CandidateProfileForm({
     setSkills((prev) => prev.filter((_, idx) => idx !== index));
   }
 
+  async function saveProfileChanges(): Promise<
+    { ok: true; consentLogged: boolean } | { ok: false; error: string }
+  > {
+    const cleanedWork = workExperience.filter((item) => item.company.trim().length > 0);
+    const cleanedProjects = projects.filter((item) => item.name.trim().length > 0);
+    const cleanedEducation = education.filter((item) => item.school.trim().length > 0);
+    const cleanedCertificates = certificates.filter((item) => item.name.trim().length > 0);
+    const cleanedLanguages = languages.filter((item) => item.language.trim().length > 0);
+
+    const res = await upsertCandidateProfileAction({
+      headline: headline.trim() || null,
+      level: level || null,
+      yearsOfExperience: parsedYears,
+      expectedSalaryVndGross: parsedSalary,
+      preferredCitySlug: preferredCitySlug || null,
+      preferredWorkingForm: preferredWorkingForm || null,
+      noticePeriod: noticePeriod.trim() || null,
+      phone: phone.trim() || null,
+      bio: bio.trim() || null,
+      githubUrl: githubUrl.trim() || null,
+      linkedinUrl: linkedinUrl.trim() || null,
+      portfolioUrl: portfolioUrl.trim() || null,
+      openToWork,
+      skills,
+      workExperience: cleanedWork,
+      projects: cleanedProjects,
+      education: cleanedEducation,
+      certificates: cleanedCertificates,
+      languages: cleanedLanguages,
+    });
+
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+
+    setCvCount(res.data.view.cvCount);
+    setSavedOpenToWork(openToWork);
+    setSavedSnapshot(formSnapshot);
+    return { ok: true, consentLogged: res.data.consentLogged };
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsSaving(true);
     setFeedback(null);
 
     try {
-      const cleanedWork = workExperience.filter((item) => item.company.trim().length > 0);
-      const cleanedProjects = projects.filter((item) => item.name.trim().length > 0);
-      const cleanedEducation = education.filter((item) => item.school.trim().length > 0);
-      const cleanedCertificates = certificates.filter((item) => item.name.trim().length > 0);
-      const cleanedLanguages = languages.filter((item) => item.language.trim().length > 0);
-
-      const res = await upsertCandidateProfileAction({
-        headline: headline.trim() || null,
-        level: level || null,
-        yearsOfExperience: parsedYears,
-        expectedSalaryVndGross: parsedSalary,
-        preferredCitySlug: preferredCitySlug || null,
-        preferredWorkingForm: preferredWorkingForm || null,
-        noticePeriod: noticePeriod.trim() || null,
-        phone: phone.trim() || null,
-        bio: bio.trim() || null,
-        githubUrl: githubUrl.trim() || null,
-        linkedinUrl: linkedinUrl.trim() || null,
-        portfolioUrl: portfolioUrl.trim() || null,
-        openToWork,
-        skills,
-        workExperience: cleanedWork,
-        projects: cleanedProjects,
-        education: cleanedEducation,
-        certificates: cleanedCertificates,
-        languages: cleanedLanguages,
-      });
-
-      if (!res.ok) {
-        setFeedback({ type: "error", message: res.error });
+      const saveResult = await saveProfileChanges();
+      if (!saveResult.ok) {
+        setFeedback({ type: "error", message: saveResult.error });
         return;
       }
 
-      setCvCount(res.data.view.cvCount);
       setFeedback({
         type: "success",
-        message: res.data.consentLogged
+        message: saveResult.consentLogged
           ? `${t("candidateProfile.saveSuccess")} Đã ghi nhận lịch sử đồng ý Luật 91/2025/QH15.`
           : t("candidateProfile.saveSuccess"),
       });
@@ -303,6 +447,19 @@ export function CandidateProfileForm({
     setFeedback(null);
 
     try {
+      let autoSaved = false;
+      if (isDirty) {
+        const saveResult = await saveProfileChanges();
+        if (!saveResult.ok) {
+          setFeedback({
+            type: "error",
+            message: `Không thể lưu thay đổi trước khi tạo CV PDF: ${saveResult.error}`,
+          });
+          return;
+        }
+        autoSaved = true;
+      }
+
       const res = await generateProfileCvAction();
       if (!res.ok) {
         setFeedback({ type: "error", message: res.error });
@@ -311,7 +468,9 @@ export function CandidateProfileForm({
       setCvCount((prev) => Math.min(MAX_CV_COUNT_PER_CANDIDATE, prev + 1));
       setFeedback({
         type: "success",
-        message: `${t("candidateProfile.generatePdfSuccess")} (${res.cv.label})`,
+        message: autoSaved
+          ? `Đã tự động lưu hồ sơ & tạo CV PDF (${res.cv.label}).`
+          : `${t("candidateProfile.generatePdfSuccess")} (${res.cv.label})`,
         cvLink: true,
       });
     } catch {
@@ -459,35 +618,42 @@ export function CandidateProfileForm({
             </div>
           </div>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={openToWork}
-            aria-label={t("candidateProfile.openToWorkLabel")}
-            onClick={() => setOpenToWork((prev) => !prev)}
-            className={cn(
-              "inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
-              openToWork
-                ? "border-[var(--status-success)]/30 bg-[var(--status-success-soft)] text-[var(--status-success-text)]"
-                : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-            )}
-          >
-            <span
+          <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={openToWork}
+              aria-label={t("candidateProfile.openToWorkLabel")}
+              onClick={() => setOpenToWork((prev) => !prev)}
               className={cn(
-                "inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors duration-150",
-                openToWork ? "bg-[var(--status-success)]" : "bg-[var(--border-strong)]"
+                "inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
+                openToWork
+                  ? "border-[var(--status-success)]/30 bg-[var(--status-success-soft)] text-[var(--status-success-text)]"
+                  : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               )}
-              aria-hidden="true"
             >
               <span
                 className={cn(
-                  "h-4 w-4 rounded-full bg-[var(--bg-surface)] transition-transform duration-150",
-                  openToWork ? "translate-x-4" : "translate-x-0"
+                  "inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors duration-150",
+                  openToWork ? "bg-[var(--status-success)]" : "bg-[var(--border-strong)]"
                 )}
-              />
-            </span>
-            <span>{openToWork ? "Đang bật" : "Đang tắt"}</span>
-          </button>
+                aria-hidden="true"
+              >
+                <span
+                  className={cn(
+                    "h-4 w-4 rounded-full bg-[var(--bg-surface)] transition-transform duration-150",
+                    openToWork ? "translate-x-4" : "translate-x-0"
+                  )}
+                />
+              </span>
+              <span>{openToWork ? "Đang bật" : "Đang tắt"}</span>
+            </button>
+            {isOpenToWorkDirty ? (
+              <Badge variant="warning" className="text-[11px]" data-testid="open-to-work-unsaved">
+                Chưa lưu — bấm Lưu thay đổi để áp dụng
+              </Badge>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 
@@ -830,27 +996,30 @@ export function CandidateProfileForm({
 
           {skills.length > 0 ? (
             <div className="flex flex-wrap gap-2">
-              {skills.map((item, idx) => (
-                <span
-                  key={`${item.slug ?? item.name ?? idx}-${idx}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)]"
-                >
-                  <span>{item.name || item.slug}</span>
-                  {typeof item.years === "number" ? (
-                    <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                      ({item.years} năm)
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    aria-label={`Xóa kỹ năng ${item.name || item.slug}`}
-                    onClick={() => removeSkill(idx)}
-                    className="ml-0.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)]"
+              {skills.map((item, idx) => {
+                const displayName = resolveSkillDisplayName(item, skillNameBySlug);
+                return (
+                  <span
+                    key={`${item.slug ?? item.name ?? idx}-${idx}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] py-0.5 pl-3 pr-1 text-sm font-medium text-[var(--text-primary)]"
                   >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
+                    <span>{displayName}</span>
+                    {typeof item.years === "number" ? (
+                      <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                        ({item.years} năm)
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={`Xóa kỹ năng ${displayName}`}
+                      onClick={() => removeSkill(idx)}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           ) : (
             <p className="text-sm text-[var(--text-muted)]">
@@ -1296,13 +1465,20 @@ export function CandidateProfileForm({
       </div>
 
       {/* Sticky Bottom Actions */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-xs text-[var(--text-muted)]">
-          Kho CV hiện có{" "}
-          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-            {cvCount}/{MAX_CV_COUNT_PER_CANDIDATE}
-          </span>{" "}
-          tệp PDF. Hãy lưu hồ sơ trước khi tạo CV PDF tự động.
+      <div className="sticky bottom-0 z-20 flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 p-4 shadow-[0_-4px_16px_rgba(9,9,11,0.06)] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+          <span>
+            Kho CV hiện có{" "}
+            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+              {cvCount}/{MAX_CV_COUNT_PER_CANDIDATE}
+            </span>{" "}
+            tệp PDF. Thay đổi chưa lưu sẽ tự động được lưu trước khi xuất CV PDF.
+          </span>
+          {isDirty ? (
+            <Badge variant="warning" className="text-[11px]" data-testid="profile-unsaved-badge">
+              Có thay đổi chưa lưu
+            </Badge>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
