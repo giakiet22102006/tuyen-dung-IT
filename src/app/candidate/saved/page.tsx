@@ -56,7 +56,7 @@ export default async function CandidateSavedJobsPage() {
             Danh sách các vị trí IT bạn đã đánh dấu để so khớp CV hoặc ứng tuyển sau.
           </p>
         </div>
-        <Badge variant="outline" className="font-mono tabular-nums">
+        <Badge variant="outline" className="tabular-nums">
           {savedItems.length} tin đã lưu
         </Badge>
       </header>

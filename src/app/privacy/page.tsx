@@ -8,9 +8,9 @@ import {
   KeyRound,
   Scale,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from "lucide-react";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
           <Card className="shadow-[var(--shadow-crisp)]">
             <CardHeader>
               <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
-                <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <CopilotCompassMark className="h-5 w-5" />
               </div>
               <CardTitle className="text-base">Ẩn danh PII (redactCvPii) &amp; AI Opt-in</CardTitle>
             </CardHeader>

@@ -12,9 +12,9 @@ import {
   CheckCircle2,
   Lock,
   Plus,
+  Save,
   Search,
   Send,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -700,7 +700,7 @@ export function JobForm({
               max={500}
               value={headcount}
               onChange={(e) => setHeadcount(e.target.value)}
-              className="font-mono tabular-nums"
+              className="tabular-nums"
             />
           </div>
 
@@ -712,7 +712,7 @@ export function JobForm({
               type="date"
               value={deadlineAt}
               onChange={(e) => setDeadlineAt(e.target.value)}
-              className="font-mono tabular-nums"
+              className="tabular-nums"
             />
           </div>
         </CardContent>
@@ -782,7 +782,7 @@ export function JobForm({
                   value={salaryMinText}
                   onChange={(e) => setSalaryMinText(e.target.value)}
                   placeholder={salaryCurrency === "VND" ? "35000000" : "2000"}
-                  className="font-mono tabular-nums"
+                  className="tabular-nums"
                 />
               </div>
 
@@ -796,7 +796,7 @@ export function JobForm({
                   onChange={(e) => setSalaryMaxText(e.target.value)}
                   aria-invalid={salaryRangeInvalid}
                   placeholder={salaryCurrency === "VND" ? "55000000" : "3500"}
-                  className="font-mono tabular-nums"
+                  className="tabular-nums"
                 />
                 {salaryRangeInvalid ? (
                   <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
@@ -824,7 +824,7 @@ export function JobForm({
                     ? "Ước tính thực nhận (Net 2026)"
                     : "Ước tính Gross tương đương (2026)"}
                 </span>
-                <Badge variant="outline" className="ml-auto font-mono">
+                <Badge variant="outline" className="ml-auto">
                   Vùng {salaryPreview.region}
                 </Badge>
               </div>
@@ -833,12 +833,12 @@ export function JobForm({
                 {salaryPreview.minBreakdown ? (
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
                     <p className="text-xs text-[var(--text-muted)]">Mức tối thiểu</p>
-                    <p className="mt-1 font-mono text-base font-semibold text-[var(--status-success-text)] tabular-nums">
+                    <p className="mt-1 text-base font-semibold text-[var(--status-success-text)] tabular-nums">
                       {salaryType === "gross"
                         ? formatVnd(salaryPreview.minBreakdown.netVnd)
                         : formatVnd(salaryPreview.minBreakdown.grossVnd)}
                     </p>
-                    <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)] tabular-nums">
                       BH: {formatVnd(salaryPreview.minBreakdown.totalInsuranceVnd)} · TNCN:{" "}
                       {formatVnd(salaryPreview.minBreakdown.pitVnd)}
                     </p>
@@ -848,12 +848,12 @@ export function JobForm({
                 {salaryPreview.maxBreakdown ? (
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
                     <p className="text-xs text-[var(--text-muted)]">Mức tối đa</p>
-                    <p className="mt-1 font-mono text-base font-semibold text-[var(--status-success-text)] tabular-nums">
+                    <p className="mt-1 text-base font-semibold text-[var(--status-success-text)] tabular-nums">
                       {salaryType === "gross"
                         ? formatVnd(salaryPreview.maxBreakdown.netVnd)
                         : formatVnd(salaryPreview.maxBreakdown.grossVnd)}
                     </p>
-                    <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)] tabular-nums">
                       BH: {formatVnd(salaryPreview.maxBreakdown.totalInsuranceVnd)} · TNCN:{" "}
                       {formatVnd(salaryPreview.maxBreakdown.pitVnd)}
                     </p>
@@ -864,7 +864,7 @@ export function JobForm({
               {salaryCurrency === "USD" &&
               (salaryPreview.normalizedGross.minVndGrossEquiv !== null ||
                 salaryPreview.normalizedGross.maxVndGrossEquiv !== null) ? (
-                <p className="mt-2.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                <p className="mt-2.5 text-xs text-[var(--text-secondary)] tabular-nums">
                   Chuẩn lọc tìm kiếm (VND Gross, tỷ giá {VND_FORMATTER.format(usdToVndRate)}):{" "}
                   {salaryPreview.normalizedGross.minVndGrossEquiv !== null
                     ? formatVnd(salaryPreview.normalizedGross.minVndGrossEquiv)
@@ -896,7 +896,7 @@ export function JobForm({
             <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-3">
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
                 <span>{t("jobs.mustHaveSkills")}</span>
-                <span className="font-mono text-[var(--text-muted)] tabular-nums">
+                <span className="text-[var(--text-muted)] tabular-nums">
                   {mustHaveSkillIds.length}/15
                 </span>
               </div>
@@ -928,7 +928,7 @@ export function JobForm({
             <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-3">
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
                 <span>{t("jobs.niceToHaveSkills")}</span>
-                <span className="font-mono text-[var(--text-muted)] tabular-nums">
+                <span className="text-[var(--text-muted)] tabular-nums">
                   {niceToHaveSkillIds.length}/15
                 </span>
               </div>
@@ -1145,7 +1145,7 @@ export function JobForm({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[var(--text-muted)] tabular-nums">
+                      <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
                         Câu hỏi #{index + 1}
                       </span>
                       {question.isKnockout ? (
@@ -1319,7 +1319,7 @@ export function JobForm({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Button type="submit" variant={canPublishFromForm ? "outline" : "default"} disabled={isSubmitting}>
-            <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>
               {submitIntent === "save"
                 ? "Đang lưu..."

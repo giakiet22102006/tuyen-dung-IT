@@ -143,7 +143,7 @@ export function SentInvitesTable({
                 >
                   <td className="px-4 py-3.5">
                     <div className="flex flex-col gap-1">
-                      <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                      <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
                         {invite.anonymizedLabel}
                       </span>
                       {invite.candidateHeadline ? (
@@ -193,7 +193,7 @@ export function SentInvitesTable({
                           <span>{revealedContact.email}</span>
                         </span>
                         {revealedContact.phone ? (
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[var(--text-secondary)] tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] tabular-nums">
                             <Phone
                               className="h-3.5 w-3.5 shrink-0"
                               strokeWidth={1.75}
@@ -212,7 +212,7 @@ export function SentInvitesTable({
                   </td>
 
                   <td className="px-4 py-3.5">
-                    <div className="flex flex-col gap-1 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                    <div className="flex flex-col gap-1 text-xs text-[var(--text-secondary)] tabular-nums">
                       <span>Gửi: {formatDateVn(invite.createdAt)}</span>
                       <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                         <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />

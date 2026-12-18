@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, count, eq, gte, isNull, lt } from "drizzle-orm";
 import {
-  Briefcase,
-  CalendarClock,
-  CheckCircle2,
   Clock,
+  Plus,
   ShieldAlert,
-  Sparkles,
   UserPlus,
 } from "lucide-react";
+import {
+  KpiActiveJobsSticker,
+  KpiPublishVelocitySticker,
+  KpiTalentRadarSticker,
+  NavOverviewCraftIcon,
+  VerifiedSealIcon,
+} from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -54,7 +58,7 @@ function renderVerificationBadge(status: OrgVerificationStatus) {
   if (status === "verified") {
     return (
       <Badge variant="sky" className="gap-1">
-        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        <VerifiedSealIcon className="h-3.5 w-3.5" />
         <span>Verified Domain</span>
       </Badge>
     );
@@ -152,91 +156,127 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       used: activeJobsCount,
       limit: activeJobLimit,
       unitText: `${activeJobsCount}/${activeJobLimit} tin đang mở`,
-      icon: Briefcase,
-      iconColor: "text-[var(--accent-primary)]",
+      sticker: KpiActiveJobsSticker,
+      iconWellClass: "border-[#a7f3d0] bg-[var(--accent-primary-soft)]",
       barColor: "bg-[var(--accent-primary)]",
+      hoverBorderClass: "hover:border-[#6ee7b7]",
     },
     {
       label: "Lượt đăng mới trong 30 ngày",
       used: monthlyPublishedCount,
       limit: monthlyPublishCap,
       unitText: `${monthlyPublishedCount}/${monthlyPublishCap} lượt đăng / 30 ngày`,
-      icon: CalendarClock,
-      iconColor: "text-[var(--accent-coral)]",
+      sticker: KpiPublishVelocitySticker,
+      iconWellClass: "border-[#fed7aa] bg-[var(--accent-coral-soft)]",
       barColor: "bg-[var(--accent-coral)]",
+      hoverBorderClass: "hover:border-[#fdba74]",
     },
     {
       label: "Lời mời Talent Pool hôm nay",
       used: dailyInvitesCount,
       limit: dailyInviteCap,
       unitText: `${dailyInvitesCount}/${dailyInviteCap} lời mời Talent Pool / ngày`,
-      icon: Sparkles,
-      iconColor: "text-[var(--accent-sky)]",
+      sticker: KpiTalentRadarSticker,
+      iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
       barColor: "bg-[var(--accent-sky)]",
+      hoverBorderClass: "hover:border-[#7dd3fc]",
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+      <section className="relative overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] sm:p-6">
+        <div
+          aria-hidden="true"
+          className="vn-daylight-mesh pointer-events-none absolute inset-0 opacity-75"
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge variant="success" className="gap-1.5">
+                <NavOverviewCraftIcon className="h-3.5 w-3.5" />
+                <span>Tổng quan Workspace</span>
+              </Badge>
+              {renderVerificationBadge(ctx.organization.verificationStatus)}
+              <Badge variant="secondary">{t(ROLE_LABEL_KEYS[ctx.member.role])}</Badge>
+            </div>
+            <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
               {ctx.organization.name}
             </h1>
-            {renderVerificationBadge(ctx.organization.verificationStatus)}
-            <Badge variant="secondary">{t(ROLE_LABEL_KEYS[ctx.member.role])}</Badge>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Hạn mức Phase 1 Free Beta và tình trạng vận hành của workspace{" "}
+              <span className="font-mono text-xs">/workspace/{ctx.organization.slug}</span>.
+            </p>
           </div>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Hạn mức Phase 1 Free Beta và tình trạng vận hành của workspace{" "}
-            <span className="font-mono text-xs">/workspace/{ctx.organization.slug}</span>.
-          </p>
-        </div>
 
-        <Link
-          href={`/workspace/${ctx.organization.slug}/team`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Quản lý thành viên</span>
-        </Link>
-      </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Link
+              href={`/workspace/${ctx.organization.slug}/team`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Quản lý thành viên</span>
+            </Link>
+            <Link
+              href={`/workspace/${ctx.organization.slug}/jobs/new`}
+              className={buttonVariants({ variant: "default", size: "sm" })}
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Đăng tin mới</span>
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <div className="grid gap-4 md:grid-cols-3">
-        {quotaMeters.map(({ label, used, limit, unitText, icon: Icon, iconColor, barColor }) => {
-          const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-          return (
-            <Card key={label}>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription className="text-xs font-medium">{label}</CardDescription>
-                <Icon className={`h-4 w-4 ${iconColor}`} strokeWidth={1.75} aria-hidden="true" />
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <p className="font-mono text-lg font-semibold text-[var(--text-primary)] tabular-nums">
-                  {unitText}
-                </p>
-                <div
-                  role="progressbar"
-                  aria-label={label}
-                  aria-valuenow={used}
-                  aria-valuemin={0}
-                  aria-valuemax={limit}
-                  className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
-                >
+        {quotaMeters.map(
+          ({ label, used, limit, unitText, sticker: Sticker, iconWellClass, barColor, hoverBorderClass }) => {
+            const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+            return (
+              <Card
+                key={label}
+                className={`vn-spring-lift shadow-[var(--shadow-crisp)] ${hoverBorderClass}`}
+              >
+                <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+                  <CardDescription className="text-xs font-semibold text-[var(--text-secondary)]">
+                    {label}
+                  </CardDescription>
+                  <span
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWellClass}`}
+                  >
+                    <Sticker className="h-8 w-8" />
+                  </span>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <p className="font-display text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                    {unitText}
+                  </p>
                   <div
-                    className={`h-full rounded-full ${barColor}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+                    role="progressbar"
+                    aria-label={label}
+                    aria-valuenow={used}
+                    aria-valuemin={0}
+                    aria-valuemax={limit}
+                    className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+                  >
+                    <div
+                      className={`h-full rounded-full ${barColor}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          },
+        )}
       </div>
 
-      <Card>
+      <Card className="shadow-[var(--shadow-crisp)]">
         <CardHeader>
-          <CardTitle>Xác minh tên miền doanh nghiệp (Verified Domain)</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <VerifiedSealIcon className="h-5 w-5" />
+            <span>Xác minh tên miền doanh nghiệp (Verified Domain)</span>
+          </CardTitle>
           <CardDescription>
             Công ty đã xác minh tên miền email sẽ hiển thị huy hiệu Verified Domain và được xuất
             bản tin tuyển dụng ngay lập tức.

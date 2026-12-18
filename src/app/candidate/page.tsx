@@ -2,18 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bookmark,
-  Briefcase,
-  Building2,
   CheckCircle2,
-  EyeOff,
-  FileText,
-  FolderKanban,
-  Mail,
   MailWarning,
   Shield,
   ShieldCheck,
 } from "lucide-react";
+import {
+  KpiApplicationsSticker,
+  KpiCvVaultSticker,
+  KpiInvitesSticker,
+  KpiProfileSticker,
+  KpiSavedSticker,
+  NavCvVaultCraftIcon,
+  NavOrgModerationCraftIcon,
+  NavPrivacyCraftIcon,
+  NavProfileCraftIcon,
+  NavSecurityCraftIcon,
+} from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -72,7 +77,9 @@ export default async function CandidateHomePage() {
         : `Đạt 60% để mở ${APPLY_LIMIT_HIGH_24H} đơn/24h (hiện ${APPLY_LIMIT_LOW_24H})`,
       badgeVariant: completeness.highTierUnlocked ? ("success" as const) : ("warning" as const),
       badgeText: completeness.highTierUnlocked ? "Hạn mức cao" : "Cần bổ sung",
-      icon: FileText,
+      sticker: KpiProfileSticker,
+      iconWellClass: "border-[#a7f3d0] bg-[var(--accent-primary-soft)]",
+      hoverBorderClass: "hover:border-[#6ee7b7]",
     },
     {
       href: "/candidate/cvs",
@@ -82,18 +89,22 @@ export default async function CandidateHomePage() {
         cvs.length > 0
           ? "Sẵn sàng ứng tuyển 1 chạm"
           : "Chưa có CV PDF trong kho",
-      badgeVariant: cvs.length > 0 ? ("default" as const) : ("warning" as const),
+      badgeVariant: cvs.length > 0 ? ("sky" as const) : ("warning" as const),
       badgeText: cvs.length >= MAX_CV_COUNT_PER_CANDIDATE ? "Đã đầy kho" : "PDF riêng tư",
-      icon: FolderKanban,
+      sticker: KpiCvVaultSticker,
+      iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
+      hoverBorderClass: "hover:border-[#7dd3fc]",
     },
     {
       href: "/candidate/applications",
       label: "Đơn đang xử lý",
       value: String(activeApplicationsCount),
       hint: `Tổng ${applications.length} đơn đã nộp`,
-      badgeVariant: activeApplicationsCount > 0 ? ("default" as const) : ("secondary" as const),
+      badgeVariant: activeApplicationsCount > 0 ? ("coral" as const) : ("secondary" as const),
       badgeText: "Minh bạch",
-      icon: Briefcase,
+      sticker: KpiApplicationsSticker,
+      iconWellClass: "border-[#fed7aa] bg-[var(--accent-coral-soft)]",
+      hoverBorderClass: "hover:border-[#fdba74]",
     },
     {
       href: "/candidate/invites",
@@ -102,9 +113,11 @@ export default async function CandidateHomePage() {
       hint: profileView.profile.openToWork
         ? "Đang bật Sẵn sàng nhận việc"
         : "Đang tắt Talent Pool",
-      badgeVariant: pendingInvitesCount > 0 ? ("success" as const) : ("secondary" as const),
+      badgeVariant: pendingInvitesCount > 0 ? ("sky" as const) : ("secondary" as const),
       badgeText: profileView.profile.openToWork ? "Open to work" : "Đang ẩn",
-      icon: Mail,
+      sticker: KpiInvitesSticker,
+      iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
+      hoverBorderClass: "hover:border-[#7dd3fc]",
     },
     {
       href: "/candidate/saved",
@@ -113,40 +126,70 @@ export default async function CandidateHomePage() {
       hint: "Theo dõi tin & nhận Job Alerts",
       badgeVariant: "secondary" as const,
       badgeText: "Đã lưu",
-      icon: Bookmark,
+      sticker: KpiSavedSticker,
+      iconWellClass: "border-[#fde68a] bg-[#fffbeb]",
+      hoverBorderClass: "hover:border-[#fcd34d]",
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
-          {t("common.welcome", { name: session.user.name })}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Quản lý hồ sơ IT thông minh, Kho CV riêng tư, quyền riêng tư doanh nghiệp và tiến trình
-          ứng tuyển minh bạch.
-        </p>
-      </div>
+      <section className="relative overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] sm:p-6">
+        <div
+          aria-hidden="true"
+          className="vn-daylight-mesh pointer-events-none absolute inset-0 opacity-75"
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge variant="sky" className="gap-1.5">
+                <NavProfileCraftIcon className="h-3.5 w-3.5" />
+                <span>Không gian Ứng viên IT</span>
+              </Badge>
+              {profileView.profile.openToWork ? (
+                <Badge variant="success">Sẵn sàng nhận việc</Badge>
+              ) : null}
+            </div>
+            <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
+              {t("common.welcome", { name: session.user.name })}
+            </h1>
+            <p className="mt-1 max-w-[66ch] text-sm text-[var(--text-secondary)]">
+              Quản lý hồ sơ IT thông minh, Kho CV riêng tư, quyền riêng tư doanh nghiệp và tiến
+              trình ứng tuyển minh bạch.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Link
+              href="/search"
+              className={buttonVariants({ variant: "default", size: "default" })}
+            >
+              <span>Khám phá việc làm IT</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <section aria-label="Chỉ số hồ sơ ứng viên" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {kpiCards.map((card) => {
-          const Icon = card.icon;
+          const Sticker = card.sticker;
           return (
             <Link
               key={card.href}
               href={card.href}
-              className="group block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+              className={`vn-spring-lift group block rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)] ${card.hoverBorderClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)] group-hover:bg-[var(--accent-primary-soft)] group-hover:text-[var(--accent-primary)]">
-                  <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span
+                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${card.iconWellClass}`}
+                >
+                  <Sticker className="h-8 w-8" />
                 </span>
                 <Badge variant={card.badgeVariant} className="shrink-0 whitespace-nowrap">
                   {card.badgeText}
                 </Badge>
               </div>
-              <div className="mt-3 font-mono text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+              <div className="mt-3 font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
                 {card.value}
               </div>
               <div className="mt-1 text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
@@ -158,7 +201,7 @@ export default async function CandidateHomePage() {
         })}
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)]">
         <span className="mr-1 text-sm font-semibold text-[var(--text-primary)]">
           Thao tác nhanh:
         </span>
@@ -166,21 +209,21 @@ export default async function CandidateHomePage() {
           href="/candidate/profile"
           className={buttonVariants({ variant: "default", size: "default" })}
         >
-          <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <NavProfileCraftIcon className="h-4 w-4" />
           <span>Chỉnh sửa Hồ sơ IT</span>
         </Link>
         <Link
           href="/candidate/cvs"
           className={buttonVariants({ variant: "outline", size: "default" })}
         >
-          <FolderKanban className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <NavCvVaultCraftIcon className="h-4 w-4" />
           <span>Quản lý Kho CV</span>
         </Link>
         <Link
           href="/candidate/settings/privacy"
           className={buttonVariants({ variant: "outline", size: "default" })}
         >
-          <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <NavPrivacyCraftIcon className="h-4 w-4" />
           <span>Quyền riêng tư & Chặn công ty</span>
         </Link>
         <Link
@@ -193,10 +236,13 @@ export default async function CandidateHomePage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+        <Card className="shadow-[var(--shadow-crisp)]">
           <CardHeader>
             <CardTitle className="flex items-center justify-between gap-2">
-              <span>Trạng thái tài khoản</span>
+              <span className="inline-flex items-center gap-2">
+                <NavSecurityCraftIcon className="h-5 w-5" />
+                <span>Trạng thái tài khoản</span>
+              </span>
               <Badge variant={session.user.twoFactorEnabled ? "success" : "warning"}>
                 {session.user.twoFactorEnabled ? "2FA đã bật" : "Chưa bật 2FA"}
               </Badge>
@@ -254,14 +300,10 @@ export default async function CandidateHomePage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="shadow-[var(--shadow-crisp)]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Building2
-                className="h-4 w-4 text-[var(--accent-primary)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              <NavOrgModerationCraftIcon className="h-5 w-5" />
               <span>Không gian tuyển dụng (Workspace HR)</span>
             </CardTitle>
             <CardDescription>
@@ -272,11 +314,11 @@ export default async function CandidateHomePage() {
           <CardContent className="flex flex-col gap-3">
             <p className="text-sm text-[var(--text-secondary)]">
               Phase 1 Free Beta miễn phí 100% với hạn mức{" "}
-              <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                 5
               </span>{" "}
               tin đang mở và{" "}
-              <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                 10
               </span>{" "}
               lượt đăng / 30 ngày.

@@ -328,7 +328,7 @@ export function PipelineCollaboratorsDialog({
                           >
                             {STAGE_TYPE_LABELS[stage.stageType] ?? stage.stageType}
                           </Badge>
-                          <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                          <span className="text-xs text-[var(--text-muted)] tabular-nums">
                             {stage.applicantCount} HS
                           </span>
                         </>

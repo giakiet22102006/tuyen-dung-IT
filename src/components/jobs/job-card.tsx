@@ -188,7 +188,7 @@ export function JobCard({
                 );
               })}
               {extraSkillsCount > 0 ? (
-                <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-xs tabular-nums text-[var(--text-muted)]">
                   +{extraSkillsCount}
                 </span>
               ) : null}

@@ -88,8 +88,8 @@ export function ContactFeedbackForm({
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <div className="space-y-1">
             <p className="font-semibold">{t("staticPages.contactSuccess")}</p>
-            <p className="font-mono text-xs tabular-nums">
-              Mã tiếp nhận: {submittedReportId}
+            <p className="text-xs">
+              Mã tiếp nhận: <span className="font-mono">{submittedReportId}</span>
             </p>
           </div>
         </div>
@@ -141,7 +141,7 @@ export function ContactFeedbackForm({
           <Label htmlFor="contact-description">
             {t("staticPages.contactMessageLabel")} <span className="text-[var(--status-danger)]">*</span>
           </Label>
-          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+          <span className="text-xs tabular-nums text-[var(--text-muted)]">
             {descriptionPlain.trim().length} / 4000
           </span>
         </div>

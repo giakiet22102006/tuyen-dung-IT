@@ -349,7 +349,7 @@ function TimelineTab({
 
                 <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                   <span>{ev.actorName ?? "Hệ thống"}</span>
-                  <span className="font-mono tabular-nums">{formatDateTimeVn(ev.createdAt)}</span>
+                  <span className="tabular-nums">{formatDateTimeVn(ev.createdAt)}</span>
                 </div>
               </li>
             );
@@ -376,7 +376,7 @@ function ScoreAxisSelector({
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium text-[var(--text-primary)]">{label}</span>
-        <span className="font-mono font-semibold text-[var(--accent-primary)] tabular-nums">
+        <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
           {value}/5
         </span>
       </div>
@@ -389,7 +389,7 @@ function ScoreAxisSelector({
             aria-pressed={value === score}
             onClick={() => onChange(score)}
             className={cn(
-              "min-h-[36px] cursor-pointer rounded-md border font-mono text-xs font-semibold tabular-nums transition-colors duration-150",
+              "min-h-[36px] cursor-pointer rounded-md border text-xs font-semibold tabular-nums transition-colors duration-150",
               value === score
                 ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--on-primary)]"
                 : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
@@ -503,7 +503,7 @@ function ScorecardTab({
             </option>
           ))}
         </select>
-        <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+        <p className="text-xs text-[var(--text-muted)] tabular-nums">
           Đã nộp {activeRound.submittedCount}/{activeRound.totalInterviewersCount} đánh giá
         </p>
       </div>
@@ -624,32 +624,32 @@ function ScorecardTab({
             <p className="text-xs font-semibold text-[var(--text-primary)]">
               {t("scorecard.averagesTitle")}
             </p>
-            <span className="font-mono text-sm font-bold text-[var(--accent-primary)] tabular-nums">
+            <span className="text-sm font-bold text-[var(--accent-primary)] tabular-nums">
               {activeRound.averages.overall.toFixed(2)}/5
             </span>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div className="flex justify-between rounded-md bg-[var(--bg-canvas)] px-2 py-1">
               <span className="text-[var(--text-muted)]">Technical</span>
-              <span className="font-mono font-semibold tabular-nums">
+              <span className="font-semibold tabular-nums">
                 {activeRound.averages.technical.toFixed(2)}
               </span>
             </div>
             <div className="flex justify-between rounded-md bg-[var(--bg-canvas)] px-2 py-1">
               <span className="text-[var(--text-muted)]">Problem</span>
-              <span className="font-mono font-semibold tabular-nums">
+              <span className="font-semibold tabular-nums">
                 {activeRound.averages.problemSolving.toFixed(2)}
               </span>
             </div>
             <div className="flex justify-between rounded-md bg-[var(--bg-canvas)] px-2 py-1">
               <span className="text-[var(--text-muted)]">Comm</span>
-              <span className="font-mono font-semibold tabular-nums">
+              <span className="font-semibold tabular-nums">
                 {activeRound.averages.communication.toFixed(2)}
               </span>
             </div>
             <div className="flex justify-between rounded-md bg-[var(--bg-canvas)] px-2 py-1">
               <span className="text-[var(--text-muted)]">Culture</span>
-              <span className="font-mono font-semibold tabular-nums">
+              <span className="font-semibold tabular-nums">
                 {activeRound.averages.cultureFit.toFixed(2)}
               </span>
             </div>
@@ -673,7 +673,7 @@ function ScorecardTab({
                     {t(`scorecard.recommendations.${entry.recommendation}` as MessageKey)}
                   </Badge>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-2 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-[var(--text-secondary)] tabular-nums">
                   <span>Tech: {entry.technicalScore}</span>
                   <span>PS: {entry.problemSolvingScore}</span>
                   <span>Comm: {entry.communicationScore}</span>
@@ -929,7 +929,7 @@ function InterviewsTab({
                 max={168}
                 value={minNoticeHours}
                 onChange={(e) => setMinNoticeHours(Number(e.target.value) || 0)}
-                className="h-9 font-mono text-xs tabular-nums"
+                className="h-9 text-xs tabular-nums"
               />
             </div>
           </div>
@@ -1005,7 +1005,7 @@ function InterviewsTab({
                         checked={pickedSlotIds.includes(slot.id)}
                         onChange={() => toggleSlotPick(slot.id)}
                       />
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {formatTimeRangeVn(slot.startAt, slot.endAt)}
                       </span>
                     </span>
@@ -1033,7 +1033,7 @@ function InterviewsTab({
                 {composedOptions.map((opt) => (
                   <li
                     key={opt.id}
-                    className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[11px] tabular-nums"
+                    className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] tabular-nums"
                   >
                     <span>{opt.label}</span>
                     <button
@@ -1104,7 +1104,7 @@ function InterviewsTab({
                 </div>
 
                 {round.scheduledStartAt && round.scheduledEndAt ? (
-                  <p className="font-mono text-[11px] font-medium text-[var(--status-success-text)] tabular-nums">
+                  <p className="text-[11px] font-medium text-[var(--status-success-text)] tabular-nums">
                     Lịch chốt: {formatTimeRangeVn(round.scheduledStartAt, round.scheduledEndAt)}
                   </p>
                 ) : null}
@@ -1336,7 +1336,7 @@ function ChatTab({
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                   <span className="font-semibold text-[var(--text-primary)]">{msg.senderName}</span>
-                  <span className="font-mono tabular-nums">{formatDateTimeVn(msg.createdAt)}</span>
+                  <span className="tabular-nums">{formatDateTimeVn(msg.createdAt)}</span>
                 </div>
                 <p className="whitespace-pre-wrap text-[var(--text-secondary)]">{msg.bodyPlain}</p>
               </div>
@@ -1376,7 +1376,7 @@ function ChatTab({
           <div className="flex items-center justify-between">
             <span
               className={cn(
-                "font-mono text-xs tabular-nums",
+                "text-xs tabular-nums",
                 body.trim().length > ATS_CHAT_MAX_LENGTH
                   ? "text-[var(--status-danger)]"
                   : "text-[var(--text-muted)]"
@@ -1520,7 +1520,7 @@ function OfferTab({
                 className="flex flex-col gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3 text-xs"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                  <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums">
                     {offer.salarySummary}
                   </span>
                   <Badge variant={OFFER_STATUS_BADGE[offer.status]} className="shrink-0 text-[10px]">
@@ -1530,7 +1530,7 @@ function OfferTab({
 
                 {countdown ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[var(--status-warning-text)] tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--status-warning-text)] tabular-nums">
                       <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       {countdown.text}
                     </span>
@@ -1595,7 +1595,7 @@ function OfferTab({
               value={salaryAmount}
               onChange={(e) => setSalaryAmount(e.target.value)}
               placeholder="45000000"
-              className="h-9 font-mono text-xs tabular-nums"
+              className="h-9 text-xs tabular-nums"
             />
           </div>
 
@@ -1655,7 +1655,7 @@ function OfferTab({
                 max={30}
                 value={expiresInDays}
                 onChange={(e) => setExpiresInDays(Number(e.target.value) || DEFAULT_OFFER_EXPIRY_DAYS)}
-                className="h-9 font-mono text-xs tabular-nums"
+                className="h-9 text-xs tabular-nums"
               />
             </div>
           </div>

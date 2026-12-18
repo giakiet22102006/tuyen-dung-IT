@@ -65,7 +65,7 @@ export default async function CandidateApplicationsPage() {
             {t("applications.subtitle")}
           </p>
         </div>
-        <Badge variant="outline" className="w-fit font-mono tabular-nums">
+        <Badge variant="outline" className="w-fit tabular-nums">
           {applications.length} đơn ứng tuyển
         </Badge>
       </header>
@@ -114,7 +114,7 @@ export default async function CandidateApplicationsPage() {
                       {app.currentStageName ? (
                         <Badge variant="outline">{app.currentStageName}</Badge>
                       ) : null}
-                      <Badge variant="secondary" className="font-mono tabular-nums">
+                      <Badge variant="secondary" className="tabular-nums">
                         <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                         CV v{app.cvVersionNo}
                       </Badge>
@@ -141,7 +141,7 @@ export default async function CandidateApplicationsPage() {
                           {t(`jobs.workingForms.${app.jobWorkingForm}`)}
                         </span>
                       </span>
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1 tabular-nums text-[var(--text-muted)]">
                         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>Nộp {VI_DATE.format(new Date(app.createdAt))}</span>
                       </span>
@@ -150,7 +150,7 @@ export default async function CandidateApplicationsPage() {
                 </div>
 
                 <div className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-[var(--border-default)] pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
-                  <p className="font-mono text-sm font-semibold tabular-nums text-[var(--status-success-text)]">
+                  <p className="text-sm font-semibold tabular-nums text-[var(--status-success-text)]">
                     {app.salarySummary}
                   </p>
                   <Link

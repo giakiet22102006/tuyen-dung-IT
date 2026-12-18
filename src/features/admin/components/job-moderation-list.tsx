@@ -223,7 +223,7 @@ export function JobModerationList({
             >
               <span>{tab.label}</span>
               {tab.value === "pending_moderation" ? (
-                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
+                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
                   {pendingCount}
                 </span>
               ) : null}
@@ -308,14 +308,14 @@ export function JobModerationList({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
-                        <span className="font-mono font-semibold text-[var(--status-success-text)] tabular-nums">
+                        <span className="font-semibold text-[var(--status-success-text)] tabular-nums">
                           {salary.primaryText}
                           {salary.typeLabel ? ` (${salary.typeLabel})` : ""}
                         </span>
-                        <span className="font-mono tabular-nums">
+                        <span className="tabular-nums">
                           Tuyển: {job.hiredCount}/{job.headcount}
                         </span>
-                        <span className="font-mono tabular-nums">
+                        <span className="tabular-nums">
                           Hạn nộp: {formatShortDate(job.deadlineAt)}
                         </span>
                       </div>
@@ -333,8 +333,8 @@ export function JobModerationList({
                             </Badge>
                           ) : null}
                           {job.scamAssessment?.matchedRules.length ? (
-                            <span className="font-mono text-[11px] text-[var(--status-danger-text)]">
-                              Quy tắc: {job.scamAssessment.matchedRules.join(", ")}
+                            <span className="text-[11px] text-[var(--status-danger-text)]">
+                              Quy tắc: <span className="font-mono">{job.scamAssessment.matchedRules.join(", ")}</span>
                             </span>
                           ) : null}
                         </div>

@@ -320,7 +320,7 @@ function CandidateInterviewRoundCard({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="font-mono tabular-nums">
+              <Badge variant="outline" className="tabular-nums">
                 Vòng {round.roundNumber}
               </Badge>
               <Badge variant={getRoundBadgeVariant(status)}>
@@ -348,7 +348,7 @@ function CandidateInterviewRoundCard({
               )}
             >
               <p className="text-[11px] font-medium">Hạn chọn lịch</p>
-              <p className="font-mono text-xs font-semibold tabular-nums">{expiryInfo.label}</p>
+              <p className="text-xs font-semibold tabular-nums">{expiryInfo.label}</p>
             </div>
           ) : null}
         </div>
@@ -424,7 +424,7 @@ function CandidateInterviewRoundCard({
                 <span>{t("scheduling.minNoticeHint", { hours: round.minNoticeHours })}</span>
               </span>
               {round.invitationExpiresAt ? (
-                <span className="font-mono text-[11px] tabular-nums">
+                <span className="text-[11px] tabular-nums">
                   Hạn: {VN_DATE_TIME_FORMATTER.format(toDate(round.invitationExpiresAt))}
                 </span>
               ) : null}
@@ -464,7 +464,7 @@ function CandidateInterviewRoundCard({
                       />
                       <div>
                         <p className="font-medium text-[var(--text-primary)]">{dateLabel}</p>
-                        <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                        <p className="mt-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
                           {timeRangeLabel}
                         </p>
                       </div>
@@ -530,7 +530,7 @@ function CandidateInterviewRoundCard({
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
                     {confirmedRange.dateLabel}
                   </p>
-                  <p className="font-mono text-xs font-medium tabular-nums text-[var(--status-success-text)]">
+                  <p className="text-xs font-medium tabular-nums text-[var(--status-success-text)]">
                     {confirmedRange.timeRangeLabel}
                   </p>
                 </div>
@@ -586,7 +586,7 @@ function CandidateInterviewRoundCard({
           <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)]">
             <span className="font-medium text-[var(--text-primary)]">{confirmedRange.dateLabel}</span>
             {" · "}
-            <span className="font-mono tabular-nums">{confirmedRange.timeRangeLabel}</span>
+            <span className="tabular-nums">{confirmedRange.timeRangeLabel}</span>
           </div>
         ) : null}
       </CardContent>

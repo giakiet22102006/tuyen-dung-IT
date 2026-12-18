@@ -101,7 +101,7 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Bộ lọc thông báo của bạn
           </h2>
-          <Badge variant="outline" className="font-mono tabular-nums">
+          <Badge variant="outline" className="tabular-nums">
             {activeCount}/5 đang hoạt động
           </Badge>
         </div>
@@ -164,7 +164,7 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
                           <Mail className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           <span>{alert.email}</span>
                         </span>
-                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                        <span className="inline-flex items-center gap-1 tabular-nums">
                           <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           <span>
                             {alert.lastSentAt

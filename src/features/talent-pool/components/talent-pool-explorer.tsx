@@ -223,7 +223,7 @@ export function TalentPoolExplorer({
           <CardContent className="flex flex-col gap-2 p-4">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium text-[var(--text-secondary)]">Hạn mức lời mời ngày</span>
-              <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                 {dailyQuota.used}/{dailyQuota.cap} lượt mời hôm nay · Asia/Ho_Chi_Minh
               </span>
             </div>
@@ -233,7 +233,7 @@ export function TalentPoolExplorer({
                 style={{ width: `${quotaPct}%` }}
               />
             </div>
-            <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+            <p className="text-xs text-[var(--text-muted)] tabular-nums">
               Còn lại {dailyQuota.remaining} lượt mời khả dụng hôm nay
             </p>
           </CardContent>
@@ -251,14 +251,14 @@ export function TalentPoolExplorer({
             <TabsTrigger value="browse">
               <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("talentPool.tabBrowse")}</span>
-              <span className="ml-1 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs tabular-nums">
+              <span className="ml-1 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-xs tabular-nums">
                 {searchResult.total}
               </span>
             </TabsTrigger>
             <TabsTrigger value="sent">
               <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("talentPool.tabSent")}</span>
-              <span className="ml-1 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs tabular-nums">
+              <span className="ml-1 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-xs tabular-nums">
                 {localSentInvites.length}
               </span>
             </TabsTrigger>
@@ -381,7 +381,7 @@ export function TalentPoolExplorer({
                     value={maxSalaryVndGross}
                     onChange={(event) => setMaxSalaryVndGross(event.target.value)}
                     placeholder="VD: 50000000"
-                    className="font-mono tabular-nums"
+                    className="tabular-nums"
                   />
                 </div>
 
@@ -432,14 +432,14 @@ export function TalentPoolExplorer({
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
+                            <span className="text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
                               {card.anonymizedLabel}
                             </span>
                             {card.level ? (
                               <Badge variant="default">{t(`jobs.levels.${card.level}`)}</Badge>
                             ) : null}
                             {card.yearsOfExperience !== null ? (
-                              <Badge variant="outline" className="font-mono tabular-nums">
+                              <Badge variant="outline" className="tabular-nums">
                                 {card.yearsOfExperience} năm KN
                               </Badge>
                             ) : null}
@@ -449,7 +449,7 @@ export function TalentPoolExplorer({
                           </CardTitle>
                         </div>
 
-                        <Badge variant="secondary" className="shrink-0 font-mono tabular-nums">
+                        <Badge variant="secondary" className="shrink-0 tabular-nums">
                           Hồ sơ {card.profileCompletenessScore}%
                         </Badge>
                       </div>
@@ -489,7 +489,7 @@ export function TalentPoolExplorer({
 
                       <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
                         <span className="text-[var(--text-muted)]">Mức lương kỳ vọng: </span>
-                        <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                        <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                           {formatExpectedSalaryVnd(card.expectedSalaryVndGross)}
                         </span>
                       </div>
@@ -502,7 +502,7 @@ export function TalentPoolExplorer({
                             </Badge>
                           ))}
                           {overflowSkillsCount > 0 ? (
-                            <Badge variant="outline" className="font-mono tabular-nums">
+                            <Badge variant="outline" className="tabular-nums">
                               +{overflowSkillsCount}
                             </Badge>
                           ) : null}
@@ -547,7 +547,7 @@ export function TalentPoolExplorer({
           {/* Pagination */}
           {searchResult.totalPages > 1 ? (
             <div className="flex items-center justify-between border-t border-[var(--border-default)] pt-4 text-sm">
-              <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                 Trang {searchResult.page}/{searchResult.totalPages} ({searchResult.total} ứng viên)
               </span>
               <div className="flex items-center gap-2">

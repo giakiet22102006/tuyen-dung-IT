@@ -9,10 +9,10 @@ import {
   Pencil,
   Plus,
   Search,
-  Sparkles,
   Tag,
   Trash2,
 } from "lucide-react";
+import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -374,7 +374,7 @@ export function SkillsManager({
       ) : null}
 
       <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-        <span className="font-mono tabular-nums">
+        <span className="tabular-nums">
           Hiển thị {filteredSkills.length} / {skills.length} kỹ năng
         </span>
       </div>
@@ -414,14 +414,14 @@ export function SkillsManager({
                       <Badge variant="outline">{CATEGORY_LABELS[skill.category]}</Badge>
                       {skill.isFeaturedSeo ? (
                         <Badge variant="sky" className="gap-1">
-                          <Sparkles className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <VerifiedSealIcon className="h-3.5 w-3.5" />
                           <span>SEO nổi bật</span>
                         </Badge>
                       ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {skill.jobsCountCached} tin đang mở · {skill.jobReferencesCount} liên kết tin
                       </span>
                       {skill.aliases.length > 0 ? (

@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Sparkles, ShieldCheck, ArrowUpRight, Lock } from "lucide-react";
+import { ShieldCheck, ArrowUpRight, Lock } from "lucide-react";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import {
   Sheet,
   SheetContent,
@@ -47,7 +48,7 @@ export function CopilotDrawerPlaceholder({
         <SheetHeader>
           <div className="flex items-center gap-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
-              <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <CopilotCompassMark className="h-4 w-4" />
             </span>
             <SheetTitle>{t("copilot.title")}</SheetTitle>
           </div>
@@ -61,7 +62,7 @@ export function CopilotDrawerPlaceholder({
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Khóa phạm vi VN.ITJobs
               </Badge>
-              <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+              <span className="text-xs tabular-nums text-[var(--text-muted)]">
                 Milestone 5
               </span>
             </div>

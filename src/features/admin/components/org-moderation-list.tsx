@@ -291,7 +291,7 @@ export function OrgModerationList({
             >
               <span>{tab.label}</span>
               {tab.value === "pending" ? (
-                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
+                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
                   {pendingCount}
                 </span>
               ) : null}
@@ -354,7 +354,7 @@ export function OrgModerationList({
                         <span className="inline-flex items-center gap-1">
                           <Hash className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
                           <span>MST:</span>
-                          <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+                          <span className="font-medium text-[var(--text-primary)] tabular-nums">
                             {org.taxCode ?? "Chưa cung cấp"}
                           </span>
                         </span>
@@ -382,7 +382,7 @@ export function OrgModerationList({
                           </span>
                         )}
 
-                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                        <span className="inline-flex items-center gap-1 tabular-nums">
                           <Users className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
                           <span>
                             {org.membersCount} thành viên · {org.jobsCount} tin
@@ -403,7 +403,7 @@ export function OrgModerationList({
                             Chưa xác minh tên miền email
                           </Badge>
                         )}
-                        <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                           Cập nhật: {formatDate(org.updatedAt)}
                         </span>
                       </div>
@@ -412,13 +412,13 @@ export function OrgModerationList({
                         className="flex flex-wrap items-center gap-1.5 pt-1"
                         aria-label="Hạn mức doanh nghiệp hiện tại"
                       >
-                        <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                        <Badge variant="outline" className="text-[11px] tabular-nums">
                           Active: {org.freeActiveJobLimit}
                         </Badge>
-                        <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                        <Badge variant="outline" className="text-[11px] tabular-nums">
                           30d publish: {org.freeMonthlyPublishCap}
                         </Badge>
-                        <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                        <Badge variant="outline" className="text-[11px] tabular-nums">
                           Talent invite/ngày: {org.dailyTalentInviteCap}
                         </Badge>
                       </div>
@@ -586,7 +586,7 @@ export function OrgModerationList({
                                 error: null,
                               })
                             }
-                            className="font-mono tabular-nums"
+                            className="tabular-nums"
                           />
                         </div>
 
@@ -607,7 +607,7 @@ export function OrgModerationList({
                                 error: null,
                               })
                             }
-                            className="font-mono tabular-nums"
+                            className="tabular-nums"
                           />
                         </div>
 
@@ -628,7 +628,7 @@ export function OrgModerationList({
                                 error: null,
                               })
                             }
-                            className="font-mono tabular-nums"
+                            className="tabular-nums"
                           />
                         </div>
                       </div>

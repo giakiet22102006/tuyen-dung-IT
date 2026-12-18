@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { ArrowRight, Building2, CheckCircle2, Clock, ShieldAlert } from "lucide-react";
+import { ArrowRight, Clock, ShieldAlert } from "lucide-react";
+import {
+  KpiVerifiedOrgsSticker,
+  NavOrgModerationCraftIcon,
+  VerifiedSealIcon,
+} from "@/components/icons/craft-icons";
 import { PublicShell } from "@/components/layouts/public-shell";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -42,7 +47,7 @@ function renderVerificationBadge(status: OrgVerificationStatus) {
   if (status === "verified") {
     return (
       <Badge variant="sky" className="gap-1">
-        <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+        <VerifiedSealIcon className="h-3.5 w-3.5" />
         <span>Verified Domain</span>
       </Badge>
     );
@@ -106,33 +111,51 @@ export default async function WorkspaceIndexPage() {
         platformRole: session.user.platformRole,
       }}
     >
-      <div className="flex flex-col gap-8">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
-            Workspace Tuyển dụng IT
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Chọn không gian làm việc của công ty bạn tham gia hoặc khởi tạo workspace mới. Mỗi
-            workspace được cô lập quyền theo đường dẫn URL{" "}
-            <span className="font-mono text-xs">/workspace/[orgSlug]</span>.
-          </p>
-        </div>
+      <div className="flex flex-col gap-7">
+        <section className="relative overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] sm:p-6">
+          <div
+            aria-hidden="true"
+            className="vn-daylight-mesh pointer-events-none absolute inset-0 opacity-75"
+          />
+          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <Badge variant="success" className="gap-1.5">
+                  <NavOrgModerationCraftIcon className="h-3.5 w-3.5" />
+                  <span>Workspace HR · Phase 1 Free Beta</span>
+                </Badge>
+                <Badge variant="sky" className="tabular-nums">
+                  {userWorkspaces.length} tổ chức đang tham gia
+                </Badge>
+              </div>
+              <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
+                Workspace Tuyển dụng IT
+              </h1>
+              <p className="mt-1 max-w-[66ch] text-sm text-[var(--text-secondary)]">
+                Chọn không gian làm việc của công ty bạn tham gia hoặc khởi tạo workspace mới. Mỗi
+                workspace được cô lập quyền theo đường dẫn URL{" "}
+                <span className="font-mono text-xs">/workspace/[orgSlug]</span>.
+              </p>
+            </div>
+            <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#bae6fd] bg-white/90 shadow-[var(--shadow-crisp)] sm:inline-flex">
+              <KpiVerifiedOrgsSticker className="h-10 w-10" />
+            </div>
+          </div>
+        </section>
 
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="flex flex-col gap-4 lg:col-span-7">
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            <h2 className="text-base font-semibold text-[var(--text-primary)] tabular-nums">
               Công ty của bạn ({userWorkspaces.length})
             </h2>
 
             {userWorkspaces.length === 0 ? (
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-                  <Building2
-                    className="h-8 w-8 text-[var(--text-muted)]"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <p className="text-sm font-medium text-[var(--text-primary)]">
+              <Card className="shadow-[var(--shadow-crisp)]">
+                <CardContent className="flex flex-col items-center justify-center gap-2.5 py-10 text-center">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#bae6fd] bg-[var(--accent-sky-soft)]">
+                    <KpiVerifiedOrgsSticker className="h-9 w-9" />
+                  </span>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
                     Bạn chưa tham gia workspace công ty nào
                   </p>
                   <p className="max-w-sm text-xs text-[var(--text-muted)]">
@@ -147,19 +170,24 @@ export default async function WorkspaceIndexPage() {
                   <Link
                     key={org.id}
                     href={`/workspace/${org.slug}`}
-                    className="group flex items-center justify-between gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/40"
+                    className="vn-spring-lift group flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)] hover:border-[#7dd3fc]"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-base font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
-                          {org.name}
-                        </span>
-                        {renderVerificationBadge(org.verificationStatus)}
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                        <span className="font-mono">/workspace/{org.slug}</span>
-                        <span aria-hidden="true">·</span>
-                        <Badge variant="secondary">{t(ROLE_LABEL_KEYS[org.role])}</Badge>
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)]">
+                        <NavOrgModerationCraftIcon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-base font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+                            {org.name}
+                          </span>
+                          {renderVerificationBadge(org.verificationStatus)}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                          <span className="font-mono">/workspace/{org.slug}</span>
+                          <span aria-hidden="true">·</span>
+                          <Badge variant="secondary">{t(ROLE_LABEL_KEYS[org.role])}</Badge>
+                        </div>
                       </div>
                     </div>
 
@@ -175,7 +203,7 @@ export default async function WorkspaceIndexPage() {
           </section>
 
           <section className="lg:col-span-5">
-            <Card>
+            <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader>
                 <CardTitle>{t("workspace.createOrganization")}</CardTitle>
                 <CardDescription>

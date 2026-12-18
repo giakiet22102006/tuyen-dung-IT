@@ -517,12 +517,12 @@ afterEach(() => {
 });
 
 describe("AtsWorkspace (3-Pane Mini-ATS UI)", () => {
-  it("renders stage counts in font-mono tabular-nums and filters applicants by stage and knockout", () => {
+  it("renders stage counts in tabular-nums and filters applicants by stage and knockout", () => {
     render(<AtsWorkspace {...buildProps({ memberRole: "owner" })} />);
 
     const allCount = screen.getByTestId("stage-count-all");
     expect(allCount).toHaveTextContent("2");
-    expect(allCount.className).toContain("font-mono");
+    expect(allCount.className).not.toContain("font-mono");
     expect(allCount.className).toContain("tabular-nums");
 
     const techCount = screen.getByTestId(`stage-count-${STAGE_TECH_ID}`);
@@ -605,7 +605,8 @@ describe("AtsWorkspace (3-Pane Mini-ATS UI)", () => {
     expect(screen.queryByTestId("blind-scorecard-lock-banner")).toBeNull();
     const avgBox = screen.getByTestId("scorecard-unlocked-averages");
     expect(avgBox).toHaveTextContent("4.38/5");
-    expect(avgBox.querySelector(".font-mono.tabular-nums")).not.toBeNull();
+    expect(avgBox.querySelector(".tabular-nums")).not.toBeNull();
+    expect(avgBox.querySelector(".font-mono")).toBeNull();
     expect(screen.getByText("Phạm Đồng Nghiệp")).toBeInTheDocument();
   });
 

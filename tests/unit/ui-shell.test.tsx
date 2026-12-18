@@ -5,12 +5,21 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { PublicShell } from "@/components/layouts/public-shell";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { WorkspaceShell } from "@/components/layouts/workspace-shell";
+import { AdminNavLinks } from "@/components/layouts/admin-nav-links";
+import { BrandMascot } from "@/components/brand/brand-mascot";
+import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { HomeMarqueeBand } from "@/components/home/home-marquee-band";
 import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
 import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
 import { TechLogo } from "@/components/icons/tech-logos";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
+import {
+  WELCOME_STORAGE_KEY,
+  appendWelcomeQuery,
+  clearLoginWelcomePending,
+  markLoginWelcomePending,
+} from "@/lib/welcome-splash";
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -34,6 +43,8 @@ vi.mock("@/lib/auth-client", () => ({
 
 afterEach(() => {
   cleanup();
+  clearLoginWelcomePending();
+  window.history.replaceState(null, "", "/");
   vi.clearAllMocks();
 });
 
@@ -288,6 +299,8 @@ describe("CandidateShell", () => {
     );
 
     expect(container.querySelector("svg.vn-brand")).not.toBeNull();
+    expect(container.querySelector(".lucide-sparkles")).toBeNull();
+    expect(container.querySelector(".font-mono")).toBeNull();
     expect(screen.getByRole("link", { name: /Hồ sơ & CV/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đơn ứng tuyển/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Lời mời/i })).toBeInTheDocument();
@@ -312,6 +325,7 @@ describe("WorkspaceShell", () => {
     );
 
     expect(container.querySelector("svg.vn-brand")).not.toBeNull();
+    expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(screen.getByText("FPT Software")).toBeInTheDocument();
     expect(screen.getByText("/workspace/fpt-software")).toBeInTheDocument();
     expect(screen.getByText("HR Recruiter")).toBeInTheDocument();
@@ -320,6 +334,92 @@ describe("WorkspaceShell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /FPT Software/i }));
     expect(container.querySelector("button a")).toBeNull();
+  });
+
+  it("renders AdminNavLinks with Duotone SVG icons and tabular-nums counters without font-mono or Sparkles", () => {
+    const { container } = render(
+      <AdminNavLinks pendingOrgsCount={3} pendingJobsCount={5} openReportsCount={1} />,
+    );
+
+    expect(container.querySelector(".lucide-sparkles")).toBeNull();
+    expect(container.querySelector(".font-mono")).toBeNull();
+    expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
+    expect(screen.getByText("3").className).toContain("tabular-nums");
+    expect(screen.getByText("5").className).toContain("tabular-nums");
+  });
+});
+
+describe("BrandMascot & LoginWelcomeSplash", () => {
+  it("renders BrandMascot with SVG character, Duotone stickers, and zero emojis", () => {
+    const emojiRe = /\p{Extended_Pictographic}/u;
+    const { container } = render(<BrandMascot />);
+
+    const mascot = screen.getByTestId("brand-mascot");
+    expect(mascot.getAttribute("data-animate")).toBe("true");
+    expect(mascot.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
+    expect(container.querySelector(".lucide-sparkles")).toBeNull();
+    expect(emojiRe.test(container.textContent ?? "")).toBe(false);
+  });
+
+  it("safely appends ?welcome=1 while preserving query params, hashes, and blocking external paths", () => {
+    expect(appendWelcomeQuery("/candidate")).toBe("/candidate?welcome=1");
+    expect(appendWelcomeQuery("/search?q=go#results")).toBe("/search?q=go&welcome=1#results");
+    expect(appendWelcomeQuery("//evil.example")).toBe("/candidate?welcome=1");
+  });
+
+  it("stays hidden when no welcome trigger is present", () => {
+    render(<LoginWelcomeSplash userName="Nguyễn Minh" role="candidate" />);
+    expect(screen.queryByTestId("login-welcome-splash")).toBeNull();
+  });
+
+  it("triggers once from sessionStorage, dismisses via Vào ngay button, and never replays on remount", async () => {
+    markLoginWelcomePending();
+    expect(window.sessionStorage.getItem(WELCOME_STORAGE_KEY)).toBe("1");
+
+    const { unmount } = render(<LoginWelcomeSplash userName="Nguyễn Minh" role="candidate" />);
+
+    const dialog = await screen.findByTestId("login-welcome-splash");
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText("Chào mừng trở lại, Nguyễn Minh!")).toBeInTheDocument();
+    expect(screen.getByText("Ứng viên IT")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot")).toBeInTheDocument();
+    // Flag is cleared immediately on consume
+    expect(window.sessionStorage.getItem(WELCOME_STORAGE_KEY)).toBeNull();
+
+    // Clicking "Vào ngay" closes overlay immediately
+    fireEvent.click(screen.getByRole("button", { name: /Vào ngay/i }));
+    expect(screen.queryByTestId("login-welcome-splash")).toBeNull();
+    unmount();
+
+    // Remounting (F5 simulation) does NOT replay the splash
+    render(<LoginWelcomeSplash userName="Nguyễn Minh" role="candidate" />);
+    expect(screen.queryByTestId("login-welcome-splash")).toBeNull();
+  });
+
+  it("triggers once from ?welcome=1 query, strips welcome from URL, and dismisses on Escape", async () => {
+    window.history.replaceState(null, "", "/workspace/fpt-software?tab=jobs&welcome=1#top");
+
+    render(
+      <LoginWelcomeSplash
+        userName="Trần HR"
+        role="workspace"
+        roleLabel="Workspace HR · FPT Software"
+      />,
+    );
+
+    const dialog = await screen.findByTestId("login-welcome-splash");
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText("Chào mừng trở lại, Trần HR!")).toBeInTheDocument();
+    expect(screen.getByText("Workspace HR · FPT Software")).toBeInTheDocument();
+
+    // ?welcome=1 stripped while preserving ?tab=jobs and #top
+    expect(window.location.pathname).toBe("/workspace/fpt-software");
+    expect(window.location.search).toBe("?tab=jobs");
+    expect(window.location.hash).toBe("#top");
+
+    // Pressing Escape dismisses overlay immediately
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("login-welcome-splash")).toBeNull();
   });
 });
 
@@ -413,6 +513,9 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "vn-shake",
       "vn-logo-draw",
       "vn-scroll-reveal",
+      "vn-mascot-hop",
+      "vn-mascot-wave",
+      "vn-splash-progress-fill",
     ]) {
       expect(css).toContain(`@keyframes ${name}`);
     }

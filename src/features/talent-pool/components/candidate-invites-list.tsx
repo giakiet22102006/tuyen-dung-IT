@@ -403,7 +403,7 @@ export function CandidateInvitesList({
                         </CardTitle>
 
                         <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                          <span className="font-mono font-semibold text-[var(--status-success-text)] tabular-nums">
+                          <span className="font-semibold text-[var(--status-success-text)] tabular-nums">
                             {salaryLabel}
                           </span>
                           <span className="inline-flex items-center gap-1">
@@ -423,7 +423,7 @@ export function CandidateInvitesList({
 
                     <div className="flex flex-col items-end gap-1.5">
                       <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-                      <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                      <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] tabular-nums">
                         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>
                           {t("invites.expiresLabel", { date: expiryDateLabel })}
@@ -660,7 +660,7 @@ export function CandidateInvitesList({
             <div className="rounded-lg border border-[var(--status-warning)]/25 bg-[var(--status-warning-soft)] p-3.5 text-sm text-[var(--status-warning-text)]">
               <p className="font-medium">
                 Thời gian chờ{" "}
-                <span className="font-mono font-semibold tabular-nums">{COOLDOWN_DAYS}</span> ngày
+                <span className="font-semibold tabular-nums">{COOLDOWN_DAYS}</span> ngày
               </p>
               <p className="mt-1 text-xs leading-relaxed">{t("invites.declineConfirmNote")}</p>
             </div>

@@ -286,7 +286,7 @@ export function WorkspaceJobsTable({
               />
               <span>{t("jobs.quotaTitle")}</span>
             </div>
-            <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+            <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
               {quota.activeJobsUsed}/{quota.activeJobsLimit} tin đang mở ·{" "}
               {quota.monthlyPublishesUsed}/{quota.monthlyPublishesCap} lượt đăng / 30 ngày
             </p>
@@ -296,7 +296,7 @@ export function WorkspaceJobsTable({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>Tin đang mở</span>
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {quota.activeJobsUsed}/{quota.activeJobsLimit}
                 </span>
               </div>
@@ -324,7 +324,7 @@ export function WorkspaceJobsTable({
                   <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   Lượt đăng mới (30 ngày)
                 </span>
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {quota.monthlyPublishesUsed}/{quota.monthlyPublishesCap}
                 </span>
               </div>
@@ -390,7 +390,7 @@ export function WorkspaceJobsTable({
               )}
             >
               <span>{tab.label}</span>
-              <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-xs tabular-nums text-[var(--text-primary)]">
+              <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs tabular-nums text-[var(--text-primary)]">
                 {tabCounts[tab.key]}
               </span>
             </button>
@@ -497,7 +497,7 @@ export function WorkspaceJobsTable({
                     </td>
 
                     <td className="px-4 py-3.5 align-top">
-                      <div className="font-mono text-sm font-medium text-[var(--text-primary)] tabular-nums">
+                      <div className="text-sm font-medium text-[var(--text-primary)] tabular-nums">
                         {salary.primaryText}
                       </div>
                       {salary.typeLabel ? (
@@ -506,10 +506,10 @@ export function WorkspaceJobsTable({
                     </td>
 
                     <td className="px-4 py-3.5 align-top">
-                      <div className="font-mono text-sm text-[var(--text-primary)] tabular-nums">
+                      <div className="text-sm text-[var(--text-primary)] tabular-nums">
                         {job.applicationsCount} hồ sơ
                       </div>
-                      <div className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                      <div className="text-xs text-[var(--text-muted)] tabular-nums">
                         Tuyển {job.hiredCount}/{job.headcount}
                       </div>
                       <Link

@@ -297,7 +297,7 @@ export function SalaryCalculatorClient({
                       aria-pressed={currency === code}
                       onClick={() => handleCurrencyChange(code)}
                       className={cn(
-                        "cursor-pointer rounded px-2.5 py-1 font-mono text-xs font-semibold transition-colors duration-150",
+                        "cursor-pointer rounded px-2.5 py-1 text-xs font-semibold transition-colors duration-150",
                         currency === code
                           ? "bg-[var(--bg-surface)] text-[var(--accent-primary)]"
                           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -316,9 +316,9 @@ export function SalaryCalculatorClient({
                   value={amount > 0 ? VND_FORMATTER.format(amount) : ""}
                   onChange={handleAmountChange}
                   placeholder={currency === "VND" ? "50.000.000" : "2.000"}
-                  className="pr-14 font-mono text-base font-semibold tabular-nums"
+                  className="pr-14 text-base font-semibold tabular-nums"
                 />
-                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs font-medium text-[var(--text-muted)]">
+                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-[var(--text-muted)]">
                   {currency}
                 </span>
               </div>
@@ -337,7 +337,7 @@ export function SalaryCalculatorClient({
                         type="button"
                         onClick={() => setAmount(preset.value)}
                         className={cn(
-                          "cursor-pointer rounded-full border px-3 py-1 font-mono text-xs font-medium tabular-nums transition-colors duration-150",
+                          "cursor-pointer rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors duration-150",
                           active
                             ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                             : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
@@ -363,13 +363,13 @@ export function SalaryCalculatorClient({
                     inputMode="numeric"
                     value={exchangeRate > 0 ? VND_FORMATTER.format(exchangeRate) : ""}
                     onChange={handleExchangeRateChange}
-                    className="pr-14 font-mono text-sm tabular-nums"
+                    className="pr-14 text-sm tabular-nums"
                   />
-                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-[var(--text-muted)]">
+                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-[var(--text-muted)]">
                     VND
                   </span>
                 </div>
-                <p className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                <p className="text-xs tabular-nums text-[var(--text-muted)]">
                   Quy đổi: {formatVnd(amountVnd)}
                 </p>
               </div>
@@ -396,7 +396,7 @@ export function SalaryCalculatorClient({
                   <span className="text-sm font-semibold text-[var(--text-primary)]">
                     {t("salaryPage.periodH2")}
                   </span>
-                  <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                  <span className="text-xs tabular-nums text-[var(--text-secondary)]">
                     Lương cơ sở 2.530.000 ₫ · Trần BHXH/BHYT 50.600.000 ₫
                   </span>
                 </button>
@@ -415,7 +415,7 @@ export function SalaryCalculatorClient({
                   <span className="text-sm font-semibold text-[var(--text-primary)]">
                     {t("salaryPage.periodH1")}
                   </span>
-                  <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                  <span className="text-xs tabular-nums text-[var(--text-secondary)]">
                     Lương cơ sở 2.340.000 ₫ · Trần BHXH/BHYT 46.800.000 ₫
                   </span>
                 </button>
@@ -448,7 +448,7 @@ export function SalaryCalculatorClient({
                         <span className="text-sm font-semibold text-[var(--text-primary)]">
                           {option.label}
                         </span>
-                        <span className="font-mono text-xs font-medium tabular-nums text-[var(--accent-primary)]">
+                        <span className="text-xs font-medium tabular-nums text-[var(--accent-primary)]">
                           {option.minWageShort}
                         </span>
                       </div>
@@ -469,10 +469,10 @@ export function SalaryCalculatorClient({
               </div>
               <div className="flex items-center justify-between rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2">
                 <div>
-                  <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                  <p className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                     <span data-testid="dependents-count">{dependents}</span> người phụ thuộc
                   </p>
-                  <p className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                  <p className="text-xs tabular-nums text-[var(--text-muted)]">
                     Giảm trừ: {formatVnd(breakdown.dependentDeductionVnd)} · Bản thân 15,5tr
                   </p>
                 </div>
@@ -523,12 +523,12 @@ export function SalaryCalculatorClient({
                   </p>
                   <p
                     data-testid="primary-salary-output"
-                    className="mt-1 font-mono text-3xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-primary)] sm:text-4xl"
+                    className="mt-1 font-display text-3xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-primary)] sm:text-4xl"
                   >
                     {formatVnd(primaryValueVnd)}
                   </p>
                   {currency === "USD" ? (
-                    <p className="mt-1 font-mono text-sm font-medium tabular-nums text-[var(--status-success-text)]/80">
+                    <p className="mt-1 text-sm font-medium tabular-nums text-[var(--status-success-text)]/80">
                       Tương đương {formatUsdFromVnd(primaryValueVnd, safeRate)} / tháng
                     </p>
                   ) : null}
@@ -540,11 +540,11 @@ export function SalaryCalculatorClient({
                   </p>
                   <p
                     data-testid="active-sihi-cap"
-                    className="mt-0.5 font-mono text-base font-bold tabular-nums text-[var(--accent-sky-text)]"
+                    className="mt-0.5 text-base font-bold tabular-nums text-[var(--accent-sky-text)]"
                   >
                     {formatVnd(breakdown.policy.siHiCap)}
                   </p>
-                  <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                  <p className="mt-0.5 text-xs tabular-nums text-[var(--text-muted)]">
                     20 × {formatVnd(breakdown.policy.baseSalary)}
                   </p>
                 </div>
@@ -572,7 +572,7 @@ export function SalaryCalculatorClient({
                     <span key={segment.key} className="inline-flex items-center gap-1.5">
                       <span className={cn("h-2 w-2 rounded-full", segment.barClass)} aria-hidden="true" />
                       <span className="text-[var(--text-secondary)]">{segment.label}</span>
-                      <span className={cn("font-mono font-semibold tabular-nums", segment.textClass)}>
+                      <span className={cn("font-semibold tabular-nums", segment.textClass)}>
                         {segment.pct}%
                       </span>
                     </span>
@@ -586,7 +586,7 @@ export function SalaryCalculatorClient({
                   <p className="text-xs font-medium text-[var(--text-muted)]">{secondaryLabel}</p>
                   <p
                     data-testid="secondary-salary-output"
-                    className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]"
+                    className="mt-1 text-base font-semibold tabular-nums text-[var(--text-primary)]"
                   >
                     {formatVnd(secondaryValueVnd)}
                   </p>
@@ -597,7 +597,7 @@ export function SalaryCalculatorClient({
                   </p>
                   <p
                     data-testid="total-insurance-output"
-                    className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--accent-sky-text)]"
+                    className="mt-1 text-base font-semibold tabular-nums text-[var(--accent-sky-text)]"
                   >
                     -{formatVnd(breakdown.totalInsuranceVnd)}
                   </p>
@@ -608,7 +608,7 @@ export function SalaryCalculatorClient({
                   </p>
                   <p
                     data-testid="total-pit-output"
-                    className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--accent-coral-text)]"
+                    className="mt-1 text-base font-semibold tabular-nums text-[var(--accent-coral-text)]"
                   >
                     -{formatVnd(breakdown.pitVnd)}
                   </p>
@@ -640,7 +640,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-gross"
-                      className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]"
+                      className="px-3 py-2.5 text-right font-semibold tabular-nums text-[var(--text-primary)]"
                     >
                       {formatVnd(breakdown.grossVnd)}
                     </td>
@@ -649,14 +649,14 @@ export function SalaryCalculatorClient({
                     <td className="px-3 py-2.5 text-[var(--text-secondary)]">
                       <span>{t("salaryPage.bhxhEmployee")}</span>
                       {isSiHiCapped ? (
-                        <span className="ml-2 font-mono text-xs text-[var(--text-muted)]">
+                        <span className="ml-2 text-xs text-[var(--text-muted)]">
                           (trần {formatVnd(breakdown.policy.siHiCap)})
                         </span>
                       ) : null}
                     </td>
                     <td
                       data-testid="breakdown-bhxh"
-                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--accent-sky-text)]"
+                      className="px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
                     >
                       -{formatVnd(breakdown.socialInsuranceVnd)}
                     </td>
@@ -667,7 +667,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-bhyt"
-                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--accent-sky-text)]"
+                      className="px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
                     >
                       -{formatVnd(breakdown.healthInsuranceVnd)}
                     </td>
@@ -676,14 +676,14 @@ export function SalaryCalculatorClient({
                     <td className="px-3 py-2.5 text-[var(--text-secondary)]">
                       <span>{t("salaryPage.bhtnEmployee")}</span>
                       {isUiCapped ? (
-                        <span className="ml-2 font-mono text-xs text-[var(--text-muted)]">
+                        <span className="ml-2 text-xs text-[var(--text-muted)]">
                           (trần Vùng {region}: {formatVnd(uiCap)})
                         </span>
                       ) : null}
                     </td>
                     <td
                       data-testid="breakdown-bhtn"
-                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--accent-sky-text)]"
+                      className="px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
                     >
                       -{formatVnd(breakdown.unemploymentInsuranceVnd)}
                     </td>
@@ -692,7 +692,7 @@ export function SalaryCalculatorClient({
                     <td className="px-3 py-2.5 font-medium text-[var(--text-primary)]">
                       {t("salaryPage.incomeBeforeTax")}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--text-primary)]">
+                    <td className="px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]">
                       {formatVnd(breakdown.incomeBeforeTaxVnd)}
                     </td>
                   </tr>
@@ -700,7 +700,7 @@ export function SalaryCalculatorClient({
                     <td className="px-3 py-2.5 text-[var(--text-secondary)]">
                       {t("salaryPage.personalDeduction")}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
                       -{formatVnd(breakdown.personalDeductionVnd)}
                     </td>
                   </tr>
@@ -710,7 +710,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-dependent-deduction"
-                      className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]"
+                      className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]"
                     >
                       -{formatVnd(breakdown.dependentDeductionVnd)}
                     </td>
@@ -721,7 +721,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-taxable-income"
-                      className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--text-primary)]"
+                      className="px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]"
                     >
                       {formatVnd(breakdown.taxableIncomeVnd)}
                     </td>
@@ -730,7 +730,7 @@ export function SalaryCalculatorClient({
                     <td className="px-3 py-2.5 text-[var(--text-secondary)]">
                       {t("salaryPage.resultTaxLabel")}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--accent-coral-text)]">
+                    <td className="px-3 py-2.5 text-right font-medium tabular-nums text-[var(--accent-coral-text)]">
                       -{formatVnd(breakdown.pitVnd)}
                     </td>
                   </tr>
@@ -740,7 +740,7 @@ export function SalaryCalculatorClient({
                     </td>
                     <td
                       data-testid="breakdown-net"
-                      className="px-3 py-3 text-right font-mono text-base font-bold tabular-nums text-[var(--status-success-text)]"
+                      className="px-3 py-3 text-right text-base font-bold tabular-nums text-[var(--status-success-text)]"
                     >
                       {formatVnd(breakdown.netVnd)}
                     </td>
@@ -782,15 +782,15 @@ export function SalaryCalculatorClient({
                             {formatBracketRange(bracket)}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                        <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
                           {Math.round(bracket.rate * 100)}%
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                        <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
                           {formatVnd(bracket.taxableAmountVnd)}
                         </td>
                         <td
                           className={cn(
-                            "px-3 py-2.5 text-right font-mono tabular-nums",
+                            "px-3 py-2.5 text-right tabular-nums",
                             isActive
                               ? "font-semibold text-[var(--accent-coral-text)]"
                               : "text-[var(--text-muted)]"
@@ -821,25 +821,25 @@ export function SalaryCalculatorClient({
               <div className="divide-y divide-[var(--border-default)] rounded-lg border border-[var(--border-default)]">
                 <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.resultGrossLabel")}</span>
-                  <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+                  <span className="font-medium tabular-nums text-[var(--text-primary)]">
                     {formatVnd(breakdown.grossVnd)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.employerBhxh")}</span>
-                  <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                  <span className="tabular-nums text-[var(--text-secondary)]">
                     {formatVnd(breakdown.employerSocialInsuranceVnd)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.employerBhyt")}</span>
-                  <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                  <span className="tabular-nums text-[var(--text-secondary)]">
                     {formatVnd(breakdown.employerHealthInsuranceVnd)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.employerBhtn")}</span>
-                  <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                  <span className="tabular-nums text-[var(--text-secondary)]">
                     {formatVnd(breakdown.employerUnemploymentInsuranceVnd)}
                   </span>
                 </div>
@@ -849,7 +849,7 @@ export function SalaryCalculatorClient({
                   </span>
                   <span
                     data-testid="employer-total-cost"
-                    className="font-mono text-base font-bold tabular-nums text-[var(--text-primary)]"
+                    className="text-base font-bold tabular-nums text-[var(--text-primary)]"
                   >
                     {formatVnd(breakdown.employerTotalCostVnd)}
                   </span>

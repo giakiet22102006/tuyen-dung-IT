@@ -9,9 +9,9 @@ import {
   ClipboardCheck,
   Info,
   Loader2,
-  Sparkles,
   Wand2,
 } from "lucide-react";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -221,7 +221,7 @@ export function AiJdAssistantPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
-              <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <CopilotCompassMark className="h-4 w-4" />
             </span>
             <CardTitle className="text-base">{t("aiJd.title")}</CardTitle>
           </div>
@@ -401,7 +401,7 @@ export function AiJdAssistantPanel({
                 </span>
                 <span
                   data-testid="jd-lint-score"
-                  className="font-mono text-base font-bold tabular-nums text-[var(--text-primary)]"
+                  className="font-display text-base font-bold tabular-nums text-[var(--text-primary)]"
                 >
                   {lintResult.qualityScore}/100
                 </span>
@@ -410,7 +410,7 @@ export function AiJdAssistantPanel({
               <Badge
                 data-testid="jd-lint-grade"
                 variant={GRADE_BADGE_VARIANT[lintResult.grade]}
-                className="font-mono tabular-nums"
+                className="tabular-nums"
               >
                 Hạng {lintResult.grade}
               </Badge>

@@ -240,7 +240,7 @@ export function CandidateOfferCard({
                   </Badge>
                 ) : null}
               </div>
-              <CardTitle className="font-mono text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--status-success-text)]">
+              <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--status-success-text)]">
                 {primaryOffer.salarySummary}
               </CardTitle>
             </div>
@@ -262,7 +262,7 @@ export function CandidateOfferCard({
                 <p
                   data-testid="offer-countdown"
                   className={cn(
-                    "mt-0.5 inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums",
+                    "mt-0.5 inline-flex items-center gap-1 text-xs font-semibold tabular-nums",
                     countdown.isExpiringSoon
                       ? "text-[#D97706]"
                       : "text-[var(--text-primary)]",
@@ -272,7 +272,7 @@ export function CandidateOfferCard({
                   <span>{countdown.label}</span>
                 </p>
               ) : primaryOffer.respondedAt ? (
-                <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                <p className="mt-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
                   Phản hồi: {formatVietnamDateTimeLabel(toDate(primaryOffer.respondedAt))}
                 </p>
               ) : null}
@@ -308,7 +308,7 @@ export function CandidateOfferCard({
                   <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{t("offer.startDateLabel")}</span>
                 </p>
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                   {formatVietnamDateLabel(toDate(primaryOffer.startDate))}
                 </p>
               </div>
@@ -384,11 +384,11 @@ export function CandidateOfferCard({
                 <Badge variant={getOfferStatusBadgeVariant(item.status)}>
                   {t(`offer.statuses.${item.status}`)}
                 </Badge>
-                <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                <span className="font-semibold tabular-nums text-[var(--text-primary)]">
                   {item.salarySummary}
                 </span>
               </div>
-              <span className="font-mono tabular-nums text-[var(--text-muted)]">
+              <span className="tabular-nums text-[var(--text-muted)]">
                 {formatVietnamDateTimeLabel(toDate(item.createdAt))}
               </span>
             </div>
