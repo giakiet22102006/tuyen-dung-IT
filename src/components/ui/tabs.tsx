@@ -55,10 +55,61 @@ export function Tabs({
   );
 }
 
-export function TabsList({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+export function TabsList({
+  className,
+  onKeyDown,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented) {
+      return;
+    }
+
+    const tabs = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])'),
+    );
+    if (tabs.length === 0) {
+      return;
+    }
+
+    const currentIndex = tabs.findIndex(
+      (tab) => tab === document.activeElement || tab === event.target,
+    );
+    if (currentIndex === -1) {
+      return;
+    }
+
+    let nextIndex = -1;
+    switch (event.key) {
+      case "ArrowRight":
+        nextIndex = (currentIndex + 1) % tabs.length;
+        break;
+      case "ArrowLeft":
+        nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    if (nextTab) {
+      nextTab.focus();
+      nextTab.click();
+    }
+  };
+
   return (
     <div
       role="tablist"
+      onKeyDown={handleKeyDown}
       className={cn(
         "inline-flex items-center gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1",
         className,
@@ -72,7 +123,13 @@ export interface TabsTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonE
   value: string;
 }
 
-export function TabsTrigger({ value, className, onClick, ...props }: TabsTriggerProps) {
+export function TabsTrigger({
+  value,
+  className,
+  onClick,
+  tabIndex,
+  ...props
+}: TabsTriggerProps) {
   const { value: activeValue, setValue } = useTabsContext();
   const isActive = activeValue === value;
 
@@ -81,6 +138,7 @@ export function TabsTrigger({ value, className, onClick, ...props }: TabsTrigger
       type="button"
       role="tab"
       aria-selected={isActive}
+      tabIndex={tabIndex ?? (isActive ? 0 : -1)}
       data-state={isActive ? "active" : "inactive"}
       className={cn(
         "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150",

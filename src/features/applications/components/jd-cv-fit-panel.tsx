@@ -117,9 +117,9 @@ export function JdCvFitPanel({
             <CopilotCompassMark className="h-4 w-4" />
             <span>{t("jdCvFit.title")}</span>
           </CardTitle>
-          <Badge variant="success" className="font-mono text-[11px]">
+          <Badge variant="success" className="text-[11px]">
             <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-            redactCvPii()
+            Đã ẩn danh PII
           </Badge>
         </div>
         <p className="text-xs leading-relaxed text-[var(--text-muted)]">

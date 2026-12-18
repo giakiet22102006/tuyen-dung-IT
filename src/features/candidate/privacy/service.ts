@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   candidateBlockedCompanies,
@@ -6,6 +6,7 @@ import {
   organizations,
   talentInvites,
 } from "@/db/schema";
+import { escapeLikePattern } from "@/features/jobs/queries";
 import {
   findOrganizationIdsMatchingDomain,
   normalizeEmailDomain,
@@ -54,6 +55,56 @@ export interface BlockDomainResult {
   emailDomain: string;
   matchedOrganizationCount: number;
   cancelledInvitesCount: number;
+}
+
+export interface SearchBlockableOrganizationItem {
+  id: string;
+  name: string;
+  slug: string;
+  verifiedEmailDomains: string[];
+}
+
+const MAX_BLOCKABLE_ORG_SEARCH_LIMIT = 20;
+
+/**
+ * Searches verified, non-banned, non-deleted organizations on the server using bounded ILIKE
+ * so candidates can discover and block companies beyond the initial 50 preloaded items.
+ */
+export async function searchOrganizationsForBlock(
+  rawQuery: string,
+  limit = 12
+): Promise<SearchBlockableOrganizationItem[]> {
+  const safeLimit = Math.min(MAX_BLOCKABLE_ORG_SEARCH_LIMIT, Math.max(1, Math.floor(limit)));
+  const q = rawQuery.replace(/\s+/g, " ").trim().slice(0, 120);
+  const conditions = [
+    eq(organizations.verificationStatus, "verified"),
+    isNull(organizations.bannedAt),
+    isNull(organizations.deletedAt),
+  ];
+
+  if (q.length > 0) {
+    const pattern = `%${escapeLikePattern(q)}%`;
+    const matchExpr = or(
+      ilike(organizations.name, pattern),
+      ilike(organizations.slug, pattern),
+      sql`array_to_string(${organizations.verifiedEmailDomains}, ' ') ILIKE ${pattern} ESCAPE '\\'`
+    );
+    if (matchExpr) {
+      conditions.push(matchExpr);
+    }
+  }
+
+  return await db
+    .select({
+      id: organizations.id,
+      name: organizations.name,
+      slug: organizations.slug,
+      verifiedEmailDomains: organizations.verifiedEmailDomains,
+    })
+    .from(organizations)
+    .where(and(...conditions))
+    .orderBy(asc(organizations.name))
+    .limit(safeLimit);
 }
 
 export async function listCandidatePrivacyBlocks(userId: string): Promise<CandidatePrivacyBlocks> {

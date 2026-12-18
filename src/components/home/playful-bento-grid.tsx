@@ -51,12 +51,11 @@ export function PlayfulBentoGrid() {
     () => grossToNet2026({ grossVnd: grossMillions * 1_000_000, region: 1, dependents: 0 }),
     [grossMillions],
   );
-  const netRatio = Math.max(0, Math.min(100, (salary.netVnd / salary.grossVnd) * 100));
-  const insRatio = Math.max(
-    0,
-    Math.min(100 - netRatio, (salary.totalInsuranceVnd / salary.grossVnd) * 100),
+  const netScale = Math.max(0, Math.min(1, salary.netVnd / Math.max(1, salary.grossVnd)));
+  const netPlusInsScale = Math.max(
+    netScale,
+    Math.min(1, (salary.netVnd + salary.totalInsuranceVnd) / Math.max(1, salary.grossVnd)),
   );
-  const pitRatio = Math.max(0, 100 - netRatio - insRatio);
 
   // Tile 2: 1-tap self-scheduling slot picker toy
   const [selectedSlotId, setSelectedSlotId] = React.useState<string>("thu");
@@ -69,8 +68,12 @@ export function PlayfulBentoGrid() {
 
   const avgScore = ((designScore + codeScore) / 2).toFixed(1);
 
-  function openCopilotDrawer() {
-    window.dispatchEvent(new CustomEvent("vnitjobs:open-copilot"));
+  function openCopilotDrawer(prompt?: string) {
+    window.dispatchEvent(
+      new CustomEvent("vnitjobs:open-copilot", {
+        detail: prompt ? { prompt } : undefined,
+      }),
+    );
   }
 
   return (
@@ -110,7 +113,7 @@ export function PlayfulBentoGrid() {
 
             <Link
               href="/salary"
-              className="inline-flex items-center gap-1 rounded-full border border-[#a7f3d0] bg-white px-3 py-1 text-xs font-semibold text-[#065f46] transition-colors duration-150 hover:bg-[#d1fae5]"
+              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#a7f3d0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#065f46] transition-colors duration-150 hover:bg-[#d1fae5]"
             >
               <span>Bảng chi tiết</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -148,7 +151,7 @@ export function PlayfulBentoGrid() {
                   type="button"
                   onClick={() => setGrossMillions(preset)}
                   className={cn(
-                    "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums transition-colors duration-150",
+                    "inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full border px-3 text-xs font-semibold tabular-nums transition-colors duration-150",
                     grossMillions === preset
                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
                       : "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
@@ -180,22 +183,22 @@ export function PlayfulBentoGrid() {
               </div>
             </div>
 
-            {/* Tri-Tone stacked proportion bar */}
+            {/* Tri-Tone stacked proportion bar (GPU-only scaleX transforms) */}
             <div
-              className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+              className="relative mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
               aria-hidden="true"
             >
               <div
-                className="bg-[var(--accent-signal)] transition-[width] duration-200"
-                style={{ width: `${netRatio.toFixed(1)}%` }}
+                className="absolute inset-0 origin-left bg-[var(--accent-coral)] transition-transform duration-200"
+                style={{ transform: "scaleX(1)" }}
               />
               <div
-                className="bg-[var(--accent-sky)] transition-[width] duration-200"
-                style={{ width: `${insRatio.toFixed(1)}%` }}
+                className="absolute inset-0 origin-left bg-[var(--accent-sky)] transition-transform duration-200"
+                style={{ transform: `scaleX(${netPlusInsScale.toFixed(4)})` }}
               />
               <div
-                className="bg-[var(--accent-coral)] transition-[width] duration-200"
-                style={{ width: `${pitRatio.toFixed(1)}%` }}
+                className="absolute inset-0 origin-left bg-[var(--accent-signal)] transition-transform duration-200"
+                style={{ transform: `scaleX(${netScale.toFixed(4)})` }}
               />
             </div>
           </div>
@@ -295,8 +298,8 @@ export function PlayfulBentoGrid() {
               <button
                 key={prompt}
                 type="button"
-                onClick={openCopilotDrawer}
-                className="group flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#bae6fd]/90 bg-white/90 px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-sky)] hover:bg-[#e0f2fe]/50"
+                onClick={() => openCopilotDrawer(prompt)}
+                className="group flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#bae6fd]/90 bg-white/90 px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-sky)] hover:bg-[#e0f2fe]/50"
               >
                 <span>“{prompt}”</span>
                 <ArrowRight
@@ -310,7 +313,7 @@ export function PlayfulBentoGrid() {
 
           <button
             type="button"
-            onClick={openCopilotDrawer}
+            onClick={() => openCopilotDrawer()}
             className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-sky)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-sky-hover)]"
           >
             <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95">
@@ -360,7 +363,7 @@ export function PlayfulBentoGrid() {
                     onClick={() => setDesignScore(value)}
                     aria-label={`${value} điểm Thiết kế hệ thống`}
                     className={cn(
-                      "h-7 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
+                      "min-h-9 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
                       value <= designScore
                         ? "bg-[#10b981] text-[#052e16]"
                         : "bg-white/10 text-[#94a3b8] hover:bg-white/15",
@@ -388,7 +391,7 @@ export function PlayfulBentoGrid() {
                     onClick={() => setCodeScore(value)}
                     aria-label={`${value} điểm Go và Concurrency`}
                     className={cn(
-                      "h-7 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
+                      "min-h-9 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
                       value <= codeScore
                         ? "bg-[#38bdf8] text-[#082f49]"
                         : "bg-white/10 text-[#94a3b8] hover:bg-white/15",

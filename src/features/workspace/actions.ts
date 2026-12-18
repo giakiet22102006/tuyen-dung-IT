@@ -1,10 +1,18 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { invitations, members, organizations, users } from "@/db/schema";
+import {
+  auditLogs,
+  invitations,
+  jobCollaborators,
+  jobs,
+  members,
+  organizations,
+  users,
+} from "@/db/schema";
 import {
   AuthGuardError,
   requireOrgMember,
@@ -14,11 +22,15 @@ import {
   acceptOrgInvitationSchema,
   createOrganizationSchema,
   inviteOrgMemberSchema,
+  removeOrgMemberSchema,
   revokeOrgInvitationSchema,
+  updateOrgMemberRoleSchema,
   type AcceptOrgInvitationInput,
   type CreateOrganizationInput,
   type InviteOrgMemberInput,
+  type RemoveOrgMemberInput,
   type RevokeOrgInvitationInput,
+  type UpdateOrgMemberRoleInput,
 } from "@/features/workspace/schemas";
 import { renderOrgInviteEmail } from "@/lib/email-templates";
 import { getServerEnv } from "@/lib/env";
@@ -365,5 +377,246 @@ export async function acceptOrgInvitationAction(
     }
     logger.error({ err: error }, "acceptOrgInvitationAction failed");
     return { ok: false, error: "Không thể chấp nhận lời mời lúc này. Vui lòng thử lại." };
+  }
+}
+
+export type UpdateOrgMemberRoleResult =
+  | { ok: true; memberId: string; role: UpdateOrgMemberRoleInput["role"] }
+  | { ok: false; error: string };
+
+export async function updateOrgMemberRoleAction(
+  input: UpdateOrgMemberRoleInput,
+): Promise<UpdateOrgMemberRoleResult> {
+  try {
+    const parsed = updateOrgMemberRoleSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Thông tin cập nhật vai trò không hợp lệ.",
+      };
+    }
+
+    const { orgSlug, memberId, role: nextRole } = parsed.data;
+    // URL-scoped RBAC: only owner or company_admin may manage team roles
+    const ctx = await requireOrgMember(orgSlug, ["owner", "company_admin"]);
+
+    if (ctx.member.role === "company_admin" && nextRole === "owner") {
+      return {
+        ok: false,
+        error: "Company Admin không thể cấp quyền Chủ sở hữu (Owner).",
+      };
+    }
+
+    const outcome = await db.transaction(async (tx) => {
+      const [target] = await tx
+        .select({
+          id: members.id,
+          userId: members.userId,
+          role: members.role,
+        })
+        .from(members)
+        .where(and(eq(members.id, memberId), eq(members.organizationId, ctx.organization.id)))
+        .limit(1);
+
+      if (!target) {
+        return { ok: false as const, error: "Không tìm thấy thành viên trong workspace này." };
+      }
+
+      if (target.userId === ctx.session.user.id) {
+        return {
+          ok: false as const,
+          error: "Bạn không thể tự thay đổi vai trò của chính mình.",
+        };
+      }
+
+      if (ctx.member.role === "company_admin" && target.role === "owner") {
+        return {
+          ok: false as const,
+          error: "Company Admin không có quyền chỉnh sửa Chủ sở hữu (Owner).",
+        };
+      }
+
+      if (target.role === nextRole) {
+        return { ok: true as const, memberId: target.id, role: nextRole };
+      }
+
+      if (target.role === "owner" && nextRole !== "owner") {
+        const orgOwners = await tx
+          .select({ id: members.id })
+          .from(members)
+          .where(
+            and(
+              eq(members.organizationId, ctx.organization.id),
+              eq(members.role, "owner"),
+            ),
+          )
+          .for("update");
+
+        if (orgOwners.length <= 1) {
+          return {
+            ok: false as const,
+            error: "Không thể hạ quyền Chủ sở hữu (Owner) cuối cùng của workspace.",
+          };
+        }
+      }
+
+      await tx
+        .update(members)
+        .set({ role: nextRole })
+        .where(and(eq(members.id, target.id), eq(members.organizationId, ctx.organization.id)));
+
+      await tx.insert(auditLogs).values({
+        actorUserId: ctx.session.user.id,
+        organizationId: ctx.organization.id,
+        action: "workspace.member_role_updated",
+        targetType: "member",
+        targetId: target.id,
+        metadataJson: {
+          targetUserId: target.userId,
+          previousRole: target.role,
+          nextRole,
+        },
+      });
+
+      return { ok: true as const, memberId: target.id, role: nextRole };
+    });
+
+    if (!outcome.ok) {
+      return outcome;
+    }
+
+    revalidatePath(`/workspace/${orgSlug}/team`);
+    revalidatePath(`/workspace/${orgSlug}`);
+    return outcome;
+  } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return { ok: false, error: error.message };
+    }
+    logger.error({ err: error }, "updateOrgMemberRoleAction failed");
+    return { ok: false, error: "Không thể cập nhật vai trò thành viên lúc này." };
+  }
+}
+
+export type RemoveOrgMemberResult =
+  | { ok: true; memberId: string }
+  | { ok: false; error: string };
+
+export async function removeOrgMemberAction(
+  input: RemoveOrgMemberInput,
+): Promise<RemoveOrgMemberResult> {
+  try {
+    const parsed = removeOrgMemberSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Yêu cầu xóa thành viên không hợp lệ.",
+      };
+    }
+
+    const { orgSlug, memberId } = parsed.data;
+    // URL-scoped RBAC: only owner or company_admin may remove members
+    const ctx = await requireOrgMember(orgSlug, ["owner", "company_admin"]);
+
+    const outcome = await db.transaction(async (tx) => {
+      const [target] = await tx
+        .select({
+          id: members.id,
+          userId: members.userId,
+          role: members.role,
+        })
+        .from(members)
+        .where(and(eq(members.id, memberId), eq(members.organizationId, ctx.organization.id)))
+        .limit(1);
+
+      if (!target) {
+        return { ok: false as const, error: "Không tìm thấy thành viên trong workspace này." };
+      }
+
+      if (target.userId === ctx.session.user.id) {
+        return {
+          ok: false as const,
+          error: "Bạn không thể tự xóa chính mình khỏi workspace.",
+        };
+      }
+
+      if (ctx.member.role === "company_admin" && target.role === "owner") {
+        return {
+          ok: false as const,
+          error: "Company Admin không có quyền xóa Chủ sở hữu (Owner).",
+        };
+      }
+
+      if (target.role === "owner") {
+        const orgOwners = await tx
+          .select({ id: members.id })
+          .from(members)
+          .where(
+            and(
+              eq(members.organizationId, ctx.organization.id),
+              eq(members.role, "owner"),
+            ),
+          )
+          .for("update");
+
+        if (orgOwners.length <= 1) {
+          return {
+            ok: false as const,
+            error: "Không thể xóa Chủ sở hữu (Owner) cuối cùng của workspace.",
+          };
+        }
+      }
+
+      const orgJobs = await tx
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(eq(jobs.organizationId, ctx.organization.id));
+
+      if (orgJobs.length > 0) {
+        await tx
+          .delete(jobCollaborators)
+          .where(
+            and(
+              eq(jobCollaborators.userId, target.userId),
+              inArray(
+                jobCollaborators.jobId,
+                orgJobs.map((j) => j.id),
+              ),
+            ),
+          );
+      }
+
+      await tx
+        .delete(members)
+        .where(and(eq(members.id, target.id), eq(members.organizationId, ctx.organization.id)));
+
+      await tx.insert(auditLogs).values({
+        actorUserId: ctx.session.user.id,
+        organizationId: ctx.organization.id,
+        action: "workspace.member_removed",
+        targetType: "member",
+        targetId: target.id,
+        metadataJson: {
+          targetUserId: target.userId,
+          removedRole: target.role,
+        },
+      });
+
+      return { ok: true as const, memberId: target.id };
+    });
+
+    if (!outcome.ok) {
+      return outcome;
+    }
+
+    revalidatePath("/workspace");
+    revalidatePath(`/workspace/${orgSlug}`);
+    revalidatePath(`/workspace/${orgSlug}/team`);
+    return outcome;
+  } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return { ok: false, error: error.message };
+    }
+    logger.error({ err: error }, "removeOrgMemberAction failed");
+    return { ok: false, error: "Không thể xóa thành viên lúc này." };
   }
 }

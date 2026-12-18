@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { SignUpForm } from "@/features/auth/components/sign-up-form";
+import { getServerEnv } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 
@@ -22,6 +23,8 @@ export default async function SignUpPage({ searchParams }: SignUpPageProps) {
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
   const nextPath = sanitizeNextPath(rawNext, "/candidate");
+  const env = getServerEnv();
+  const googleAuthEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
   return (
     <Card>
@@ -32,7 +35,7 @@ export default async function SignUpPage({ searchParams }: SignUpPageProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <SignUpForm nextPath={nextPath} />
+        <SignUpForm nextPath={nextPath} googleAuthEnabled={googleAuthEnabled} />
       </CardContent>
     </Card>
   );

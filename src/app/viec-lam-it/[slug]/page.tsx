@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, ChevronLeft, Info, Briefcase } from "lucide-react";
@@ -6,11 +7,13 @@ import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import {
   getSkillBySlug,
   listSkillsWithActiveCounts,
   searchPublicJobs,
 } from "@/features/jobs/queries";
+import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { VN_LOCATIONS, getLocationBySlug } from "@/lib/locations";
@@ -115,12 +118,23 @@ export default async function SeoSlugPage({
 
   const page = parsePage(rawSearch);
 
-  const [result, allSkills] = await Promise.all([
+  const [result, allSkills, sessionResult] = await Promise.all([
     target.kind === "city"
       ? searchPublicJobs({ city: target.location.slug, page, pageSize: 20, sort: "newest" })
       : searchPublicJobs({ skills: [target.skill.canonicalSlug], page, pageSize: 20, sort: "newest" }),
     listSkillsWithActiveCounts(),
+    auth.api.getSession({ headers: await headers() }).catch(() => null),
   ]);
+
+  const sessionUserId = sessionResult?.user?.id ?? null;
+  const savedJobIds = new Set(
+    sessionUserId
+      ? await getSavedJobIds(
+          sessionUserId,
+          result.items.map((item) => item.id),
+        )
+      : [],
+  );
 
   const heading =
     target.kind === "city"
@@ -173,7 +187,7 @@ export default async function SeoSlugPage({
         ) : null}
 
         <div className="mb-4 flex items-center justify-between text-sm">
-          <p className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+          <p className="font-medium tabular-nums text-[var(--text-primary)]">
             {t("jobs.resultsCount", { count: result.total })}
           </p>
           <Link href={searchHref} className="text-xs font-medium text-[var(--accent-primary)] hover:underline">
@@ -184,7 +198,14 @@ export default async function SeoSlugPage({
         {result.items.length > 0 ? (
           <div className="flex flex-col gap-3">
             {result.items.map((job) => (
-              <JobCard key={job.id} job={job} />
+              <JobCard
+                key={job.id}
+                job={job}
+                showSaveButton
+                isSignedIn={Boolean(sessionUserId)}
+                isSaved={savedJobIds.has(job.id)}
+                returnPath={basePath}
+              />
             ))}
           </div>
         ) : (

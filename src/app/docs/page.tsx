@@ -13,19 +13,19 @@ import {
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { APP_DOMAIN, APP_URL_DEFAULT, APP_VERSION } from "@/lib/constants";
+import { APP_DOMAIN, APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `${t("staticPages.docsTitle")} | VN.ITJobs`,
+  title: t("staticPages.docsTitle"),
   description: t("staticPages.docsSubtitle"),
   alternates: {
     canonical: `${APP_URL_DEFAULT}/docs`,
   },
   openGraph: {
-    title: `${t("staticPages.docsTitle")} | VN.ITJobs`,
+    title: t("staticPages.docsTitle"),
     description: t("staticPages.docsSubtitle"),
     url: `${APP_URL_DEFAULT}/docs`,
     siteName: "VN.ITJobs",
@@ -138,7 +138,7 @@ export default function DocsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="sky">
               <Code2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>API &amp; AI Agent Readiness v{APP_VERSION}</span>
+              <span>Public API &amp; MCP Integration</span>
             </Badge>
             <Badge variant="outline">
               <span className="font-mono text-xs">{APP_DOMAIN}</span>

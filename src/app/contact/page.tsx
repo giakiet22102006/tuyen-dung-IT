@@ -11,13 +11,13 @@ import { t } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `${t("staticPages.contactTitle")} | VN.ITJobs`,
+  title: t("staticPages.contactTitle"),
   description: t("staticPages.contactSubtitle"),
   alternates: {
     canonical: `${APP_URL_DEFAULT}/contact`,
   },
   openGraph: {
-    title: `${t("staticPages.contactTitle")} | VN.ITJobs`,
+    title: t("staticPages.contactTitle"),
     description: t("staticPages.contactSubtitle"),
     url: `${APP_URL_DEFAULT}/contact`,
     siteName: "VN.ITJobs",

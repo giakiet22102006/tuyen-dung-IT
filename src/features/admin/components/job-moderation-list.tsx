@@ -10,6 +10,7 @@ import {
   Building2,
   CheckCircle2,
   EyeOff,
+  FileText,
   Info,
   MapPin,
   PauseCircle,
@@ -24,6 +25,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   adminHideJobAction,
   adminRestoreJobAction,
   approveJobModerationAction,
@@ -33,7 +42,8 @@ import {
 import type { AdminJobListItem, AdminJobScamSummary } from "@/features/admin/queries";
 import type { JobStatusFilter } from "@/features/admin/schemas";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
-import type { JobStatus } from "@/db/schema";
+import type { JobStatus, ScreeningAnswerType } from "@/db/schema";
+import { formatVnDate } from "@/lib/datetime";
 import { t } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
@@ -69,18 +79,27 @@ const JOB_FILTER_TABS: ReadonlyArray<{
   { value: "all", label: "Tất cả" },
 ];
 
-const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
+const SCREENING_ANSWER_TYPE_LABELS: Record<ScreeningAnswerType, string> = {
+  yes_no: "Có / Không",
+  single_choice: "Chọn một đáp án",
+  short_text: "Câu trả lời ngắn",
+  number: "Số",
+};
 
-function formatShortDate(date: Date | string | null): string {
-  if (!date) {
-    return "Không giới hạn";
+function getJobVisibilityBadge(job: AdminJobListItem): {
+  variant: "warning" | "success" | "danger" | "secondary" | "outline";
+  label: string;
+} {
+  if (job.status === "published" && job.organization.verificationStatus !== "verified") {
+    return {
+      variant: "warning",
+      label: "Ẩn công khai (Chờ duyệt công ty)",
+    };
   }
-  const parsed = date instanceof Date ? date : new Date(date);
-  return Number.isNaN(parsed.getTime()) ? "—" : DATE_FORMATTER.format(parsed);
+  return {
+    variant: getJobStatusVariant(job.status),
+    label: t(`jobs.statuses.${job.status}`),
+  };
 }
 
 function getJobStatusVariant(
@@ -125,6 +144,7 @@ export function JobModerationList({
   const [busyJobId, setBusyJobId] = React.useState<string | null>(null);
   const [reasonDraft, setReasonDraft] = React.useState<JobReasonDraft | null>(null);
   const [feedbackByJob, setFeedbackByJob] = React.useState<Record<string, RowFeedback>>({});
+  const [previewJob, setPreviewJob] = React.useState<AdminJobListItem | null>(null);
 
   async function executeAction(
     jobId: string,
@@ -259,6 +279,7 @@ export function JobModerationList({
               isNegotiable: job.isNegotiable,
             });
             const scamBadge = job.scamAssessment ? getScamBadgeInfo(job.scamAssessment) : null;
+            const statusBadge = getJobVisibilityBadge(job);
             const isBusy = busyJobId === job.id;
             const activeReasonForm = reasonDraft?.jobId === job.id ? reasonDraft : null;
             const feedback = feedbackByJob[job.id];
@@ -272,8 +293,8 @@ export function JobModerationList({
                         <h2 className="text-base font-semibold text-[var(--text-primary)]">
                           {job.title}
                         </h2>
-                        <Badge variant={getJobStatusVariant(job.status)}>
-                          {t(`jobs.statuses.${job.status}`)}
+                        <Badge variant={statusBadge.variant}>
+                          {statusBadge.label}
                         </Badge>
                         {job.pausedByEmployer ? (
                           <Badge variant="warning">
@@ -316,7 +337,7 @@ export function JobModerationList({
                           Tuyển: {job.hiredCount}/{job.headcount}
                         </span>
                         <span className="tabular-nums">
-                          Hạn nộp: {formatShortDate(job.deadlineAt)}
+                          Hạn nộp: {formatVnDate(job.deadlineAt, "Không giới hạn")}
                         </span>
                       </div>
 
@@ -342,6 +363,16 @@ export function JobModerationList({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPreviewJob(job)}
+                      >
+                        <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Xem toàn bộ JD</span>
+                      </Button>
+
                       {job.status === "pending_moderation" || job.status === "rejected_moderation" ? (
                         <Button
                           size="sm"
@@ -502,6 +533,162 @@ export function JobModerationList({
           })}
         </div>
       )}
+
+      <Sheet
+        open={previewJob !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPreviewJob(null);
+          }
+        }}
+      >
+        <SheetContent side="right" className="max-w-2xl">
+          {previewJob ? (
+            <>
+              <SheetHeader>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SheetTitle>{previewJob.title}</SheetTitle>
+                  <Badge variant={getJobVisibilityBadge(previewJob).variant}>
+                    {getJobVisibilityBadge(previewJob).label}
+                  </Badge>
+                </div>
+                <SheetDescription>
+                  {previewJob.organization.name} · {formatCityLabel(previewJob.citySlug)} ·{" "}
+                  {t(`jobs.workingForms.${previewJob.workingForm}`)} ·{" "}
+                  {t(`jobs.levels.${previewJob.level}`)} · Hạn nộp:{" "}
+                  {formatVnDate(previewJob.deadlineAt, "Không giới hạn")}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-4 text-sm">
+                {previewJob.scamAssessment &&
+                (previewJob.scamAssessment.matchedRules.length > 0 ||
+                  previewJob.scamAssessment.reasons.length > 0) ? (
+                  <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3.5 text-xs text-[var(--status-danger-text)]">
+                    <div className="flex flex-wrap items-center gap-2 font-semibold">
+                      <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Cảnh báo an toàn tự động</span>
+                    </div>
+                    {previewJob.scamAssessment.matchedRules.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {previewJob.scamAssessment.matchedRules.map((rule) => (
+                          <Badge key={rule} variant="danger" className="font-mono text-[11px]">
+                            {rule}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
+                    {previewJob.scamAssessment.reasons.length > 0 ? (
+                      <ul className="list-disc space-y-1 pl-4">
+                        {previewJob.scamAssessment.reasons.map((reason) => (
+                          <li key={reason}>{reason}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {(previewJob.skills?.length ?? 0) > 0 ? (
+                  <section className="flex flex-col gap-2">
+                    <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                      Kỹ năng yêu cầu ({previewJob.skills?.length ?? 0})
+                    </h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(previewJob.skills ?? []).map((skill) => (
+                        <Badge
+                          key={skill.id}
+                          variant={skill.requirementType === "must_have" ? "sky" : "outline"}
+                        >
+                          {skill.name}
+                          {skill.requirementType === "must_have" ? " (Bắt buộc)" : " (Ưu tiên)"}
+                        </Badge>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+
+                {(previewJob.benefits?.length ?? 0) > 0 ? (
+                  <section className="flex flex-col gap-2">
+                    <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                      Phúc lợi ({previewJob.benefits?.length ?? 0})
+                    </h3>
+                    <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--text-primary)]">
+                      {(previewJob.benefits ?? []).map((benefit, idx) => (
+                        <li key={`${benefit}-${idx}`}>{benefit}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Nội dung mô tả công việc (JD)
+                  </h3>
+                  {previewJob.descriptionHtml ? (
+                    <div
+                      className="prose prose-sm max-w-none rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-4 text-sm leading-relaxed text-[var(--text-primary)] [&_h2]:mt-4 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:text-sm [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
+                      dangerouslySetInnerHTML={{ __html: previewJob.descriptionHtml }}
+                    />
+                  ) : (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Tin tuyển dụng chưa có nội dung mô tả chi tiết.
+                    </p>
+                  )}
+                </section>
+
+                {(previewJob.screeningQuestions?.length ?? 0) > 0 ? (
+                  <section className="flex flex-col gap-2">
+                    <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                      Câu hỏi sàng lọc ({previewJob.screeningQuestions?.length ?? 0})
+                    </h3>
+                    <div className="flex flex-col gap-2">
+                      {(previewJob.screeningQuestions ?? []).map((question, idx) => (
+                        <div
+                          key={question.id}
+                          className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-3 text-xs"
+                        >
+                          <p className="font-medium text-[var(--text-primary)]">
+                            {idx + 1}. {question.questionText}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline" className="text-[11px]">
+                              {SCREENING_ANSWER_TYPE_LABELS[question.answerType]}
+                            </Badge>
+                            {question.isRequired ? (
+                              <Badge variant="sky" className="text-[11px]">
+                                Bắt buộc
+                              </Badge>
+                            ) : null}
+                            {question.isKnockout ? (
+                              <Badge variant="danger" className="text-[11px]">
+                                Câu hỏi loại trực tiếp
+                                {question.knockoutExpectedAnswer
+                                  ? ` (Đáp án đạt: ${question.knockoutExpectedAnswer})`
+                                  : ""}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+              </div>
+
+              <SheetFooter>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPreviewJob(null)}
+                >
+                  <span>{t("common.close")}</span>
+                </Button>
+              </SheetFooter>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

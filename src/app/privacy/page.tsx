@@ -27,13 +27,13 @@ import { t } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `${t("staticPages.privacyTitle")} | VN.ITJobs`,
+  title: t("staticPages.privacyTitle"),
   description: t("staticPages.privacySubtitle"),
   alternates: {
     canonical: `${APP_URL_DEFAULT}/privacy`,
   },
   openGraph: {
-    title: `${t("staticPages.privacyTitle")} | VN.ITJobs`,
+    title: t("staticPages.privacyTitle"),
     description: t("staticPages.privacySubtitle"),
     url: `${APP_URL_DEFAULT}/privacy`,
     siteName: "VN.ITJobs",
@@ -73,23 +73,17 @@ export default function PrivacyPage() {
               <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
                 <CopilotCompassMark className="h-5 w-5" />
               </div>
-              <CardTitle className="text-base">Ẩn danh PII (redactCvPii) &amp; AI Opt-in</CardTitle>
+              <CardTitle className="text-base">Ẩn danh dữ liệu cá nhân &amp; AI tùy chọn (Opt-in)</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]">
               <p>
-                Mọi tính năng AI (So khớp JD–CV, AI Screening Summary, Interview Kit) đều là{" "}
-                <strong>tùy chọn (opt-in)</strong> theo sự đồng ý tường minh{" "}
-                <code className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-primary)]">
-                  ai_cv_processing
-                </code>
-                . Ứng viên có thể ứng tuyển hoàn toàn bình thường mà không cần kích hoạt AI.
+                Mọi tính năng AI (So khớp JD–CV, tóm tắt sàng lọc hồ sơ, gợi ý câu hỏi phỏng vấn) đều là{" "}
+                <strong>tùy chọn (opt-in)</strong> theo sự đồng ý tường minh của ứng viên. Bạn có thể
+                ứng tuyển hoàn toàn bình thường mà không cần kích hoạt AI.
               </p>
               <p>
-                Trước khi gửi nội dung kỹ năng và kinh nghiệm tới mô hình AI, hệ thống luôn chạy{" "}
-                <code className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-primary)]">
-                  redactCvPii()
-                </code>{" "}
-                để cắt bỏ SĐT, Email, Địa chỉ, CCCD, Tên thật và các liên kết định danh cá nhân.
+                Trước khi gửi nội dung kỹ năng và kinh nghiệm tới mô hình AI, hệ thống luôn tự động
+                lọc và che giấu toàn bộ SĐT, Email, Địa chỉ, CCCD, Tên thật và các liên kết định danh cá nhân.
               </p>
             </CardContent>
           </Card>
@@ -106,13 +100,9 @@ export default function PrivacyPage() {
             <CardContent className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]">
               <p>
                 Tuân thủ Điều 25 Luật Bảo vệ Dữ liệu Cá nhân 91/2025/QH15: các bản chụp CV PDF và văn
-                bản trích xuất của đơn ứng tuyển đã bị từ chối hoặc rút đơn sẽ được tác vụ định kỳ{" "}
+                bản trích xuất của đơn ứng tuyển đã bị từ chối hoặc rút đơn sẽ được hệ thống{" "}
                 <strong>tự động xóa vĩnh viễn sau {PDPL_CV_PURGE_DAYS} ngày</strong> nếu ứng viên
-                không chủ động bật đồng ý lưu trữ (
-                <code className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-primary)]">
-                  cv_retention_consent
-                </code>
-                ).
+                không chủ động bật tùy chọn cho phép lưu trữ hồ sơ dài hạn.
               </p>
               <p>
                 Hệ thống chỉ giữ lại siêu dữ liệu ẩn danh phục vụ thời gian chờ nộp lại (cooldown 30
@@ -151,12 +141,8 @@ export default function PrivacyPage() {
               </h2>
             </div>
             <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
-              Mọi hành động cấp hoặc thu hồi đồng ý xử lý dữ liệu cá nhân đều được ghi nhận nối đuôi
-              (append-only) trong bảng{" "}
-              <code className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-primary)]">
-                data_consent_logs
-              </code>{" "}
-              cùng phiên bản chính sách và thời điểm thực hiện. Trên Talent Pool, thông tin liên hệ
+              Mọi hành động cấp hoặc thu hồi đồng ý xử lý dữ liệu cá nhân đều được ghi nhận bất biến
+              trong nhật ký đồng ý dữ liệu cùng phiên bản chính sách và thời điểm thực hiện. Trên Talent Pool, thông tin liên hệ
               của bạn luôn ẩn danh — nhà tuyển dụng chỉ thấy Email/SĐT sau khi chính bạn bấm{" "}
               <strong>Đồng ý lời mời</strong>. Bạn cũng có thể chặn công ty hoặc tên miền email hiện
               tại bất cứ lúc nào.

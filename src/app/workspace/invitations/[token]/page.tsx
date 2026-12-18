@@ -4,6 +4,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
 import { AlertCircle, Building2, CheckCircle2, ShieldAlert } from "lucide-react";
+import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
+import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -15,10 +17,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { db } from "@/db";
-import { invitations, organizations, type OrgRole } from "@/db/schema";
+import { invitations, organizations, type InvitationStatus } from "@/db/schema";
 import { ForbiddenError, requireSession, UnauthorizedError } from "@/features/auth/guards";
 import { acceptOrgInvitationAction } from "@/features/workspace/actions";
-import { t, type MessageKey } from "@/lib/i18n";
+import {
+  WORKSPACE_ROLE_BADGE_VARIANTS,
+  WORKSPACE_ROLE_LABEL_KEYS,
+} from "@/features/workspace/role-meta";
+import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
   title: "Chấp nhận lời mời Workspace",
@@ -28,11 +34,11 @@ export const metadata: Metadata = {
   },
 };
 
-const ROLE_LABEL_KEYS: Record<OrgRole, MessageKey> = {
-  owner: "workspace.roles.owner",
-  company_admin: "workspace.roles.company_admin",
-  recruiter: "workspace.roles.recruiter",
-  hiring_manager: "workspace.roles.hiring_manager",
+const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
+  pending: "đang chờ xác nhận",
+  accepted: "đã được chấp nhận",
+  revoked: "đã bị thu hồi",
+  expired: "đã hết hạn",
 };
 
 interface AcceptInvitationPageProps {
@@ -99,101 +105,131 @@ export default async function AcceptInvitationPage({
     redirect(`/workspace/${result.orgSlug}`);
   }
 
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-4 py-10">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Building2
-              className="h-5 w-5 text-[var(--accent-primary)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <CardTitle className="text-lg">Lời mời tham gia Workspace</CardTitle>
-          </div>
-          <CardDescription>
-            Đang đăng nhập với tài khoản <span className="font-mono text-xs">{session.user.email}</span>.
-          </CardDescription>
-        </CardHeader>
+  const emailMismatch = Boolean(
+    invite && invite.status === "pending" && !isExpired && !emailMatches,
+  );
 
-        <CardContent className="flex flex-col gap-4">
-          {errorMessage ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] px-3 py-2.5 text-sm text-[var(--status-danger-text)]"
-            >
-              <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0"
+  return (
+    <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)]">
+      <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2.5 text-[var(--text-primary)]"
+          >
+            <BrandMark variant="light" size={30} animated={false} />
+            <BrandWordmark className="text-[17px]" />
+          </Link>
+          <SignOutButton compact />
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-10">
+        <Card className="shadow-[var(--shadow-crisp)]">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Building2
+                className="h-5 w-5 text-[var(--accent-primary)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>{errorMessage}</span>
+              <CardTitle className="text-lg">Lời mời tham gia Workspace</CardTitle>
             </div>
-          ) : null}
+            <CardDescription>
+              Đang đăng nhập với tài khoản{" "}
+              <span className="font-mono text-xs">{session.user.email}</span>.
+            </CardDescription>
+          </CardHeader>
 
-          {!invite ? (
-            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3.5 text-sm text-[var(--status-danger-text)]">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>Liên kết lời mời không tồn tại hoặc đã bị hủy.</span>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[var(--text-muted)]">Công ty</span>
-                <span className="font-semibold text-[var(--text-primary)]">{invite.orgName}</span>
+          <CardContent className="flex flex-col gap-4">
+            {errorMessage ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] px-3 py-2.5 text-sm text-[var(--status-danger-text)]"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>{errorMessage}</span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[var(--text-muted)]">Vai trò</span>
-                <Badge variant="default">{t(ROLE_LABEL_KEYS[invite.role])}</Badge>
+            ) : null}
+
+            {!invite ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3.5 text-sm text-[var(--status-danger-text)]">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Liên kết lời mời không tồn tại hoặc đã bị hủy.</span>
               </div>
-              {emailMatches ? (
+            ) : (
+              <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Email được mời</span>
-                  <span className="font-mono text-xs text-[var(--text-primary)]">{invite.email}</span>
+                  <span className="text-[var(--text-muted)]">Công ty</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{invite.orgName}</span>
                 </div>
-              ) : null}
-            </div>
-          )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-muted)]">Vai trò</span>
+                  <Badge variant={WORKSPACE_ROLE_BADGE_VARIANTS[invite.role]}>
+                    {t(WORKSPACE_ROLE_LABEL_KEYS[invite.role])}
+                  </Badge>
+                </div>
+                {emailMatches ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-muted)]">Email được mời</span>
+                    <span className="font-mono text-xs text-[var(--text-primary)]">{invite.email}</span>
+                  </div>
+                ) : null}
+              </div>
+            )}
 
-          {invite && invite.status !== "pending" ? (
-            <p className="text-sm text-[var(--status-warning-text)]">
-              Lời mời này đã ở trạng thái <span className="font-mono">{invite.status}</span> và
-              không thể sử dụng lại.
-            </p>
-          ) : null}
+            {invite && invite.status !== "pending" ? (
+              <p className="text-sm text-[var(--status-warning-text)]">
+                Lời mời này đã ở trạng thái{" "}
+                <span className="font-semibold">
+                  {INVITATION_STATUS_LABELS[invite.status] ?? invite.status}
+                </span>{" "}
+                và không thể sử dụng lại.
+              </p>
+            ) : null}
 
-          {invite && invite.status === "pending" && isExpired ? (
-            <p className="text-sm text-[var(--status-danger-text)]">
-              Lời mời này đã hết hạn. Vui lòng liên hệ quản trị viên công ty để gửi lại lời mời mới.
-            </p>
-          ) : null}
+            {invite && invite.status === "pending" && isExpired ? (
+              <p className="text-sm text-[var(--status-danger-text)]">
+                Lời mời này đã hết hạn. Vui lòng liên hệ quản trị viên công ty để gửi lại lời mời mới.
+              </p>
+            ) : null}
 
-          {invite && invite.status === "pending" && !isExpired && !emailMatches ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3 text-sm text-[var(--status-warning-text)]"
-            >
-              Lời mời này dành cho một địa chỉ email khác. Vui lòng đăng xuất và đăng nhập đúng
-              email được mời.
-            </div>
-          ) : null}
-        </CardContent>
+            {emailMismatch ? (
+              <div
+                role="alert"
+                className="flex flex-col gap-3 rounded-lg border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3.5 text-sm text-[var(--status-warning-text)]"
+              >
+                <p>
+                  Lời mời này dành cho một địa chỉ email khác. Vui lòng đăng xuất tài khoản hiện
+                  tại và đăng nhập đúng email được mời.
+                </p>
+                <div>
+                  <SignOutButton className="bg-[var(--bg-surface)]" />
+                </div>
+              </div>
+            ) : null}
+          </CardContent>
 
-        <CardFooter className="flex flex-wrap justify-between gap-2">
-          <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Về danh sách Workspace
-          </Link>
+          <CardFooter className="flex flex-wrap justify-between gap-2">
+            <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Về danh sách Workspace
+            </Link>
 
-          {canAccept ? (
-            <form action={handleAcceptAction}>
-              <Button type="submit" size="sm">
-                <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Chấp nhận lời mời</span>
-              </Button>
-            </form>
-          ) : null}
-        </CardFooter>
-      </Card>
-    </main>
+            {canAccept ? (
+              <form action={handleAcceptAction}>
+                <Button type="submit" size="sm">
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Chấp nhận lời mời</span>
+                </Button>
+              </form>
+            ) : null}
+          </CardFooter>
+        </Card>
+      </main>
+    </div>
   );
 }

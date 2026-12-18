@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   AlertTriangle,
   Calendar,
+  ChevronDown,
   FileCheck2,
   Search,
   UserCheck,
@@ -12,12 +13,14 @@ import {
 import { DuotoneChatMark } from "@/components/icons/craft-icons";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { ApplicationLifecycleState } from "@/db/schema";
 import type {
   JobPipelineStageWithCount,
   WorkspaceApplicantListItem,
 } from "@/features/ats/applicants/queries";
 import type { KnockoutFilterOption } from "@/features/ats/applicants/schemas";
+import { formatVnDate } from "@/lib/datetime";
 import { t, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -56,24 +59,6 @@ const KNOCKOUT_FILTERS: readonly { value: KnockoutFilterOption; label: string }[
   { value: "failed", label: "Không đạt" },
 ];
 
-function getStageActiveClass(stageType: string): string {
-  switch (stageType) {
-    case "applied":
-    case "screening":
-      return "border-[var(--accent-sky)] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]";
-    case "interview":
-    case "offer":
-      return "border-[var(--accent-coral)] bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)]";
-    case "hired":
-      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]";
-    case "rejected":
-    case "withdrawn":
-      return "border-[var(--status-danger)]/40 bg-[var(--status-danger-soft)] text-[var(--status-danger-text)]";
-    default:
-      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]";
-  }
-}
-
 function getStageBadgeVariant(stageType: string | null): BadgeProps["variant"] {
   switch (stageType) {
     case "applied":
@@ -89,19 +74,6 @@ function getStageBadgeVariant(stageType: string | null): BadgeProps["variant"] {
     default:
       return "secondary";
   }
-}
-
-function formatShortDate(date: Date | string): string {
-  const parsed = date instanceof Date ? date : new Date(date);
-  if (Number.isNaN(parsed.getTime())) {
-    return "";
-  }
-  return new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(parsed);
 }
 
 export function AtsApplicantList({
@@ -126,8 +98,8 @@ export function AtsApplicantList({
       aria-label="Danh sách ứng viên"
       className="flex h-full min-h-0 flex-col bg-[var(--bg-surface)]"
     >
-      {/* Search + Knockout Filter */}
-      <div className="flex shrink-0 flex-col gap-2.5 border-b border-[var(--border-default)] p-3">
+      {/* Search + Knockout Filter + Stage Select */}
+      <div className="flex shrink-0 flex-col gap-2 border-b border-[var(--border-default)] p-3">
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -142,6 +114,40 @@ export function AtsApplicantList({
             aria-label={t("ats.searchPlaceholder")}
             className="h-9 pl-9 text-sm"
           />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="ats-stage-filter" className="sr-only">
+            Lọc theo vòng tuyển dụng
+          </Label>
+          <div className="relative">
+            <select
+              id="ats-stage-filter"
+              aria-label="Lọc theo vòng tuyển dụng"
+              value={selectedStageId ?? ""}
+              onChange={(event) => onSelectStage(event.target.value || null)}
+              className="h-9 w-full cursor-pointer appearance-none whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
+            >
+              <option value="" data-testid="stage-count-all" className="tabular-nums">
+                Tất cả vòng ({totalStageCount})
+              </option>
+              {stagesWithCounts.map((stage) => (
+                <option
+                  key={stage.id}
+                  value={stage.id}
+                  data-testid={`stage-count-${stage.id}`}
+                  className="tabular-nums"
+                >
+                  {stage.name} ({stage.applicantCount})
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          </div>
         </div>
 
         <div
@@ -169,61 +175,6 @@ export function AtsApplicantList({
             );
           })}
         </div>
-      </div>
-
-      {/* Stage Filter Tabs (single-row horizontal scroll with Tri-Tone stage accents) */}
-      <div
-        role="tablist"
-        aria-label="Lọc theo vòng tuyển dụng"
-        className="flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-[var(--border-default)] bg-[var(--bg-canvas)]/80 px-2.5 py-2"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selectedStageId === null}
-          onClick={() => onSelectStage(null)}
-          className={cn(
-            "inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 lg:min-h-[28px]",
-            selectedStageId === null
-              ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
-              : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-          )}
-        >
-          <span>Tất cả</span>
-          <span
-            data-testid="stage-count-all"
-            className="text-[11px] font-semibold tabular-nums"
-          >
-            {totalStageCount}
-          </span>
-        </button>
-
-        {stagesWithCounts.map((stage) => {
-          const isSelected = selectedStageId === stage.id;
-          return (
-            <button
-              key={stage.id}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => onSelectStage(stage.id)}
-              className={cn(
-                "inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 lg:min-h-[28px]",
-                isSelected
-                  ? getStageActiveClass(stage.stageType)
-                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-              )}
-            >
-              <span className="max-w-[140px] truncate">{stage.name}</span>
-              <span
-                data-testid={`stage-count-${stage.id}`}
-                className="text-[11px] font-semibold tabular-nums"
-              >
-                {stage.applicantCount}
-              </span>
-            </button>
-          );
-        })}
       </div>
 
       {/* Scrollable Applicant Cards */}
@@ -273,7 +224,7 @@ export function AtsApplicantList({
                     </span>
                   </div>
                   <span className="shrink-0 text-[11px] text-[var(--text-muted)] tabular-nums">
-                    {formatShortDate(applicant.createdAt)}
+                    {formatVnDate(applicant.createdAt, "")}
                   </span>
                 </div>
 

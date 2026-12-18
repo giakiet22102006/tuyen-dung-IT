@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import {
   blockCompanyAction,
   blockDomainAction,
+  searchOrganizationsForBlockAction,
   unblockCompanyAction,
   unblockDomainAction,
 } from "@/features/candidate/privacy/actions";
@@ -78,9 +79,55 @@ export function PrivacyBlockManager({
     initialBlocks.domains
   );
   const [companyQuery, setCompanyQuery] = React.useState("");
+  const [serverSearchState, setServerSearchState] = React.useState<{
+    query: string;
+    items: VerifiedCompanyOption[];
+  } | null>(null);
+  const [isSearchingCompanies, setIsSearchingCompanies] = React.useState(false);
   const [domainInput, setDomainInput] = React.useState("");
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<PrivacyFeedback>(null);
+
+  const trimmedCompanyQuery = companyQuery.trim();
+  const serverSearchResults =
+    trimmedCompanyQuery.length > 0 && serverSearchState?.query === trimmedCompanyQuery
+      ? serverSearchState.items
+      : null;
+
+  React.useEffect(() => {
+    if (!trimmedCompanyQuery) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await searchOrganizationsForBlockAction(trimmedCompanyQuery);
+        if (!cancelled && res.ok) {
+          setServerSearchState({ query: trimmedCompanyQuery, items: res.items });
+        }
+      } finally {
+        if (!cancelled) {
+          setIsSearchingCompanies(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [trimmedCompanyQuery]);
+
+  function handleCompanyQueryChange(nextValue: string) {
+    setCompanyQuery(nextValue);
+    if (!nextValue.trim()) {
+      setServerSearchState(null);
+      setIsSearchingCompanies(false);
+    } else {
+      setIsSearchingCompanies(true);
+    }
+  }
 
   const blockedCompanyIds = React.useMemo(
     () => new Set(blockedCompanies.map((item) => item.organizationId)),
@@ -89,12 +136,13 @@ export function PrivacyBlockManager({
 
   const filteredCompanies = React.useMemo(() => {
     const q = companyQuery.trim().toLowerCase();
-    return verifiedCompanies
+    const source = serverSearchResults ?? verifiedCompanies;
+    return source
       .filter((company) => {
         if (blockedCompanyIds.has(company.id)) {
           return false;
         }
-        if (!q) {
+        if (!q || serverSearchResults !== null) {
           return true;
         }
         return (
@@ -103,8 +151,8 @@ export function PrivacyBlockManager({
           company.verifiedEmailDomains.some((d) => d.toLowerCase().includes(q))
         );
       })
-      .slice(0, 8);
-  }, [verifiedCompanies, blockedCompanyIds, companyQuery]);
+      .slice(0, 12);
+  }, [verifiedCompanies, serverSearchResults, blockedCompanyIds, companyQuery]);
 
   const normalizedDomainPreview = extractDomainCandidate(domainInput);
   const isFreeWebmailWarning =
@@ -285,18 +333,26 @@ export function PrivacyBlockManager({
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              {isSearchingCompanies ? (
+                <Loader2
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[var(--accent-primary)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              )}
               <label htmlFor="privacy-company-search" className="sr-only">
                 {t("privacy.blockCompanyPlaceholder")}
               </label>
               <Input
                 id="privacy-company-search"
                 value={companyQuery}
-                onChange={(e) => setCompanyQuery(e.target.value)}
+                onChange={(e) => handleCompanyQueryChange(e.target.value)}
                 placeholder={t("privacy.blockCompanyPlaceholder")}
                 className="pl-9"
               />

@@ -138,24 +138,22 @@ Mọi cặp chữ/nền đều bảo đảm tương phản tối thiểu **WCAG 
 
 ## 3. Typography Rules (Đã Kiểm Duyệt Dấu Tiếng Việt Trực Quan)
 
-- **Display / Hero & Section Heading Font — `Bricolage Grotesque`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `500`, `600`, `700`, CSS var `--font-display`):
-  - *Đã kiểm chứng trực quan trên Google Fonts Specimen với chuỗi dấu kép nặng* (`Kỹ sư Phần mềm — Lương 35–55 triệu Đã xác minh`): mọi dấu chồng `ỹ`, `ư`, `ầ`, `ề`, `ơ`, `ệ`, `Đ` tách bạch sắc nét ở `400/500/600/700`, không lệch baseline, không fallback về font hệ thống.
-  - Chỉ dùng cho `H1`, `H2` lớn và Brand Wordmark để tạo cá tính startup kỹ sư sắc nét, không lạm dụng vào đoạn văn dài.
-- **Primary UI & Body Font — `Be Vietnam Pro`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`, `700`, CSS var `--font-sans`):
-  - Dùng cho toàn bộ UI controls, thẻ Job, nội dung JD dài (`leading-[1.6]`, `max-w-[68ch]`), form, ATS và Admin.
-- **Technical & Numerical Font — `JetBrains Mono`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`, CSS var `--font-mono`):
-  - Kèm `font-variant-numeric: tabular-nums` cho mọi mức lương (`40 – 60 triệu`), `% khớp CV`, chỉ số SLA (`93.8% · ~18.5h`), đếm ngược Offer, phím tắt `⌘K` và bảng lương 2026.
+- **Unified Display, UI & Body Font — `Plus Jakarta Sans`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`, `700`, `800`, CSS var `--font-jakarta` ánh xạ tới `--font-display` và `--font-sans`):
+  - *Đã kiểm chứng trực quan với chuỗi dấu kép nặng* (`Kỹ sư Phần mềm — Lương 35–55 triệu Đã xác minh`): mọi dấu chồng `ỹ`, `ư`, `ầ`, `ề`, `ơ`, `ệ`, `Đ` tách bạch sắc nét từ `12px` đến Hero `H1` ở `400–800`, không lệch baseline, không fallback về font hệ thống.
+  - Dùng thống nhất cho `H1`, `H2`, Brand Wordmark, UI controls, thẻ Job, nội dung JD dài (`leading-[1.6]`, `max-w-[68ch]`), form, 3-Pane ATS và Admin; kết hợp `font-variant-numeric: tabular-nums` cho mọi con số lương, `% khớp CV`, chỉ số SLA và đếm ngược Offer.
+- **Technical & Token Font — `JetBrains Mono`** (`next/font/google`, `subsets: ["vietnamese", "latin"]`, weights `400`, `500`, `600`, `700`, CSS var `--font-jetbrains` ánh xạ tới `--font-mono`):
+  - Chỉ dùng cho ký hiệu kỹ thuật (phím tắt `⌘K`, `.ics`, slug, mã digest, trạng thái kỹ thuật) — không lạm dụng vào đoạn văn thông thường.
 
 ### Type Scale
 | Cấp độ | Font / Cỡ chữ / Line-height | Weight / Tracking | Vai trò sử dụng |
 |---|---|---|---|
-| **Hero Display H1** | `Bricolage Grotesque` · `clamp(2.5rem, 5.2vw, 4.25rem)` / `1.06` | `700` / `-0.035em` | Tiêu đề chủ lực trên Hero Obsidian |
-| **Section Display H2** | `Bricolage Grotesque` · `28px–36px` / `1.15` | `600–700` / `-0.025em` | Tiêu đề khối lớn Trang chủ, Chi tiết Job, Công ty, `/salary` |
-| **Workspace Title H2** | `Bricolage Grotesque` · `22px–26px` / `1.25` | `600` / `-0.02em` | Tiêu đề trang Candidate / Workspace / Admin |
-| **Card & Panel Title H3** | `Be Vietnam Pro` · `16px–18px` / `1.35` | `600` / `-0.01em` | Tên vị trí trong `JobCard`, tiêu đề cột ATS |
-| **Body Default** | `Be Vietnam Pro` · `15px` / `1.6` | `400` / `0` | Mô tả JD, chat 1-1, ghi chú scorecard |
-| **UI Dense / Controls** | `Be Vietnam Pro` · `14px` / `1.45` | `400–500` / `0` | Input, nút bấm, filter bar, hàng danh sách ATS |
-| **Metadata / Keycap** | `Be Vietnam Pro` / `JetBrains Mono` · `12px–13px` / `1.35` | `500` / `0` | Tag kỹ năng, SLA, keycap `⌘K`, badge Verified *(không đặt chữ `< 13px` ở Hero)* |
+| **Hero Display H1** | `Plus Jakarta Sans` · `clamp(2.5rem, 5.2vw, 4.25rem)` / `1.08` | `800` / `-0.025em` | Tiêu đề chủ lực trên Playful Daylight Hero (`.vn-daylight-hero`) |
+| **Section Display H2** | `Plus Jakarta Sans` · `28px–36px` / `1.16` | `700–800` / `-0.02em` | Tiêu đề khối lớn Trang chủ, Chi tiết Job, Công ty, `/salary` |
+| **Workspace Title H2** | `Plus Jakarta Sans` · `22px–26px` / `1.25` | `700` / `-0.015em` | Tiêu đề trang Candidate / Workspace / Admin |
+| **Card & Panel Title H3** | `Plus Jakarta Sans` · `16px–18px` / `1.35` | `600–700` / `-0.01em` | Tên vị trí trong `JobCard`, tiêu đề cột ATS |
+| **Body Default** | `Plus Jakarta Sans` · `15px` / `1.6` | `400` / `0` | Mô tả JD, chat 1-1, ghi chú scorecard |
+| **UI Dense / Controls** | `Plus Jakarta Sans` · `14px` / `1.45` | `400–600` / `0` | Input, nút bấm, filter bar, hàng danh sách ATS |
+| **Metadata / Keycap** | `Plus Jakarta Sans` / `JetBrains Mono` · `12px–13px` / `1.35` | `500–600` / `0` | Tag kỹ năng, SLA, keycap `⌘K`, badge Verified *(không đặt chữ `< 13px` ở Hero)* |
 
 ---
 
@@ -164,35 +162,34 @@ Mọi cặp chữ/nền đều bảo đảm tương phản tối thiểu **WCAG 
 Toàn bộ hoạt ảnh chạy trên **GPU compositor (`transform`, `opacity`, `clip-path`)** — **tuyệt đối không** dùng `transition: all`, không animate `width`/`height`/`top`/`left`, không cài thư viện JS nặng (giữ PageSpeed Insights **98–100**).
 
 ### 4.1. Trụ cột 1 — Animated SVG Logo (`<BrandMark />`)
-- **Thiết kế:** Biểu tượng hình học độc bản đặt trong khung bo góc vuông sắc `28×28` / `32×32` (nền Obsidian `#09090B` viền hairline trên nền sáng, hoặc nền `#18181B` viền Emerald mờ trên nền tối): nét mũi tên terminal `>` màu trắng sắc nét kết hợp thanh gạch ngang `_` / nút tín hiệu màu **Signal Emerald (`#10B981`)**.
+- **Thiết kế:** Biểu tượng hình học độc bản đặt trong khung bo góc vuông sắc `28×28` / `32×32` (nền Obsidian `#09090B` viền hairline trên nền sáng Daylight, hoặc nền `#18181B` viền Emerald mờ trên bề mặt tối): nét mũi tên terminal `>` màu trắng sắc nét kết hợp thanh gạch ngang `_` / nút tín hiệu màu **Signal Emerald (`#10B981`)**.
 - **Hoạt ảnh:**
   - Khi load/vào trang: nét `>` vẽ mượt bằng `stroke-dashoffset` + chấm Emerald bật nảy nhẹ (`--ease-spring`, chỉ chạy 1 lần khi mount).
   - Khi hover: mũi tên trượt nhẹ sang phải (`translateX(1.5px)`) và nút Emerald nháy nhịp ngắn (tối đa 2 nhịp — tuyệt đối dưới ngưỡng WCAG 2.3.1 `< 3` lần/giây).
-  - Dùng thống nhất trên `PublicShell`, `AuthLayout`, `WorkspaceShell`, `CandidateShell`, `AdminLayout` và `opengraph-image.tsx`.
+  - Dùng thống nhất trên `PublicShell`, `AuthLayout`, `WorkspaceShell`, `CandidateShell`, `AdminLayout`, `not-found.tsx`, `error.tsx` và `opengraph-image.tsx`.
 
 ### 4.2. Trụ cột 2 — Kinetic Horizontal & Vertical Ticker Banners *(Chuẩn WCAG 2.2.2)*
-- **Banner chạy ngang 2 chiều ngược nhau (`<KineticMarquee />`) trên Trang chủ:**
-  - *Hàng 1 (trái → phải, ~36s):* Tech Stack IT thực tế (`TypeScript`, `Next.js`, `Go`, `Rust`, `Kubernetes`, `PostgreSQL`, `Python AI`, `React Native`, `DevOps`...) với biểu tượng/dot **chia màu theo hệ sinh thái** *(Frontend/Mobile = Electric Sky `#38BDF8`, Backend/DB = Signal Emerald `#34D399`, Cloud/DevOps = Warm Coral `#FB923C`, Data/AI = Sunny Amber `#FBBF24`)*.
+- **Banner chạy ngang 2 chiều ngược nhau (`<KineticMarquee />`) trên Trang chủ Daylight:**
+  - *Hàng 1 (trái → phải, ~36s):* Tech Stack IT thực tế (`TypeScript`, `Next.js`, `Go`, `Rust`, `Kubernetes`, `PostgreSQL`, `Python AI`, `React Native`, `DevOps`...) với biểu tượng/dot **chia màu theo hệ sinh thái** *(Frontend/Mobile = Electric Sky `#0284C7`, Backend/DB = Signal Emerald `#059669`, Cloud/DevOps = Warm Coral `#EA580C`, Data/AI = Sunny Amber `#D97706`)*.
   - *Hàng 2 (phải → trái, ~42s):* Tín hiệu minh bạch & năng lực nền tảng chia sắc thái rõ ràng (`Công khai Lương Gross/Net 2026` Emerald, `Xác minh tên miền DNS` Sky, `AI JD–CV Fit` Sky, `3-Pane Mini-ATS` Coral, `Đo SLA phản hồi 90 ngày` Amber, `Blind Scorecard` Coral, `Chat 1-1 Realtime` Emerald, `1-Click Apply` Sky).
   - Dùng `mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent)` để tan 2 đầu mượt mà *(focus indicator đặt trên phần tử cha không bị mask)*.
-- **Banner chạy dọc 2 cột ngược chiều (`<AuthKineticStream />`) ở nửa trái Carbon-Slate của `/auth/*`:**
-  - 2 cột thẻ sản phẩm thu nhỏ trôi dọc ngược chiều nhau (`translate3d(0, -50%, 0)`), phân màu rõ theo vai nghiệp vụ (**Emerald** cho lương & SLA, **Electric Sky** cho JD–CV Fit & Lịch phỏng vấn, **Warm Coral / Amber** cho Offer đếm ngược & Blind Scorecard), mờ dần 2 đầu trên/dưới bằng `mask-image`.
+- **Banner chạy dọc 2 cột ngược chiều (`<AuthKineticStream />`) ở nửa trái Playful Daylight của `/auth/*`:**
+  - 2 cột thẻ sản phẩm thu nhỏ trôi dọc ngược chiều nhau (`translate3d(0, -50%, 0)`) trên nền sáng `.vn-daylight-mesh`, phân màu rõ theo vai nghiệp vụ (**Emerald** cho lương & SLA, **Electric Sky** cho JD–CV Fit & Lịch phỏng vấn, **Warm Coral / Amber** cho Offer đếm ngược & Blind Scorecard), mờ dần 2 đầu trên/dưới bằng `mask-image`.
 - **Kỷ luật tiếp cận bắt buộc (WCAG 2.2.2 Pause, Stop, Hide):**
-  - Mọi banner tự chạy `> 5s` **BẮT BUỘC** có: (1) tự tạm dừng khi `:hover` hoặc `:focus-within`, (2) **nút `<button>` hiện rõ `Tạm dừng` / `Chạy tiếp` thao tác được bằng bàn phím** *(đổi nhãn động, KHÔNG gắn `aria-pressed` song song để tránh screen reader đọc nhầm)*, và (3) dừng tĩnh hoàn toàn khi `prefers-reduced-motion: reduce`.
+  - Mọi banner tự chạy `> 5s` **BẮT BUỘC** tự tạm dừng mượt khi `:hover` hoặc `:focus-within`, và dừng tĩnh hoàn toàn khi `prefers-reduced-motion: reduce`.
 
 ### 4.3. Trụ cột 3 — Hoạt ảnh Đăng nhập & Auth Split-Screen (`/auth/*`)
 - Bố cục 2 cột `lg:grid-cols-[1.12fr_1fr]` trên desktop (mobile xếp gọn header + form):
-  - *Nửa trái (Obsidian `#09090B`):* `<BrandMark />` + thông điệp ngắn sắc nét + `<AuthKineticStream />` 2 cột chạy dọc ngược chiều + hiệu ứng pointer spotlight cực dịu (CSS `--mx/--my`, fallback tĩnh trên mobile).
+  - *Nửa trái (Playful Daylight `.vn-daylight-mesh`):* `<BrandMark />` + thông điệp ngắn sắc nét + `<AuthKineticStream />` 2 cột chạy dọc ngược chiều trên nền sáng trong trẻo.
   - *Nửa phải (Crisp White `#FFFFFF`):* Card form xuất hiện với nhịp **staggered reveal** mượt (`translateY(8px) → 0`), input focus viền Emerald sắc nét, nút submit có hiệu ứng nhấn tactile (`active:scale-[0.985]`) và **micro-shake ngang nhẹ** (`vn-shake`, `320ms`) khi sai mật khẩu hoặc mã 2FA.
 
-### 4.4. Trụ cột 4 — Hoạt ảnh Chuyển trang (`<RouteProgressBar />` + View Transitions)
+### 4.4. Trụ cột 4 — Hoạt ảnh Chuyển trang (`<RouteProgressBar />` + Smooth Page Enter)
 - **Top Tri-Tone Route Progress Bar (`<RouteProgressBar />` ở `RootLayout`):** Thanh `2px` gradient **Signal Emerald → Electric Sky → Warm Coral** (`#10B981 → #38BDF8 → #FB923C`) lướt ngang ở mép trên cùng mỗi khi người dùng bấm link nội bộ chuyển trang.
-- **Smooth Page Enter (`src/app/template.tsx`):** Wrapper nhẹ tạo hiệu ứng `vn-page-enter` (`opacity` + `translateY(6px) → 0`, `220ms var(--ease-out-expo)`) chỉ kích hoạt bên trong `@media (prefers-reduced-motion: no-preference)` → không bao giờ kẹt `opacity: 0`.
-- **Native CSS View Transitions:** Khai báo `@view-transition { navigation: auto; }` + animation gọn cho `::view-transition-old(root)` / `::view-transition-new(root)` (tắt sạch bằng `animation: none !important` trong `@media (prefers-reduced-motion: reduce)`), giữ tối đa 1 `view-transition-name: brand-mark` duy nhất trên mỗi view.
+- **Smooth Page Enter (`src/app/template.tsx`):** Wrapper nhẹ tạo hiệu ứng `vn-page-enter` (`opacity` + `translateY(6px) → 0`, `220ms var(--ease-out-expo)`) chỉ kích hoạt bên trong `@media (prefers-reduced-motion: no-preference)` → không bao giờ kẹt `opacity: 0`. Không bật global `@view-transition { navigation: auto; }` vì gây `InvalidStateError` khi chuyển shell SPA trên Next.js App Router.
 
-### 4.5. Trụ cột 5 — Sân khấu Interactive 3-Tab Product Preview & Scroll-Driven Reveals
-- **Sân khấu 3-Tab ngay dưới Hero Trang chủ (`<HeroProductStage />`):**
-  - Thanh tab nổi trên nền Obsidian cho phép khách bấm đổi trực tiếp giữa **3 màn hình sản phẩm thật (gắn nhãn rõ *"Trải nghiệm minh họa"*)**:
+### 4.5. Trụ cột 5 — Playful Daylight Hero Interactive Bento & Scroll-Driven Reveals
+- **Playful Daylight Hero & Interactive Bento trên Trang chủ (`.vn-daylight-hero` + `.vn-daylight-mesh`):**
+  - Hero 2 cột lệch nhịp trên nền sáng `#FFFFFF`/`#F8FAFC` phủ dải Tri-Tone Daylight Mesh dịu tươi, kết hợp chữ động + nét gạch highlight vẽ tay + sticker nghiêng tương tác và **Bento Grid 4 ô đa sắc tương tác thật** (gắn nhãn rõ *"Trải nghiệm minh họa"*):
     1. **3-Pane Mini-ATS:** Xem thử giao diện duyệt CV, vòng tuyển dụng, Blind Scorecard và Chat 1-1 Realtime.
     2. **JD–CV Fit & SLA Minh bạch:** Xem thử thẻ Job có badge `Verified Domain`, chỉ số phản hồi 90 ngày và thanh phân tích khớp kỹ năng Must-have.
     3. **Lương Gross ↔ Net 2026 Tương tác:** Kéo slider mức lương thực tế (gọi trực tiếp hàm tính thuế 2026 thật của dự án!) để thấy số Net `tabular-nums` nhảy mượt ngay trên trang chủ.

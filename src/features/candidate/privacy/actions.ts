@@ -6,10 +6,12 @@ import {
   blockCompany,
   blockDomain,
   CandidatePrivacyServiceError,
+  searchOrganizationsForBlock,
   unblockCompany,
   unblockDomain,
   type BlockCompanyResult,
   type BlockDomainResult,
+  type SearchBlockableOrganizationItem,
 } from "@/features/candidate/privacy/service";
 import { logger } from "@/lib/logger";
 
@@ -34,6 +36,10 @@ export type BlockDomainActionResult =
 
 export type UnblockDomainActionResult =
   | { ok: true; emailDomain: string }
+  | CandidatePrivacyActionError;
+
+export type SearchOrganizationsForBlockActionResult =
+  | { ok: true; items: SearchBlockableOrganizationItem[] }
   | CandidatePrivacyActionError;
 
 function handlePrivacyActionError(
@@ -116,5 +122,17 @@ export async function unblockDomainAction(domain: string): Promise<UnblockDomain
     return { ok: true, emailDomain: result.emailDomain };
   } catch (error) {
     return handlePrivacyActionError(error, "unblockDomainAction");
+  }
+}
+
+export async function searchOrganizationsForBlockAction(
+  query: string
+): Promise<SearchOrganizationsForBlockActionResult> {
+  try {
+    await requireSession();
+    const items = await searchOrganizationsForBlock(query, 12);
+    return { ok: true, items };
+  } catch (error) {
+    return handlePrivacyActionError(error, "searchOrganizationsForBlockAction");
   }
 }

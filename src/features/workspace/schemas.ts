@@ -4,6 +4,14 @@ import { toSafeHttpUrl } from "@/lib/safe-url";
 export const INVITABLE_ORG_ROLES = ["company_admin", "recruiter", "hiring_manager"] as const;
 export type InvitableOrgRole = (typeof INVITABLE_ORG_ROLES)[number];
 
+export const MANAGEABLE_ORG_ROLES = [
+  "owner",
+  "company_admin",
+  "recruiter",
+  "hiring_manager",
+] as const;
+export type ManageableOrgRole = (typeof MANAGEABLE_ORG_ROLES)[number];
+
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function slugifyOrgName(raw: string): string {
@@ -63,7 +71,22 @@ export const acceptOrgInvitationSchema = z.object({
   token: z.string().trim().min(1, "Mã lời mời không hợp lệ."),
 });
 
+export const updateOrgMemberRoleSchema = z.object({
+  orgSlug: z.string().trim().min(1, "Thiếu thông tin tổ chức."),
+  memberId: z.uuid("ID thành viên không hợp lệ."),
+  role: z.enum(MANAGEABLE_ORG_ROLES, {
+    error: "Vai trò không hợp lệ.",
+  }),
+});
+
+export const removeOrgMemberSchema = z.object({
+  orgSlug: z.string().trim().min(1, "Thiếu thông tin tổ chức."),
+  memberId: z.uuid("ID thành viên không hợp lệ."),
+});
+
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
 export type InviteOrgMemberInput = z.infer<typeof inviteOrgMemberSchema>;
 export type RevokeOrgInvitationInput = z.infer<typeof revokeOrgInvitationSchema>;
 export type AcceptOrgInvitationInput = z.infer<typeof acceptOrgInvitationSchema>;
+export type UpdateOrgMemberRoleInput = z.infer<typeof updateOrgMemberRoleSchema>;
+export type RemoveOrgMemberInput = z.infer<typeof removeOrgMemberSchema>;

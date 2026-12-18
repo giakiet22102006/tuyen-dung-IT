@@ -313,7 +313,7 @@ describe("CandidateShell", () => {
 });
 
 describe("WorkspaceShell", () => {
-  it("renders BrandMark, active org name, slug context, Vietnamese role label, and valid menu items", () => {
+  it("renders BrandMark, active org name, Vietnamese role label, and hides raw desktop slug pill", () => {
     const { container } = render(
       <WorkspaceShell
         org={{ name: "FPT Software", slug: "fpt-software" }}
@@ -330,7 +330,7 @@ describe("WorkspaceShell", () => {
     expect(container.querySelector("svg.vn-brand")).not.toBeNull();
     expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(screen.getByText("FPT Software")).toBeInTheDocument();
-    expect(screen.getByText("/workspace/fpt-software")).toBeInTheDocument();
+    expect(screen.queryByText("/workspace/fpt-software")).toBeNull();
     expect(screen.getByText("HR Recruiter")).toBeInTheDocument();
     expect(screen.getByText("Bảng điều khiển ATS")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Đăng xuất/i })).toBeInTheDocument();
@@ -576,7 +576,7 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
     expect(css).toContain("prefers-reduced-motion: no-preference");
     expect(css).not.toContain("animation-duration: 0.01ms");
     expect(css).not.toMatch(/transition:\s*all/);
-    expect(css).toContain("@view-transition");
+    expect(css).not.toContain("@view-transition");
     expect(css).toMatch(/::view-transition-old\(\*\)[\s\S]*animation:\s*none\s*!important/);
   });
 

@@ -33,7 +33,7 @@ export function PdplAccountControls() {
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
-  const isPhraseExactMatch = confirmationPhrase === DELETE_CONFIRMATION_PHRASE;
+  const isPhraseExactMatch = confirmationPhrase.trim() === DELETE_CONFIRMATION_PHRASE;
 
   function handleOpenDialog() {
     setConfirmationPhrase("");
@@ -52,7 +52,7 @@ export function PdplAccountControls() {
     setErrorMessage(null);
     try {
       const result = await deleteCandidateAccountAction({
-        confirmationPhrase,
+        confirmationPhrase: confirmationPhrase.trim(),
       });
 
       if (!result.ok) {

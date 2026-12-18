@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Briefcase,
+  Building2,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
   Flag,
   Mail,
   User,
@@ -23,8 +26,10 @@ import {
   type ReportFeedbackStatus,
   type ReportFeedbackType,
 } from "@/db/schema";
+import { formatAuditTargetType, formatShortUuid } from "@/features/admin/audit-formatters";
 import { updateReportStatusAction } from "@/features/admin/ops-actions";
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
+import { formatVnDateTime } from "@/lib/datetime";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -71,20 +76,56 @@ const REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
 
-const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+const JOB_STATUS_LABELS: Record<string, string> = {
+  draft: t("jobs.statuses.draft"),
+  pending_moderation: t("jobs.statuses.pending_moderation"),
+  published: t("jobs.statuses.published"),
+  paused: t("jobs.statuses.paused"),
+  closed_filled: t("jobs.statuses.closed_filled"),
+  closed_expired: t("jobs.statuses.closed_expired"),
+  closed_manual: t("jobs.statuses.closed_manual"),
+  rejected_moderation: t("jobs.statuses.rejected_moderation"),
+};
 
-function formatDate(value: Date | string | null): string {
-  if (!value) {
-    return "—";
+const ORG_VERIFICATION_LABELS: Record<string, string> = {
+  unverified: t("verification.statuses.unverified"),
+  pending: t("verification.statuses.pending"),
+  verified: t("verification.statuses.verified"),
+  rejected: t("verification.statuses.rejected"),
+  suspended: t("verification.statuses.suspended"),
+};
+
+function formatTargetStatusLabel(targetType: string | null, status: string | null): string | null {
+  if (!status) {
+    return null;
   }
-  const parsed = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "—" : DATE_FORMATTER.format(parsed);
+  if (targetType === "job") {
+    return JOB_STATUS_LABELS[status] ?? status;
+  }
+  if (targetType === "organization") {
+    return ORG_VERIFICATION_LABELS[status] ?? status;
+  }
+  return status;
+}
+
+function getTargetStatusVariant(
+  status: string | null
+): "success" | "warning" | "danger" | "outline" {
+  switch (status) {
+    case "published":
+    case "verified":
+      return "success";
+    case "pending_moderation":
+    case "pending":
+    case "paused":
+      return "warning";
+    case "rejected_moderation":
+    case "rejected":
+    case "suspended":
+      return "danger";
+    default:
+      return "outline";
+  }
 }
 
 function getStatusBadgeVariant(
@@ -257,19 +298,67 @@ export function ReportsTriageList({
                       <Badge variant={getStatusBadgeVariant(item.status)}>
                         {getStatusLabel(item.status)}
                       </Badge>
-                      {item.targetType ? (
-                        <span className="font-mono text-xs text-[var(--text-muted)]">
-                          {item.targetType}
-                          {item.targetId ? `:${item.targetId.slice(0, 8)}` : ""}
+                      {!item.targetTitle && item.targetType ? (
+                        <span className="text-xs text-[var(--text-muted)]">
+                          {formatAuditTargetType(item.targetType)}
+                          {item.targetId ? ` ${formatShortUuid(item.targetId)}` : ""}
                         </span>
                       ) : null}
                     </div>
 
                     <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] tabular-nums">
                       <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>{formatDate(item.createdAt)}</span>
+                      <span>{formatVnDateTime(item.createdAt)}</span>
                     </span>
                   </div>
+
+                  {item.targetTitle ? (
+                    <div className="flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+                        {item.targetType === "job" ? (
+                          <Briefcase
+                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Building2
+                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-sky)]"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {item.targetTitle}
+                        </span>
+                        {item.targetType === "job" && item.targetOrganizationName ? (
+                          <span className="text-[var(--text-secondary)]">
+                            · {item.targetOrganizationName}
+                          </span>
+                        ) : null}
+                        {item.targetStatus ? (
+                          <Badge
+                            variant={getTargetStatusVariant(item.targetStatus)}
+                            className="text-[11px]"
+                          >
+                            {formatTargetStatusLabel(item.targetType, item.targetStatus)}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      {item.moderationHref ? (
+                        <Link
+                          href={item.moderationHref}
+                          className={cn(
+                            buttonVariants({ variant: "outline", size: "sm" }),
+                            "h-8 shrink-0 text-xs"
+                          )}
+                        >
+                          <span>Mở trong Kiểm duyệt</span>
+                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        </Link>
+                      ) : null}
+                    </div>
+                  ) : null}
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
                     <span className="inline-flex items-center gap-1">
@@ -295,7 +384,7 @@ export function ReportsTriageList({
                         {item.resolvedByName ?? item.resolvedByEmail ?? "Admin"}
                       </span>{" "}
                       lúc{" "}
-                      <span className="tabular-nums">{formatDate(item.resolvedAt)}</span>
+                      <span className="tabular-nums">{formatVnDateTime(item.resolvedAt)}</span>
                     </p>
                   ) : null}
 

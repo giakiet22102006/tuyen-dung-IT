@@ -29,13 +29,13 @@ import { t } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `${t("staticPages.aboutTitle")} | VN.ITJobs`,
+  title: t("staticPages.aboutTitle"),
   description: t("staticPages.aboutSubtitle"),
   alternates: {
     canonical: `${APP_URL_DEFAULT}/about`,
   },
   openGraph: {
-    title: `${t("staticPages.aboutTitle")} | VN.ITJobs`,
+    title: t("staticPages.aboutTitle"),
     description: t("staticPages.aboutSubtitle"),
     url: `${APP_URL_DEFAULT}/about`,
     siteName: "VN.ITJobs",
@@ -84,7 +84,7 @@ export default function AboutPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="success">
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Phase 1 · 100% Free Beta Cộng Đồng</span>
+              <span>Miễn phí 100% cho cộng đồng IT</span>
             </Badge>
             <Badge variant="sky">
               <span className="font-mono">{APP_DOMAIN}</span>
@@ -103,7 +103,7 @@ export default function AboutPage() {
         {/* Phase 1 Free Beta Commitment */}
         <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-crisp)]">
           <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-            Vì sao VN.ITJobs v2 miễn phí 100% ở Phase 1?
+            Vì sao VN.ITJobs miễn phí 100% cho cộng đồng?
           </h2>
           <div className="mt-3 max-w-[68ch] space-y-3 text-[15px] leading-relaxed text-[var(--text-secondary)]">
             <p>
@@ -112,7 +112,7 @@ export default function AboutPage() {
               hoặc công ty vừa phải trả chi phí cao chỉ để đăng tin và quản lý quy trình phỏng vấn.
             </p>
             <p>
-              Ở giai đoạn <strong>Phase 1 Free Beta</strong>, VN.ITJobs v2 mở miễn phí toàn bộ tính
+              Trong giai đoạn <strong>Free Beta</strong>, VN.ITJobs mở miễn phí toàn bộ tính
               năng tìm việc, lưu trữ Multi-CV Vault, Mini-ATS 3 cấp và đặt lịch phỏng vấn. Để giữ
               nền tảng sạch spam mà không cần thu phí, mỗi doanh nghiệp đã xác minh được cấp hạn mức
               công bằng:{" "}
@@ -131,7 +131,7 @@ export default function AboutPage() {
         {/* 4 Pillars */}
         <section className="space-y-4">
           <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-            4 trụ cột cốt lõi của VN.ITJobs v2
+            4 trụ cột cốt lõi của VN.ITJobs
           </h2>
 
           <div className="grid gap-4 sm:grid-cols-2">

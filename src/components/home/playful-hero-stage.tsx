@@ -330,14 +330,14 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
                       onClick={() => setActiveIndex(idx)}
                       aria-label={`Xem việc làm ${idx + 1}: ${slide.title} tại ${slide.companyName}`}
                       aria-current={isActive ? "true" : undefined}
-                      className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-full"
+                      className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full"
                     >
                       <span
                         className={cn(
-                          "block h-1.5 rounded-full transition-[width,background-color] duration-200",
+                          "block h-1.5 w-4 origin-center rounded-full transition-[transform,background-color] duration-200",
                           isActive
-                            ? "w-4 bg-[var(--accent-primary)]"
-                            : "w-1.5 bg-[var(--border-strong)] hover:bg-[var(--text-muted)]",
+                            ? "scale-x-100 bg-[var(--accent-primary)]"
+                            : "scale-x-[0.375] bg-[var(--border-strong)] hover:bg-[var(--text-muted)]",
                         )}
                       />
                     </button>

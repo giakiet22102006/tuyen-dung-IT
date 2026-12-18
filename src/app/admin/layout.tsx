@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { NavAdminConsoleCraftIcon } from "@/components/icons/craft-icons";
-import { AdminNavLinks } from "@/components/layouts/admin-nav-links";
+import { AdminNavLinks } from "./admin-nav-links";
 import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
@@ -84,7 +84,7 @@ export default async function AdminLayout({
               className="inline-flex shrink-0 items-center gap-2.5 text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
             >
               <BrandMark variant="light" size={30} animated={false} />
-              <BrandWordmark className="text-[17px]" />
+              <BrandWordmark className="hidden text-[17px] sm:inline" />
             </Link>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               /
@@ -103,7 +103,7 @@ export default async function AdminLayout({
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>Đã bật 2FA</span>
             </Badge>
-            <Badge variant="sky" className="font-medium">
+            <Badge variant="sky" className="hidden font-medium sm:inline-flex">
               {roleDisplayLabel}
             </Badge>
             <SignOutButton compact />

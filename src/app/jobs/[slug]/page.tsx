@@ -68,6 +68,30 @@ export async function generateMetadata({
   };
 }
 
+function normalizeLocationToken(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .replace(/^tp\.?\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function formatJobLocationLine(cityLabel: string, address: string | null): string {
+  const trimmedAddress = address?.trim() ?? "";
+  if (!trimmedAddress) {
+    return cityLabel;
+  }
+  const normalizedCity = normalizeLocationToken(cityLabel);
+  const normalizedAddress = normalizeLocationToken(trimmedAddress);
+  if (normalizedCity.length > 0 && normalizedAddress.includes(normalizedCity)) {
+    return trimmedAddress;
+  }
+  return `${cityLabel} · ${trimmedAddress}`;
+}
+
 async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
   try {
     const result = await auth.api.getSession({ headers: await headers() });
@@ -228,10 +252,7 @@ export default async function JobDetailPage({
 
                     <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                       <MapPin className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span>
-                        {cityLabel}
-                        {job.address ? ` · ${job.address}` : ""}
-                      </span>
+                      <span>{formatJobLocationLine(cityLabel, job.address)}</span>
                     </span>
 
                     <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">

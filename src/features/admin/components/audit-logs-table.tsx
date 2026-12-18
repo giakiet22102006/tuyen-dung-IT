@@ -17,7 +17,13 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  formatAuditAction,
+  formatAuditTargetType,
+  formatShortUuid,
+} from "@/features/admin/audit-formatters";
 import type { AdminAuditLogItem } from "@/features/admin/queries";
+import { formatVnDateTime } from "@/lib/datetime";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -39,31 +45,17 @@ export interface AuditLogsTableProps {
 
 const TARGET_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "", label: "Tất cả đối tượng" },
-  { value: "organization", label: "Doanh nghiệp (organization)" },
-  { value: "job", label: "Tin tuyển dụng (job)" },
-  { value: "skill", label: "Kỹ năng (skill)" },
-  { value: "report_feedback", label: "Báo cáo & Góp ý (report_feedback)" },
-  { value: "user", label: "Người dùng (user)" },
-  { value: "application", label: "Đơn ứng tuyển (application)" },
-  { value: "offer", label: "Offer (offer)" },
+  { value: "organization", label: "Doanh nghiệp" },
+  { value: "job", label: "Tin tuyển dụng" },
+  { value: "skill", label: "Kỹ năng" },
+  { value: "report_feedback", label: "Báo cáo & Góp ý" },
+  { value: "user", label: "Người dùng" },
+  { value: "application", label: "Đơn ứng tuyển" },
+  { value: "offer", label: "Thư mời nhận việc" },
 ];
 
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
-
-const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
-function formatTimestamp(value: Date | string): string {
-  const parsed = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "—" : DATE_FORMATTER.format(parsed);
-}
 
 function buildAuditLogsHref(filters: AuditLogsFilters, page: number): string {
   const params = new URLSearchParams();
@@ -229,102 +221,192 @@ export function AuditLogsTable({
           </CardContent>
         </Card>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-secondary)]">
-                  <th className="px-4 py-3">Thời gian</th>
-                  <th className="px-4 py-3">Hành động</th>
-                  <th className="px-4 py-3">Đối tượng</th>
-                  <th className="px-4 py-3">Người thao tác</th>
-                  <th className="px-4 py-3 text-right">Metadata</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-default)]">
-                {items.map((item) => {
-                  const isExpanded = Boolean(expandedIds[item.id]);
-                  const hasMetadata =
-                    item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
+        <>
+          <div className="flex flex-col gap-3 md:hidden">
+            {items.map((item) => {
+              const isExpanded = Boolean(expandedIds[item.id]);
+              const hasMetadata =
+                item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
+              const actionDisplay = formatAuditAction(item.action);
+              const targetLabel = formatAuditTargetType(item.targetType);
+              const shortId = formatShortUuid(item.targetId);
 
-                  return (
-                    <React.Fragment key={item.id}>
-                      <tr className="align-top transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50">
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--text-secondary)] tabular-nums">
-                          {formatTimestamp(item.createdAt)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant="sky" className="font-mono text-[11px]">
-                            {item.action}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
-                              {item.targetType}
-                            </span>
-                            {item.targetId ? (
-                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                                {item.targetId}
-                              </span>
-                            ) : null}
-                            {item.organizationName ? (
-                              <span className="text-xs text-[var(--text-secondary)]">
-                                Công ty: {item.organizationName}
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-medium text-[var(--text-primary)]">
-                              {item.actorName ?? "Hệ thống"}
-                            </span>
-                            {item.actorEmail ? (
-                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                                {item.actorEmail}
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right">
-                          {hasMetadata ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              aria-expanded={isExpanded}
-                              onClick={() => toggleExpanded(item.id)}
-                            >
-                              <span>{isExpanded ? "Ẩn JSON" : "Xem JSON"}</span>
-                              {isExpanded ? (
-                                <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                              ) : (
-                                <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                              )}
-                            </Button>
+              return (
+                <Card key={item.id} className="overflow-hidden">
+                  <CardContent className="flex flex-col gap-2.5 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge variant={actionDisplay.variant} className="text-[11px]">
+                        {actionDisplay.label}
+                      </Badge>
+                      <span className="text-[var(--text-muted)] tabular-nums">
+                        {formatVnDateTime(item.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {targetLabel}
+                        {shortId ? (
+                          <span
+                            title={item.targetId ?? undefined}
+                            className="ml-1.5 font-mono font-normal text-[var(--text-muted)]"
+                          >
+                            {shortId}
+                          </span>
+                        ) : null}
+                      </span>
+                      {item.organizationName ? (
+                        <span className="text-[var(--text-secondary)]">
+                          Công ty: {item.organizationName}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2">
+                      <div className="min-w-0">
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {item.actorName ?? "Hệ thống"}
+                        </span>
+                        {item.actorEmail ? (
+                          <span className="ml-1.5 break-all font-mono text-[11px] text-[var(--text-muted)]">
+                            ({item.actorEmail})
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {hasMetadata ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleExpanded(item.id)}
+                          className="h-7 px-2 text-xs"
+                        >
+                          <span>{isExpanded ? "Ẩn chi tiết" : "Xem chi tiết"}</span>
+                          {isExpanded ? (
+                            <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           ) : (
-                            <span className="text-xs text-[var(--text-muted)]">—</span>
+                            <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           )}
-                        </td>
-                      </tr>
+                        </Button>
+                      ) : null}
+                    </div>
 
-                      {isExpanded && hasMetadata ? (
-                        <tr className="bg-[var(--bg-subtle)]/60">
-                          <td colSpan={5} className="px-4 py-3">
-                            <pre className="max-h-72 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
-                              {JSON.stringify(item.metadataJson, null, 2)}
-                            </pre>
+                    {isExpanded && hasMetadata ? (
+                      <pre className="max-h-64 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-3 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
+                        {JSON.stringify(item.metadataJson, null, 2)}
+                      </pre>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+
+          <div className="hidden overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-secondary)]">
+                    <th className="px-4 py-3">Thời gian</th>
+                    <th className="px-4 py-3">Hành động</th>
+                    <th className="px-4 py-3">Đối tượng</th>
+                    <th className="px-4 py-3">Người thao tác</th>
+                    <th className="px-4 py-3 text-right">Metadata</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-default)]">
+                  {items.map((item) => {
+                    const isExpanded = Boolean(expandedIds[item.id]);
+                    const hasMetadata =
+                      item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
+                    const actionDisplay = formatAuditAction(item.action);
+                    const targetLabel = formatAuditTargetType(item.targetType);
+                    const shortId = formatShortUuid(item.targetId);
+
+                    return (
+                      <React.Fragment key={item.id}>
+                        <tr className="align-top transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50">
+                          <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--text-secondary)] tabular-nums">
+                            {formatVnDateTime(item.createdAt)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge variant={actionDisplay.variant} className="text-[11px]">
+                              {actionDisplay.label}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-medium text-[var(--text-primary)]">
+                                {targetLabel}
+                              </span>
+                              {shortId ? (
+                                <span
+                                  title={item.targetId ?? undefined}
+                                  className="font-mono text-[11px] text-[var(--text-muted)]"
+                                >
+                                  {shortId}
+                                </span>
+                              ) : null}
+                              {item.organizationName ? (
+                                <span className="text-xs text-[var(--text-secondary)]">
+                                  Công ty: {item.organizationName}
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-medium text-[var(--text-primary)]">
+                                {item.actorName ?? "Hệ thống"}
+                              </span>
+                              {item.actorEmail ? (
+                                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                                  {item.actorEmail}
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
+                            {hasMetadata ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleExpanded(item.id)}
+                              >
+                                <span>{isExpanded ? "Ẩn JSON" : "Xem JSON"}</span>
+                                {isExpanded ? (
+                                  <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                )}
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-[var(--text-muted)]">—</span>
+                            )}
                           </td>
                         </tr>
-                      ) : null}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
+
+                        {isExpanded && hasMetadata ? (
+                          <tr className="bg-[var(--bg-subtle)]/60">
+                            <td colSpan={5} className="px-4 py-3">
+                              <pre className="max-h-72 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+                                {JSON.stringify(item.metadataJson, null, 2)}
+                              </pre>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {totalPages > 1 ? (

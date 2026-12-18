@@ -5,6 +5,48 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "area[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "iframe",
+  "[contenteditable]:not([contenteditable='false'])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hasAttribute("hidden") && el.getAttribute("aria-hidden") !== "true",
+  );
+}
+
+// Reference-counted body scroll lock shared across Dialog and Sheet via dataset
+// so nested overlays never prematurely unlock scrolling.
+function acquireBodyScrollLock(): void {
+  const body = document.body;
+  const count = Number(body.dataset.vnScrollLockCount ?? "0");
+  if (count === 0) {
+    body.dataset.vnScrollLockPrevOverflow = body.style.overflow;
+    body.style.overflow = "hidden";
+  }
+  body.dataset.vnScrollLockCount = String(count + 1);
+}
+
+function releaseBodyScrollLock(): void {
+  const body = document.body;
+  const count = Number(body.dataset.vnScrollLockCount ?? "0");
+  if (count <= 1) {
+    body.style.overflow = body.dataset.vnScrollLockPrevOverflow ?? "";
+    delete body.dataset.vnScrollLockCount;
+    delete body.dataset.vnScrollLockPrevOverflow;
+    return;
+  }
+  body.dataset.vnScrollLockCount = String(count - 1);
+}
+
 interface DialogContextValue {
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -124,6 +166,61 @@ export function DialogContent({
   ...props
 }: DialogContentProps) {
   const { open, setOpen, titleId } = useDialogContext();
+  const contentRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    acquireBodyScrollLock();
+
+    const container = contentRef.current;
+    if (container && !container.contains(document.activeElement)) {
+      const focusables = getFocusableElements(container);
+      (focusables[0] ?? container).focus();
+    }
+
+    const handleTrapKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !contentRef.current) {
+        return;
+      }
+      const focusables = getFocusableElements(contentRef.current);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        contentRef.current.focus();
+        return;
+      }
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement;
+
+      if (event.shiftKey) {
+        if (active === first || !contentRef.current.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+        return;
+      }
+
+      if (active === last || !contentRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleTrapKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleTrapKeyDown);
+      releaseBodyScrollLock();
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [open]);
+
   if (!open) {
     return null;
   }
@@ -132,15 +229,17 @@ export function DialogContent({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-[var(--stage-bg)]/45 backdrop-blur-[2px] transition-opacity duration-200"
+        className="fixed inset-0 overflow-hidden overscroll-contain bg-[var(--stage-bg)]/45 backdrop-blur-[2px] transition-opacity duration-200"
         onClick={() => setOpen(false)}
       />
       <div
+        ref={contentRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
         className={cn(
-          "vn-panel-in relative z-10 w-full max-w-lg rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[0_0_0_1px_rgba(9,9,11,0.03),0_16px_40px_-12px_rgba(9,9,11,0.22)]",
+          "vn-panel-in relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[0_0_0_1px_rgba(9,9,11,0.03),0_16px_40px_-12px_rgba(9,9,11,0.22)] focus:outline-none",
           className,
         )}
         {...props}

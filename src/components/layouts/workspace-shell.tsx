@@ -33,8 +33,12 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  WORKSPACE_ROLE_BADGE_VARIANTS,
+  WORKSPACE_ROLE_LABEL_KEYS,
+} from "@/features/workspace/role-meta";
 import { cn } from "@/lib/utils";
-import { t, type MessageKey } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 export type WorkspaceMemberRole = "owner" | "company_admin" | "recruiter" | "hiring_manager";
 
@@ -52,20 +56,6 @@ export interface WorkspaceShellProps {
   currentPath?: string;
   initialWelcomeOpen?: boolean;
 }
-
-const ROLE_LABEL_KEYS: Record<WorkspaceMemberRole, MessageKey> = {
-  owner: "workspace.roles.owner",
-  company_admin: "workspace.roles.company_admin",
-  recruiter: "workspace.roles.recruiter",
-  hiring_manager: "workspace.roles.hiring_manager",
-};
-
-const ROLE_BADGE_VARIANTS = {
-  owner: "default",
-  company_admin: "sky",
-  recruiter: "coral",
-  hiring_manager: "outline",
-} as const;
 
 type WorkspaceNavTone = "emerald" | "sky" | "coral";
 
@@ -86,39 +76,79 @@ export function WorkspaceShell({
   currentPath,
   initialWelcomeOpen = false,
 }: WorkspaceShellProps) {
-  const [collapsed, setCollapsed] = React.useState(false);
   const pathname = usePathname();
   const activePath = currentPath ?? pathname ?? "";
+  const isFullBleedAts =
+    /(?:^|\/)applicants(?:\/|$)/.test(activePath) || /(?:^|\/)ats(?:\/|$)/.test(activePath);
+
+  const [collapseOverride, setCollapseOverride] = React.useState<{
+    forAts: boolean;
+    value: boolean;
+  } | null>(null);
+  const [isBelowWideDesktop, setIsBelowWideDesktop] = React.useState(false);
+  const activeMobileTabRef = React.useRef<HTMLAnchorElement | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(max-width: 1439px)");
+    const sync = () => setIsBelowWideDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  React.useEffect(() => {
+    const el = activeMobileTabRef.current;
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ inline: "center", block: "nearest" });
+    }
+  }, [activePath]);
+
+  const manualCollapsed =
+    collapseOverride && collapseOverride.forAts === isFullBleedAts
+      ? collapseOverride.value
+      : null;
+  const collapsed = manualCollapsed ?? (isFullBleedAts && isBelowWideDesktop);
 
   const basePath = `/workspace/${org.slug}`;
+  const isJobAtsRoute =
+    activePath.startsWith(`${basePath}/jobs/`) && /(?:^|\/)ats(?:\/|$)/.test(activePath);
+
   const navItems = [
     {
       href: basePath,
       labelKey: "workspace.overview" as const,
       icon: NavOverviewCraftIcon,
       tone: "emerald" as const,
-      exact: true,
+      matches: (path: string) => path === basePath,
     },
     {
       href: `${basePath}/jobs`,
       labelKey: "workspace.jobs" as const,
       icon: NavJobsCraftIcon,
       tone: "emerald" as const,
-      exact: false,
+      matches: (path: string) =>
+        (path === `${basePath}/jobs` || path.startsWith(`${basePath}/jobs/`)) && !isJobAtsRoute,
     },
     {
       href: `${basePath}/applicants`,
       labelKey: "workspace.applicants" as const,
       icon: NavAtsCraftIcon,
       tone: "coral" as const,
-      exact: false,
+      matches: (path: string) =>
+        path === `${basePath}/applicants` ||
+        path.startsWith(`${basePath}/applicants/`) ||
+        isJobAtsRoute,
     },
     {
       href: `${basePath}/availability`,
       labelKey: "workspace.availability" as const,
       icon: NavAvailabilityCraftIcon,
       tone: "coral" as const,
-      exact: false,
+      matches: (path: string) =>
+        path === `${basePath}/availability` || path.startsWith(`${basePath}/availability/`),
     },
     ...(memberRole !== "hiring_manager"
       ? [
@@ -127,7 +157,8 @@ export function WorkspaceShell({
             labelKey: "workspace.talentPool" as const,
             icon: NavTalentPoolCraftIcon,
             tone: "sky" as const,
-            exact: false,
+            matches: (path: string) =>
+              path === `${basePath}/talent` || path.startsWith(`${basePath}/talent/`),
           },
         ]
       : []),
@@ -136,33 +167,40 @@ export function WorkspaceShell({
       labelKey: "workspace.team" as const,
       icon: NavTeamCraftIcon,
       tone: "sky" as const,
-      exact: false,
+      matches: (path: string) => path === `${basePath}/team` || path.startsWith(`${basePath}/team/`),
     },
     {
       href: `${basePath}/settings`,
       labelKey: "workspace.settings" as const,
       icon: NavSettingsCraftIcon,
       tone: "emerald" as const,
-      exact: false,
+      matches: (path: string) =>
+        path === `${basePath}/settings` || path.startsWith(`${basePath}/settings/`),
     },
   ];
 
-  const roleLabel = t(ROLE_LABEL_KEYS[memberRole]);
+  const roleLabel = t(WORKSPACE_ROLE_LABEL_KEYS[memberRole]);
   const orgList = userOrgs.length > 0 ? userOrgs : [org];
-  const isFullBleedAts =
-    /(?:^|\/)applicants(?:\/|$)/.test(activePath) || /(?:^|\/)ats(?:\/|$)/.test(activePath);
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <div className="mx-auto flex min-h-dvh w-full max-w-[1600px] border-x border-[var(--border-default)] bg-[var(--bg-canvas)]">
         <aside
           aria-label="Điều hướng Workspace"
+          data-collapsed={collapsed ? "true" : "false"}
           className={cn(
-            "hidden shrink-0 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] transition-[width] duration-200 md:flex",
+            "hidden shrink-0 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] md:flex",
             collapsed ? "w-[64px]" : "w-[220px]",
           )}
         >
-          <div className="flex h-14 items-center justify-between border-b border-[var(--border-default)] px-3">
+          <div
+            className={cn(
+              "flex border-b border-[var(--border-default)]",
+              collapsed
+                ? "flex-col items-center justify-center gap-1.5 px-2 py-2.5"
+                : "h-14 items-center justify-between px-3",
+            )}
+          >
             {!collapsed ? (
               <Link
                 href="/"
@@ -171,13 +209,21 @@ export function WorkspaceShell({
                 <BrandMark variant="light" size={30} animated={false} />
                 <BrandWordmark className="truncate text-[17px]" />
               </Link>
-            ) : null}
+            ) : (
+              <Link
+                href="/"
+                aria-label={t("common.brand")}
+                className="inline-flex items-center justify-center text-[var(--text-primary)]"
+              >
+                <BrandMark variant="light" size={28} animated={false} />
+              </Link>
+            )}
 
             <Button
               variant="ghost"
               size="icon"
               aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-              onClick={() => setCollapsed((prev) => !prev)}
+              onClick={() => setCollapseOverride({ forAts: isFullBleedAts, value: !collapsed })}
               className="h-8 w-8"
             >
               {collapsed ? (
@@ -189,10 +235,8 @@ export function WorkspaceShell({
           </div>
 
           <nav className="flex flex-1 flex-col gap-1 p-2">
-            {navItems.map(({ href, labelKey, icon: Icon, tone, exact }) => {
-              const isActive = exact
-                ? activePath === href
-                : activePath === href || activePath.startsWith(`${href}/`);
+            {navItems.map(({ href, labelKey, icon: Icon, tone, matches }) => {
+              const isActive = matches(activePath);
               return (
                 <Link
                   key={href}
@@ -217,8 +261,8 @@ export function WorkspaceShell({
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-white/95 backdrop-blur-md">
-            <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-14 items-center justify-between gap-2.5 px-4 sm:gap-3 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                 <Link
                   href="/"
                   aria-label={t("common.brand")}
@@ -228,9 +272,9 @@ export function WorkspaceShell({
                 </Link>
 
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="inline-flex h-9 max-w-[240px] items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.04)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] sm:max-w-[260px]">
+                  <DropdownMenuTrigger className="inline-flex h-9 min-w-0 max-w-full items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.04)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]">
                     <NavOrgModerationCraftIcon className="h-[18px] w-[18px] shrink-0" />
-                    <span className="truncate">{org.name}</span>
+                    <span className="max-w-[155px] truncate sm:max-w-[220px]">{org.name}</span>
                     <ChevronDown
                       className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
                       strokeWidth={1.75}
@@ -247,14 +291,9 @@ export function WorkspaceShell({
                             href={`/workspace/${item.slug}`}
                             className="justify-between"
                           >
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-medium text-[var(--text-primary)]">
-                                {item.name}
-                              </div>
-                              <div className="truncate font-mono text-[11px] text-[var(--text-muted)]">
-                                /workspace/{item.slug}
-                              </div>
-                            </div>
+                            <span className="min-w-0 truncate text-sm font-medium text-[var(--text-primary)]">
+                              {item.name}
+                            </span>
                             {isCurrent ? (
                               <Check
                                 className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
@@ -278,44 +317,50 @@ export function WorkspaceShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-
-                <span className="hidden items-center rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)]/80 px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] sm:inline-flex">
-                  /workspace/{org.slug}
-                </span>
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <Badge variant={ROLE_BADGE_VARIANTS[memberRole]}>{roleLabel}</Badge>
+                <Badge
+                  variant={WORKSPACE_ROLE_BADGE_VARIANTS[memberRole]}
+                  className="hidden sm:inline-flex"
+                >
+                  {roleLabel}
+                </Badge>
                 <SignOutButton compact />
               </div>
             </div>
 
-            <nav
-              aria-label="Điều hướng Workspace di động"
-              className="flex items-center gap-1.5 overflow-x-auto border-t border-[var(--border-default)] px-4 py-1.5 md:hidden"
-            >
-              {navItems.map(({ href, labelKey, icon: Icon, tone, exact }) => {
-                const isActive = exact
-                  ? activePath === href
-                  : activePath === href || activePath.startsWith(`${href}/`);
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    aria-current={isActive ? "page" : undefined}
-                    className={cn(
-                      "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-150",
-                      isActive
-                        ? WORKSPACE_ACTIVE_TONE[tone]
-                        : "border-transparent text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-subtle)]/80 hover:text-[var(--text-primary)]",
-                    )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{t(labelKey)}</span>
-                  </Link>
-                );
-              })}
-            </nav>
+            <div className="relative border-t border-[var(--border-default)] md:hidden">
+              <nav
+                aria-label="Điều hướng Workspace di động"
+                className="vn-no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 py-1.5 pr-8"
+              >
+                {navItems.map(({ href, labelKey, icon: Icon, tone, matches }) => {
+                  const isActive = matches(activePath);
+                  return (
+                    <Link
+                      key={href}
+                      ref={isActive ? activeMobileTabRef : undefined}
+                      href={href}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-150",
+                        isActive
+                          ? WORKSPACE_ACTIVE_TONE[tone]
+                          : "border-transparent text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-subtle)]/80 hover:text-[var(--text-primary)]",
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{t(labelKey)}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white via-white/80 to-transparent"
+              />
+            </div>
           </header>
 
           <main className={cn("flex-1", isFullBleedAts ? "p-0" : "p-4 sm:p-6")}>{children}</main>

@@ -12,12 +12,13 @@
     "signIn": "Đăng nhập",
     "signUp": "Đăng ký",
     "signOut": "Đăng xuất",
-    "freeBeta": "Miễn phí 100% — Phase 1 Free Beta"
+    "freeBeta": "Miễn phí 100% — Free Beta"
   },
   "nav": {
     "jobs": "Việc làm IT",
     "companies": "Công ty",
     "salary": "Tính lương 2026",
+    "blog": "Cẩm nang IT",
     "aiCopilot": "Trợ lý AI",
     "aiShortcut": "⌘K",
     "workspace": "Workspace HR",
@@ -25,6 +26,7 @@
     "admin": "Quản trị hệ thống"
   },
   "candidate": {
+    "overview": "Tổng quan",
     "profileAndCv": "Hồ sơ & CV",
     "cvVault": "Kho CV",
     "applications": "Đơn ứng tuyển",
@@ -58,7 +60,8 @@
     "nameLabel": "Họ và tên",
     "continueWithGoogle": "Tiếp tục với Google",
     "twoFactorTitle": "Xác thực hai lớp (2FA)",
-    "verifyEmailTitle": "Xác thực email"
+    "verifyEmailTitle": "Xác thực email",
+    "forgotPasswordTitle": "Đặt lại mật khẩu"
   },
   "copilot": {
     "title": "Trợ lý nghề nghiệp AI",
@@ -278,17 +281,17 @@
   "seo": {
     "homeTitle": "VN.ITJobs — Tuyển dụng IT minh bạch tại Việt Nam",
     "homeDescription": "Tìm việc làm lập trình IT minh bạch mức lương Gross/Net chuẩn luật 2026 và chỉ số phản hồi CV công khai 90 ngày.",
-    "searchMetaTitle": "Tìm việc làm IT | VN.ITJobs",
+    "searchMetaTitle": "Tìm việc làm IT",
     "searchMetaDescription": "Lọc việc làm IT theo kỹ năng, cấp bậc, hình thức Remote/Hybrid và mức lương Gross/Net chuẩn 2026.",
-    "skillPageTitle": "Việc làm {skill} tại Việt Nam | VN.ITJobs",
+    "skillPageTitle": "Việc làm {skill} tại Việt Nam",
     "skillPageDescription": "Khám phá {count} cơ hội việc làm {skill} đã xác thực doanh nghiệp với mức lương minh bạch trên VN.ITJobs.",
-    "skillCityPageTitle": "Việc làm {skill} tại {city} | VN.ITJobs",
+    "skillCityPageTitle": "Việc làm {skill} tại {city}",
     "skillCityPageDescription": "Danh sách {count} việc làm {skill} đang tuyển tại {city} kèm ước tính lương thực nhận 2026.",
-    "cityPageTitle": "Việc làm IT tại {city} | VN.ITJobs",
+    "cityPageTitle": "Việc làm IT tại {city}",
     "cityPageDescription": "Cập nhật {count} vị trí tuyển dụng IT mới nhất tại {city} từ các công ty công nghệ đã xác thực.",
-    "remotePageTitle": "Việc làm IT Remote tại Việt Nam | VN.ITJobs",
+    "remotePageTitle": "Việc làm IT Remote tại Việt Nam",
     "remotePageDescription": "Tổng hợp {count} vị trí lập trình làm việc từ xa (Remote) minh bạch mức lương và tỷ lệ phản hồi CV.",
-    "companiesMetaTitle": "Danh bạ công ty IT minh bạch | VN.ITJobs",
+    "companiesMetaTitle": "Danh bạ công ty IT minh bạch",
     "companiesMetaDescription": "Tra cứu doanh nghiệp công nghệ tại Việt Nam cùng chỉ số phản hồi hồ sơ 90 ngày và các vị trí đang tuyển.",
     "lowInventoryNotice": "Trang tổng hợp này hiện có ít hơn 3 tin đang tuyển và đang được cập nhật thêm vị trí mới.",
     "breadcrumbHome": "Trang chủ",
@@ -298,10 +301,10 @@
   "blog": {
     "title": "Góc chia sẻ nghề nghiệp IT",
     "subtitle": "Tổng hợp kiến thức phỏng vấn, lương thưởng 2026 và xây dựng sự nghiệp phần mềm tại Việt Nam.",
-    "phaseOneNotice": "Chuyên mục bài viết biên tập sâu sẽ ra mắt sau giai đoạn Phase 1 Free Beta. Trong thời gian này, bạn có thể khám phá việc làm IT minh bạch và công cụ tính lương 2026.",
+    "phaseOneNotice": "Khám phá các bài viết chuyên sâu về thuế TNCN 2026, cách viết CV IT chuẩn ATS và chiến lược đàm phán lương.",
     "backToJobs": "Khám phá việc làm IT",
     "featuredTopicsTitle": "Chủ đề đang được cộng đồng quan tâm",
-    "redirectNotice": "Bài viết cũ đã được gom về trung tâm tài nguyên VN.ITJobs v2."
+    "redirectNotice": "Bài viết đã được cập nhật tại Cẩm nang IT VN.ITJobs."
   },
   "candidateProfile": {
     "title": "Hồ sơ IT thông minh",
@@ -438,7 +441,7 @@
     "timelineTitle": "Lịch sử tiến trình (Minh bạch)",
     "cvVersionLabel": "CV đã nộp (v{version})",
     "downloadSnapshot": "Xem bản CV đã nộp",
-    "swapCvAction": "Đổi CV (In-Place Swap)",
+    "swapCvAction": "Cập nhật CV mới",
     "swapCvHint": "Chỉ cho phép cập nhật CV khi hồ sơ còn ở bước Đã nộp (Applied).",
     "swapCvDisabled": "Hồ sơ đã chuyển sang bước tiếp theo nên không thể đổi CV.",
     "withdrawAction": "Rút hồ sơ",
@@ -458,7 +461,7 @@
   "jdCvFit": {
     "title": "Phân tích mức độ phù hợp JD – CV (AI)",
     "subtitle": "Kiểm tra nhanh kỹ năng khớp/thiếu và 3 gợi ý chỉnh sửa CV cụ thể trước khi bấm ứng tuyển.",
-    "privacyNotice": "Phase 1 Free Tier: Mọi email, số điện thoại, CCCD, địa chỉ và họ tên đều được tự động che bằng redactCvPii() trước khi gửi tới Gemini AI.",
+    "privacyNotice": "Mọi email, số điện thoại, CCCD, địa chỉ và họ tên trong CV đều được tự động che ẩn danh trước khi gửi tới trợ lý AI phân tích.",
     "optInLabel": "Tôi đồng ý phân tích nội dung CV (đã ẩn thông tin định danh cá nhân) để so khớp với mô tả công việc này.",
     "analyzeButton": "Phân tích mức độ phù hợp",
     "analyzing": "Đang phân tích JD – CV...",
@@ -702,7 +705,7 @@
     "noWarnings": "JD rõ ràng, minh bạch lương và yêu cầu hợp lý."
   },
   "salaryPage": {
-    "metaTitle": "Tính lương Gross ↔ Net 2026 chuẩn Luật Thuế TNCN mới | VN.ITJobs",
+    "metaTitle": "Tính lương Gross ↔ Net 2026 chuẩn Luật Thuế TNCN mới",
     "metaDescription": "Công cụ tính lương Gross sang Net và Net sang Gross chuẩn Luật 109/2025/QH15 (giảm trừ 15,5 triệu, 5 bậc thuế) & NĐ 161/2026/NĐ-CP (trần BHXH 50,6 triệu từ 01/07/2026).",
     "title": "Tính lương Gross ↔ Net IT 2026",
     "subtitle": "Cập nhật đầy đủ Luật Thuế TNCN 109/2025/QH15 (5 bậc thuế, giảm trừ bản thân 15,5 triệu, người phụ thuộc 6,2 triệu), NĐ 293/2025 (lương tối thiểu vùng) và NĐ 161/2026 (trần BHXH 50,6 triệu từ 01/07/2026).",
@@ -795,7 +798,7 @@
   },
   "staticPages": {
     "aboutTitle": "Về VN.ITJobs — Nền tảng tuyển dụng IT minh bạch",
-    "aboutSubtitle": "Xây dựng cho cộng đồng lập trình viên và nhà tuyển dụng kỹ thuật tại Việt Nam — 100% miễn phí ở giai đoạn Phase 1 Free Beta.",
+    "aboutSubtitle": "Xây dựng cho cộng đồng lập trình viên và nhà tuyển dụng kỹ thuật tại Việt Nam — miễn phí 100% trong giai đoạn Free Beta.",
     "contactTitle": "Liên hệ & Góp ý",
     "contactSubtitle": "Gửi phản hồi sản phẩm, báo lỗi kỹ thuật hoặc báo cáo tin tuyển dụng đáng ngờ tới đội ngũ vận hành VN.ITJobs.",
     "contactCategoryLabel": "Phân loại",
@@ -806,7 +809,7 @@
     "contactSuccess": "Cảm ơn bạn! Phản hồi của bạn đã được ghi nhận vào hàng đợi xử lý của quản trị viên.",
     "privacyTitle": "Chính sách bảo mật & Tuân thủ Luật 91/2025/QH15",
     "privacySubtitle": "Minh bạch tuyệt đối cách VN.ITJobs thu thập, bảo vệ, ẩn danh PII trước khi gọi AI và tự động hủy CV không trúng tuyển sau 30 ngày.",
-    "docsTitle": "Tài liệu Developer & AI Agent Readiness v2",
+    "docsTitle": "Tài liệu API công khai & Tích hợp AI Agent",
     "docsSubtitle": "Tích hợp tìm kiếm việc làm IT công khai, tính lương 2026 chuẩn pháp lý và giao thức MCP / OpenAPI 3.1 / RFC 9727 trên vnitjobs.me."
   },
   "jobAlerts": {

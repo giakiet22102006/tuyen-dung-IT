@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { TwoFactorChallengeForm } from "@/features/auth/components/two-factor-challenge-form";
+import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
 import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 
@@ -21,7 +22,7 @@ interface TwoFactorPageProps {
 export default async function TwoFactorPage({ searchParams }: TwoFactorPageProps) {
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
-  const nextPath = sanitizeNextPath(rawNext, "/candidate");
+  const nextPath = sanitizeNextPath(rawNext, POST_LOGIN_DEFAULT_PATH);
 
   return (
     <Card>

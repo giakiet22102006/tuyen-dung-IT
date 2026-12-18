@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, ChevronLeft, Info, Briefcase } from "lucide-react";
@@ -6,7 +7,9 @@ import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import { getSkillBySlug, searchPublicJobs } from "@/features/jobs/queries";
+import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getLocationBySlug } from "@/lib/locations";
 import { t } from "@/lib/i18n";
@@ -101,13 +104,26 @@ export default async function SkillCitySeoPage({
   }
 
   const page = parsePage(rawSearch);
-  const result = await searchPublicJobs({
-    skills: [resolved.skill.canonicalSlug],
-    city: resolved.location.slug,
-    page,
-    pageSize: 20,
-    sort: "newest",
-  });
+  const [result, sessionResult] = await Promise.all([
+    searchPublicJobs({
+      skills: [resolved.skill.canonicalSlug],
+      city: resolved.location.slug,
+      page,
+      pageSize: 20,
+      sort: "newest",
+    }),
+    auth.api.getSession({ headers: await headers() }).catch(() => null),
+  ]);
+
+  const sessionUserId = sessionResult?.user?.id ?? null;
+  const savedJobIds = new Set(
+    sessionUserId
+      ? await getSavedJobIds(
+          sessionUserId,
+          result.items.map((item) => item.id),
+        )
+      : [],
+  );
 
   const basePath = `/viec-lam-it/${resolved.skill.canonicalSlug}/${resolved.location.slug}`;
 
@@ -150,7 +166,7 @@ export default async function SkillCitySeoPage({
         ) : null}
 
         <div className="mb-4 flex items-center justify-between text-sm">
-          <p className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+          <p className="font-medium tabular-nums text-[var(--text-primary)]">
             {t("jobs.resultsCount", { count: result.total })}
           </p>
           <Link
@@ -164,7 +180,14 @@ export default async function SkillCitySeoPage({
         {result.items.length > 0 ? (
           <div className="flex flex-col gap-3">
             {result.items.map((job) => (
-              <JobCard key={job.id} job={job} />
+              <JobCard
+                key={job.id}
+                job={job}
+                showSaveButton
+                isSignedIn={Boolean(sessionUserId)}
+                isSaved={savedJobIds.has(job.id)}
+                returnPath={basePath}
+              />
             ))}
           </div>
         ) : (

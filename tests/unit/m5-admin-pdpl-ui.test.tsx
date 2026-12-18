@@ -217,7 +217,7 @@ describe("SkillsManager", () => {
     fireEvent.click(screen.getByRole("button", { name: /Gộp kỹ năng \(Atomic Merge\)/i }));
     const dialog = screen.getByRole("dialog");
 
-    expect(within(dialog).getByText(/job_skills/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/tin tuyển dụng đang gắn kỹ năng này/i)).toBeInTheDocument();
 
     fireEvent.change(within(dialog).getByLabelText(/Kỹ năng nguồn/i), {
       target: { value: SKILL_REACTJS.id },
@@ -251,6 +251,8 @@ describe("SkillsManager", () => {
     if (zigDeleteButton) {
       fireEvent.click(zigDeleteButton);
     }
+    const confirmDialog = screen.getByRole("dialog");
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: /Xác nhận xóa/i }));
     await waitFor(() => {
       expect(mockDeleteSkill).toHaveBeenCalledWith({ skillId: SKILL_ZIG.id });
     });
@@ -321,13 +323,13 @@ describe("AuditLogsTable", () => {
       />
     );
 
-    expect(screen.getByText("skill.merged")).toBeInTheDocument();
-    expect(screen.getByText("Platform Superadmin")).toBeInTheDocument();
+    expect(screen.getAllByText("Gộp kỹ năng").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Platform Superadmin").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/"sourceCanonicalSlug"/i)).not.toBeInTheDocument();
 
     // Expand JSON metadata
     fireEvent.click(screen.getByRole("button", { name: /Xem JSON/i }));
-    expect(screen.getByText(/"sourceCanonicalSlug"/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/"sourceCanonicalSlug"/i).length).toBeGreaterThanOrEqual(1);
 
     // Filter submit
     fireEvent.change(screen.getByLabelText("Hành động"), {
@@ -362,9 +364,9 @@ describe("OrgModerationList Quota Override", () => {
       />
     );
 
-    expect(screen.getByText("Active: 5")).toBeInTheDocument();
-    expect(screen.getByText("30d publish: 10")).toBeInTheDocument();
-    expect(screen.getByText("Talent invite/ngày: 10")).toBeInTheDocument();
+    expect(screen.getByText("Tin đang mở: 5")).toBeInTheDocument();
+    expect(screen.getByText("Đăng trong 30 ngày: 10")).toBeInTheDocument();
+    expect(screen.getByText("Lời mời ứng viên/ngày: 10")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Điều chỉnh hạn mức/i }));
 

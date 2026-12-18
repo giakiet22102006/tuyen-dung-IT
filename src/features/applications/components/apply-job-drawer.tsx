@@ -27,6 +27,7 @@ import type {
   SubmitDirectApplicationInput,
 } from "@/features/applications/schemas";
 import type { PublicJobScreeningQuestion } from "@/features/jobs/queries";
+import { formatVnDate } from "@/lib/datetime";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -42,12 +43,6 @@ export interface ApplyJobDrawerProps {
     input: SubmitDirectApplicationInput,
   ) => Promise<SubmitDirectApplicationActionResult>;
 }
-
-const VI_DATE = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 function formatFileSizeKb(bytes: number): string {
   if (bytes < 1024) {
@@ -269,7 +264,7 @@ export function ApplyJobDrawer({
                   <p className="mt-1 text-xs">
                     Bạn có thể nộp lại vị trí này từ ngày{" "}
                     <span className="font-semibold tabular-nums">
-                      {VI_DATE.format(cooldownDate)}
+                      {formatVnDate(cooldownDate)}
                     </span>
                     .
                   </p>
@@ -401,25 +396,45 @@ export function ApplyJobDrawer({
 
                   {screeningQuestions.map((question, idx) => {
                     const inputId = `screening-q-${question.id}`;
+                    const groupLabelId = `screening-q-label-${question.id}`;
                     const currentVal = screeningAnswers[question.id];
 
                     return (
                       <div key={question.id} className="flex flex-col gap-1.5">
-                        <label
-                          htmlFor={inputId}
-                          className="text-sm font-medium text-[var(--text-primary)]"
-                        >
-                          <span className="mr-1.5 text-xs text-[var(--text-muted)]">
-                            {idx + 1}.
+                        {question.answerType === "yes_no" ? (
+                          <span
+                            id={groupLabelId}
+                            className="text-sm font-medium text-[var(--text-primary)]"
+                          >
+                            <span className="mr-1.5 text-xs text-[var(--text-muted)]">
+                              {idx + 1}.
+                            </span>
+                            {question.questionText}
+                            {question.isRequired ? (
+                              <span className="ml-1 text-[var(--status-danger)]">*</span>
+                            ) : null}
                           </span>
-                          {question.questionText}
-                          {question.isRequired ? (
-                            <span className="ml-1 text-[var(--status-danger)]">*</span>
-                          ) : null}
-                        </label>
+                        ) : (
+                          <label
+                            htmlFor={inputId}
+                            className="text-sm font-medium text-[var(--text-primary)]"
+                          >
+                            <span className="mr-1.5 text-xs text-[var(--text-muted)]">
+                              {idx + 1}.
+                            </span>
+                            {question.questionText}
+                            {question.isRequired ? (
+                              <span className="ml-1 text-[var(--status-danger)]">*</span>
+                            ) : null}
+                          </label>
+                        )}
 
                         {question.answerType === "yes_no" ? (
-                          <div className="flex gap-2" role="radiogroup" aria-label={question.questionText}>
+                          <div
+                            className="flex gap-2"
+                            role="radiogroup"
+                            aria-labelledby={groupLabelId}
+                          >
                             {[
                               { value: "yes", label: "Có" },
                               { value: "no", label: "Không" },

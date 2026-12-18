@@ -54,9 +54,11 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   const isReadMethod = request.method === "GET" || request.method === "HEAD";
+  const isPostLoginHop = pathname === "/auth/post-login";
   const hasWelcomeCookie = request.cookies.get(WELCOME_COOKIE_NAME)?.value === "1";
   const hasWelcomeQuery = request.nextUrl.searchParams.get(WELCOME_QUERY_PARAM) === "1";
-  const shouldOpenWelcome = request.method === "GET" && (hasWelcomeCookie || hasWelcomeQuery);
+  const shouldOpenWelcome =
+    request.method === "GET" && !isPostLoginHop && (hasWelcomeCookie || hasWelcomeQuery);
 
   // Strip any externally supplied internal header before conditionally enabling Frame-0 SSR splash
   const requestHeaders = new Headers(request.headers);
@@ -70,7 +72,8 @@ export function proxy(request: NextRequest): NextResponse {
       headers: requestHeaders,
     },
   });
-  if (hasWelcomeCookie) {
+  // Keep the one-shot cookie intact across the `/auth/post-login` role-redirect hop
+  if (hasWelcomeCookie && !isPostLoginHop) {
     response.cookies.set(WELCOME_COOKIE_NAME, "", {
       path: "/",
       maxAge: 0,

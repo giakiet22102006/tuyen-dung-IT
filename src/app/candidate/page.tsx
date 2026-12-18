@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
+  Bell,
+  Building2,
   CheckCircle2,
   MailWarning,
   Shield,
@@ -37,6 +39,8 @@ import { listCandidateTalentInvites } from "@/features/talent-pool/queries";
 import {
   APPLY_LIMIT_HIGH_24H,
   APPLY_LIMIT_LOW_24H,
+  FREE_ACTIVE_JOB_LIMIT,
+  FREE_MONTHLY_PUBLISH_CAP,
   MAX_CV_COUNT_PER_CANDIDATE,
 } from "@/lib/constants";
 import { t } from "@/lib/i18n";
@@ -114,7 +118,7 @@ export default async function CandidateHomePage() {
         ? "Đang bật Sẵn sàng nhận việc"
         : "Đang tắt Talent Pool",
       badgeVariant: pendingInvitesCount > 0 ? ("sky" as const) : ("secondary" as const),
-      badgeText: profileView.profile.openToWork ? "Open to work" : "Đang ẩn",
+      badgeText: profileView.profile.openToWork ? "Đang mở cơ hội mới" : "Đang ẩn",
       sticker: KpiInvitesSticker,
       iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
       hoverBorderClass: "hover:border-[#7dd3fc]",
@@ -220,6 +224,20 @@ export default async function CandidateHomePage() {
           <span>Quản lý Kho CV</span>
         </Link>
         <Link
+          href="/candidate/following"
+          className={buttonVariants({ variant: "outline", size: "default" })}
+        >
+          <Building2 className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+          <span>Công ty đang theo dõi</span>
+        </Link>
+        <Link
+          href="/candidate/alerts"
+          className={buttonVariants({ variant: "outline", size: "default" })}
+        >
+          <Bell className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+          <span>Thông báo việc làm</span>
+        </Link>
+        <Link
           href="/candidate/settings/privacy"
           className={buttonVariants({ variant: "outline", size: "default" })}
         >
@@ -301,37 +319,34 @@ export default async function CandidateHomePage() {
         </Card>
 
         <Card className="shadow-[var(--shadow-crisp)]">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
               <NavOrgModerationCraftIcon className="h-5 w-5" />
-              <span>Không gian tuyển dụng (Workspace HR)</span>
+              <span>Dành cho nhà tuyển dụng (Workspace HR)</span>
             </CardTitle>
             <CardDescription>
-              Đăng tin tuyển dụng IT, quản lý ứng viên 3-Pane Mini-ATS và phân quyền thành viên
-              theo URL công ty.
+              Đăng tin IT miễn phí, quản lý ứng viên Mini-ATS và hẹn lịch phỏng vấn trên cùng tài khoản.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-[var(--text-secondary)]">
-              Phase 1 Free Beta miễn phí 100% với hạn mức{" "}
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-0">
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              Miễn phí{" "}
               <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                5
+                {FREE_ACTIVE_JOB_LIMIT}
               </span>{" "}
-              tin đang mở và{" "}
+              tin mở đồng thời &amp;{" "}
               <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                10
+                {FREE_MONTHLY_PUBLISH_CAP}
               </span>{" "}
               lượt đăng / 30 ngày.
             </p>
-            <div>
-              <Link
-                href="/workspace"
-                className={buttonVariants({ variant: "outline", size: "default" })}
-              >
-                <span>Mở Workspace HR</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            </div>
+            <Link
+              href="/workspace"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <span>Mở Workspace HR</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
           </CardContent>
         </Card>
       </div>

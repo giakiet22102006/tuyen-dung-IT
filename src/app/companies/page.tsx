@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  Search,
   MapPin,
   Clock,
   Building2,
@@ -9,6 +8,7 @@ import {
   ChevronRight,
   RotateCcw,
 } from "lucide-react";
+import { CompaniesFilterForm } from "@/app/companies/companies-filter-form";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
@@ -18,7 +18,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { COMPANY_MODELS, type CompanyModel } from "@/db/schema";
 import { listVerifiedCompanies } from "@/features/companies/queries";
 import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
-import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
+import { formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 
@@ -100,59 +100,12 @@ export default async function CompaniesPage({
       <div className="bg-[var(--bg-canvas)] py-8 sm:py-10">
         <div className="mx-auto w-full max-w-[1100px] px-4 sm:px-6 lg:px-8">
           {/* Filter Form */}
-          <form
-            action="/companies"
-            method="get"
-            className="mb-6 flex flex-col gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)] sm:flex-row sm:items-center"
-          >
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder={t("companies.searchPlaceholder")}
-              aria-label={t("companies.title")}
-              className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
-            />
-          </div>
-
-          <select
-            name="city"
-            aria-label={t("jobs.cityLabel")}
-            defaultValue={city}
-            className="h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
-          >
-            <option value="">{t("jobs.allCities")}</option>
-            {VN_LOCATIONS.map((loc) => (
-              <option key={loc.slug} value={loc.slug}>
-                {loc.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            name="model"
-            aria-label={t("companies.modelLabel")}
-            defaultValue={model ?? ""}
-            className="h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
-          >
-            <option value="">Mọi mô hình</option>
-            {COMPANY_MODELS.map((m) => (
-              <option key={m} value={m}>
-                {t(`companies.models.${m}`)}
-              </option>
-            ))}
-          </select>
-
-          <button type="submit" className={buttonVariants({ variant: "default", size: "default" })}>
-            Tìm kiếm
-          </button>
-        </form>
+          <CompaniesFilterForm
+            key={`${q}|${city}|${model ?? ""}`}
+            q={q}
+            city={city}
+            model={model}
+          />
 
         {/* Results */}
         {result.items.length > 0 ? (
