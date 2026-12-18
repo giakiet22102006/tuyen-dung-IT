@@ -834,7 +834,7 @@ test.describe.serial(
       await expect(
         adminPage
           .getByRole("status")
-          .filter({ hasText: `Đã gộp nguyên tử vào "${targetMergeSkillName}"` })
+          .filter({ hasText: `Đã gộp thành công vào "${targetMergeSkillName}"` })
       ).toBeVisible();
 
       // Verify DB state after atomic merge: source deleted, aliases absorbed into target

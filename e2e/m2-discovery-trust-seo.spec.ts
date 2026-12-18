@@ -509,7 +509,7 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
     await page.getByRole("button", { name: "Xác nhận mã 2FA" }).click();
 
     await page.waitForURL(/\/admin(\?|$)/);
-    await expect(page.getByRole("heading", { name: "Admin Console — VN.ITJobs v2" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Trung tâm Quản trị Hệ thống" })).toBeVisible();
 
     // Approve test pending organization on /admin/organizations
     await page.goto("/admin/organizations?status=pending");
@@ -531,7 +531,7 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
 
     // Verify audit_logs render on /admin
     await page.goto("/admin");
-    await expect(page.getByText("Audit Logs gần đây")).toBeVisible();
+    await expect(page.getByText("Nhật ký kiểm toán gần đây")).toBeVisible();
     await expect(page.getByText(rejectReason)).toBeVisible();
   });
 });
