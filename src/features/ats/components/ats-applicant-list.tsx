@@ -158,7 +158,7 @@ export function AtsApplicantList({
                 aria-pressed={isActive}
                 onClick={() => onKnockoutFilterChange(option.value)}
                 className={cn(
-                  "min-h-[40px] cursor-pointer rounded-md px-2 text-xs font-medium transition-colors duration-150 lg:min-h-[28px]",
+                  "min-h-[40px] cursor-pointer whitespace-nowrap rounded-md px-1 text-[11px] font-medium transition-colors duration-150 lg:min-h-[28px] 2xl:px-2 2xl:text-xs",
                   isActive
                     ? "bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -253,13 +253,13 @@ export function AtsApplicantList({
                 onClick={() => onSelectApplicant(applicant.id)}
                 aria-current={isSelected ? "true" : undefined}
                 className={cn(
-                  "flex w-full min-h-[44px] cursor-pointer flex-col gap-1.5 px-3.5 py-3 text-left transition-colors duration-150",
+                  "flex w-full min-h-[44px] cursor-pointer flex-col gap-1.5 px-3 py-3 text-left transition-colors duration-150 2xl:px-3.5",
                   isSelected
                     ? "border-l-2 border-l-[var(--accent-primary)] bg-[var(--accent-primary-soft)]/70"
                     : "border-l-2 border-l-transparent bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]/60"
                 )}
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex w-full min-w-0 items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     {isUnviewed ? (
                       <span
@@ -278,11 +278,11 @@ export function AtsApplicantList({
                 </div>
 
                 {applicant.candidateHeadline ? (
-                  <p className="truncate text-xs text-[var(--text-secondary)]">
+                  <p className="w-full truncate text-xs text-[var(--text-secondary)]">
                     {applicant.candidateHeadline}
                   </p>
                 ) : (
-                  <p className="truncate text-xs text-[var(--text-muted)]">
+                  <p className="w-full truncate text-xs text-[var(--text-muted)]">
                     {applicant.candidateEmail}
                   </p>
                 )}

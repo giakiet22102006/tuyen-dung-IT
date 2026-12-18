@@ -219,11 +219,11 @@ export function AtsWorkspace({
       </div>
 
       {/* 3-Pane Responsive Grid */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(480px,1fr)_360px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(380px,1fr)_320px] 2xl:grid-cols-[320px_minmax(480px,1fr)_360px]">
         {/* Left Pane: Applicant List */}
         <div
           className={cn(
-            "min-h-0 border-r border-[var(--border-default)] lg:block",
+            "min-h-0 min-w-0 border-r border-[var(--border-default)] lg:block",
             mobileStep === "list" ? "block" : "hidden"
           )}
         >
@@ -244,7 +244,7 @@ export function AtsWorkspace({
         {/* Center Pane: CV Viewer + Screening + Actions */}
         <div
           className={cn(
-            "min-h-0 xl:border-r xl:border-[var(--border-default)] lg:block",
+            "min-h-0 min-w-0 xl:border-r xl:border-[var(--border-default)] lg:block",
             mobileStep === "detail" ? "block" : "hidden"
           )}
         >
@@ -260,7 +260,7 @@ export function AtsWorkspace({
         </div>
 
         {/* Right Pane: Desktop >= 1280px Inline */}
-        <div className="hidden min-h-0 xl:block">
+        <div className="hidden min-h-0 min-w-0 xl:block">
           {selectedApplication ? (
             <AtsRightRail
               key={selectedApplication.id}

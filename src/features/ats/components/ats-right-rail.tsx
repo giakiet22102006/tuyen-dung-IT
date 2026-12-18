@@ -1720,20 +1720,20 @@ export function AtsRightRail({
     >
       <Tabs defaultValue="timeline" className="flex h-full min-h-0 flex-col gap-0">
         <div className="shrink-0 border-b border-[var(--border-default)] p-2">
-          <TabsList className="grid w-full grid-cols-5 gap-0.5 p-1">
-            <TabsTrigger value="timeline" className="px-1.5 text-[11px]">
+          <TabsList className="flex w-full items-center gap-0.5 p-1">
+            <TabsTrigger value="timeline" className="min-w-0 flex-auto whitespace-nowrap px-1.5 text-[11px]">
               Timeline
             </TabsTrigger>
-            <TabsTrigger value="scorecard" className="px-1.5 text-[11px]">
+            <TabsTrigger value="scorecard" className="min-w-0 flex-auto whitespace-nowrap px-1.5 text-[11px]">
               {t("ats.tabScorecard")}
             </TabsTrigger>
-            <TabsTrigger value="interviews" className="px-1.5 text-[11px]">
+            <TabsTrigger value="interviews" className="min-w-0 flex-auto whitespace-nowrap px-1.5 text-[11px]">
               {t("ats.tabInterviews")}
             </TabsTrigger>
-            <TabsTrigger value="chat" className="px-1.5 text-[11px]">
+            <TabsTrigger value="chat" className="min-w-0 flex-auto whitespace-nowrap px-1.5 text-[11px]">
               {t("ats.tabChat")}
             </TabsTrigger>
-            <TabsTrigger value="offer" className="px-1.5 text-[11px]">
+            <TabsTrigger value="offer" className="min-w-0 flex-auto whitespace-nowrap px-1.5 text-[11px]">
               {t("ats.tabOffer")}
             </TabsTrigger>
           </TabsList>
