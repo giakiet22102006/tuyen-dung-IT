@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ShieldCheck, MapPin, Clock, Briefcase } from "lucide-react";
+import { ShieldCheck, MapPin, Clock, Briefcase, ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import type { PublicJobCardItem } from "@/features/jobs/queries";
+import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -69,11 +70,12 @@ export function JobCard({
   const cityLabel = formatCityLabel(job.citySlug);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
+  const monogramTone = getCompanyMonogramTone(job.organization.slug || job.organization.name);
 
   return (
     <article
       className={cn(
-        "flex flex-col gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:shadow-[0_1px_2px_rgba(15,23,42,0.05)] sm:flex-row sm:items-start sm:justify-between",
+        "group flex flex-col gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)] sm:flex-row sm:items-start sm:justify-between",
         className,
       )}
     >
@@ -83,7 +85,12 @@ export function JobCard({
           href={`/companies/${job.organization.slug}`}
           aria-hidden="true"
           tabIndex={-1}
-          className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-subtle)] font-mono text-sm font-semibold text-[var(--text-primary)]"
+          className={cn(
+            "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold",
+            job.organization.logoUrl
+              ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+              : monogramTone.className,
+          )}
         >
           {job.organization.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -102,13 +109,18 @@ export function JobCard({
             <h3 className="text-base font-semibold leading-snug tracking-[-0.01em] text-[var(--text-primary)]">
               <Link
                 href={`/jobs/${job.slug}`}
-                className="transition-colors duration-150 hover:text-[var(--accent-primary)]"
+                className="inline-flex items-center gap-1 transition-colors duration-150 group-hover:text-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
               >
-                {job.title}
+                <span>{job.title}</span>
+                <ArrowUpRight
+                  className="h-3.5 w-3.5 shrink-0 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 motion-reduce:transform-none"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
               </Link>
             </h3>
             {job.organization.hasVerifiedDomain ? (
-              <Badge variant="success">
+              <Badge variant="sky">
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Verified Domain
               </Badge>
@@ -125,9 +137,18 @@ export function JobCard({
 
             <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
               <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>
-                {cityLabel} · {workingFormLabel}
-              </span>
+              {job.workingForm === "remote" ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>{cityLabel}</span>
+                  <span className="rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-sky-text)]">
+                    {workingFormLabel}
+                  </span>
+                </span>
+              ) : (
+                <span>
+                  {cityLabel} · {workingFormLabel}
+                </span>
+              )}
             </span>
 
             <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
@@ -136,8 +157,12 @@ export function JobCard({
             </span>
 
             {hasQualifiedSla ? (
-              <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-[var(--status-success-text)]">
-                <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-[var(--accent-coral-text)]">
+                <Clock
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--accent-coral)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <span>
                   Phản hồi {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
                   {formatNumberTrimmed(trust!.medianResponseHours90d!)}h
@@ -153,17 +178,24 @@ export function JobCard({
 
           {visibleSkills.length > 0 ? (
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {visibleSkills.map((skill) => (
-                <Link
-                  key={skill.id}
-                  href={`/viec-lam-it/${skill.canonicalSlug}`}
-                  className="rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--border-default)] hover:text-[var(--text-primary)]"
-                >
-                  {skill.name}
-                </Link>
-              ))}
+              {visibleSkills.map((skill) => {
+                const skillTone = getSkillCategoryTone(skill.category, skill.name);
+                return (
+                  <Link
+                    key={skill.id}
+                    href={`/viec-lam-it/${skill.canonicalSlug}`}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-surface)]",
+                      skillTone.hoverLight,
+                    )}
+                  >
+                    <span className={cn("h-1.5 w-1.5 rounded-full", skillTone.dotLight)} aria-hidden="true" />
+                    {skill.name}
+                  </Link>
+                );
+              })}
               {extraSkillsCount > 0 ? (
-                <span className="rounded-md border border-[var(--border-default)] px-2 py-1 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 font-mono text-xs tabular-nums text-[var(--text-muted)]">
                   +{extraSkillsCount}
                 </span>
               ) : null}
@@ -179,7 +211,7 @@ export function JobCard({
             className={cn(
               "font-mono text-base font-semibold tabular-nums",
               salary.typeLabel
-                ? "text-[var(--status-success-text)]"
+                ? "text-[var(--accent-primary)]"
                 : "text-[var(--text-secondary)]",
             )}
           >

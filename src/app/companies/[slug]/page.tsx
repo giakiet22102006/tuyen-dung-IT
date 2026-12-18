@@ -23,11 +23,13 @@ import {
 } from "@/features/candidate/engagement/queries";
 import { getPublicCompanyBySlug } from "@/features/companies/queries";
 import { auth } from "@/lib/auth";
+import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -122,6 +124,7 @@ export default async function CompanyDetailPage({
     ? sanitizeRichHtml(company.descriptionHtml)
     : "";
   const safeWebsiteUrl = toSafeHttpUrl(company.websiteUrl);
+  const monogramTone = getCompanyMonogramTone(company.slug || company.name);
 
   return (
     <PublicShellServer>
@@ -139,10 +142,17 @@ export default async function CompanyDetailPage({
       </nav>
 
       {/* Company Header */}
-      <Card className="mb-6">
+      <Card className="mb-6 shadow-[var(--shadow-crisp)]">
         <CardContent className="flex flex-col gap-5 p-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-subtle)] font-mono text-lg font-semibold text-[var(--text-primary)]">
+            <div
+              className={cn(
+                "flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border font-mono text-lg font-semibold",
+                company.logoUrl
+                  ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                  : monogramTone.className,
+              )}
+            >
               {company.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -157,7 +167,7 @@ export default async function CompanyDetailPage({
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[28px]">
+                <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
                   {company.name}
                 </h1>
                 <Badge variant="success">
@@ -165,7 +175,7 @@ export default async function CompanyDetailPage({
                   {t("companies.verifiedBadge")}
                 </Badge>
                 {company.hasVerifiedDomain ? (
-                  <Badge variant="success">
+                  <Badge variant="sky">
                     <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                     Verified Domain
                   </Badge>
@@ -242,7 +252,7 @@ export default async function CompanyDetailPage({
           ) : null}
 
           <section aria-label={t("companies.activeJobsSection")}>
-            <h2 className="mb-4 text-xl font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+            <h2 className="mb-4 font-display text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               {t("companies.activeJobsSection")} ({company.activeJobsCount})
             </h2>
 
@@ -280,13 +290,13 @@ export default async function CompanyDetailPage({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                     <p className="text-[11px] text-[var(--text-muted)]">Phản hồi trong 14 ngày</p>
-                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--status-success-text)]">
+                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-primary)]">
                       {formatNumberTrimmed(trust!.responseRate90d!)}%
                     </p>
                   </div>
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                     <p className="text-[11px] text-[var(--text-muted)]">Trung vị phản hồi</p>
-                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-coral-text)]">
                       ~{formatNumberTrimmed(trust!.medianResponseHours90d!)}h
                     </p>
                   </div>
@@ -305,7 +315,7 @@ export default async function CompanyDetailPage({
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {company.verifiedEmailDomains.map((domain) => (
-                      <Badge key={domain} variant="success" className="font-mono">
+                      <Badge key={domain} variant="sky" className="font-mono">
                         @{domain}
                       </Badge>
                     ))}

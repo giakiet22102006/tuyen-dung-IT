@@ -14,6 +14,7 @@ import {
   type JobSearchSort,
 } from "@/features/jobs/schemas";
 import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
+import { getSkillCategoryTone } from "@/lib/brand-color";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -49,11 +50,13 @@ const SORT_LABELS: Record<JobSearchSort, string> = {
 interface ActiveToken {
   key: string;
   label: string;
+  tone?: "default" | "sky" | "emerald" | "coral";
+  dotClass?: string;
   onRemove: () => void;
 }
 
 const SELECT_CLASS =
-  "h-10 min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
+  "h-10 min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
 
 export function FilterBar({
   filters,
@@ -126,6 +129,7 @@ export function FilterBar({
     activeTokens.push({
       key: `skill:${skillSlug}`,
       label: `Kỹ năng: ${displayName}`,
+      dotClass: getSkillCategoryTone(displayName).dotLight,
       onRemove: () =>
         applyFilters({
           skills: filters.skills.filter((s) => s !== skillSlug),
@@ -148,6 +152,7 @@ export function FilterBar({
     activeTokens.push({
       key: `workingForm:${form}`,
       label: `Hình thức: ${t(`jobs.workingForms.${form}`)}`,
+      tone: form === "remote" ? "sky" : "default",
       onRemove: () =>
         applyFilters({
           workingForm: filters.workingForm.filter((wf) => wf !== form),
@@ -159,6 +164,7 @@ export function FilterBar({
     activeTokens.push({
       key: "city",
       label: `Thành phố: ${formatCityLabel(filters.city)}`,
+      tone: "coral",
       onRemove: () => applyFilters({ city: null }),
     });
   }
@@ -168,6 +174,7 @@ export function FilterBar({
     activeTokens.push({
       key: "salaryMinVnd",
       label: `Lương tối thiểu: ${millions} triệu Gross`,
+      tone: "emerald",
       onRemove: () => applyFilters({ salaryMinVnd: null }),
     });
   }
@@ -176,6 +183,7 @@ export function FilterBar({
     activeTokens.push({
       key: "verifiedDomainOnly",
       label: "Verified Domain",
+      tone: "sky",
       onRemove: () => applyFilters({ verifiedDomainOnly: false }),
     });
   }
@@ -191,7 +199,7 @@ export function FilterBar({
   return (
     <section
       aria-label={t("jobs.filtersTitle")}
-      className="sticky top-16 z-20 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 p-4 backdrop-blur-xs"
+      className="sticky top-16 z-20 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 p-4 shadow-[var(--shadow-crisp)] backdrop-blur-md"
     >
       {/* Row 1: Keyword search */}
       <form onSubmit={handleSearchSubmit} className="flex flex-col gap-2.5 sm:flex-row">
@@ -327,11 +335,18 @@ export function FilterBar({
           className={cn(
             "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
             filters.verifiedDomainOnly
-              ? "border-[var(--status-success)]/40 bg-[var(--status-success-soft)] text-[var(--status-success-text)]"
-              : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]",
+              ? "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]"
+              : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-sky)]/50 hover:bg-[var(--accent-sky-soft)]/40 hover:text-[var(--accent-sky-text)]",
           )}
         >
-          <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <ShieldCheck
+            className={cn(
+              "h-4 w-4",
+              filters.verifiedDomainOnly ? "text-[var(--accent-sky)]" : "text-[var(--accent-sky)]/80",
+            )}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           <span>Verified Domain</span>
         </button>
 
@@ -358,14 +373,26 @@ export function FilterBar({
           {activeTokens.map((token) => (
             <span
               key={token.key}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] pl-3 pr-1 text-xs font-medium text-[var(--text-primary)]"
+              className={cn(
+                "inline-flex min-h-[40px] items-center gap-1.5 rounded-full border pl-3 pr-1 text-xs font-medium",
+                token.tone === "sky"
+                  ? "border-[#bae6fd] bg-[var(--accent-sky-soft)]/70 text-[var(--accent-sky-text)]"
+                  : token.tone === "emerald"
+                    ? "border-[var(--accent-primary)]/25 bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
+                    : token.tone === "coral"
+                      ? "border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)]"
+                      : "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]",
+              )}
             >
+              {token.dotClass ? (
+                <span className={cn("h-1.5 w-1.5 rounded-full", token.dotClass)} aria-hidden="true" />
+              ) : null}
               <span>{token.label}</span>
               <button
                 type="button"
                 aria-label={`Xóa bộ lọc ${token.label}`}
                 onClick={token.onRemove}
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--border-default)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-current opacity-70 transition-[opacity,background-color] duration-150 hover:bg-black/5 hover:opacity-100"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </button>

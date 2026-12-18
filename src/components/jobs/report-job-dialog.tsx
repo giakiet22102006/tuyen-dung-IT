@@ -81,8 +81,8 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]">
-        <Flag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+      <DialogTrigger className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-sm font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[#fed7aa] hover:bg-[var(--accent-coral-soft)]/70 hover:text-[var(--accent-coral-text)]">
+        <Flag className="h-4 w-4 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
         <span>{t("jobs.reportJob")}</span>
       </DialogTrigger>
 
