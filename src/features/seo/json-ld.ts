@@ -106,8 +106,9 @@ export function buildJobPostingJsonLd(
       `${origin}/companies/${encodeURIComponent(job.organization.slug)}`,
   };
 
-  if (job.organization.logoUrl?.trim()) {
-    hiringOrganization.logo = job.organization.logoUrl.trim();
+  const rawLogo = job.organization.logoUrl?.trim();
+  if (rawLogo) {
+    hiringOrganization.logo = rawLogo.startsWith("/") ? `${origin}${rawLogo}` : rawLogo;
   }
 
   const payload: Record<string, unknown> = {

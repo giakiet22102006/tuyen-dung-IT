@@ -9,6 +9,7 @@ import {
   Clock,
   MapPin,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import {
   FitGaugeDialIcon,
   SlaPulseStampIcon,
@@ -117,9 +118,13 @@ export function PlayfulHeroStage() {
       <div className="relative z-10 rounded-[22px] border border-[#e2e8f0] bg-white p-5 shadow-[0_28px_64px_-28px_rgba(15,23,42,0.18),0_0_0_1px_rgba(15,23,42,0.03)] transition-transform duration-300 sm:-rotate-[1.25deg] sm:hover:rotate-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] font-mono text-sm font-bold text-[#065f46]">
-              TL
-            </span>
+            <CompanyLogo
+              name="TechViet Labs"
+              slug="techviet-labs"
+              logoUrl="/logos/companies/techviet-labs.svg"
+              size="md"
+              decorative
+            />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-sm font-semibold text-[var(--text-primary)]">

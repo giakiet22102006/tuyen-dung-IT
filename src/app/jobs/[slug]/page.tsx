@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   HelpCircle,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { JobDetailSidebar } from "@/components/jobs/job-detail-sidebar";
@@ -21,7 +22,7 @@ import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import { getPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/queries";
 import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
 import { auth } from "@/lib/auth";
-import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
+import { getSkillCategoryTone } from "@/lib/brand-color";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
@@ -62,13 +63,6 @@ export async function generateMetadata({
       ? { index: true, follow: true }
       : { index: false, follow: true },
   };
-}
-
-function buildMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "IT";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
 }
 
 async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
@@ -119,7 +113,6 @@ export default async function JobDetailPage({
   const cityLabel = formatCityLabel(job.citySlug);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
-  const monogramTone = getCompanyMonogramTone(job.organization.slug || job.organization.name);
 
   const jsonLdScript = job.isAcceptingApplications
     ? serializeJsonLdSafe(buildJobPostingJsonLd(job))
@@ -182,23 +175,14 @@ export default async function JobDetailPage({
               <div className="flex items-start gap-4">
                 <Link
                   href={`/companies/${job.organization.slug}`}
-                  className={cn(
-                    "flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-base font-semibold",
-                    job.organization.logoUrl
-                      ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
-                      : monogramTone.className,
-                  )}
+                  className="shrink-0"
                 >
-                  {job.organization.logoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={job.organization.logoUrl}
-                      alt={job.organization.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span aria-hidden="true">{buildMonogram(job.organization.name)}</span>
-                  )}
+                  <CompanyLogo
+                    name={job.organization.name}
+                    slug={job.organization.slug}
+                    logoUrl={job.organization.logoUrl}
+                    size="lg"
+                  />
                 </Link>
 
                 <div className="min-w-0 flex-1">

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sc-bg" x1="2" y1="2" x2="62" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0C4A6E" />
+      <stop offset="55%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <linearGradient id="sc-glow" x1="8" y1="6" x2="54" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#sc-bg)" />
+  <circle cx="12" cy="10" r="24" fill="url(#sc-glow)" />
+  <!-- Geometric Cloud-Native Cluster Mark -->
+  <path
+    d="M22.5 39H43.5C47.642 39 51 35.642 51 31.5C51 27.662 48.116 24.497 44.395 24.053C43.175 18.867 38.523 15 32.96 15C26.78 15 21.706 19.776 21.242 25.84C17.167 26.446 14 29.961 14 34.2C14 36.851 17.806 39 22.5 39Z"
+    fill="#FFFFFF"
+  />
+  <!-- Inner Cloud Cutout / Node Ring -->
+  <path
+    d="M25 32.5C25 29.462 27.462 27 30.5 27H36.5C39.538 27 42 29.462 42 32.5"
+    stroke="#0284C7"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+  <!-- Distributed Container Nodes -->
+  <rect x="19" y="44" width="10" height="5.5" rx="2.75" fill="#7DD3FC" />
+  <rect x="33" y="44" width="15" height="5.5" rx="2.75" fill="#FFFFFF" fill-opacity="0.92" />
+</svg>

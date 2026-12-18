@@ -82,8 +82,8 @@ describe("JobCard", () => {
     const job = createMockJob();
     const { container } = render(<JobCard job={job} />);
 
-    // Zone 1: 48x48 rounded-[10px] monogram fallback
-    const logoBox = container.querySelector(".h-12.w-12.rounded-\\[10px\\]");
+    // Zone 1: 48x48 rounded-[12px] geometric emblem fallback via CompanyLogo SSOT
+    const logoBox = container.querySelector(".h-12.w-12.rounded-\\[12px\\]");
     expect(logoBox).not.toBeNull();
     expect(logoBox?.textContent).toBe("TL");
 

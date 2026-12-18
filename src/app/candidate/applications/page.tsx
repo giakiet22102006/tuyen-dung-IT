@@ -9,13 +9,13 @@ import {
   ChevronRight,
   Search,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ApplicationLifecycleState } from "@/db/schema";
 import { listCandidateApplications } from "@/features/applications/queries";
 import { requireSession } from "@/features/auth/guards";
-import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,13 +31,6 @@ const VI_DATE = new Intl.DateTimeFormat("vi-VN", {
   month: "2-digit",
   year: "numeric",
 });
-
-function buildMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "IT";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
-}
 
 function getLifecycleVariant(
   state: ApplicationLifecycleState,
@@ -98,35 +91,20 @@ export default async function CandidateApplicationsPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {applications.map((app) => {
-            const monogramTone = getCompanyMonogramTone(app.organizationSlug || app.organizationName);
-            return (
+          {applications.map((app) => (
             <Card
               key={app.id}
               className="transition-colors duration-150 hover:border-[var(--border-strong)]"
             >
               <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                  <div
-                    className={cn(
-                      "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-xs font-semibold",
-                      app.organizationLogoUrl
-                        ? "border-[var(--border-default)] bg-[var(--bg-surface)]"
-                        : monogramTone.className,
-                    )}
-                    aria-hidden="true"
-                  >
-                    {app.organizationLogoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={app.organizationLogoUrl}
-                        alt={app.organizationName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span>{buildMonogram(app.organizationName)}</span>
-                    )}
-                  </div>
+                  <CompanyLogo
+                    name={app.organizationName}
+                    slug={app.organizationSlug}
+                    logoUrl={app.organizationLogoUrl}
+                    size="sm"
+                    decorative
+                  />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -185,8 +163,7 @@ export default async function CandidateApplicationsPage() {
                 </div>
               </CardContent>
             </Card>
-            );
-          })}
+          ))}
         </div>
       )}
     </div>

@@ -9,13 +9,13 @@ import {
   Clock,
   Briefcase,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireSession } from "@/features/auth/guards";
 import { FollowCompanyButton } from "@/features/candidate/engagement/components/follow-company-button";
 import { listFollowedCompanies } from "@/features/candidate/engagement/queries";
-import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -25,13 +25,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: t("engagement.followingTitle"),
 };
-
-function buildMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "IT";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
-}
 
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
@@ -108,30 +101,23 @@ export default async function CandidateFollowingCompaniesPage() {
               trust?.medianResponseHours90d !== null &&
               trust?.medianResponseHours90d !== undefined;
 
-            const monogramTone = getCompanyMonogramTone(org.slug || org.name);
             return (
               <Card key={org.id}>
                 <CardContent className="flex flex-col gap-4 p-5">
                   <div className="flex items-start gap-3.5">
                     <Link
                       href={`/companies/${org.slug}`}
-                      className={cn(
-                        "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold",
-                        org.logoUrl
-                          ? "border-[var(--border-default)] bg-[var(--bg-surface)]"
-                          : monogramTone.className,
-                      )}
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      className="shrink-0"
                     >
-                      {org.logoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={org.logoUrl}
-                          alt={org.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span aria-hidden="true">{buildMonogram(org.name)}</span>
-                      )}
+                      <CompanyLogo
+                        name={org.name}
+                        slug={org.slug}
+                        logoUrl={org.logoUrl}
+                        size="md"
+                        decorative
+                      />
                     </Link>
 
                     <div className="min-w-0 flex-1">

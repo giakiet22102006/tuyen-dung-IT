@@ -14,6 +14,7 @@ import {
   Search,
   UserRound,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
 import { PlayfulHeroHeadline } from "@/components/home/playful-hero-headline";
 import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
@@ -35,7 +36,7 @@ import {
   searchPublicJobs,
 } from "@/features/jobs/queries";
 import { listVerifiedCompanies } from "@/features/companies/queries";
-import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
+import { getSkillCategoryTone } from "@/lib/brand-color";
 import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT, FREE_ACTIVE_JOB_LIMIT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
@@ -103,13 +104,6 @@ const QUICK_CHIPS = [
 ];
 
 const SHOWCASE_ORG_SLUGS = new Set(["techviet-labs", "saigoncloud", "hanoi-ai-labs"]);
-
-function getCompanyInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "IT";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
-}
 
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
@@ -494,7 +488,6 @@ export default async function HomePage() {
                     Boolean(trust?.sampleQualified) &&
                     trust?.responseRate90d !== null &&
                     trust?.medianResponseHours90d !== null;
-                  const monogramTone = getCompanyMonogramTone(company.slug || company.name);
 
                   return (
                     <Link
@@ -504,15 +497,14 @@ export default async function HomePage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-3">
-                          <span
-                            className={cn(
-                              "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border font-mono text-xs font-semibold transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105 motion-reduce:transform-none",
-                              monogramTone.className,
-                            )}
-                            aria-hidden="true"
-                          >
-                            {getCompanyInitials(company.name)}
-                          </span>
+                          <CompanyLogo
+                            name={company.name}
+                            slug={company.slug}
+                            logoUrl={company.logoUrl}
+                            size="sm"
+                            interactive
+                            decorative
+                          />
                           <div className="min-w-0 space-y-1">
                             <h3 className="truncate text-base font-semibold leading-snug text-[var(--text-primary)]">
                               {company.name}

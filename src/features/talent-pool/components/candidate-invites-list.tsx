@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -43,11 +44,9 @@ import {
   declineTalentInviteAction,
 } from "@/features/talent-pool/actions";
 import type { CandidateTalentInviteItem } from "@/features/talent-pool/schemas";
-import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { COOLDOWN_DAYS } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
-import { cn } from "@/lib/utils";
 
 export interface CandidateCvOption {
   id: string;
@@ -60,13 +59,6 @@ export interface CandidateCvOption {
 export interface CandidateInvitesListProps {
   initialInvites: readonly CandidateTalentInviteItem[];
   candidateCvs: readonly CandidateCvOption[];
-}
-
-function buildOrgMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "IT";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
 }
 
 function getInviteStatusBadge(status: TalentInviteStatus): {
@@ -365,35 +357,20 @@ export function CandidateInvitesList({
             const daysRemaining = computeDaysRemaining(invite.expiresAt);
             const expiryDateLabel = formatDateVn(invite.expiresAt);
             const salaryLabel = formatJobSalary(invite.job);
-            const monogramTone = getCompanyMonogramTone(
-              invite.organization.slug || invite.organization.name,
-            );
 
             return (
               <Card key={invite.id} data-testid={`candidate-invite-card-${invite.id}`}>
                 <CardHeader className="pb-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
-                      <div
-                        className={cn(
-                          "mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-xs font-semibold",
-                          invite.organization.logoUrl
-                            ? "border-[var(--border-default)] bg-[var(--bg-surface)]"
-                            : monogramTone.className,
-                        )}
-                        aria-hidden="true"
-                      >
-                        {invite.organization.logoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={invite.organization.logoUrl}
-                            alt={invite.organization.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <span>{buildOrgMonogram(invite.organization.name)}</span>
-                        )}
-                      </div>
+                      <CompanyLogo
+                        name={invite.organization.name}
+                        slug={invite.organization.slug}
+                        logoUrl={invite.organization.logoUrl}
+                        size="sm"
+                        decorative
+                        className="mt-0.5"
+                      />
 
                       <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
