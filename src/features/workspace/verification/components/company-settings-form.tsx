@@ -23,6 +23,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -33,13 +41,16 @@ import {
   type OrgVerificationStatus,
 } from "@/db/schema/workspace";
 import {
+  plainTextToSafeHtml,
+  RichTextToolbarTextarea,
+} from "@/features/workspace/components/rich-text-toolbar-textarea";
+import {
   submitOrgForVerificationAction,
   updateCompanyProfileAction,
 } from "@/features/workspace/verification/actions";
 import { MAX_COMPANY_LOGO_SIZE_BYTES } from "@/lib/constants";
 import { t, type MessageKey } from "@/lib/i18n";
 import { VN_LOCATIONS } from "@/lib/locations";
-import { cn } from "@/lib/utils";
 
 export interface CompanySettingsInitialData {
   id: string;
@@ -98,9 +109,6 @@ const SIZE_LABEL_KEYS: Record<CompanySize, MessageKey> = {
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
 
-const TEXTAREA_CLASS =
-  "flex w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
-
 function renderStatusIcon(status: OrgVerificationStatus) {
   if (status === "verified") {
     return <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />;
@@ -136,6 +144,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
   const [isSaving, setIsSaving] = React.useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = React.useState(false);
   const [isRemovingLogo, setIsRemovingLogo] = React.useState(false);
+  const [removeLogoDialogOpen, setRemoveLogoDialogOpen] = React.useState(false);
   const [isSubmittingVerification, setIsSubmittingVerification] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
@@ -206,6 +215,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
       }
 
       setLogoUrl("");
+      setRemoveLogoDialogOpen(false);
       setSuccessMessage("Đã gỡ logo công ty.");
       router.refresh();
     } catch {
@@ -234,7 +244,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
         workingTime: workingTime.trim() || null,
         overtimePolicy: overtimePolicy.trim() || null,
         taxCode: taxCode.trim() || null,
-        descriptionHtml: descriptionHtml.trim() || null,
+        descriptionHtml: plainTextToSafeHtml(descriptionHtml) || null,
       });
 
       if (!result.ok) {
@@ -366,7 +376,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                     variant="ghost"
                     size="sm"
                     disabled={isUploadingLogo || isRemovingLogo}
-                    onClick={() => void handleRemoveLogo()}
+                    onClick={() => setRemoveLogoDialogOpen(true)}
                     className="text-[var(--status-danger-text)] hover:bg-[var(--status-danger-soft)]"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -538,14 +548,13 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label htmlFor="company-description">Giới thiệu công ty</Label>
-              <textarea
+              <RichTextToolbarTextarea
                 id="company-description"
                 name="descriptionHtml"
                 rows={6}
                 value={descriptionHtml}
-                onChange={(e) => setDescriptionHtml(e.target.value)}
-                placeholder="<p>Giới thiệu sản phẩm, đội ngũ kỹ thuật và văn hóa công ty...</p>"
-                className={cn(TEXTAREA_CLASS)}
+                onChange={setDescriptionHtml}
+                placeholder={"## Về chúng tôi\nGiới thiệu sản phẩm, đội ngũ kỹ thuật và văn hóa công ty...\n\n## Môi trường làm việc\n- Đội ngũ kỹ sư nhiệt huyết..."}
               />
             </div>
           </div>
@@ -557,6 +566,48 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
             </Button>
           </div>
         </form>
+
+        <Dialog
+          open={removeLogoDialogOpen}
+          onOpenChange={(open) => {
+            if (!isRemovingLogo) {
+              setRemoveLogoDialogOpen(open);
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Xác nhận gỡ logo công ty?</DialogTitle>
+              <DialogDescription>
+                Logo hiện tại của{" "}
+                <span className="font-semibold text-[var(--text-primary)]">
+                  {name || organization.name}
+                </span>{" "}
+                sẽ bị gỡ và thay bằng biểu tượng chữ viết tắt mặc định cho tới khi bạn tải logo
+                mới lên.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                autoFocus
+                disabled={isRemovingLogo}
+                onClick={() => setRemoveLogoDialogOpen(false)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={isRemovingLogo}
+                onClick={() => void handleRemoveLogo()}
+              >
+                {isRemovingLogo ? "Đang gỡ..." : "Xác nhận gỡ logo"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );

@@ -48,6 +48,10 @@ import {
   normalizeJobSalaryToVndGrossEquiv,
 } from "@/features/salary/calculator-2026";
 import {
+  plainTextToSafeHtml,
+  RichTextToolbarTextarea,
+} from "@/features/workspace/components/rich-text-toolbar-textarea";
+import {
   createWorkspaceJobAction,
   publishWorkspaceJobAction,
   updateWorkspaceJobAction,
@@ -58,6 +62,7 @@ import {
 } from "@/features/workspace/jobs/components/ai-jd-assistant-panel";
 import type { ScreeningQuestionInput } from "@/features/workspace/jobs/schemas";
 import type { WorkspaceJobDetail } from "@/features/workspace/jobs/service";
+import { formatSalaryInput, parseSalaryInput } from "@/features/workspace/salary-input";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
 import { t, type MessageKey } from "@/lib/i18n";
 import { getLocationBySlug, VN_LOCATIONS } from "@/lib/locations";
@@ -119,20 +124,61 @@ const TEXTAREA_CLASS =
 
 const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
 
+/**
+ * Popular Vietnamese IT hiring skills surfaced first in the 44-skill picker
+ * so recruiters do not have to scroll past niche items for core stacks.
+ */
+const POPULAR_SKILL_RANK = new Map<string, number>(
+  [
+    "typescript",
+    "javascript",
+    "react",
+    "nextjs",
+    "nodejs",
+    "java",
+    "python",
+    "go",
+    "spring-boot",
+    "nestjs",
+    "postgresql",
+    "mysql",
+    "redis",
+    "mongodb",
+    "docker",
+    "kubernetes",
+    "aws",
+    "ci-cd",
+    "csharp",
+    "dotnet-core",
+    "php",
+    "laravel",
+    "vuejs",
+    "angular",
+    "flutter",
+    "react-native",
+    "ai-llm",
+    "sql",
+    "microservices",
+    "graphql",
+    "linux",
+    "gcp",
+    "terraform",
+    "fastapi",
+    "kafka",
+    "elasticsearch",
+    "rust",
+    "swift",
+    "kotlin",
+    "playwright",
+    "automation-testing",
+    "pytorch",
+    "data-engineering",
+    "cpp",
+  ].map((slug, index) => [slug, index]),
+);
+
 function formatVnd(amount: number): string {
   return `${VND_FORMATTER.format(Math.round(amount))} ₫`;
-}
-
-function parsePositiveInt(raw: string): number | null {
-  const cleaned = raw.replace(/[.,\s_]/g, "");
-  if (!cleaned) {
-    return null;
-  }
-  const parsed = Number.parseInt(cleaned, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-  return parsed;
 }
 
 function formatDateInputValue(date: Date | string | null | undefined): string {
@@ -246,10 +292,10 @@ export function JobForm({
     initialJob?.salaryType ?? "gross"
   );
   const [salaryMinText, setSalaryMinText] = React.useState(
-    initialJob?.salaryMin != null ? String(initialJob.salaryMin) : ""
+    initialJob?.salaryMin != null ? formatSalaryInput(initialJob.salaryMin) : ""
   );
   const [salaryMaxText, setSalaryMaxText] = React.useState(
-    initialJob?.salaryMax != null ? String(initialJob.salaryMax) : ""
+    initialJob?.salaryMax != null ? formatSalaryInput(initialJob.salaryMax) : ""
   );
 
   const [mustHaveSkillIds, setMustHaveSkillIds] = React.useState<string[]>(
@@ -273,8 +319,8 @@ export function JobForm({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
-  const parsedSalaryMin = parsePositiveInt(salaryMinText);
-  const parsedSalaryMax = parsePositiveInt(salaryMaxText);
+  const parsedSalaryMin = parseSalaryInput(salaryMinText);
+  const parsedSalaryMax = parseSalaryInput(salaryMaxText);
 
   const salaryPreview = React.useMemo(
     () =>
@@ -295,17 +341,30 @@ export function JobForm({
     [skillsCatalog]
   );
 
+  const sortedSkillsCatalog = React.useMemo(
+    () =>
+      [...skillsCatalog].sort((a, b) => {
+        const rankA = POPULAR_SKILL_RANK.get(a.canonicalSlug) ?? Number.MAX_SAFE_INTEGER;
+        const rankB = POPULAR_SKILL_RANK.get(b.canonicalSlug) ?? Number.MAX_SAFE_INTEGER;
+        if (rankA !== rankB) {
+          return rankA - rankB;
+        }
+        return a.name.localeCompare(b.name, "vi");
+      }),
+    [skillsCatalog],
+  );
+
   const filteredSkills = React.useMemo(() => {
     const query = skillQuery.trim().toLowerCase();
     if (!query) {
-      return skillsCatalog;
+      return sortedSkillsCatalog;
     }
-    return skillsCatalog.filter(
+    return sortedSkillsCatalog.filter(
       (skill) =>
         skill.name.toLowerCase().includes(query) ||
         skill.canonicalSlug.toLowerCase().includes(query)
     );
-  }, [skillsCatalog, skillQuery]);
+  }, [sortedSkillsCatalog, skillQuery]);
 
   const markTouched = (field: string) => {
     setTouchedFields((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
@@ -446,7 +505,7 @@ export function JobForm({
       salaryMax: isNegotiable ? null : parsedSalaryMax,
       isNegotiable,
       benefits,
-      descriptionHtml: descriptionHtml.trim(),
+      descriptionHtml: plainTextToSafeHtml(descriptionHtml),
       headcount: Number.isFinite(parsedHeadcount) && parsedHeadcount >= 1 ? parsedHeadcount : 1,
       deadlineAt: deadlineAt ? new Date(`${deadlineAt}T23:59:59+07:00`) : null,
       mustHaveSkillIds,
@@ -780,8 +839,8 @@ export function JobForm({
                   name="salaryMin"
                   inputMode="numeric"
                   value={salaryMinText}
-                  onChange={(e) => setSalaryMinText(e.target.value)}
-                  placeholder={salaryCurrency === "VND" ? "35000000" : "2000"}
+                  onChange={(e) => setSalaryMinText(formatSalaryInput(e.target.value))}
+                  placeholder={salaryCurrency === "VND" ? "35.000.000" : "2.000"}
                   className="tabular-nums"
                 />
               </div>
@@ -793,9 +852,9 @@ export function JobForm({
                   name="salaryMax"
                   inputMode="numeric"
                   value={salaryMaxText}
-                  onChange={(e) => setSalaryMaxText(e.target.value)}
+                  onChange={(e) => setSalaryMaxText(formatSalaryInput(e.target.value))}
                   aria-invalid={salaryRangeInvalid}
-                  placeholder={salaryCurrency === "VND" ? "55000000" : "3500"}
+                  placeholder={salaryCurrency === "VND" ? "55.000.000" : "3.500"}
                   className="tabular-nums"
                 />
                 {salaryRangeInvalid ? (
@@ -1067,25 +1126,24 @@ export function JobForm({
         <CardHeader>
           <CardTitle>Mô tả công việc &amp; Phúc lợi</CardTitle>
           <CardDescription>
-            Hỗ trợ HTML cơ bản (&lt;p&gt;, &lt;ul&gt;, &lt;li&gt;, &lt;strong&gt;, &lt;a&gt;). Nội
-            dung sẽ được làm sạch an toàn trước khi hiển thị.
+            Nhập văn bản tự nhiên bằng thanh công cụ định dạng (hoặc dán HTML có sẵn). Hệ thống tự
+            động chuyển đoạn văn và danh sách sang HTML an toàn trước khi xuất bản.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="job-description">{t("jobs.descriptionTitle")} *</Label>
-            <textarea
+            <RichTextToolbarTextarea
               id="job-description"
               name="descriptionHtml"
               required
               minLength={10}
               rows={8}
               value={descriptionHtml}
-              onChange={(e) => setDescriptionHtml(e.target.value)}
+              onChange={setDescriptionHtml}
               onBlur={() => markTouched("descriptionHtml")}
-              aria-invalid={descriptionInvalid}
-              placeholder="<p>Mô tả trách nhiệm công việc, yêu cầu kỹ thuật và quy trình phỏng vấn...</p>"
-              className={cn(TEXTAREA_CLASS, "user-invalid:border-[var(--status-danger)]")}
+              ariaInvalid={descriptionInvalid}
+              placeholder={"## Trách nhiệm công việc\n- Thiết kế và vận hành hệ thống backend...\n\n## Yêu cầu kỹ thuật\n- Từ 3 năm kinh nghiệm TypeScript/PostgreSQL..."}
             />
             {descriptionInvalid ? (
               <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">

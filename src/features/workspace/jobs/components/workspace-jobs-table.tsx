@@ -14,6 +14,7 @@ import {
   Pause,
   Pencil,
   Play,
+  Search,
   Send,
   Users,
   XCircle,
@@ -21,6 +22,15 @@ import {
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import type { JobLevel, JobStatus, WorkingForm } from "@/db/schema/jobs";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import {
@@ -124,7 +134,9 @@ export function WorkspaceJobsTable({
     >
   >({});
   const [activeTab, setActiveTab] = React.useState<StatusTabKey>("all");
+  const [searchQuery, setSearchQuery] = React.useState("");
   const [pendingJobId, setPendingJobId] = React.useState<string | null>(null);
+  const [jobPendingClose, setJobPendingClose] = React.useState<WorkspaceJobListItem | null>(null);
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     message: string;
@@ -169,10 +181,18 @@ export function WorkspaceJobsTable({
     return counts;
   }, [jobsList]);
 
-  const visibleJobs = React.useMemo(
-    () => jobsList.filter((job) => matchesTab(job.status, activeTab)),
-    [jobsList, activeTab]
-  );
+  const visibleJobs = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return jobsList.filter((job) => {
+      if (!matchesTab(job.status, activeTab)) {
+        return false;
+      }
+      if (query && !job.title.toLowerCase().includes(query)) {
+        return false;
+      }
+      return true;
+    });
+  }, [jobsList, activeTab, searchQuery]);
 
   const activePct =
     quota.activeJobsLimit > 0
@@ -368,34 +388,52 @@ export function WorkspaceJobsTable({
         </div>
       ) : null}
 
-      <div
-        role="tablist"
-        aria-label="Lọc tin theo trạng thái"
-        className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-default)] pb-3"
-      >
-        {STATUS_TABS.map((tab) => {
-          const isSelected = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                "inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
-                isSelected
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              )}
-            >
-              <span>{tab.label}</span>
-              <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs tabular-nums text-[var(--text-primary)]">
-                {tabCounts[tab.key]}
-              </span>
-            </button>
-          );
-        })}
+      <div className="flex flex-col gap-3 border-b border-[var(--border-default)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          role="tablist"
+          aria-label="Lọc tin theo trạng thái"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {STATUS_TABS.map((tab) => {
+            const isSelected = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tab.key)}
+                className={cn(
+                  "inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+                  isSelected
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <span>{tab.label}</span>
+                <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs tabular-nums text-[var(--text-primary)]">
+                  {tabCounts[tab.key]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Tìm theo tiêu đề tin..."
+            aria-label="Tìm nhanh theo tiêu đề tin tuyển dụng"
+            className="h-9 pl-9 text-sm"
+          />
+        </div>
       </div>
 
       {visibleJobs.length === 0 ? (
@@ -403,28 +441,37 @@ export function WorkspaceJobsTable({
           <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
             <Briefcase className="h-8 w-8 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <p className="text-sm font-semibold text-[var(--text-primary)]">
-              Chưa có tin tuyển dụng nào trong mục này
+              {searchQuery.trim()
+                ? "Không tìm thấy tin tuyển dụng khớp từ khóa"
+                : "Chưa có tin tuyển dụng nào trong mục này"}
             </p>
             <p className="max-w-md text-xs text-[var(--text-muted)]">
-              {canWrite
-                ? "Tạo tin tuyển dụng mới để bắt đầu tiếp nhận hồ sơ từ cộng đồng IT."
-                : "Bạn sẽ thấy các tin tuyển dụng được phân công làm Hiring Manager tại đây."}
+              {searchQuery.trim()
+                ? "Thử xóa bộ lọc từ khóa hoặc chuyển sang tab trạng thái khác."
+                : canWrite
+                  ? "Tạo tin tuyển dụng mới để bắt đầu tiếp nhận hồ sơ từ cộng đồng IT."
+                  : "Bạn sẽ thấy các tin tuyển dụng được phân công làm Hiring Manager tại đây."}
             </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-            <thead>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Danh sách tin tuyển dụng"
+          className="overflow-x-auto md:rounded-xl md:border md:border-[var(--border-default)] md:bg-[var(--bg-surface)]"
+        >
+          <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[720px]">
+            <thead className="hidden md:table-header-group">
               <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-muted)]">
-                <th className="px-4 py-3">Vị trí tuyển dụng</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3">Mức lương</th>
-                <th className="px-4 py-3">Hồ sơ / Tuyển</th>
-                {canWrite ? <th className="px-4 py-3 text-right">Thao tác</th> : null}
+                <th scope="col" className="px-4 py-3">Vị trí tuyển dụng</th>
+                <th scope="col" className="px-4 py-3">Trạng thái</th>
+                <th scope="col" className="px-4 py-3">Mức lương</th>
+                <th scope="col" className="px-4 py-3">Hồ sơ / Tuyển</th>
+                {canWrite ? <th scope="col" className="px-4 py-3 text-right">Thao tác</th> : null}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-default)]">
+            <tbody className="flex flex-col gap-3 md:table-row-group md:divide-y md:divide-[var(--border-default)]">
               {visibleJobs.map((job) => {
                 const salary = formatSalaryDisplay({
                   salaryCurrency: job.salaryCurrency,
@@ -445,9 +492,10 @@ export function WorkspaceJobsTable({
                 return (
                   <tr
                     key={job.id}
-                    className="transition-colors duration-150 hover:bg-[var(--bg-subtle)]/40"
+                    data-testid={`workspace-job-row-${job.id}`}
+                    className="block rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)] transition-colors duration-150 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none md:hover:bg-[var(--bg-subtle)]/40"
                   >
-                    <td className="px-4 py-3.5 align-top">
+                    <td className="block md:table-cell md:px-4 md:py-3.5 md:align-top">
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-[var(--text-primary)]">
@@ -490,33 +538,43 @@ export function WorkspaceJobsTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 align-top">
+                    <td className="mt-2.5 flex items-center justify-between gap-2 md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
+                      <span className="text-xs font-medium text-[var(--text-muted)] md:hidden">
+                        Trạng thái
+                      </span>
                       <Badge variant={STATUS_BADGE_VARIANT[job.status]}>
                         {t(STATUS_LABEL_KEYS[job.status])}
                       </Badge>
                     </td>
 
-                    <td className="px-4 py-3.5 align-top">
-                      <div className="text-sm font-medium text-[var(--text-primary)] tabular-nums">
-                        {salary.primaryText}
+                    <td className="mt-2 flex items-baseline justify-between gap-2 md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
+                      <span className="text-xs font-medium text-[var(--text-muted)] md:hidden">
+                        Mức lương
+                      </span>
+                      <div className="text-right md:text-left">
+                        <div className="text-sm font-medium text-[var(--text-primary)] tabular-nums">
+                          {salary.primaryText}
+                        </div>
+                        {salary.typeLabel ? (
+                          <div className="text-xs text-[var(--text-muted)]">{salary.typeLabel}</div>
+                        ) : null}
                       </div>
-                      {salary.typeLabel ? (
-                        <div className="text-xs text-[var(--text-muted)]">{salary.typeLabel}</div>
-                      ) : null}
                     </td>
 
-                    <td className="px-4 py-3.5 align-top">
-                      <div className="text-sm text-[var(--text-primary)] tabular-nums">
-                        {job.applicationsCount} hồ sơ
-                      </div>
-                      <div className="text-xs text-[var(--text-muted)] tabular-nums">
-                        Tuyển {job.hiredCount}/{job.headcount}
+                    <td className="mt-2.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
+                      <div className="flex items-center justify-between gap-2 md:block">
+                        <div className="text-sm text-[var(--text-primary)] tabular-nums">
+                          {job.applicationsCount} hồ sơ
+                        </div>
+                        <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                          Tuyển {job.hiredCount}/{job.headcount}
+                        </div>
                       </div>
                       <Link
                         href={`/workspace/${orgSlug}/jobs/${job.id}/ats`}
                         className={cn(
-                          buttonVariants({ variant: "outline", size: "sm" }),
-                          "mt-2 h-7 px-2.5 text-xs"
+                          buttonVariants({ variant: "default", size: "sm" }),
+                          "mt-2.5 min-h-[38px] w-full justify-center text-xs md:mt-2 md:min-h-0 md:h-7 md:w-auto md:border md:border-[var(--border-strong)] md:bg-[var(--bg-surface)] md:px-2.5 md:text-[var(--text-primary)] md:shadow-none md:hover:bg-[var(--bg-subtle)]"
                         )}
                       >
                         <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -525,7 +583,7 @@ export function WorkspaceJobsTable({
                     </td>
 
                     {canWrite ? (
-                      <td className="px-4 py-3.5 align-top text-right">
+                      <td className="mt-3 block border-t border-[var(--border-default)] pt-3 md:mt-0 md:table-cell md:border-0 md:px-4 md:py-3.5 md:align-top md:text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Link
                             href={`/workspace/${orgSlug}/jobs/${job.id}/edit`}
@@ -575,7 +633,7 @@ export function WorkspaceJobsTable({
                               size="sm"
                               variant="ghost"
                               disabled={isBusy}
-                              onClick={() => void handleClose(job)}
+                              onClick={() => setJobPendingClose(job)}
                               className="text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger-text)]"
                             >
                               <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -592,6 +650,53 @@ export function WorkspaceJobsTable({
           </table>
         </div>
       )}
+
+      <Dialog
+        open={Boolean(jobPendingClose)}
+        onOpenChange={(open) => {
+          if (!open && pendingJobId === null) {
+            setJobPendingClose(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Xác nhận đóng tin tuyển dụng?</DialogTitle>
+            <DialogDescription>
+              Tin{" "}
+              <span className="font-semibold text-[var(--text-primary)]">
+                {jobPendingClose?.title}
+              </span>{" "}
+              sẽ ngừng hiển thị công khai và không tiếp nhận hồ sơ ứng tuyển mới. Bạn vẫn có thể xem
+              hồ sơ đã nộp trong Mini-ATS.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              disabled={pendingJobId !== null}
+              onClick={() => setJobPendingClose(null)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pendingJobId !== null || !jobPendingClose}
+              onClick={async () => {
+                if (!jobPendingClose) return;
+                const target = jobPendingClose;
+                await handleClose(target);
+                setJobPendingClose(null);
+              }}
+            >
+              Xác nhận đóng tin
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
