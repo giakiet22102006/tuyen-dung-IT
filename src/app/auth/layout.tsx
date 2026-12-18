@@ -1,9 +1,10 @@
 import * as React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AuthKineticStream, AuthSpotlight } from "@/components/auth/auth-kinetic-stream";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -92,7 +93,7 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
         </main>
 
         <footer className="flex items-center justify-center gap-2 px-4 py-5 text-[13px] text-[var(--text-muted)]">
-          <ShieldCheck className="h-4 w-4 text-[var(--status-success)]" strokeWidth={1.75} aria-hidden="true" />
+          <VerifiedSealIcon className="h-4 w-4" />
           <span>{t("footer.copyright")}</span>
         </footer>
       </div>

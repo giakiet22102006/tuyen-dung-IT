@@ -1,18 +1,20 @@
 "use client";
 
+import type { ComponentType } from "react";
 import Link from "next/link";
 import {
-  Calculator,
-  Columns3,
-  EyeOff,
-  Globe2,
-  MessagesSquare,
-  MousePointerClick,
-  ShieldCheck,
-  Sparkles,
-  Timer,
-  type LucideIcon,
-} from "lucide-react";
+  CopilotCompassMark,
+  DuotoneBlindMark,
+  DuotoneChatMark,
+  DuotoneDnsMark,
+  DuotoneKanbanMark,
+  DuotoneSalaryMark,
+  DuotoneSlaMark,
+  PlayfulTouchIcon,
+  VerifiedSealIcon,
+  type CraftIconProps,
+} from "@/components/icons/craft-icons";
+import { TechLogo } from "@/components/icons/tech-logos";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { cn } from "@/lib/utils";
@@ -24,16 +26,16 @@ export interface MarqueeSkillLink {
   category?: string;
 }
 
-const TRUST_SIGNALS: ReadonlyArray<{ label: string; icon: LucideIcon; iconClass: string }> = [
-  { label: "Công khai lương Gross/Net 2026", icon: Calculator, iconClass: "text-[var(--accent-primary)]" },
-  { label: "Xác minh tên miền DNS", icon: Globe2, iconClass: "text-[var(--accent-sky)]" },
-  { label: "Đo SLA phản hồi 90 ngày", icon: Timer, iconClass: "text-[var(--status-warning)]" },
-  { label: "3-Pane Mini-ATS", icon: Columns3, iconClass: "text-[var(--accent-coral)]" },
-  { label: "Blind Scorecard", icon: EyeOff, iconClass: "text-[var(--accent-coral)]" },
-  { label: "Chat 1-1 Realtime", icon: MessagesSquare, iconClass: "text-[var(--accent-primary)]" },
-  { label: "1-Click Apply", icon: MousePointerClick, iconClass: "text-[var(--accent-sky)]" },
-  { label: "AI JD–CV Fit", icon: Sparkles, iconClass: "text-[var(--accent-sky)]" },
-  { label: "Doanh nghiệp đã xác thực", icon: ShieldCheck, iconClass: "text-[var(--accent-primary)]" },
+const TRUST_SIGNALS: ReadonlyArray<{ label: string; icon: ComponentType<CraftIconProps> }> = [
+  { label: "Công khai lương Gross/Net 2026", icon: DuotoneSalaryMark },
+  { label: "Xác minh tên miền DNS", icon: DuotoneDnsMark },
+  { label: "Đo SLA phản hồi 90 ngày", icon: DuotoneSlaMark },
+  { label: "3-Pane Mini-ATS", icon: DuotoneKanbanMark },
+  { label: "Blind Scorecard", icon: DuotoneBlindMark },
+  { label: "Chat 1-1 Realtime", icon: DuotoneChatMark },
+  { label: "1-Click Apply", icon: PlayfulTouchIcon },
+  { label: "AI JD–CV Fit", icon: CopilotCompassMark },
+  { label: "Doanh nghiệp đã xác thực", icon: VerifiedSealIcon },
 ];
 
 /**
@@ -54,18 +56,18 @@ export function HomeMarqueeBand({ skills }: { skills: MarqueeSkillLink[] }) {
           tone.hoverLight,
         )}
       >
-        <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
+        <TechLogo name={skill.label} category={skill.category} className="h-4 w-4" />
         {skill.label}
       </Link>
     );
   });
 
-  const trustItems = TRUST_SIGNALS.map(({ label, icon: Icon, iconClass }) => (
+  const trustItems = TRUST_SIGNALS.map(({ label, icon: Icon }) => (
     <span
       key={label}
       className="inline-flex h-9 items-center gap-2 px-2 text-sm font-medium whitespace-nowrap text-[var(--text-secondary)]"
     >
-      <Icon className={cn("h-4 w-4", iconClass)} strokeWidth={1.75} aria-hidden="true" />
+      <Icon className="h-4 w-4" />
       {label}
     </span>
   ));

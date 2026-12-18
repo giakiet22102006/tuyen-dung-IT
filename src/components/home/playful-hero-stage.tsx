@@ -7,12 +7,14 @@ import {
   Bookmark,
   Check,
   Clock,
-  Gauge,
   MapPin,
-  ShieldCheck,
-  Sparkles,
-  Zap,
 } from "lucide-react";
+import {
+  FitGaugeDialIcon,
+  SlaPulseStampIcon,
+  VerifiedSealIcon,
+} from "@/components/icons/craft-icons";
+import { TechLogo } from "@/components/icons/tech-logos";
 import { cn } from "@/lib/utils";
 
 /**
@@ -101,9 +103,7 @@ export function PlayfulHeroStage() {
           href="/companies"
           className="vn-float-a inline-flex items-center gap-2 rounded-2xl border border-[#fed7aa] bg-[#fff7ed]/95 px-3.5 py-2 text-xs font-semibold text-[var(--accent-coral-text)] shadow-[0_12px_28px_-14px_rgba(234,88,12,0.35)] backdrop-blur-sm transition-transform duration-300 hover:rotate-0 sm:rotate-[3deg]"
         >
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#ffedd5] text-[var(--accent-coral)]">
-            <Zap className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-          </span>
+          <SlaPulseStampIcon className="h-7 w-7" />
           <span className="flex flex-col leading-tight">
             <span className="font-mono text-[13px] font-bold tabular-nums">94% · ~18h</span>
             <span className="text-[11px] font-medium text-[var(--accent-coral-text)]/80">
@@ -126,7 +126,7 @@ export function PlayfulHeroStage() {
                   TechViet Labs
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-sky-text)]">
-                  <ShieldCheck className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                  <VerifiedSealIcon className="h-3.5 w-3.5" />
                   Verified
                 </span>
               </div>
@@ -185,22 +185,22 @@ export function PlayfulHeroStage() {
           </Link>
         </div>
 
-        {/* Playful tech tags */}
+        {/* Playful tech tags with real Tech Brand SVG Marks */}
         <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#bae6fd] bg-[#f0f9ff] px-2.5 py-1 text-xs font-medium text-[#075985]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#0284c7]" aria-hidden="true" />
+            <TechLogo name="TypeScript" className="h-3.5 w-3.5" />
             TypeScript
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#bae6fd] bg-[#f0f9ff] px-2.5 py-1 text-xs font-medium text-[#075985]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#0284c7]" aria-hidden="true" />
+            <TechLogo name="Next.js" className="h-3.5 w-3.5" />
             Next.js 16
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-1 text-xs font-medium text-[#065f46]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
+            <TechLogo name="PostgreSQL" className="h-3.5 w-3.5" />
             PostgreSQL
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#fed7aa] bg-[#fff7ed] px-2.5 py-1 text-xs font-medium text-[#9a3412]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#ea580c]" aria-hidden="true" />
+            <TechLogo name="Docker" className="h-3.5 w-3.5" />
             Docker
           </span>
         </div>
@@ -221,15 +221,12 @@ export function PlayfulHeroStage() {
         {/* Bottom-Left Floating Sticker: AI JD-CV Fit (Sky tilt) */}
         <div className="vn-parallax-far relative z-20 sm:absolute sm:-bottom-2 sm:-left-3">
           <div className="vn-float-b flex items-center gap-2.5 rounded-2xl border border-[#bae6fd] bg-white/95 px-3.5 py-2.5 shadow-[0_14px_30px_-16px_rgba(2,132,199,0.32)] backdrop-blur-sm transition-transform duration-300 hover:rotate-0 sm:-rotate-[3deg]">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
-              <Gauge className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </span>
+            <FitGaugeDialIcon className="h-9 w-9" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-mono text-sm font-bold tabular-nums text-[var(--accent-sky-text)]">
                   88% Fit AI
                 </span>
-                <Sparkles className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={2} aria-hidden="true" />
               </div>
               <p className="text-[11px] font-medium text-[var(--text-muted)]">
                 Gợi ý 3 điểm nâng CV trước khi nộp

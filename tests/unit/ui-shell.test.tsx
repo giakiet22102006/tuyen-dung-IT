@@ -8,6 +8,7 @@ import { WorkspaceShell } from "@/components/layouts/workspace-shell";
 import { HomeMarqueeBand } from "@/components/home/home-marquee-band";
 import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
 import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
+import { TechLogo } from "@/components/icons/tech-logos";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
 
@@ -183,6 +184,38 @@ describe("KineticMarquee WCAG 2.2.2 pause control", () => {
       screen.getByRole("button", { name: /Nộp thử Scorecard để mở khóa điểm đồng đội/i }),
     );
     expect(screen.getByText(/Mở khóa nhận xét đồng đội/i)).toBeInTheDocument();
+    expect(bentoContainer.querySelector(".lucide-sparkles")).toBeNull();
+  });
+
+  it("renders bespoke TechLogo SVG marks and removes generic Lucide Sparkles from PublicShell and Marquee", () => {
+    const { container: shellContainer } = render(
+      <PublicShell>
+        <div>Nội dung</div>
+      </PublicShell>,
+    );
+    expect(shellContainer.querySelector(".lucide-sparkles")).toBeNull();
+    cleanup();
+
+    const { container: marqueeContainer } = render(
+      <HomeMarqueeBand
+        skills={[
+          { label: "TypeScript", href: "/viec-lam-it/typescript", category: "language" },
+          { label: "PostgreSQL", href: "/viec-lam-it/postgresql", category: "database" },
+          { label: "Docker", href: "/viec-lam-it/docker", category: "cloud_devops" },
+        ]}
+      />,
+    );
+    expect(marqueeContainer.querySelector(".lucide-sparkles")).toBeNull();
+    expect(marqueeContainer.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
+    cleanup();
+
+    for (const stack of ["TypeScript", "Next.js", "React", "Docker", "Kubernetes", "PostgreSQL", "AWS", "Go", "Rust", "CustomStack"]) {
+      const { container } = render(<TechLogo name={stack} />);
+      const svg = container.querySelector("svg");
+      expect(svg).not.toBeNull();
+      expect(svg?.getAttribute("aria-hidden")).toBe("true");
+      cleanup();
+    }
   });
 });
 

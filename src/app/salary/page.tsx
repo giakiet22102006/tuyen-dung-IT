@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Calculator, Scale, ShieldCheck } from "lucide-react";
+import { ArrowRight, Scale } from "lucide-react";
+import { DuotoneSalaryMark, VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { buttonVariants } from "@/components/ui/button";
 import { SalaryCalculatorClient } from "@/features/salary/components/salary-calculator-client";
@@ -34,7 +35,7 @@ export default function SalaryCalculatorPage() {
         <div className="mx-auto w-full max-w-[1120px] space-y-3.5 px-4 py-11 sm:px-6 sm:py-14 lg:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-white/95 px-3 py-1 text-xs font-semibold text-[#065f46] shadow-2xs">
-              <Calculator className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+              <DuotoneSalaryMark className="h-4 w-4" />
               <span>Luật Thuế TNCN 2026</span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#bae6fd] bg-white/95 px-3 py-1 text-xs font-semibold text-[var(--accent-sky-text)] shadow-2xs">
@@ -61,7 +62,7 @@ export default function SalaryCalculatorPage() {
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="max-w-[68ch] space-y-1">
                 <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                  <ShieldCheck className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                  <VerifiedSealIcon className="h-4 w-4" />
                   <span>So sánh mức lương Gross/Net thực tế trên VN.ITJobs</span>
                 </div>
                 <p className="text-sm text-[var(--text-secondary)]">

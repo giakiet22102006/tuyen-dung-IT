@@ -10,16 +10,21 @@ import {
   Clock,
   Columns3,
   FileText,
-  Globe,
   MapPin,
   Search,
-  ShieldCheck,
   UserRound,
 } from "lucide-react";
 import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
 import { PlayfulHeroHeadline } from "@/components/home/playful-hero-headline";
 import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
 import { HomeMarqueeBand, type MarqueeSkillLink } from "@/components/home/home-marquee-band";
+import {
+  HanoiTowerIcon,
+  HcmTowerIcon,
+  RemoteWaveIcon,
+  VerifiedSealIcon,
+} from "@/components/icons/craft-icons";
+import { TechLogo } from "@/components/icons/tech-logos";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { Badge } from "@/components/ui/badge";
@@ -80,22 +85,19 @@ const QUICK_CHIPS = [
   {
     href: "/viec-lam-it/remote",
     label: "Remote",
-    icon: Globe,
-    iconClass: "text-[var(--accent-sky)]",
+    icon: RemoteWaveIcon,
     hoverClass: "hover:border-[#7dd3fc] hover:bg-[#f0f9ff]",
   },
   {
     href: "/viec-lam-it/tai-ho-chi-minh",
     label: "TP.HCM",
-    icon: MapPin,
-    iconClass: "text-[var(--accent-coral)]",
+    icon: HcmTowerIcon,
     hoverClass: "hover:border-[#fdba74] hover:bg-[#fff7ed]",
   },
   {
     href: "/viec-lam-it/tai-ha-noi",
     label: "Hà Nội",
-    icon: MapPin,
-    iconClass: "text-[var(--accent-primary)]",
+    icon: HanoiTowerIcon,
     hoverClass: "hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
   },
 ];
@@ -263,7 +265,7 @@ export default async function HomePage() {
             </form>
 
             <nav aria-label="Khám phá nhanh" className="mt-4 flex flex-wrap items-center gap-2">
-              {QUICK_CHIPS.map(({ href, label, icon: Icon, iconClass, hoverClass }) => (
+              {QUICK_CHIPS.map(({ href, label, icon: Icon, hoverClass }) => (
                 <Link
                   key={href}
                   href={href}
@@ -272,7 +274,7 @@ export default async function HomePage() {
                     hoverClass,
                   )}
                 >
-                  <Icon className={cn("h-4 w-4", iconClass)} strokeWidth={1.75} aria-hidden="true" />
+                  <Icon className="h-4 w-4" />
                   <span>{label}</span>
                 </Link>
               ))}
@@ -413,7 +415,7 @@ export default async function HomePage() {
                   </div>
                   <ul className="flex flex-col gap-2.5 text-[15px] text-[var(--text-secondary)]">
                     <li className="flex items-center gap-2.5">
-                      <ShieldCheck className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                      <VerifiedSealIcon className="h-4 w-4" />
                       Huy hiệu xác minh tên miền doanh nghiệp
                     </li>
                     <li className="flex items-center gap-2.5">
@@ -461,7 +463,7 @@ export default async function HomePage() {
                         tone.hoverLight,
                       )}
                     >
-                      <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
+                      <TechLogo name={skill.name} category={skill.category} className="h-4 w-4" />
                       <span>{skill.name}</span>
                       <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
                         {skill.activeJobsCount}
@@ -529,7 +531,7 @@ export default async function HomePage() {
 
                         {company.hasVerifiedDomain ? (
                           <Badge variant="sky" className="shrink-0">
-                            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <VerifiedSealIcon className="h-3.5 w-3.5" />
                             Verified
                           </Badge>
                         ) : null}

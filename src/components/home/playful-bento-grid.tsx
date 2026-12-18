@@ -4,15 +4,19 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Calculator,
-  CalendarCheck,
   Check,
-  Columns3,
   EyeOff,
   LockOpen,
-  Sparkles,
   Star,
 } from "lucide-react";
+import {
+  CalendarPinIcon,
+  CopilotCompassMark,
+  CopilotPrismIcon,
+  PlayfulTouchIcon,
+  SalaryCoinsIcon,
+  ScorecardBoardIcon,
+} from "@/components/icons/craft-icons";
 import { grossToNet2026 } from "@/features/salary/calculator-2026";
 import { cn } from "@/lib/utils";
 
@@ -74,7 +78,7 @@ export function PlayfulBentoGrid() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[60ch]">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#fed7aa] bg-[#fff7ed] px-3 py-1 text-xs font-semibold text-[var(--accent-coral-text)]">
-            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-coral)]" strokeWidth={2} aria-hidden="true" />
+            <PlayfulTouchIcon className="h-4 w-4" />
             <span>Chạm thử trực tiếp</span>
           </span>
           <h2 className="mt-2.5 font-display text-[28px] font-extrabold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
@@ -90,12 +94,10 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         {/* Tile 1 (Wide · Mint Pastel): Live 2026 Gross -> Net Toy       */}
         {/* ============================================================ */}
-        <article className="vn-spring-lift relative flex flex-col justify-between gap-5 overflow-hidden rounded-[22px] border border-[#a7f3d0] bg-gradient-to-br from-[#ecfdf5] via-[#f0fdf9] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-7">
+        <article className="vn-spring-lift group relative flex flex-col justify-between gap-5 overflow-hidden rounded-[22px] border border-[#a7f3d0] bg-gradient-to-br from-[#ecfdf5] via-[#f0fdf9] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white shadow-xs">
-                <Calculator className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
-              </span>
+            <div className="flex items-center gap-3">
+              <SalaryCoinsIcon className="h-11 w-11 transition-transform duration-300 group-hover:-rotate-6 motion-reduce:transform-none" />
               <div>
                 <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
                   Tính nhanh Gross → Net 2026
@@ -202,12 +204,10 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         {/* Tile 2 (Coral-Peach Pastel): 1-Tap Interview Slot Picker Toy  */}
         {/* ============================================================ */}
-        <article className="vn-spring-lift relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#fed7aa] bg-gradient-to-br from-[#fff7ed] via-[#fffaf5] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-5">
+        <article className="vn-spring-lift group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#fed7aa] bg-gradient-to-br from-[#fff7ed] via-[#fffaf5] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-coral)] text-white shadow-xs">
-                <CalendarCheck className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
-              </span>
+            <div className="flex items-center gap-3">
+              <CalendarPinIcon className="h-11 w-11 transition-transform duration-300 group-hover:rotate-6 motion-reduce:transform-none" />
               <div>
                 <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
                   Tự chọn lịch phỏng vấn
@@ -272,12 +272,10 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         {/* Tile 3 (Sky Pastel): Real AI Copilot ⌘K Launcher              */}
         {/* ============================================================ */}
-        <article className="vn-spring-lift relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#bae6fd] bg-gradient-to-br from-[#f0f9ff] via-[#f8fcff] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-5">
+        <article className="vn-spring-lift group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#bae6fd] bg-gradient-to-br from-[#f0f9ff] via-[#f8fcff] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-sky)] text-white shadow-xs">
-                <Sparkles className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
-              </span>
+            <div className="flex items-center gap-3">
+              <CopilotPrismIcon className="h-11 w-11 transition-transform duration-300 group-hover:rotate-12 motion-reduce:transform-none" />
               <div>
                 <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
                   Hỏi nhanh AI Copilot
@@ -315,7 +313,9 @@ export function PlayfulBentoGrid() {
             onClick={openCopilotDrawer}
             className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-sky)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-sky-hover)]"
           >
-            <Sparkles className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95">
+              <CopilotCompassMark className="h-3.5 w-3.5" />
+            </span>
             <span>Mở Trợ lý AI ngay</span>
           </button>
         </article>
@@ -323,12 +323,10 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         {/* Tile 4 (Deep Slate Anchor): Mini-ATS & Blind Scorecard Toy    */}
         {/* ============================================================ */}
-        <article className="vn-spring-lift relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#1e293b] bg-[#111827] p-6 text-[#f8fafc] shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)] lg:col-span-7">
+        <article className="vn-spring-lift group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#1e293b] bg-[#111827] p-6 text-[#f8fafc] shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)] lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-[#34d399]">
-                <Columns3 className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
-              </span>
+            <div className="flex items-center gap-3">
+              <ScorecardBoardIcon className="h-11 w-11 transition-transform duration-300 group-hover:-rotate-3 motion-reduce:transform-none" />
               <div>
                 <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-white">
                   Mini-ATS 3 cột &amp; Blind Scorecard

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ShieldCheck, MapPin, Clock, Briefcase, ArrowUpRight } from "lucide-react";
+import { MapPin, Clock, Briefcase, ArrowUpRight } from "lucide-react";
+import { VerifiedSealIcon } from "@/components/icons/craft-icons";
+import { TechLogo } from "@/components/icons/tech-logos";
 import { Badge } from "@/components/ui/badge";
 import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
@@ -126,7 +128,7 @@ export function JobCard({
             </h3>
             {job.organization.hasVerifiedDomain ? (
               <Badge variant="sky">
-                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <VerifiedSealIcon className="h-3.5 w-3.5" />
                 Verified Domain
               </Badge>
             ) : null}
@@ -194,7 +196,7 @@ export function JobCard({
                       skillTone.hoverLight,
                     )}
                   >
-                    <span className={cn("h-1.5 w-1.5 rounded-full", skillTone.dotLight)} aria-hidden="true" />
+                    <TechLogo name={skill.name} category={skill.category} className="h-3.5 w-3.5" />
                     {skill.name}
                   </Link>
                 );

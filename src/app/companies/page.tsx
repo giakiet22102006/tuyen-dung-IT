@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Search,
-  ShieldCheck,
   MapPin,
   Clock,
   Building2,
@@ -10,6 +9,7 @@ import {
   ChevronRight,
   RotateCcw,
 } from "lucide-react";
+import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -92,7 +92,7 @@ export default async function CompaniesPage({
         <div aria-hidden="true" className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-10" />
         <div className="mx-auto w-full max-w-[1100px] px-4 py-11 sm:px-6 sm:py-14 lg:px-8">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#bae6fd] bg-white/95 px-3.5 py-1 text-xs font-semibold text-[var(--accent-sky-text)] shadow-2xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+            <VerifiedSealIcon className="h-4 w-4" />
             <span>Xác minh tên miền · Đo SLA phản hồi 90 ngày</span>
           </div>
           <h1 className="font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[40px]">
@@ -211,7 +211,7 @@ export default async function CompaniesPage({
                         </h2>
                         {company.hasVerifiedDomain ? (
                           <Badge variant="sky">
-                            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <VerifiedSealIcon className="h-3.5 w-3.5" />
                             Verified Domain
                           </Badge>
                         ) : null}
