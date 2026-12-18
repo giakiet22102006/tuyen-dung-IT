@@ -2,8 +2,9 @@
 
 /*
  * VN.ITJobs v2.1 design tokens (SSOT: docs/v2/DESIGN.md §2.4).
- * Light Architectural Zinc for reading surfaces, Obsidian Dark Stage for the
- * hero / auth left pane / CTA band, Signal Emerald as the single live accent.
+ * Light Architectural Zinc for reading surfaces, Deep Carbon-Slate Dark Stage
+ * for the hero / auth left pane / CTA band, Kinetic Tri-Tone semantic accents
+ * (Signal Emerald · Electric Sky · Warm Coral).
  */
 :root {
   /* Light Architectural Zinc Surfaces */
@@ -18,22 +19,40 @@
   --text-secondary: #3f3f46;
   --text-muted: #52525b;
 
-  /* Obsidian Dark Stage Tokens */
-  --stage-bg: #09090b;
-  --stage-surface: #111114;
-  --stage-elevated: #18181b;
+  /* Deep Carbon-Slate Dark Stage Tokens */
+  --stage-bg: #0b101b;
+  --stage-surface: #111827;
+  --stage-elevated: #1a2234;
   --stage-border: rgba(255, 255, 255, 0.1);
   --stage-border-strong: rgba(255, 255, 255, 0.2);
   --stage-text: #fafafa;
   --stage-text-muted: #a1a1aa;
 
-  /* Brand Signal Emerald */
+  /* Tri-Tone Brand Accents */
+  /* 1. Signal Emerald (Primary CTA, Salary, Backend/DB) */
   --accent-primary: #059669;
   --accent-primary-hover: #047857;
   --accent-primary-soft: #ecfdf5;
   --accent-signal: #10b981;
   --accent-signal-bright: #34d399;
   --on-primary: #ffffff;
+
+  /* 2. Electric Sky (AI Copilot, Verified Domain, JD-CV Fit, Frontend/Remote) */
+  --accent-sky: #0284c7;
+  --accent-sky-hover: #0369a1;
+  --accent-sky-soft: #e0f2fe;
+  --accent-sky-text: #075985;
+  --accent-sky-bright: #38bdf8;
+
+  /* 3. Warm Coral (Gen Z Warmth, Cloud/DevOps, Hot/Urgent) */
+  --accent-coral: #ea580c;
+  --accent-coral-hover: #c2410c;
+  --accent-coral-soft: #fff7ed;
+  --accent-coral-text: #9a3412;
+  --accent-coral-bright: #fb923c;
+
+  /* Supporting Amber on Dark */
+  --accent-amber-bright: #fbbf24;
 
   /* Monochrome Obsidian Action */
   --action-mono: #09090b;
@@ -97,6 +116,20 @@
   --color-accent-signal: var(--accent-signal);
   --color-accent-signal-bright: var(--accent-signal-bright);
   --color-on-primary: var(--on-primary);
+
+  --color-accent-sky: var(--accent-sky);
+  --color-accent-sky-hover: var(--accent-sky-hover);
+  --color-accent-sky-soft: var(--accent-sky-soft);
+  --color-accent-sky-text: var(--accent-sky-text);
+  --color-accent-sky-bright: var(--accent-sky-bright);
+
+  --color-accent-coral: var(--accent-coral);
+  --color-accent-coral-hover: var(--accent-coral-hover);
+  --color-accent-coral-soft: var(--accent-coral-soft);
+  --color-accent-coral-text: var(--accent-coral-text);
+  --color-accent-coral-bright: var(--accent-coral-bright);
+
+  --color-accent-amber-bright: var(--accent-amber-bright);
 
   --color-status-success: var(--status-success);
   --color-status-success-soft: var(--status-success-soft);
@@ -289,7 +322,12 @@
   z-index: 60;
   height: 2px;
   pointer-events: none;
-  background-color: var(--accent-signal);
+  background-image: linear-gradient(
+    90deg,
+    var(--accent-signal),
+    var(--accent-sky-bright),
+    var(--accent-coral-bright)
+  );
   transform-origin: 0 50%;
   transform: scaleX(0);
   opacity: 0;
@@ -365,19 +403,19 @@
 }
 
 .vn-focus-light {
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(16, 185, 129, 0.14),
-    rgba(16, 185, 129, 0.04) 45%,
-    transparent 70%
-  );
+  background:
+    radial-gradient(ellipse 46% 48% at 24% 34%, rgba(16, 185, 129, 0.16), transparent 68%),
+    radial-gradient(ellipse 46% 48% at 76% 30%, rgba(56, 189, 248, 0.15), transparent 68%),
+    radial-gradient(ellipse 44% 38% at 50% 82%, rgba(249, 115, 22, 0.09), transparent 70%);
 }
 
 .vn-spotlight {
   width: 640px;
   height: 640px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.12), transparent 62%);
+  background:
+    radial-gradient(circle at 42% 44%, rgba(16, 185, 129, 0.13), transparent 58%),
+    radial-gradient(circle at 62% 58%, rgba(56, 189, 248, 0.11), transparent 60%);
   transform: translate3d(calc(var(--mx, 240px) - 50%), calc(var(--my, 220px) - 50%), 0);
 }
 
