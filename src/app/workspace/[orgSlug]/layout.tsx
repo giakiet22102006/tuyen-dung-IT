@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
@@ -9,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
 import { members, organizations } from "@/db/schema";
 import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/auth/guards";
+import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const metadata: Metadata = {
   robots: {
@@ -67,12 +69,15 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
     .where(and(eq(members.userId, ctx.session.user.id), isNull(organizations.deletedAt)))
     .orderBy(asc(organizations.name));
 
+  const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
+
   return (
     <WorkspaceShell
       org={{ name: ctx.organization.name, slug: ctx.organization.slug }}
       memberRole={ctx.member.role}
       userName={ctx.session.user.name}
       userOrgs={userOrgs}
+      initialWelcomeOpen={initialWelcomeOpen}
     >
       {children}
     </WorkspaceShell>

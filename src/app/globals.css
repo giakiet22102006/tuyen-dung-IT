@@ -479,6 +479,32 @@
   }
 }
 
+@keyframes vn-puppet-arm-wave {
+  0%,
+  100% {
+    transform: rotate(-10deg);
+  }
+  25% {
+    transform: rotate(15deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+  75% {
+    transform: rotate(12deg);
+  }
+}
+
+@keyframes vn-puppet-arm-jetpack {
+  0%,
+  100% {
+    transform: rotate(18deg) translate3d(0, -2px, 0);
+  }
+  50% {
+    transform: rotate(28deg) translate3d(0, -5px, 0);
+  }
+}
+
 @keyframes vn-mascot-3d-float {
   0%,
   100% {
@@ -1166,6 +1192,20 @@
   transform: translate3d(var(--vn-tx, 0px), var(--vn-ty, -40px), 0) rotate(var(--vn-rot, 0deg));
 }
 
+/* Zero-flash Daylight transition veil while router navigates to authenticated shell */
+html[data-vn-welcome-pending="1"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 56% 58% at 12% 16%, rgba(16, 185, 129, 0.24), transparent 66%),
+    radial-gradient(ellipse 56% 58% at 88% 16%, rgba(14, 165, 233, 0.24), transparent 66%),
+    radial-gradient(ellipse 58% 50% at 50% 88%, rgba(251, 146, 60, 0.18), transparent 68%),
+    #fafaf9;
+}
+
 .vn-splash-backdrop {
   background:
     radial-gradient(ellipse 56% 58% at 12% 16%, rgba(16, 185, 129, 0.24), transparent 66%),
@@ -1395,6 +1435,19 @@
     animation: vn-mascot-3d-float 2.4s ease-in-out infinite;
   }
 
+  .vn-mascot[data-animate="true"] .vn-puppet-arm-wrap {
+    will-change: transform;
+    animation: vn-puppet-arm-wave 1.35s ease-in-out infinite;
+  }
+
+  .vn-mascot[data-animate="true"][data-mood="jetpack"] .vn-puppet-arm-wrap {
+    animation: vn-puppet-arm-jetpack 0.65s ease-in-out infinite;
+  }
+
+  .vn-mascot[data-animate="true"][data-mood="cool"] .vn-puppet-arm-wrap {
+    animation: vn-puppet-arm-wave 2.1s ease-in-out infinite;
+  }
+
   .vn-mascot[data-animate="true"][data-cheering="true"] .vn-mascot-body {
     animation: vn-mascot-3d-cheer 760ms linear 1;
   }
@@ -1432,7 +1485,21 @@
     animation: vn-mascot-3d-shadow 2.4s ease-in-out infinite;
   }
 
-  .vn-splash-backdrop {
+  /* Zero-flash Daylight transition veil while router navigates to authenticated shell */
+html[data-vn-welcome-pending="1"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 56% 58% at 12% 16%, rgba(16, 185, 129, 0.24), transparent 66%),
+    radial-gradient(ellipse 56% 58% at 88% 16%, rgba(14, 165, 233, 0.24), transparent 66%),
+    radial-gradient(ellipse 58% 50% at 50% 88%, rgba(251, 146, 60, 0.18), transparent 68%),
+    #fafaf9;
+}
+
+.vn-splash-backdrop {
     animation: vn-mesh-drift 16s ease-in-out infinite;
   }
 
@@ -1582,9 +1649,9 @@
     animation: vn-mascot-confetti-burst 1.35s linear var(--vn-delay, 0ms) both;
   }
 
+  /* Solid opacity on frame 0 so post-login splash NEVER reveals a flash of the dashboard behind it */
   .vn-splash-overlay {
     will-change: opacity, transform;
-    animation: vn-mascot-fade-in 220ms ease-out backwards;
   }
 
   /* Separate opacity (ease-out) from physics-based spring transform (linear() with cubic-bezier fallback) */

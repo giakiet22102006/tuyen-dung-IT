@@ -1,6 +1,11 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
+import {
+  WELCOME_COOKIE_NAME,
+  WELCOME_HEADER_NAME,
+  WELCOME_QUERY_PARAM,
+} from "@/lib/welcome-splash";
 
 const AUTH_REQUIRED_PREFIXES = ["/candidate", "/workspace", "/admin"] as const;
 const NOINDEX_PREFIXES = ["/admin", "/workspace", "/candidate", "/auth"] as const;
@@ -48,11 +53,33 @@ export function proxy(request: NextRequest): NextResponse {
     return redirectResponse;
   }
 
-  const response = NextResponse.next();
+  const isReadMethod = request.method === "GET" || request.method === "HEAD";
+  const hasWelcomeCookie = request.cookies.get(WELCOME_COOKIE_NAME)?.value === "1";
+  const hasWelcomeQuery = request.nextUrl.searchParams.get(WELCOME_QUERY_PARAM) === "1";
+  const shouldOpenWelcome = request.method === "GET" && (hasWelcomeCookie || hasWelcomeQuery);
+
+  // Strip any externally supplied internal header before conditionally enabling Frame-0 SSR splash
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete(WELCOME_HEADER_NAME);
+  if (shouldOpenWelcome) {
+    requestHeaders.set(WELCOME_HEADER_NAME, "1");
+  }
+
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
+  if (hasWelcomeCookie) {
+    response.cookies.set(WELCOME_COOKIE_NAME, "", {
+      path: "/",
+      maxAge: 0,
+      sameSite: "lax",
+    });
+  }
   if (requiresNoIndex) {
     response.headers.set("X-Robots-Tag", NOINDEX_HEADER_VALUE);
   }
-  const isReadMethod = request.method === "GET" || request.method === "HEAD";
   if (isReadMethod && !matchesRoutePrefix(pathname, AGENT_LINK_EXCLUDED_PREFIXES)) {
     response.headers.set("Link", AGENT_DISCOVERY_LINK_HEADER);
   }
