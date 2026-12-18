@@ -1,9 +1,63 @@
 export const WELCOME_STORAGE_KEY = "vnitjobs:login-welcome-pending";
 export const WELCOME_QUERY_PARAM = "welcome";
+export const WELCOME_COOKIE_NAME = "vn_welcome_pending";
+export const WELCOME_HEADER_NAME = "x-vn-welcome";
+
+let pendingVeilTimer: number | null = null;
+
+function setPendingVeil(active: boolean): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  if (pendingVeilTimer !== null) {
+    window.clearTimeout(pendingVeilTimer);
+    pendingVeilTimer = null;
+  }
+  if (active) {
+    document.documentElement.dataset.vnWelcomePending = "1";
+    // Failsafe: never leave the transition veil stuck if navigation is cancelled
+    pendingVeilTimer = window.setTimeout(() => {
+      delete document.documentElement.dataset.vnWelcomePending;
+      pendingVeilTimer = null;
+    }, 4500);
+  } else {
+    delete document.documentElement.dataset.vnWelcomePending;
+  }
+}
+
+function setWelcomeCookie(active: boolean): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  try {
+    if (active) {
+      document.cookie = `${WELCOME_COOKIE_NAME}=1; Path=/; Max-Age=30; SameSite=Lax`;
+    } else {
+      document.cookie = `${WELCOME_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
+    }
+  } catch {
+    // Ignore cookie restrictions in sandboxed/private contexts.
+  }
+}
+
+function hasWelcomeCookie(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  try {
+    return document.cookie
+      .split(";")
+      .some((part) => part.trim() === `${WELCOME_COOKIE_NAME}=1`);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Mark that the next authenticated shell mount should play the one-shot
- * LoginWelcomeSplash overlay. Safe in SSR and restricted storage contexts.
+ * LoginWelcomeSplash overlay with zero flash of the underlying dashboard:
+ * - Persists `sessionStorage` + short-lived 30s cookie (picked up by `proxy.ts` for SSR Frame 0)
+ * - Activates an instant Daylight transition veil on `<html data-vn-welcome-pending="1">`
  */
 export function markLoginWelcomePending(): void {
   if (typeof window === "undefined") {
@@ -14,10 +68,12 @@ export function markLoginWelcomePending(): void {
   } catch {
     // Ignore storage quota or private-mode security errors.
   }
+  setWelcomeCookie(true);
+  setPendingVeil(true);
 }
 
 /**
- * Clear any pending welcome splash flag without triggering the overlay.
+ * Clear any pending welcome splash flags and transition veil without triggering the overlay.
  */
 export function clearLoginWelcomePending(): void {
   if (typeof window === "undefined") {
@@ -28,6 +84,15 @@ export function clearLoginWelcomePending(): void {
   } catch {
     // Ignore storage errors.
   }
+  setWelcomeCookie(false);
+  setPendingVeil(false);
+}
+
+/**
+ * Release the `<html data-vn-welcome-pending="1">` veil once the real splash is mounted.
+ */
+export function releaseLoginWelcomeVeil(): void {
+  setPendingVeil(false);
 }
 
 /**
@@ -55,10 +120,9 @@ export function appendWelcomeQuery(path: string): string {
 }
 
 /**
- * Consume the one-shot welcome trigger from either `sessionStorage` or
- * `?welcome=1` in `window.location.search`. Immediately clears storage and
- * strips `?welcome=1` via `history.replaceState` so refreshing (F5) or
- * navigating never replays the splash.
+ * Consume the one-shot welcome trigger from `sessionStorage`, the 30s cookie, or
+ * `?welcome=1` in `window.location.search`. Immediately clears storage/cookie and
+ * strips `?welcome=1` via `history.replaceState` so refreshing (F5) never replays it.
  */
 export function consumeLoginWelcome(): boolean {
   if (typeof window === "undefined") {
@@ -74,6 +138,11 @@ export function consumeLoginWelcome(): boolean {
     }
   } catch {
     // Ignore storage access errors.
+  }
+
+  if (hasWelcomeCookie()) {
+    triggered = true;
+    setWelcomeCookie(false);
   }
 
   try {

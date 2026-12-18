@@ -350,7 +350,7 @@ describe("WorkspaceShell", () => {
 });
 
 describe("BrandMascot & LoginWelcomeSplash", () => {
-  it("renders BrandMascot with SVG character, Duotone stickers, and zero emojis", () => {
+  it("renders 3D Clay Puppet BrandMascot with waving arm, live LED visor face, and zero emojis", () => {
     const emojiRe = /\p{Extended_Pictographic}/u;
     const { container } = render(<BrandMascot />);
 
@@ -358,20 +358,30 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(mascot.getAttribute("data-animate")).toBe("true");
     expect(mascot.getAttribute("data-mood")).toBe("idle");
     expect(screen.getByTestId("brand-mascot-3d-stage")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-puppet-body")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-waving-arm")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-mascot-visor-face")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-floor-glow")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-visor-sheen")).toBeInTheDocument();
-    expect(screen.getByTestId("brand-mascot-pose-idle").getAttribute("data-active")).toBe("true");
-    expect(screen.getByTestId("brand-mascot-pose-cool").getAttribute("data-active")).toBe("false");
-    expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("false");
-    expect(mascot.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
+    expect(mascot.querySelectorAll("svg").length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(emojiRe.test(container.textContent ?? "")).toBe(false);
 
-    // Ensure all 3 pre-matted 3D WebP mascot poses exist under public/images/mascot/
-    for (const file of ["devbot-idle.webp", "devbot-cool.webp", "devbot-jetpack.webp"]) {
+    // Ensure both pre-matted 3D puppet WebP layers exist under public/images/mascot/
+    for (const file of ["devbot-puppet-body.webp", "devbot-puppet-arm.webp"]) {
       const fullPath = path.resolve(process.cwd(), "public/images/mascot", file);
       expect(fs.existsSync(fullPath)).toBe(true);
     }
+  });
+
+  it("renders LoginWelcomeSplash immediately on Frame 0 when initialOpen is true (zero dashboard flash)", () => {
+    render(<LoginWelcomeSplash userName="Nguyễn Minh" role="candidate" initialOpen />);
+    const dialog = screen.getByTestId("login-welcome-splash");
+    expect(dialog).toBeInTheDocument();
+    expect(dialog.getAttribute("data-state")).toBe("visible");
+    // Minimalist stage: no cluttered flank cards or bottom tech marquee
+    expect(screen.queryByTestId("splash-ambient-cards")).toBeNull();
+    expect(screen.queryByTestId("splash-tech-ribbon")).toBeNull();
   });
 
   it("safely appends ?welcome=1 while preserving query params, hashes, and blocking external paths", () => {
@@ -396,12 +406,11 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     expect(screen.getByText("Chào mừng trở lại, Nguyễn Minh!")).toBeInTheDocument();
     expect(screen.getByText("Ứng viên IT")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot")).toBeInTheDocument();
-    expect(screen.getByTestId("splash-orbital-rings")).toBeInTheDocument();
-    expect(screen.getByTestId("splash-ambient-glyphs")).toBeInTheDocument();
-    expect(screen.getByTestId("splash-ambient-cards")).toHaveTextContent("45 – 65 triệu");
-    expect(screen.getByTestId("splash-tech-ribbon")).toBeInTheDocument();
+    expect(screen.queryByTestId("splash-ambient-cards")).toBeNull();
+    expect(screen.queryByTestId("splash-tech-ribbon")).toBeNull();
     // Flag is cleared immediately on consume
     expect(window.sessionStorage.getItem(WELCOME_STORAGE_KEY)).toBeNull();
+    expect(document.documentElement.dataset.vnWelcomePending).toBeUndefined();
 
     // Clicking "Vào ngay" closes overlay immediately
     fireEvent.click(screen.getByRole("button", { name: /Vào ngay/i }));
@@ -446,24 +455,16 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
 
     fireEvent.click(mascotBtn);
     expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("cool");
-    expect(screen.getByTestId("brand-mascot-pose-cool").getAttribute("data-active")).toBe("true");
     expect(screen.getByTestId("brand-mascot-sunglasses")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent("Trùm IT lên sóng!");
 
     fireEvent.click(mascotBtn);
     expect(screen.getByTestId("brand-mascot").getAttribute("data-mood")).toBe("jetpack");
-    expect(screen.getByTestId("brand-mascot-pose-jetpack").getAttribute("data-active")).toBe("true");
     expect(screen.getByTestId("brand-mascot-jetpack")).toBeInTheDocument();
     expect(screen.getByTestId("brand-mascot-thruster-aura")).toBeInTheDocument();
-    expect(screen.getByTestId("splash-ambient-cards")).toHaveTextContent("3-Pane Realtime");
     expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(
       "Full năng lượng, săn offer xịn thôi!",
     );
-
-    // Clicking an orbiting Duotone sticker makes Dev-Bot glance toward it & quip
-    fireEvent.click(screen.getByTestId("brand-mascot-sticker-copilot"));
-    expect(screen.getByTestId("brand-mascot-bubble")).toHaveTextContent(/Copilot AI/i);
-    expect(screen.getByTestId("brand-mascot").style.getPropertyValue("--vn-look-x")).toBe("5.00px");
 
     // Hovering pauses auto-dismiss progress; leaving resumes it
     const card = screen.getByTestId("brand-mascot").closest(".vn-splash-card");
@@ -471,10 +472,8 @@ describe("BrandMascot & LoginWelcomeSplash", () => {
     if (card) {
       fireEvent.pointerEnter(card);
       expect(dialog.getAttribute("data-paused")).toBe("true");
-      expect(screen.getByTestId("splash-tech-ribbon").getAttribute("data-paused")).toBe("true");
       fireEvent.pointerLeave(card);
       expect(dialog.getAttribute("data-paused")).toBe("false");
-      expect(screen.getByTestId("splash-tech-ribbon").getAttribute("data-paused")).toBe("false");
     }
 
     // Pressing Escape dismisses overlay immediately
@@ -573,6 +572,8 @@ describe("globals.css design system tokens (v2.1 Kinetic Tri-Tone)", () => {
       "vn-shake",
       "vn-logo-draw",
       "vn-scroll-reveal",
+      "vn-puppet-arm-wave",
+      "vn-puppet-arm-jetpack",
       "vn-mascot-3d-float",
       "vn-mascot-3d-shadow",
       "vn-mascot-3d-cheer",
