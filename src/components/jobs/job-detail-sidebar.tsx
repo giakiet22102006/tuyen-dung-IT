@@ -12,9 +12,9 @@ import {
   Building2,
   ExternalLink,
   CheckCircle2,
-  Sparkles,
   ArrowUpRight,
 } from "lucide-react";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -156,7 +156,7 @@ export function JobDetailSidebar({
             <p className="text-xs font-medium text-[var(--text-muted)]">Mức lương công bố</p>
             <p
               className={cn(
-                "mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em]",
+                "mt-1 font-display text-2xl font-bold tabular-nums tracking-[-0.01em]",
                 salary.typeLabel
                   ? "text-[var(--accent-primary)]"
                   : "text-[var(--text-primary)]",
@@ -177,7 +177,7 @@ export function JobDetailSidebar({
                 <Calculator className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
                 <span>{estimate.label}</span>
               </div>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">
+              <p className="mt-1 text-base font-semibold tabular-nums text-[var(--text-primary)]">
                 {estimate.rangeText}
               </p>
               <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
@@ -192,7 +192,7 @@ export function JobDetailSidebar({
                 <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t("jobs.headcountLabel")}</span>
               </span>
-              <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+              <span className="font-medium tabular-nums text-[var(--text-primary)]">
                 {job.headcount} vị trí
               </span>
             </div>
@@ -202,7 +202,7 @@ export function JobDetailSidebar({
                   <Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   <span>{t("jobs.deadlineLabel")}</span>
                 </span>
-                <span className="font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
+                <span className="text-xs font-medium tabular-nums text-[var(--text-primary)]">
                   {VI_DATE.format(new Date(job.deadlineAt))}
                 </span>
               </div>
@@ -242,7 +242,7 @@ export function JobDetailSidebar({
                 <Clock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t("apply.cooldownBanner")}</span>
               </div>
-              <p className="font-mono text-[11px] tabular-nums">
+              <p className="text-[11px] tabular-nums">
                 Mở lại từ {VI_DATE.format(cooldownDate)}
               </p>
               <Button type="button" disabled className="min-h-[40px] w-full">
@@ -307,7 +307,7 @@ export function JobDetailSidebar({
           <Card className="border-[#bae6fd] bg-gradient-to-b from-[var(--accent-sky-soft)]/35 to-[var(--bg-surface)] shadow-[var(--shadow-crisp)]">
             <CardContent className="flex flex-col gap-3 p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent-sky-text)]">
-                <Sparkles className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                <CopilotCompassMark className="h-4 w-4" />
                 <span>{t("jdCvFit.title")}</span>
               </div>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -355,13 +355,13 @@ export function JobDetailSidebar({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                 <p className="text-[11px] text-[var(--text-muted)]">Phản hồi trong 14 ngày</p>
-                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-primary)]">
+                <p className="mt-1 font-display text-lg font-bold tabular-nums text-[var(--accent-primary)]">
                   {formatNumberTrimmed(trust!.responseRate90d!)}%
                 </p>
               </div>
               <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
                 <p className="text-[11px] text-[var(--text-muted)]">Trung vị phản hồi</p>
-                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--accent-coral-text)]">
+                <p className="mt-1 font-display text-lg font-bold tabular-nums text-[var(--accent-coral-text)]">
                   ~{formatNumberTrimmed(trust!.medianResponseHours90d!)}h
                 </p>
               </div>

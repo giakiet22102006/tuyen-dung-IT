@@ -351,7 +351,7 @@ export function CandidateChatPanel({
                     <span className="font-medium text-[var(--text-secondary)]">
                       {isCandidate ? "Bạn" : msg.senderName}
                     </span>
-                    <time className="font-mono tabular-nums">
+                    <time className="tabular-nums">
                       {VN_TIME_FORMATTER.format(toDate(msg.createdAt))}
                     </time>
                   </div>
@@ -402,7 +402,7 @@ export function CandidateChatPanel({
                   : t("chat.readOnlyArchivedNotice")}
               </p>
               {readOnlyAt ? (
-                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                <p className="mt-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
                   Khóa lưu trữ từ ngày {VN_DATE_FORMATTER.format(toDate(readOnlyAt))}
                 </p>
               ) : null}
@@ -426,7 +426,7 @@ export function CandidateChatPanel({
             <div className="flex items-center justify-between gap-2">
               <span
                 data-testid="chat-char-counter"
-                className="font-mono text-xs tabular-nums text-[var(--text-muted)]"
+                className="text-xs tabular-nums text-[var(--text-muted)]"
               >
                 {t("chat.charCounter", { count: draft.length, max: ATS_CHAT_MAX_LENGTH })}
               </span>

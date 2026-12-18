@@ -330,7 +330,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                 <span
                   data-testid="cv-quota-counter"
                   className={cn(
-                    "font-mono text-lg font-bold tabular-nums",
+                    "font-display text-lg font-bold tabular-nums",
                     isQuotaReached ? "text-[var(--accent-coral-text)]" : "text-[var(--accent-primary)]",
                   )}
                 >
@@ -373,7 +373,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                 />
               ))}
             </div>
-            <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
               {isQuotaReached
                 ? "Đã đạt hạn mức tối đa"
                 : `Còn trống ${MAX_CV_COUNT_PER_CANDIDATE - cvs.length} vị trí`}
@@ -471,7 +471,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                 <p className="text-xs font-medium text-[var(--text-primary)]">
                   Đã chọn:{" "}
                   <span className="font-mono">{selectedFile.name}</span> (
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {formatFileSize(selectedFile.size)}
                   </span>
                   )
@@ -479,7 +479,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
               ) : (
                 <p className="text-xs text-[var(--text-muted)]">
                   Định dạng PDF · Tối đa{" "}
-                  <span className="font-mono tabular-nums">4 MB</span>
+                  <span className="tabular-nums">4 MB</span>
                 </p>
               )}
             </div>
@@ -643,13 +643,13 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                       </p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
-                        <span className="font-mono tabular-nums">
+                        <span className="tabular-nums">
                           {formatFileSize(cv.fileSizeBytes)}
                         </span>
                         <span className="font-mono tabular-nums">
                           SHA-256: {cv.sha256Hash.slice(0, 12)}
                         </span>
-                        <span className="font-mono tabular-nums">
+                        <span className="tabular-nums">
                           {formatDateVi(cv.createdAt)}
                         </span>
                       </div>

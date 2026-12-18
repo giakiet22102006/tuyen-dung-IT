@@ -99,7 +99,7 @@ export function AdminNavLinks({
               {count !== null ? (
                 <span
                   className={cn(
-                    "rounded-full border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums",
+                    "rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums",
                     count > 0
                       ? "border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)]"
                       : "border-transparent bg-[var(--bg-subtle)] font-medium text-[var(--text-muted)]",

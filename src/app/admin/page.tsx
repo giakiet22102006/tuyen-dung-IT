@@ -148,7 +148,7 @@ export default async function AdminDashboardPage() {
           >
             <Building2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Duyệt Công ty</span>
-            <span className="font-mono tabular-nums">({summary.pendingOrgsCount})</span>
+            <span className="tabular-nums">({summary.pendingOrgsCount})</span>
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </Link>
           <Link
@@ -157,7 +157,7 @@ export default async function AdminDashboardPage() {
           >
             <Briefcase className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Duyệt Tin tuyển dụng</span>
-            <span className="font-mono tabular-nums">({summary.pendingJobsCount})</span>
+            <span className="tabular-nums">({summary.pendingJobsCount})</span>
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </div>
@@ -171,10 +171,10 @@ export default async function AdminDashboardPage() {
               <Icon className={`h-4 w-4 ${tone}`} strokeWidth={1.75} aria-hidden="true" />
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
-              <p className="font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
+              <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums">
                 {value}
               </p>
-              <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">{subtext}</p>
+              <p className="text-xs text-[var(--text-muted)] tabular-nums">{subtext}</p>
             </CardContent>
           </Card>
         ))}
@@ -195,7 +195,7 @@ export default async function AdminDashboardPage() {
               20 thao tác kiểm duyệt và bảo mật mới nhất trên hệ thống.
             </CardDescription>
           </div>
-          <Badge variant="outline" className="font-mono text-xs tabular-nums">
+          <Badge variant="outline" className="text-xs tabular-nums">
             <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>{recentLogs.length} bản ghi</span>
           </Badge>
@@ -223,7 +223,7 @@ export default async function AdminDashboardPage() {
                       key={log.id}
                       className="transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50"
                     >
-                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                      <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-[var(--text-secondary)] tabular-nums">
                         {formatAuditTime(log.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-2.5">

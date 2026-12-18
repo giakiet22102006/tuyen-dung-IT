@@ -268,7 +268,7 @@ export function ApplyJobDrawer({
                   <p className="font-semibold">{t("apply.cooldownBanner")}</p>
                   <p className="mt-1 text-xs">
                     Bạn có thể nộp lại vị trí này từ ngày{" "}
-                    <span className="font-mono font-semibold tabular-nums">
+                    <span className="font-semibold tabular-nums">
                       {VI_DATE.format(cooldownDate)}
                     </span>
                     .
@@ -380,7 +380,7 @@ export function ApplyJobDrawer({
                             </div>
                             <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
                               {cv.originalFilename} ·{" "}
-                              <span className="font-mono tabular-nums">
+                              <span className="tabular-nums">
                                 {formatFileSizeKb(cv.fileSizeBytes)}
                               </span>
                             </p>
@@ -409,7 +409,7 @@ export function ApplyJobDrawer({
                           htmlFor={inputId}
                           className="text-sm font-medium text-[var(--text-primary)]"
                         >
-                          <span className="mr-1.5 font-mono text-xs text-[var(--text-muted)]">
+                          <span className="mr-1.5 text-xs text-[var(--text-muted)]">
                             {idx + 1}.
                           </span>
                           {question.questionText}

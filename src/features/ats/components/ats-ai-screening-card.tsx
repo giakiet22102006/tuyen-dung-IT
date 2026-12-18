@@ -12,8 +12,8 @@ import {
   HelpCircle,
   Loader2,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -213,11 +213,7 @@ export function AtsAiScreeningCard({
       <CardHeader className="flex flex-col gap-2 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles
-              className="h-4 w-4 text-[var(--accent-sky)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
+            <CopilotCompassMark className="h-4 w-4" />
             <CardTitle className="text-sm">{t("aiScreening.title")}</CardTitle>
           </div>
 
@@ -226,7 +222,7 @@ export function AtsAiScreeningCard({
               <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("aiScreening.piiRedactedBadge")}</span>
             </Badge>
-            <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+            <Badge variant="outline" className="text-[11px] tabular-nums">
               CV v{cvVersionNo}
             </Badge>
             {isCached ? (
@@ -275,11 +271,7 @@ export function AtsAiScreeningCard({
                   aria-hidden="true"
                 />
               ) : (
-                <Sparkles
-                  className="h-3.5 w-3.5 text-[var(--accent-sky)]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
+                <CopilotCompassMark className="h-4 w-4" />
               )}
               <span>
                 {summaryBusy
@@ -348,7 +340,7 @@ export function AtsAiScreeningCard({
                 {summary.estimatedYears !== null ? (
                   <span
                     data-testid="ai-screening-estimated-years"
-                    className="rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]"
+                    className="rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--text-primary)]"
                   >
                     {t("aiScreening.estimatedYearsLabel")}:{" "}
                     {t("aiScreening.yearsUnit", { years: summary.estimatedYears })}
@@ -450,7 +442,7 @@ export function AtsAiScreeningCard({
                   className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5"
                 >
                   <div className="flex items-start gap-2.5">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--accent-sky-soft)] font-mono text-xs font-semibold tabular-nums text-[var(--accent-sky-text)]">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--accent-sky-soft)] text-xs font-semibold tabular-nums text-[var(--accent-sky-text)]">
                       {idx + 1}
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">

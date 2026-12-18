@@ -6,10 +6,10 @@ import {
   Calendar,
   FileCheck2,
   Search,
-  Sparkles,
   UserCheck,
   Users,
 } from "lucide-react";
+import { DuotoneChatMark } from "@/components/icons/craft-icons";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import type { ApplicationLifecycleState } from "@/db/schema";
@@ -192,7 +192,7 @@ export function AtsApplicantList({
           <span>Tất cả</span>
           <span
             data-testid="stage-count-all"
-            className="font-mono text-[11px] font-semibold tabular-nums"
+            className="text-[11px] font-semibold tabular-nums"
           >
             {totalStageCount}
           </span>
@@ -217,7 +217,7 @@ export function AtsApplicantList({
               <span className="max-w-[140px] truncate">{stage.name}</span>
               <span
                 data-testid={`stage-count-${stage.id}`}
-                className="font-mono text-[11px] font-semibold tabular-nums"
+                className="text-[11px] font-semibold tabular-nums"
               >
                 {stage.applicantCount}
               </span>
@@ -272,7 +272,7 @@ export function AtsApplicantList({
                       {applicant.candidateName}
                     </span>
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span className="shrink-0 text-[11px] text-[var(--text-muted)] tabular-nums">
                     {formatShortDate(applicant.createdAt)}
                   </span>
                 </div>
@@ -294,7 +294,7 @@ export function AtsApplicantList({
                   >
                     {applicant.source === "talent_invite" ? (
                       <>
-                        <Sparkles className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                        <DuotoneChatMark className="h-3.5 w-3.5" />
                         <span>{t("ats.sourceTalentInvite")}</span>
                       </>
                     ) : (
@@ -331,7 +331,7 @@ export function AtsApplicantList({
                   ) : null}
 
                   {applicant.interviewRoundsCount > 0 ? (
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] tabular-nums">
                       <Calendar className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                       {applicant.interviewRoundsCount} PV
                     </span>

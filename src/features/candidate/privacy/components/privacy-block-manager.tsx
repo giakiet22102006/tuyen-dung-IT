@@ -417,7 +417,7 @@ export function PrivacyBlockManager({
           <CardHeader>
             <CardTitle className="flex items-center justify-between gap-2 text-base">
               <span>{t("privacy.blockedCompaniesList")}</span>
-              <Badge variant="secondary" className="font-mono tabular-nums">
+              <Badge variant="secondary" className="tabular-nums">
                 {blockedCompanies.length}
               </Badge>
             </CardTitle>
@@ -469,7 +469,7 @@ export function PrivacyBlockManager({
           <CardHeader>
             <CardTitle className="flex items-center justify-between gap-2 text-base">
               <span>{t("privacy.blockedDomainsList")}</span>
-              <Badge variant="secondary" className="font-mono tabular-nums">
+              <Badge variant="secondary" className="tabular-nums">
                 {blockedDomains.length}
               </Badge>
             </CardTitle>

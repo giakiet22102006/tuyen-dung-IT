@@ -211,7 +211,7 @@ export function ReportsTriageList({
             >
               <span>{tab.label}</span>
               {tab.value === "open" ? (
-                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
+                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
                   {openCount}
                 </span>
               ) : null}
@@ -265,7 +265,7 @@ export function ReportsTriageList({
                       ) : null}
                     </div>
 
-                    <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] tabular-nums">
                       <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       <span>{formatDate(item.createdAt)}</span>
                     </span>
@@ -295,7 +295,7 @@ export function ReportsTriageList({
                         {item.resolvedByName ?? item.resolvedByEmail ?? "Admin"}
                       </span>{" "}
                       lúc{" "}
-                      <span className="font-mono tabular-nums">{formatDate(item.resolvedAt)}</span>
+                      <span className="tabular-nums">{formatDate(item.resolvedAt)}</span>
                     </p>
                   ) : null}
 
@@ -391,7 +391,7 @@ export function ReportsTriageList({
             <span>Trang trước</span>
           </Link>
 
-          <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
             Trang {page} / {totalPages}
           </span>
 

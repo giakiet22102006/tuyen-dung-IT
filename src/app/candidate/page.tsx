@@ -146,7 +146,7 @@ export default async function CandidateHomePage() {
                   {card.badgeText}
                 </Badge>
               </div>
-              <div className="mt-3 font-mono text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+              <div className="mt-3 font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
                 {card.value}
               </div>
               <div className="mt-1 text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
@@ -272,11 +272,11 @@ export default async function CandidateHomePage() {
           <CardContent className="flex flex-col gap-3">
             <p className="text-sm text-[var(--text-secondary)]">
               Phase 1 Free Beta miễn phí 100% với hạn mức{" "}
-              <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                 5
               </span>{" "}
               tin đang mở và{" "}
-              <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                 10
               </span>{" "}
               lượt đăng / 30 ngày.

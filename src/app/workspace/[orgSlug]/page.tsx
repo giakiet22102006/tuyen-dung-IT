@@ -7,8 +7,8 @@ import {
   CheckCircle2,
   Clock,
   ShieldAlert,
-  Sparkles,
   UserPlus,
+  UserSearch,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -170,7 +170,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       used: dailyInvitesCount,
       limit: dailyInviteCap,
       unitText: `${dailyInvitesCount}/${dailyInviteCap} lời mời Talent Pool / ngày`,
-      icon: Sparkles,
+      icon: UserSearch,
       iconColor: "text-[var(--accent-sky)]",
       barColor: "bg-[var(--accent-sky)]",
     },
@@ -212,7 +212,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
                 <Icon className={`h-4 w-4 ${iconColor}`} strokeWidth={1.75} aria-hidden="true" />
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
-                <p className="font-mono text-lg font-semibold text-[var(--text-primary)] tabular-nums">
+                <p className="font-display text-lg font-bold text-[var(--text-primary)] tabular-nums">
                   {unitText}
                 </p>
                 <div

@@ -98,7 +98,7 @@ afterEach(() => {
 });
 
 describe("JobForm", () => {
-  it("shows live 2026 Gross->Net preview in JetBrains Mono tabular-nums when entering 40,000,000 VND Gross", () => {
+  it("shows live 2026 Gross->Net preview in tabular-nums when entering 40,000,000 VND Gross", () => {
     render(<JobForm orgSlug="techviet" mode="create" skillsCatalog={SAMPLE_SKILLS} />);
 
     const minInput = screen.getByLabelText(/Lương tối thiểu/i);
@@ -110,7 +110,8 @@ describe("JobForm", () => {
     const expectedNet = grossToNet2026({ grossVnd: 40_000_000, dependents: 0, region: 1 }).netVnd;
     const formattedExpected = new Intl.NumberFormat("vi-VN").format(Math.round(expectedNet));
     expect(preview.textContent).toContain(formattedExpected);
-    expect(preview.querySelector(".font-mono.tabular-nums")).not.toBeNull();
+    expect(preview.querySelector(".tabular-nums")).not.toBeNull();
+    expect(preview.querySelector(".font-mono")).toBeNull();
   });
 
   it("keeps Must-have and Nice-to-have skills strictly disjoint", () => {

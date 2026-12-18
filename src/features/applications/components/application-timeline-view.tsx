@@ -351,10 +351,10 @@ export function ApplicationTimelineView({
 
           <div className="shrink-0 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 py-3 sm:text-right">
             <p className="text-xs text-[var(--text-muted)]">Mức lương vị trí</p>
-            <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[var(--status-success-text)]">
+            <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--status-success-text)]">
               {application.salarySummary}
             </p>
-            <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            <p className="mt-1 text-[11px] tabular-nums text-[var(--text-muted)]">
               Nộp ngày {VI_DATE_TIME.format(new Date(application.createdAt))}
             </p>
           </div>
@@ -428,7 +428,7 @@ export function ApplicationTimelineView({
                           <p className="text-sm font-semibold text-[var(--text-primary)]">
                             {formatEventTitle(ev.eventType)}
                           </p>
-                          <time className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                          <time className="text-xs tabular-nums text-[var(--text-muted)]">
                             {VI_DATE_TIME.format(new Date(ev.createdAt))}
                           </time>
                         </div>
@@ -481,7 +481,7 @@ export function ApplicationTimelineView({
                     className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3.5 text-sm"
                   >
                     <p className="font-medium text-[var(--text-primary)]">
-                      <span className="mr-1.5 font-mono text-xs text-[var(--text-muted)]">
+                      <span className="mr-1.5 text-xs text-[var(--text-muted)]">
                         {idx + 1}.
                       </span>
                       {item.questionText}
@@ -528,7 +528,7 @@ export function ApplicationTimelineView({
                   <FileText className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
                   <span>{t("applications.cvVersionLabel", { version: cvVersionNo })}</span>
                 </span>
-                <Badge variant="outline" className="font-mono tabular-nums">
+                <Badge variant="outline" className="tabular-nums">
                   v{cvVersionNo}
                 </Badge>
               </CardTitle>

@@ -184,8 +184,9 @@ describe("JdCvFitPanel", () => {
 
     const scoreEl = await screen.findByTestId("jd-cv-fit-score");
     expect(scoreEl).toHaveTextContent("84%");
-    expect(scoreEl.className).toContain("font-mono");
+    expect(scoreEl.className).toContain("font-display");
     expect(scoreEl.className).toContain("tabular-nums");
+    expect(scoreEl.className).not.toContain("font-mono");
     expect(scoreEl.className).toContain("status-success");
 
     expect(screen.getByText("TypeScript")).toBeInTheDocument();

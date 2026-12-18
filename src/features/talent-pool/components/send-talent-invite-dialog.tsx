@@ -134,7 +134,7 @@ export function SendTalentInviteDialog({
           <DialogTitle>{t("talentPool.sendInviteTitle")}</DialogTitle>
           <DialogDescription>
             Gửi lời mời ẩn danh tới{" "}
-            <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
               {candidate.anonymizedLabel}
             </span>
             {candidate.headline ? ` — ${candidate.headline}` : ""}.
@@ -151,7 +151,7 @@ export function SendTalentInviteDialog({
               />
               <span>Thông tin liên hệ chỉ hiển thị khi ứng viên chủ động đồng ý.</span>
             </span>
-            <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+            <span className="font-medium text-[var(--text-primary)] tabular-nums">
               Còn {dailyQuota.remaining}/{dailyQuota.cap} lượt hôm nay
             </span>
           </div>
@@ -164,7 +164,7 @@ export function SendTalentInviteDialog({
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>
                 Workspace đã dùng hết{" "}
-                <span className="font-mono font-semibold tabular-nums">
+                <span className="font-semibold tabular-nums">
                   {dailyQuota.used}/{dailyQuota.cap}
                 </span>{" "}
                 lượt mời trong ngày (giờ Việt Nam). Hạn mức sẽ làm mới vào 00:00 ngày mai.
@@ -213,7 +213,7 @@ export function SendTalentInviteDialog({
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="talent-invite-message">{t("talentPool.messageLabel")}</Label>
                   <span
-                    className={`font-mono text-xs tabular-nums ${
+                    className={`text-xs tabular-nums ${
                       messagePlain.length > MAX_MESSAGE_LENGTH
                         ? "font-semibold text-[var(--status-danger)]"
                         : "text-[var(--text-muted)]"
@@ -234,7 +234,7 @@ export function SendTalentInviteDialog({
                 />
                 <p className="text-xs text-[var(--text-muted)]">
                   Lời mời có hiệu lực trong{" "}
-                  <span className="font-mono font-medium tabular-nums">14</span> ngày. Ứng viên có
+                  <span className="font-medium tabular-nums">14</span> ngày. Ứng viên có
                   quyền đồng ý kèm CV hoặc từ chối.
                 </p>
               </div>

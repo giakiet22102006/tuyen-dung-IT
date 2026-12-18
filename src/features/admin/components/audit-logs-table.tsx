@@ -182,7 +182,7 @@ export function AuditLogsTable({
               type="date"
               value={dateFrom}
               onChange={(event) => setDateFrom(event.target.value)}
-              className="font-mono"
+              className="tabular-nums"
             />
           </div>
 
@@ -193,13 +193,13 @@ export function AuditLogsTable({
               type="date"
               value={dateTo}
               onChange={(event) => setDateTo(event.target.value)}
-              className="font-mono"
+              className="tabular-nums"
             />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-3">
-          <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+          <span className="text-xs text-[var(--text-muted)] tabular-nums">
             Tổng cộng {total} bản ghi · Trang {page} / {totalPages}
           </span>
           <div className="flex items-center gap-2">
@@ -250,7 +250,7 @@ export function AuditLogsTable({
                   return (
                     <React.Fragment key={item.id}>
                       <tr className="align-top transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50">
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--text-secondary)] tabular-nums">
                           {formatTimestamp(item.createdAt)}
                         </td>
                         <td className="px-4 py-3">
@@ -344,7 +344,7 @@ export function AuditLogsTable({
             <span>Trang trước</span>
           </Link>
 
-          <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
             Trang {page} / {totalPages}
           </span>
 

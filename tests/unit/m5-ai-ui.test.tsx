@@ -245,7 +245,8 @@ describe("PublicShell footer & CopilotDrawer (M5)", () => {
     const salaryCard = screen.getByTestId("copilot-salary-summary");
     expect(salaryCard).toHaveTextContent("45.000.000 ₫");
     expect(salaryCard).toHaveTextContent("37.250.000 ₫");
-    expect(salaryCard.querySelector(".font-mono.tabular-nums")).not.toBeNull();
+    expect(salaryCard.querySelector(".tabular-nums")).not.toBeNull();
+    expect(salaryCard.querySelector(".font-mono")).toBeNull();
 
     const companyLink = screen.getByRole("link", { name: /TechViet Labs.*việc đang mở/i });
     expect(companyLink).toHaveAttribute("href", "/companies/techviet-labs");

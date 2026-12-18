@@ -115,7 +115,7 @@ function CopilotJobCardItem({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
+        <span className="text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
           {job.salaryDisplay}
           {job.salaryTypeLabel ? (
             <span className="ml-1 font-normal text-[var(--text-muted)]">
@@ -138,7 +138,7 @@ function CopilotJobCardItem({
             </Badge>
           ))}
           {job.responseRate90d !== null ? (
-            <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--accent-coral-text)]">
+            <span className="ml-auto text-[11px] tabular-nums text-[var(--accent-coral-text)]">
               SLA {job.responseRate90d}%
             </span>
           ) : null}
@@ -176,7 +176,7 @@ function CopilotSalarySummaryCard({
           />
           <span>{modeLabel}</span>
         </div>
-        <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+        <Badge variant="outline" className="text-[10px] tabular-nums">
           Vùng {summary.region} · {summary.dependents} NPT
         </Badge>
       </div>
@@ -184,19 +184,19 @@ function CopilotSalarySummaryCard({
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5">
           <p className="text-[11px] text-[var(--text-muted)]">Lương Gross</p>
-          <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
             {formatVnd(summary.grossVnd)}
           </p>
         </div>
         <div className="rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] p-2.5">
           <p className="text-[11px] text-[var(--status-success-text)]">Thực nhận (Net)</p>
-          <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--status-success-text)]">
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--status-success-text)]">
             {formatVnd(summary.netVnd)}
           </p>
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] tabular-nums">
         <span className="text-[var(--accent-sky-text)]">BH 10,5%: {formatVnd(summary.totalInsuranceVnd)}</span>
         <span className="text-[var(--accent-coral-text)]">Thuế TNCN: {formatVnd(summary.pitVnd)}</span>
       </div>
@@ -249,7 +249,7 @@ function CopilotCompanyTrustCardItem({
           </div>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             {company.cityLabel} ·{" "}
-            <span className="font-mono tabular-nums text-[var(--accent-primary)]">
+            <span className="tabular-nums text-[var(--accent-primary)]">
               {company.activeJobsCount} việc đang mở
             </span>
           </p>
@@ -263,7 +263,7 @@ function CopilotCompanyTrustCardItem({
 
       <div className="mt-2 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs">
         {company.sampleQualified && company.responseRate90d !== null ? (
-          <span className="font-mono tabular-nums text-[var(--accent-coral-text)]">
+          <span className="tabular-nums text-[var(--accent-coral-text)]">
             Phản hồi 90 ngày: {company.responseRate90d}%
             {company.medianResponseHours90d !== null
               ? ` · Trung vị ~${company.medianResponseHours90d} giờ`

@@ -269,10 +269,11 @@ describe("CandidateOfferCard", () => {
       />,
     );
 
-    // Salary in JetBrains Mono tabular-nums
+    // Salary in Plus Jakarta Sans display bold tabular-nums
     const salaryHeading = screen.getByText("55 triệu VND (Gross)");
-    expect(salaryHeading.className).toContain("font-mono");
+    expect(salaryHeading.className).toContain("font-display");
     expect(salaryHeading.className).toContain("tabular-nums");
+    expect(salaryHeading.className).not.toContain("font-mono");
 
     // < 48h Amber warning badge & countdown
     expect(screen.getByTestId("offer-expiring-soon-badge")).toHaveTextContent(

@@ -629,7 +629,7 @@ export function AvailabilityManager({
               aria-hidden="true"
             />
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
             {counts.open}
           </p>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">Sẵn sàng ghép lịch Panel</p>
@@ -644,7 +644,7 @@ export function AvailabilityManager({
               aria-hidden="true"
             />
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
             {counts.booked}
           </p>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">Đã chốt với ứng viên</p>
@@ -661,7 +661,7 @@ export function AvailabilityManager({
               aria-hidden="true"
             />
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
             {counts.cancelled}
           </p>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">Khung giờ đã thu hồi</p>
@@ -682,7 +682,7 @@ export function AvailabilityManager({
                 />
                 <CardTitle>{t("scheduling.createSlotTitle")}</CardTitle>
               </div>
-              <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
+              <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
                 GMT+7
               </span>
             </div>
@@ -774,7 +774,7 @@ export function AvailabilityManager({
                     type="date"
                     value={dateStr}
                     onChange={(e) => setDateStr(e.target.value)}
-                    className="font-mono tabular-nums"
+                    className="tabular-nums"
                     required
                   />
                 </div>
@@ -787,7 +787,7 @@ export function AvailabilityManager({
                       type="time"
                       value={startTime}
                       onChange={(e) => handleStartTimeChange(e.target.value)}
-                      className="font-mono tabular-nums"
+                      className="tabular-nums"
                       required
                     />
                   </div>
@@ -798,7 +798,7 @@ export function AvailabilityManager({
                       type="time"
                       value={endTime}
                       onChange={(e) => handleEndTimeChange(e.target.value)}
-                      className="font-mono tabular-nums"
+                      className="tabular-nums"
                       required
                     />
                   </div>
@@ -818,7 +818,7 @@ export function AvailabilityManager({
                           onClick={() => handleDurationPresetClick(minutes)}
                           aria-pressed={active}
                           className={cn(
-                            "min-h-9 cursor-pointer rounded-lg border font-mono text-xs font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
+                            "min-h-9 cursor-pointer rounded-lg border text-xs font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
                             active
                               ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                               : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
@@ -836,11 +836,11 @@ export function AvailabilityManager({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                       <Clock className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {startTime} – {endTime}
                       </span>
                     </span>
-                    <span className="font-mono tabular-nums text-[var(--text-muted)]">
+                    <span className="tabular-nums text-[var(--text-muted)]">
                       {singleDurationMinutes !== null ? `${singleDurationMinutes} phút` : "—"}
                     </span>
                   </div>
@@ -869,7 +869,7 @@ export function AvailabilityManager({
                     type="date"
                     value={dateStr}
                     onChange={(e) => setDateStr(e.target.value)}
-                    className="font-mono tabular-nums"
+                    className="tabular-nums"
                     required
                   />
                 </div>
@@ -882,7 +882,7 @@ export function AvailabilityManager({
                       type="time"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      className="font-mono tabular-nums"
+                      className="tabular-nums"
                       required
                     />
                   </div>
@@ -893,7 +893,7 @@ export function AvailabilityManager({
                       type="time"
                       value={batchEndTime}
                       onChange={(e) => setBatchEndTime(e.target.value)}
-                      className="font-mono tabular-nums"
+                      className="tabular-nums"
                       required
                     />
                   </div>
@@ -913,7 +913,7 @@ export function AvailabilityManager({
                           onClick={() => handleDurationPresetClick(minutes)}
                           aria-pressed={active}
                           className={cn(
-                            "min-h-9 cursor-pointer rounded-lg border font-mono text-xs font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
+                            "min-h-9 cursor-pointer rounded-lg border text-xs font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
                             active
                               ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                               : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
@@ -940,7 +940,7 @@ export function AvailabilityManager({
                           onClick={() => setBatchBreak(minutes)}
                           aria-pressed={active}
                           className={cn(
-                            "min-h-9 cursor-pointer rounded-lg border font-mono text-xs font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
+                            "min-h-9 cursor-pointer rounded-lg border text-xs font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
                             active
                               ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                               : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
@@ -956,7 +956,7 @@ export function AvailabilityManager({
                 <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3">
                   <div className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)]">
                     <span>Xem trước khung giờ sẽ tạo</span>
-                    <span className="font-mono tabular-nums text-[var(--accent-primary)]">
+                    <span className="tabular-nums text-[var(--accent-primary)]">
                       {batchDrafts.length} khung
                     </span>
                   </div>
@@ -965,13 +965,13 @@ export function AvailabilityManager({
                       {batchDrafts.slice(0, 8).map((draft) => (
                         <span
                           key={draft.label}
-                          className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]"
+                          className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]"
                         >
                           {draft.label}
                         </span>
                       ))}
                       {batchDrafts.length > 8 ? (
-                        <span className="px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                        <span className="px-1.5 py-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
                           +{batchDrafts.length - 8}
                         </span>
                       ) : null}
@@ -1037,14 +1037,14 @@ export function AvailabilityManager({
                     )}
                   >
                     <span>{item.label}</span>
-                    <span className="font-mono text-[11px] tabular-nums opacity-80">
+                    <span className="text-[11px] tabular-nums opacity-80">
                       {item.count}
                     </span>
                   </button>
                 );
               })}
             </div>
-            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+            <span className="text-xs tabular-nums text-[var(--text-muted)]">
               Múi giờ: {VIETNAM_TZ}
             </span>
           </div>
@@ -1082,7 +1082,7 @@ export function AvailabilityManager({
                         {formatVietnamDateHeading(dateKey)}
                       </h2>
                     </div>
-                    <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-[var(--text-secondary)]">
+                    <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--text-secondary)]">
                       {daySlots.length} khung
                     </span>
                   </header>
@@ -1103,7 +1103,7 @@ export function AvailabilityManager({
                         >
                           <div className="flex min-w-0 flex-col gap-1.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                              <span className="inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                                 <Clock
                                   className="h-3.5 w-3.5 text-[var(--text-muted)]"
                                   strokeWidth={1.75}
@@ -1111,7 +1111,7 @@ export function AvailabilityManager({
                                 />
                                 {formatVietnamTime(slot.startAt)} – {formatVietnamTime(slot.endAt)}
                               </span>
-                              <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
+                              <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
                                 {duration}p
                               </span>
                               <SlotStatusBadge status={slot.status} />

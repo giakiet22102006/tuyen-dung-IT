@@ -112,7 +112,7 @@ export function TeamMembersTable({
               <span className="font-mono text-xs">/workspace/{orgSlug}</span>.
             </CardDescription>
           </div>
-          <Badge variant="secondary" className="font-mono tabular-nums">
+          <Badge variant="secondary" className="tabular-nums">
             {membersList.length} thành viên
           </Badge>
         </CardHeader>
@@ -156,7 +156,7 @@ export function TeamMembersTable({
                         <span className="text-[var(--text-muted)]">Chưa gắn</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                    <td className="px-3 py-3 text-right text-xs text-[var(--text-muted)] tabular-nums">
                       {formatDateVi(member.joinedAt)}
                     </td>
                   </tr>
@@ -182,7 +182,7 @@ export function TeamMembersTable({
               Lời mời có hiệu lực trong 7 ngày kể từ thời điểm gửi.
             </CardDescription>
           </div>
-          <Badge variant="outline" className="font-mono tabular-nums">
+          <Badge variant="outline" className="tabular-nums">
             {pendingInvitations.length} đang chờ
           </Badge>
         </CardHeader>
@@ -219,7 +219,7 @@ export function TeamMembersTable({
                           </Badge>
                         </td>
                         <td className="px-3 py-3">
-                          <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] tabular-nums">
                             <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             {formatDateVi(invite.expiresAt)}
                           </span>

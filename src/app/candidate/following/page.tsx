@@ -70,7 +70,7 @@ export default async function CandidateFollowingCompaniesPage() {
             Theo dõi các doanh nghiệp công nghệ đã xác thực để nắm bắt vị trí tuyển dụng mới.
           </p>
         </div>
-        <Badge variant="outline" className="font-mono tabular-nums">
+        <Badge variant="outline" className="tabular-nums">
           {companies.length} công ty
         </Badge>
       </header>
@@ -155,11 +155,11 @@ export default async function CandidateFollowingCompaniesPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-3">
                     <div className="flex flex-col gap-0.5 text-xs">
-                      <span className="font-mono font-semibold tabular-nums text-[var(--accent-primary)]">
+                      <span className="font-semibold tabular-nums text-[var(--accent-primary)]">
                         {t("companies.openJobsCount", { count: org.activeJobsCount })}
                       </span>
                       {hasQualifiedSla ? (
-                        <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--status-success-text)]">
+                        <span className="inline-flex items-center gap-1 tabular-nums text-[var(--status-success-text)]">
                           <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                           Phản hồi {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
                           {formatNumberTrimmed(trust!.medianResponseHours90d!)}h

@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Sparkles,
   ShieldCheck,
   CheckCircle2,
   XCircle,
@@ -13,6 +12,7 @@ import {
   ArrowUpRight,
   Wrench,
 } from "lucide-react";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -114,7 +114,7 @@ export function JdCvFitPanel({
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-            <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+            <CopilotCompassMark className="h-4 w-4" />
             <span>{t("jdCvFit.title")}</span>
           </CardTitle>
           <Badge variant="success" className="font-mono text-[11px]">
@@ -201,7 +201,7 @@ export function JdCvFitPanel({
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <CopilotCompassMark className="h-4 w-4" />
                   <span>{t("jdCvFit.analyzeButton")}</span>
                 </>
               )}
@@ -244,7 +244,7 @@ export function JdCvFitPanel({
                       <span
                         data-testid="jd-cv-fit-score"
                         className={cn(
-                          "font-mono text-2xl font-bold tabular-nums",
+                          "font-display text-2xl font-bold tabular-nums",
                           tone.text,
                         )}
                       >
@@ -333,7 +333,7 @@ export function JdCvFitPanel({
                       key={`${index}-${fix.slice(0, 24)}`}
                       className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]"
                     >
-                      <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary-soft)] font-mono text-[11px] font-semibold tabular-nums text-[var(--accent-primary)]">
+                      <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary-soft)] text-[11px] font-semibold tabular-nums text-[var(--accent-primary)]">
                         {index + 1}
                       </span>
                       <span>{fix}</span>

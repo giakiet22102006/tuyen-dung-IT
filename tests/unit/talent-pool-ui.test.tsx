@@ -230,7 +230,8 @@ describe("TalentPoolExplorer", () => {
 
     const quotaMeter = screen.getByTestId("daily-quota-meter");
     expect(quotaMeter.textContent).toContain("3/10 lượt mời hôm nay · Asia/Ho_Chi_Minh");
-    expect(quotaMeter.querySelector(".font-mono.tabular-nums, .font-mono.font-semibold.tabular-nums")).not.toBeNull();
+    expect(quotaMeter.querySelector(".tabular-nums")).not.toBeNull();
+    expect(quotaMeter.querySelector(".font-mono")).toBeNull();
 
     const card = screen.getByTestId(`anonymized-candidate-card-${SAMPLE_ANONYMIZED_CARD.candidateId}`);
     expect(card.textContent).toContain("Ứng viên #A1B2C3");

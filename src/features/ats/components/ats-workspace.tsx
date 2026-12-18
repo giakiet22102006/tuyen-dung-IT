@@ -184,7 +184,7 @@ export function AtsWorkspace({
             </select>
           </div>
 
-          <Badge variant="sky" className="shrink-0 font-mono text-xs tabular-nums">
+          <Badge variant="sky" className="shrink-0 text-xs tabular-nums">
             Tuyển {activeJob.hiredCount}/{activeJob.headcount}
           </Badge>
         </div>

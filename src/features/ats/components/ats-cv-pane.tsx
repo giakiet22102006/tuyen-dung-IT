@@ -251,13 +251,13 @@ export function AtsCvPane({
                 {application.candidate.email}
               </span>
               {application.candidate.phone ? (
-                <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                <span className="inline-flex items-center gap-1 tabular-nums">
                   <Phone className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   {application.candidate.phone}
                 </span>
               ) : null}
               {application.candidate.yearsOfExperience !== null ? (
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {application.candidate.yearsOfExperience} năm kinh nghiệm
                 </span>
               ) : null}
@@ -399,7 +399,7 @@ export function AtsCvPane({
                   aria-hidden="true"
                 />
                 <CardTitle className="truncate text-sm">{t("ats.cvSnapshotTitle")}</CardTitle>
-                <Badge variant="sky" className="shrink-0 font-mono text-[11px] tabular-nums">
+                <Badge variant="sky" className="shrink-0 text-[11px] tabular-nums">
                   v{application.cvVersionNo}
                 </Badge>
               </div>
@@ -623,7 +623,7 @@ export function AtsCvPane({
                 <Label htmlFor="reject-note-textarea">{t("ats.rejectNoteLabel")}</Label>
                 <span
                   className={cn(
-                    "font-mono text-xs tabular-nums",
+                    "text-xs tabular-nums",
                     rejectNote.trim().length > MAX_REJECTION_NOTE_LENGTH
                       ? "text-[var(--status-danger)]"
                       : "text-[var(--text-muted)]"

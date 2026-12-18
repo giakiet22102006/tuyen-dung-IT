@@ -17,9 +17,9 @@ import {
   Plus,
   Save,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from "lucide-react";
+import { FitGaugeDialIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -336,31 +336,27 @@ export function CandidateProfileForm({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Sparkles
-                  className="h-4 w-4 text-[var(--accent-primary)]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
+                <FitGaugeDialIcon className="h-5 w-5" />
                 <span>{t("candidateProfile.completenessLabel")}</span>
               </CardTitle>
               <CardDescription className="mt-1">
                 Đạt từ{" "}
-                <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                   {PROFILE_COMPLETENESS_HIGH_TIER}%
                 </span>{" "}
                 để mở khóa hạn mức{" "}
-                <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                   {APPLY_LIMIT_HIGH_24H} đơn/24h
                 </span>{" "}
                 (thay vì{" "}
-                <span className="font-mono tabular-nums">{APPLY_LIMIT_LOW_24H} đơn/24h</span>).
+                <span className="tabular-nums">{APPLY_LIMIT_LOW_24H} đơn/24h</span>).
               </CardDescription>
             </div>
 
             <div className="flex items-center gap-3">
               <span
                 data-testid="profile-completeness-score"
-                className="font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums"
+                className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums"
               >
                 {completeness.score}%
               </span>
@@ -399,11 +395,11 @@ export function CandidateProfileForm({
               aria-hidden="true"
             />
             <div className="mt-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
-              <span className="font-mono tabular-nums">0%</span>
-              <span className="font-mono font-medium text-[var(--text-secondary)] tabular-nums">
+              <span className="tabular-nums">0%</span>
+              <span className="font-medium text-[var(--text-secondary)] tabular-nums">
                 Mốc {PROFILE_COMPLETENESS_HIGH_TIER}% ({APPLY_LIMIT_HIGH_24H} đơn/24h)
               </span>
-              <span className="font-mono tabular-nums">100%</span>
+              <span className="tabular-nums">100%</span>
             </div>
           </div>
 
@@ -426,7 +422,7 @@ export function CandidateProfileForm({
                   )}
                   <span className="leading-snug">{item.label}</span>
                 </span>
-                <span className="shrink-0 font-mono font-semibold tabular-nums">
+                <span className="shrink-0 font-semibold tabular-nums">
                   +{item.weight}%
                 </span>
               </li>
@@ -590,7 +586,7 @@ export function CandidateProfileForm({
               value={yearsOfExperience}
               onChange={(e) => setYearsOfExperience(e.target.value)}
               placeholder="VD: 4"
-              className="font-mono tabular-nums"
+              className="tabular-nums"
             />
           </div>
 
@@ -609,7 +605,7 @@ export function CandidateProfileForm({
               value={expectedSalary}
               onChange={(e) => setExpectedSalary(e.target.value)}
               placeholder="VD: 35000000"
-              className="font-mono tabular-nums"
+              className="tabular-nums"
             />
           </div>
 
@@ -687,7 +683,7 @@ export function CandidateProfileForm({
               onChange={(e) => setPhone(e.target.value)}
               placeholder="VD: 0901234567"
               maxLength={30}
-              className="font-mono tabular-nums"
+              className="tabular-nums"
             />
           </div>
 
@@ -773,7 +769,7 @@ export function CandidateProfileForm({
           <CardTitle>{t("candidateProfile.skillsSection")}</CardTitle>
           <CardDescription>
             Chọn kỹ năng từ danh mục chuẩn hoặc nhập kỹ năng riêng (tối đa{" "}
-            <span className="font-mono tabular-nums">40</span> kỹ năng).
+            <span className="tabular-nums">40</span> kỹ năng).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -802,7 +798,7 @@ export function CandidateProfileForm({
                 value={skillYearsDraft}
                 onChange={(e) => setSkillYearsDraft(e.target.value)}
                 placeholder="Số năm"
-                className="font-mono tabular-nums"
+                className="tabular-nums"
               />
             </div>
             <Button
@@ -841,7 +837,7 @@ export function CandidateProfileForm({
                 >
                   <span>{item.name || item.slug}</span>
                   {typeof item.years === "number" ? (
-                    <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                    <span className="text-xs text-[var(--text-muted)] tabular-nums">
                       ({item.years} năm)
                     </span>
                   ) : null}
@@ -859,7 +855,7 @@ export function CandidateProfileForm({
           ) : (
             <p className="text-sm text-[var(--text-muted)]">
               Chưa có kỹ năng nào được thêm. Thêm ít nhất 1 kỹ năng để tăng{" "}
-              <span className="font-mono tabular-nums">+20%</span> độ hoàn thiện hồ sơ.
+              <span className="tabular-nums">+20%</span> độ hoàn thiện hồ sơ.
             </p>
           )}
         </CardContent>
@@ -1211,7 +1207,7 @@ export function CandidateProfileForm({
                         )
                       }
                       placeholder="Năm"
-                      className="w-24 font-mono tabular-nums"
+                      className="w-24 tabular-nums"
                     />
                     <Button
                       type="button"
@@ -1303,7 +1299,7 @@ export function CandidateProfileForm({
       <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-xs text-[var(--text-muted)]">
           Kho CV hiện có{" "}
-          <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
             {cvCount}/{MAX_CV_COUNT_PER_CANDIDATE}
           </span>{" "}
           tệp PDF. Hãy lưu hồ sơ trước khi tạo CV PDF tự động.

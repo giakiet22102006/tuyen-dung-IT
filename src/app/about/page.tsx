@@ -8,9 +8,9 @@ import {
   FileCheck2,
   Layers,
   ShieldCheck,
-  Sparkles,
   Users,
 } from "lucide-react";
+import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -67,7 +67,8 @@ const FOUR_PILLARS = [
       "Phân quyền chặt chẽ giữa Company Admin, HR Recruiter và Hiring Manager. Đặt lịch phỏng vấn tự chọn hỗ trợ Panel Interview chống trùng lịch, Scorecard khóa mù chống thiên kiến và Chat 1-1 Realtime.",
   },
   {
-    icon: Sparkles,
+    icon: CopilotCompassMark,
+    isCraftIcon: true,
     iconBoxClass: "border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]",
     title: "4. Light Trust Verification, Anti-Spam & AI khóa phạm vi",
     description:
@@ -134,21 +135,28 @@ export default function AboutPage() {
           </h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {FOUR_PILLARS.map(({ icon: Icon, iconBoxClass, title, description }) => (
-              <Card key={title} className="shadow-[var(--shadow-crisp)]">
-                <CardHeader>
-                  <div className={`mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg ${iconBoxClass}`}>
-                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
-                  <CardTitle className="text-base">{title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="max-w-[68ch] text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {description}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
+            {FOUR_PILLARS.map((pillar) => {
+              const Icon = pillar.icon;
+              return (
+                <Card key={pillar.title} className="shadow-[var(--shadow-crisp)]">
+                  <CardHeader>
+                    <div className={`mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg ${pillar.iconBoxClass}`}>
+                      {"isCraftIcon" in pillar && pillar.isCraftIcon ? (
+                        <Icon className="h-5 w-5" />
+                      ) : (
+                        <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                    </div>
+                    <CardTitle className="text-base">{pillar.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="max-w-[68ch] text-sm leading-relaxed text-[var(--text-secondary)]">
+                      {pillar.description}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         </section>
 
