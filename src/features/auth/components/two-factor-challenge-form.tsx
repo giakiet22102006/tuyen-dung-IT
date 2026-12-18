@@ -19,6 +19,20 @@ export interface TwoFactorChallengeFormProps {
   nextPath?: string;
 }
 
+export const TWO_FACTOR_SERVER_ERROR_MESSAGE =
+  "Hệ thống xác thực đang gặp sự cố. Vui lòng thử lại sau.";
+export const TWO_FACTOR_INVALID_CODE_MESSAGE =
+  "Mã xác thực không đúng hoặc đã hết hạn.";
+
+export function resolveTwoFactorErrorMessage(
+  error: { status?: number | null; message?: string | null } | null | undefined
+): string {
+  if (typeof error?.status === "number" && error.status >= 500) {
+    return TWO_FACTOR_SERVER_ERROR_MESSAGE;
+  }
+  return TWO_FACTOR_INVALID_CODE_MESSAGE;
+}
+
 export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps) {
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
@@ -66,9 +80,8 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
           });
 
       if (result.error) {
-        const message = result.error.message || "Mã xác thực không đúng hoặc đã hết hạn.";
+        const message = resolveTwoFactorErrorMessage(result.error);
         setFormError(message);
-        toast.error(message);
         shake();
         return;
       }
@@ -78,9 +91,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
       router.push(safeNext);
       router.refresh();
     } catch {
-      const message = "Không thể xác thực mã 2FA lúc này. Vui lòng thử lại.";
-      setFormError(message);
-      toast.error(message);
+      setFormError(TWO_FACTOR_SERVER_ERROR_MESSAGE);
       shake();
     } finally {
       setIsSubmitting(false);

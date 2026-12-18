@@ -1,4 +1,4 @@
-import { hashPassword } from "better-auth/crypto";
+import { hashPassword, symmetricEncrypt } from "better-auth/crypto";
 import type { DbInstance } from "@/db";
 import {
   accounts,
@@ -9,6 +9,7 @@ import {
   twoFactors,
   users,
 } from "@/db/schema";
+import { getServerEnv } from "@/lib/env";
 
 type SeedDb = DbInstance;
 
@@ -375,9 +376,31 @@ function buildSeedAccounts(passwordHash: string): (typeof accounts.$inferInsert)
   }));
 }
 
+export async function encryptSeedTwoFactorPayload(secretKey: string): Promise<{
+  secret: string;
+  backupCodes: string;
+}> {
+  const [encryptedSecret, encryptedBackupCodes] = await Promise.all([
+    symmetricEncrypt({
+      key: secretKey,
+      data: SEED_ADMIN_TOTP_SECRET,
+    }),
+    symmetricEncrypt({
+      key: secretKey,
+      data: JSON.stringify(SEED_ADMIN_BACKUP_CODES),
+    }),
+  ]);
+  return {
+    secret: encryptedSecret,
+    backupCodes: encryptedBackupCodes,
+  };
+}
+
 export async function seedUsersAndOrgs(db: SeedDb): Promise<void> {
   // Better Auth native scrypt format — never use bcrypt
   const passwordHash = await hashPassword(SEED_DEFAULT_PASSWORD);
+  const env = getServerEnv();
+  const encryptedTwoFactor = await encryptSeedTwoFactorPayload(env.BETTER_AUTH_SECRET);
 
   await db.insert(users).values(SEED_USERS).onConflictDoNothing();
 
@@ -388,12 +411,19 @@ export async function seedUsersAndOrgs(db: SeedDb): Promise<void> {
     .values({
       id: SEED_TWO_FACTOR_IDS.admin,
       userId: SEED_USER_IDS.admin,
-      secret: SEED_ADMIN_TOTP_SECRET,
-      backupCodes: JSON.stringify(SEED_ADMIN_BACKUP_CODES),
+      secret: encryptedTwoFactor.secret,
+      backupCodes: encryptedTwoFactor.backupCodes,
       verified: true,
       failedVerificationCount: 0,
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: twoFactors.id,
+      set: {
+        secret: encryptedTwoFactor.secret,
+        backupCodes: encryptedTwoFactor.backupCodes,
+        verified: true,
+      },
+    });
 
   await db.insert(organizations).values(SEED_ORGANIZATIONS).onConflictDoNothing();
 
