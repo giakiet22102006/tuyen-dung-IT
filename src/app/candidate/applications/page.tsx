@@ -15,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ApplicationLifecycleState } from "@/db/schema";
 import { listCandidateApplications } from "@/features/applications/queries";
 import { requireSession } from "@/features/auth/guards";
+import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,17 +32,25 @@ const VI_DATE = new Intl.DateTimeFormat("vi-VN", {
   year: "numeric",
 });
 
+function buildMonogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "IT";
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
+}
+
 function getLifecycleVariant(
   state: ApplicationLifecycleState,
-): "default" | "success" | "danger" | "secondary" {
+): "sky" | "success" | "warning" | "danger" | "secondary" {
   switch (state) {
     case "active":
-      return "default";
+      return "sky";
     case "hired":
       return "success";
+    case "offer_declined":
+      return "warning";
     case "rejected":
     case "withdrawn":
-    case "offer_declined":
       return "danger";
     default:
       return "secondary";
@@ -56,7 +65,7 @@ export default async function CandidateApplicationsPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
             {t("applications.title")}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -89,51 +98,76 @@ export default async function CandidateApplicationsPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {applications.map((app) => (
+          {applications.map((app) => {
+            const monogramTone = getCompanyMonogramTone(app.organizationSlug || app.organizationName);
+            return (
             <Card
               key={app.id}
               className="transition-colors duration-150 hover:border-[var(--border-strong)]"
             >
               <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={getLifecycleVariant(app.lifecycleState)}>
-                      {t(`applications.lifecycle.${app.lifecycleState}`)}
-                    </Badge>
-                    {app.currentStageName ? (
-                      <Badge variant="outline">{app.currentStageName}</Badge>
-                    ) : null}
-                    <Badge variant="secondary" className="font-mono tabular-nums">
-                      <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                      CV v{app.cvVersionNo}
-                    </Badge>
+                <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                  <div
+                    className={cn(
+                      "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-xs font-semibold",
+                      app.organizationLogoUrl
+                        ? "border-[var(--border-default)] bg-[var(--bg-surface)]"
+                        : monogramTone.className,
+                    )}
+                    aria-hidden="true"
+                  >
+                    {app.organizationLogoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={app.organizationLogoUrl}
+                        alt={app.organizationName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span>{buildMonogram(app.organizationName)}</span>
+                    )}
                   </div>
 
-                  <h2 className="mt-2 text-base font-semibold text-[var(--text-primary)]">
-                    <Link
-                      href={`/candidate/applications/${app.id}`}
-                      className="transition-colors duration-150 hover:text-[var(--accent-primary)]"
-                    >
-                      {app.jobTitle}
-                    </Link>
-                  </h2>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={getLifecycleVariant(app.lifecycleState)}>
+                        {t(`applications.lifecycle.${app.lifecycleState}`)}
+                      </Badge>
+                      {app.currentStageName ? (
+                        <Badge variant="outline">{app.currentStageName}</Badge>
+                      ) : null}
+                      <Badge variant="secondary" className="font-mono tabular-nums">
+                        <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                        CV v{app.cvVersionNo}
+                      </Badge>
+                    </div>
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
-                    <span className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)]">
-                      <Building2 className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-                      <span>{app.organizationName}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
-                      <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>
-                        {formatCityLabel(app.jobCitySlug)} ·{" "}
-                        {t(`jobs.workingForms.${app.jobWorkingForm}`)}
+                    <h2 className="mt-2 text-base font-semibold text-[var(--text-primary)]">
+                      <Link
+                        href={`/candidate/applications/${app.id}`}
+                        className="transition-colors duration-150 hover:text-[var(--accent-primary)]"
+                      >
+                        {app.jobTitle}
+                      </Link>
+                    </h2>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+                      <span className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)]">
+                        <Building2 className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{app.organizationName}</span>
                       </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-muted)]">
-                      <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Nộp {VI_DATE.format(new Date(app.createdAt))}</span>
-                    </span>
+                      <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                        <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>
+                          {formatCityLabel(app.jobCitySlug)} ·{" "}
+                          {t(`jobs.workingForms.${app.jobWorkingForm}`)}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-muted)]">
+                        <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Nộp {VI_DATE.format(new Date(app.createdAt))}</span>
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -151,7 +185,8 @@ export default async function CandidateApplicationsPage() {
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

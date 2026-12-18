@@ -365,7 +365,7 @@ describe("CandidateOfferCard", () => {
 });
 
 describe("CandidateChatPanel", () => {
-  it("displays N/2000 char counter, sends a message, and applies soft #EFF6FF highlight fade", async () => {
+  it("displays N/2000 char counter, sends a message, and applies soft Electric Sky highlight fade", async () => {
     const thread = createChatThread();
     const onMarkRead = vi.fn().mockResolvedValue({
       ok: true as const,
@@ -423,7 +423,7 @@ describe("CandidateChatPanel", () => {
     const newMsgBubble = await screen.findByText(
       "Chào anh/chị HR, mình đã sẵn sàng cho buổi phỏng vấn ạ.",
     );
-    expect(newMsgBubble.className).toContain("bg-[#EFF6FF]");
+    expect(newMsgBubble.className).toContain("bg-[var(--accent-sky-soft)]");
     expect(newMsgBubble.className).toContain("motion-reduce:transition-none");
     expect(screen.getByTestId("chat-char-counter")).toHaveTextContent("0/2000");
     expect(EMOJI_RE.test(container.textContent ?? "")).toBe(false);

@@ -15,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { requireSession } from "@/features/auth/guards";
 import { FollowCompanyButton } from "@/features/candidate/engagement/components/follow-company-button";
 import { listFollowedCompanies } from "@/features/candidate/engagement/queries";
+import { getCompanyMonogramTone } from "@/lib/brand-color";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,7 @@ export default async function CandidateFollowingCompaniesPage() {
 
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
             {t("engagement.followingTitle")}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -107,13 +108,19 @@ export default async function CandidateFollowingCompaniesPage() {
               trust?.medianResponseHours90d !== null &&
               trust?.medianResponseHours90d !== undefined;
 
+            const monogramTone = getCompanyMonogramTone(org.slug || org.name);
             return (
               <Card key={org.id}>
                 <CardContent className="flex flex-col gap-4 p-5">
                   <div className="flex items-start gap-3.5">
                     <Link
                       href={`/companies/${org.slug}`}
-                      className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-subtle)] font-mono text-sm font-semibold text-[var(--text-primary)]"
+                      className={cn(
+                        "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold",
+                        org.logoUrl
+                          ? "border-[var(--border-default)] bg-[var(--bg-surface)]"
+                          : monogramTone.className,
+                      )}
                     >
                       {org.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -136,7 +143,7 @@ export default async function CandidateFollowingCompaniesPage() {
                           {org.name}
                         </Link>
                         {org.hasVerifiedDomain ? (
-                          <Badge variant="success">
+                          <Badge variant="sky">
                             <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             Verified Domain
                           </Badge>

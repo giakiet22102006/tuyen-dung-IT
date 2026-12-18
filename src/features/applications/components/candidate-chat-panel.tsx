@@ -282,7 +282,7 @@ export function CandidateChatPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <MessageSquare
-              className="h-4 w-4 text-[var(--accent-primary)]"
+              className="h-4 w-4 text-[var(--accent-sky)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -359,7 +359,7 @@ export function CandidateChatPanel({
                     className={cn(
                       "max-w-[85%] rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap transition-colors duration-700 motion-reduce:transition-none",
                       isHighlighted
-                        ? "border-[var(--accent-primary)]/40 bg-[#EFF6FF] text-[var(--text-primary)]"
+                        ? "border-[var(--accent-sky)]/40 bg-[var(--accent-sky-soft)] text-[var(--text-primary)]"
                         : isCandidate
                           ? "border-[var(--accent-primary)]/25 bg-[var(--accent-primary-soft)]/50 text-[var(--text-primary)]"
                           : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]",

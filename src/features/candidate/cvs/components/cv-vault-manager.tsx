@@ -320,16 +320,19 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
     <div className="flex flex-col gap-6">
       {/* Quota Summary */}
       <Card>
-        <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
               <ShieldCheck className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div>
               <div className="flex items-center gap-2">
                 <span
                   data-testid="cv-quota-counter"
-                  className="font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums"
+                  className={cn(
+                    "font-mono text-lg font-bold tabular-nums",
+                    isQuotaReached ? "text-[var(--accent-coral-text)]" : "text-[var(--accent-primary)]",
+                  )}
                 >
                   {cvs.length}/{MAX_CV_COUNT_PER_CANDIDATE}
                 </span>
@@ -347,20 +350,34 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {Array.from({ length: MAX_CV_COUNT_PER_CANDIDATE }).map((_, idx) => (
-              <span
-                key={idx}
-                className={cn(
-                  "h-2.5 w-8 rounded-full transition-colors duration-150",
-                  idx < cvs.length
-                    ? isQuotaReached
-                      ? "bg-[var(--status-warning)]"
-                      : "bg-[var(--accent-primary)]"
-                    : "bg-[var(--bg-subtle)]"
-                )}
-              />
-            ))}
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <div
+              role="progressbar"
+              aria-label="Hạn mức Kho CV"
+              aria-valuenow={cvs.length}
+              aria-valuemin={0}
+              aria-valuemax={MAX_CV_COUNT_PER_CANDIDATE}
+              className="flex items-center gap-1.5"
+            >
+              {Array.from({ length: MAX_CV_COUNT_PER_CANDIDATE }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={cn(
+                    "h-2.5 w-9 rounded-full border transition-colors duration-150",
+                    idx < cvs.length
+                      ? isQuotaReached
+                        ? "border-[var(--accent-coral)] bg-[var(--accent-coral)]"
+                        : "border-[var(--accent-primary)] bg-[var(--accent-primary)]"
+                      : "border-[var(--border-default)] bg-[var(--bg-subtle)]",
+                  )}
+                />
+              ))}
+            </div>
+            <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+              {isQuotaReached
+                ? "Đã đạt hạn mức tối đa"
+                : `Còn trống ${MAX_CV_COUNT_PER_CANDIDATE - cvs.length} vị trí`}
+            </span>
           </div>
         </CardContent>
       </Card>

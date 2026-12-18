@@ -21,7 +21,7 @@ export default async function SecuritySettingsPage({ searchParams }: SecuritySet
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
           Bảo mật tài khoản & Xác thực 2FA
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
