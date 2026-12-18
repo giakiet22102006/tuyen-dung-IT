@@ -235,13 +235,13 @@ export default async function CompaniesPage({
                   <div className="flex items-center justify-between border-t border-[var(--border-default)] pt-3 text-xs">
                     <Link
                       href={`/companies/${company.slug}`}
-                      className="font-mono font-medium tabular-nums text-[var(--accent-primary)] hover:underline"
+                      className="font-semibold tabular-nums text-[var(--accent-primary)] hover:underline"
                     >
                       {t("companies.openJobsCount", { count: company.activeJobsCount })}
                     </Link>
 
                     {qualified ? (
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--accent-coral-text)]">
+                      <span className="inline-flex items-center gap-1 font-medium tabular-nums text-[var(--accent-coral-text)]">
                         <Clock className="h-3.5 w-3.5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                         <span>
                           Phản hồi {formatNumberTrimmed(trust!.responseRate90d!)}% · ~

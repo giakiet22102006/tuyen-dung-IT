@@ -306,21 +306,21 @@ export default async function HomePage() {
               >
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap font-mono text-2xl font-semibold tabular-nums text-[var(--accent-primary)]">
+                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)]">
                     {stats.activeJobsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">vị trí IT đang tuyển</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-sky)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky-text)]">
+                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-sky-text)]">
                     {stats.verifiedOrgsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">doanh nghiệp đã xác thực</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-coral)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
+                  <span className="whitespace-nowrap text-xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
                     {slaDisplay}
                   </span>
                   <span className="whitespace-nowrap text-sm text-[var(--text-secondary)]">
@@ -538,11 +538,11 @@ export default async function HomePage() {
                       </div>
 
                       <div className="flex items-center justify-between border-t border-[var(--border-default)] pt-3 text-[13px]">
-                        <span className="font-mono font-medium tabular-nums text-[var(--accent-primary)]">
+                        <span className="font-semibold tabular-nums text-[var(--accent-primary)]">
                           {t("companies.openJobsCount", { count: company.activeJobsCount })}
                         </span>
                         {qualified ? (
-                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--accent-coral-text)]">
+                          <span className="inline-flex items-center gap-1 font-medium tabular-nums text-[var(--accent-coral-text)]">
                             <Clock className="h-3.5 w-3.5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                             <span>
                               {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
@@ -569,7 +569,7 @@ export default async function HomePage() {
             />
             <span
               aria-hidden="true"
-              className="hidden rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-1 font-mono text-xs font-semibold text-[#065f46] shadow-xs sm:inline-flex sm:rotate-[-2deg]"
+              className="hidden rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-1 text-xs font-semibold tabular-nums text-[#065f46] shadow-xs sm:inline-flex sm:rotate-[-2deg]"
             >
               Free Beta · 0₫ / tháng
             </span>

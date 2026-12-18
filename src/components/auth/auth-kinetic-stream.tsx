@@ -112,13 +112,13 @@ export function AuthKineticStream() {
   const columnA = [
     <StreamCard key="job" icon={VerifiedSealIcon} title="Tin tuyển dụng đã xác minh">
       <p className="text-sm font-semibold text-[var(--text-primary)]">Senior Frontend (React)</p>
-      <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--accent-primary)]">
+      <p className="text-[13px] font-bold tabular-nums text-[var(--accent-primary)]">
         40 – 55 triệu Gross
       </p>
     </StreamCard>,
     <StreamCard key="fit" icon={FitGaugeDialIcon} title="Độ khớp JD–CV">
       <div className="flex items-center gap-3">
-        <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky)]">
+        <span className="text-2xl font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-sky)]">
           88%
         </span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
@@ -130,12 +130,12 @@ export function AuthKineticStream() {
       </div>
     </StreamCard>,
     <StreamCard key="offer" icon={DuotoneHourglassMark} title="Offer đang chờ phản hồi">
-      <p className="font-mono text-lg font-semibold tabular-nums text-[var(--status-warning-text)]">
+      <p className="text-lg font-bold tracking-[-0.015em] tabular-nums text-[var(--status-warning-text)]">
         Còn 36:12:05
       </p>
     </StreamCard>,
     <StreamCard key="sla" icon={DuotoneSlaMark} title="SLA phản hồi 90 ngày">
-      <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-primary)]">
+      <p className="text-sm font-bold tabular-nums text-[var(--accent-primary)]">
         94% · ~18h
       </p>
     </StreamCard>,
@@ -160,9 +160,9 @@ export function AuthKineticStream() {
       </div>
     </StreamCard>,
     <StreamCard key="salary" icon={DuotoneSalaryMark} title="Lương Gross → Net 2026">
-      <p className="font-mono text-sm tabular-nums text-[var(--text-primary)]">
+      <p className="text-sm font-medium tabular-nums text-[var(--text-primary)]">
         35 triệu →{" "}
-        <span className="font-semibold text-[var(--accent-primary)]">{netMillions} triệu</span>
+        <span className="font-bold text-[var(--accent-primary)]">{netMillions} triệu</span>
       </p>
     </StreamCard>,
     <StreamCard key="chat" icon={DuotoneChatMark} title="Chat 1-1 Realtime">

@@ -125,7 +125,7 @@ export function PlayfulBentoGrid() {
               >
                 Lương Gross tháng
               </label>
-              <span className="font-mono text-xl font-bold tabular-nums text-[var(--text-primary)]">
+              <span className="text-xl font-bold tracking-[-0.02em] tabular-nums text-[var(--text-primary)]">
                 {grossMillions} triệu ₫
               </span>
             </div>
@@ -148,7 +148,7 @@ export function PlayfulBentoGrid() {
                   type="button"
                   onClick={() => setGrossMillions(preset)}
                   className={cn(
-                    "cursor-pointer rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150",
+                    "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums transition-colors duration-150",
                     grossMillions === preset
                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
                       : "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
@@ -161,20 +161,20 @@ export function PlayfulBentoGrid() {
 
             <div className="mt-4 grid gap-3 border-t border-[var(--border-default)]/70 pt-3.5 sm:grid-cols-3">
               <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">Thực nhận Net</p>
-                <p className="font-mono text-lg font-bold tabular-nums text-[var(--accent-primary)]">
+                <p className="text-xs font-medium text-[var(--text-muted)]">Thực nhận Net</p>
+                <p className="text-lg font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)]">
                   {formatVnd(salary.netVnd)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">BHXH / YT / TN</p>
-                <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-sky-text)]">
+                <p className="text-xs font-medium text-[var(--text-muted)]">BHXH / YT / TN</p>
+                <p className="text-sm font-semibold tabular-nums text-[var(--accent-sky-text)]">
                   -{formatVnd(salary.totalInsuranceVnd)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">Thuế TNCN</p>
-                <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-coral-text)]">
+                <p className="text-xs font-medium text-[var(--text-muted)]">Thuế TNCN</p>
+                <p className="text-sm font-semibold tabular-nums text-[var(--accent-coral-text)]">
                   -{formatVnd(salary.pitVnd)}
                 </p>
               </div>
@@ -238,7 +238,7 @@ export function PlayfulBentoGrid() {
                 >
                   <div>
                     <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {slot.day} · <span className="font-mono tabular-nums">{slot.time}</span>
+                      {slot.day} · <span className="tabular-nums">{slot.time}</span>
                     </p>
                     <p className="text-xs text-[var(--text-muted)]">{slot.host}</p>
                   </div>
@@ -337,7 +337,7 @@ export function PlayfulBentoGrid() {
               </div>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs font-semibold tabular-nums text-[#38bdf8]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold tabular-nums text-[#38bdf8]">
               <Star className="h-3.5 w-3.5 fill-[#fbbf24] text-[#fbbf24]" aria-hidden="true" />
               <span>Trung bình {avgScore} / 5</span>
             </span>
@@ -348,7 +348,7 @@ export function PlayfulBentoGrid() {
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[#e2e8f0]">Thiết kế hệ thống</span>
-                <span className="font-mono font-bold tabular-nums text-[#34d399]">
+                <span className="font-bold tabular-nums text-[#34d399]">
                   {designScore}/5
                 </span>
               </div>
@@ -360,7 +360,7 @@ export function PlayfulBentoGrid() {
                     onClick={() => setDesignScore(value)}
                     aria-label={`${value} điểm Thiết kế hệ thống`}
                     className={cn(
-                      "h-7 flex-1 cursor-pointer rounded-md font-mono text-xs font-semibold tabular-nums transition-colors duration-150",
+                      "h-7 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
                       value <= designScore
                         ? "bg-[#10b981] text-[#052e16]"
                         : "bg-white/10 text-[#94a3b8] hover:bg-white/15",
@@ -376,7 +376,7 @@ export function PlayfulBentoGrid() {
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[#e2e8f0]">Go &amp; Concurrency</span>
-                <span className="font-mono font-bold tabular-nums text-[#38bdf8]">
+                <span className="font-bold tabular-nums text-[#38bdf8]">
                   {codeScore}/5
                 </span>
               </div>
@@ -388,7 +388,7 @@ export function PlayfulBentoGrid() {
                     onClick={() => setCodeScore(value)}
                     aria-label={`${value} điểm Go và Concurrency`}
                     className={cn(
-                      "h-7 flex-1 cursor-pointer rounded-md font-mono text-xs font-semibold tabular-nums transition-colors duration-150",
+                      "h-7 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
                       value <= codeScore
                         ? "bg-[#38bdf8] text-[#082f49]"
                         : "bg-white/10 text-[#94a3b8] hover:bg-white/15",

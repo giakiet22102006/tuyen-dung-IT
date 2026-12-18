@@ -42,7 +42,7 @@ function renderConfirmationHtml(params: {
       padding: 24px;
       background: #FAFAF8;
       color: #1C1917;
-      font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     .card {
       width: 100%;

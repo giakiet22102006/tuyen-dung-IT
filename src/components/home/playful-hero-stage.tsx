@@ -105,8 +105,8 @@ export function PlayfulHeroStage() {
         >
           <SlaPulseStampIcon className="h-7 w-7" />
           <span className="flex flex-col leading-tight">
-            <span className="font-mono text-[13px] font-bold tabular-nums">94% · ~18h</span>
-            <span className="text-[11px] font-medium text-[var(--accent-coral-text)]/80">
+            <span className="text-[13px] font-bold tracking-[-0.01em] tabular-nums">94% · ~18h</span>
+            <span className="text-xs font-medium text-[var(--accent-coral-text)]/85">
               SLA phản hồi thật
             </span>
           </span>
@@ -125,7 +125,7 @@ export function PlayfulHeroStage() {
                 <span className="text-sm font-semibold text-[var(--text-primary)]">
                   TechViet Labs
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-sky-text)]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-sky-text)]">
                   <VerifiedSealIcon className="h-3.5 w-3.5" />
                   Verified
                 </span>
@@ -169,10 +169,10 @@ export function PlayfulHeroStage() {
         {/* Vivid Emerald Salary Pill */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#a7f3d0]/80 bg-[#ecfdf5]/70 px-3.5 py-2.5">
           <div>
-            <p className="font-mono text-lg font-bold tabular-nums text-[var(--accent-primary)]">
+            <p className="text-lg font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)]">
               45 – 65 triệu
             </p>
-            <p className="text-[11px] font-medium text-[#065f46]/80">
+            <p className="text-xs font-medium text-[#065f46]/85">
               Gross / tháng · Chuẩn Luật Thuế 2026
             </p>
           </div>
@@ -210,7 +210,7 @@ export function PlayfulHeroStage() {
             <Clock className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
             Ứng tuyển 1 chạm · Đổi CV tại chỗ
           </span>
-          <span className="font-mono text-[11px] tabular-nums text-[var(--accent-sky-text)]">
+          <span className="text-xs font-semibold tabular-nums text-[var(--accent-sky-text)]">
             100% Minh bạch
           </span>
         </div>
@@ -224,11 +224,11 @@ export function PlayfulHeroStage() {
             <FitGaugeDialIcon className="h-9 w-9" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-sm font-bold tabular-nums text-[var(--accent-sky-text)]">
+                <span className="text-sm font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-sky-text)]">
                   88% Fit AI
                 </span>
               </div>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <p className="text-xs font-medium text-[var(--text-muted)]">
                 Gợi ý 3 điểm nâng CV trước khi nộp
               </p>
             </div>

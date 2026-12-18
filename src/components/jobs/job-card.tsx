@@ -147,7 +147,7 @@ export function JobCard({
               {job.workingForm === "remote" ? (
                 <span className="inline-flex items-center gap-1.5">
                   <span>{cityLabel}</span>
-                  <span className="rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-sky-text)]">
+                  <span className="rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-sky-text)]">
                     {workingFormLabel}
                   </span>
                 </span>
@@ -164,7 +164,7 @@ export function JobCard({
             </span>
 
             {hasQualifiedSla ? (
-              <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-[var(--accent-coral-text)]">
+              <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-[var(--accent-coral-text)]">
                 <Clock
                   className="h-3.5 w-3.5 shrink-0 text-[var(--accent-coral)]"
                   strokeWidth={1.75}
@@ -221,7 +221,7 @@ export function JobCard({
         <div className={isGrid ? "text-left" : "sm:text-right"}>
           <p
             className={cn(
-              "font-mono text-base font-semibold tabular-nums",
+              "text-base font-bold tracking-[-0.015em] tabular-nums",
               salary.typeLabel
                 ? "text-[var(--accent-primary)]"
                 : "text-[var(--text-secondary)]",
