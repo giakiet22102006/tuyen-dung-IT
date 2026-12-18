@@ -1,23 +1,29 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
 import {
   aiAnalysisCache,
   auditLogs,
+  jobScreeningQuestions,
+  jobSkills,
   jobs,
   members,
   organizations,
   reportsFeedbacks,
+  skills,
   users,
   type CompanyModel,
   type CompanySize,
   type JobLevel,
+  type JobSkillRequirementType,
   type JobStatus,
   type OrgVerificationStatus,
   type SalaryCurrency,
   type SalaryType,
+  type ScreeningAnswerType,
   type WorkingForm,
 } from "@/db/schema";
+import { sanitizeRichHtml } from "@/lib/sanitize-html";
 
 export interface AdminModerationSummary {
   pendingOrgsCount: number;
@@ -36,11 +42,16 @@ export interface AdminOrganizationListItem {
   id: string;
   name: string;
   slug: string;
+  logoUrl?: string | null;
   websiteUrl: string | null;
   citySlug: string | null;
+  address?: string | null;
   taxCode: string | null;
   companyModel: CompanyModel | null;
   companySize: CompanySize | null;
+  workingTime?: string | null;
+  overtimePolicy?: string | null;
+  descriptionHtml?: string | null;
   verificationStatus: OrgVerificationStatus;
   verifiedEmailDomains: string[];
   verifiedAt: Date | null;
@@ -51,8 +62,28 @@ export interface AdminOrganizationListItem {
   dailyTalentInviteCap: number;
   jobsCount: number;
   membersCount: number;
+  owner?: {
+    name: string;
+    email: string;
+  } | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface AdminJobSkillItem {
+  id: string;
+  name: string;
+  requirementType: JobSkillRequirementType;
+}
+
+export interface AdminJobScreeningQuestionItem {
+  id: string;
+  questionText: string;
+  answerType: ScreeningAnswerType;
+  optionsJson: string[] | null;
+  isRequired: boolean;
+  isKnockout: boolean;
+  knockoutExpectedAnswer: string | null;
 }
 
 export interface AdminJobScamSummary {
@@ -82,6 +113,10 @@ export interface AdminJobListItem {
   hiredCount: number;
   pausedByEmployer: boolean;
   moderationReason: string | null;
+  descriptionHtml?: string;
+  benefits?: string[];
+  skills?: AdminJobSkillItem[];
+  screeningQuestions?: AdminJobScreeningQuestionItem[];
   publishedAt: Date | null;
   firstPublishedAt: Date | null;
   deadlineAt: Date | null;
@@ -212,11 +247,16 @@ export async function listOrganizationsForAdmin(
       id: organizations.id,
       name: organizations.name,
       slug: organizations.slug,
+      logoUrl: organizations.logoUrl,
       websiteUrl: organizations.websiteUrl,
       citySlug: organizations.citySlug,
+      address: organizations.address,
       taxCode: organizations.taxCode,
       companyModel: organizations.companyModel,
       companySize: organizations.companySize,
+      workingTime: organizations.workingTime,
+      overtimePolicy: organizations.overtimePolicy,
+      descriptionHtml: organizations.descriptionHtml,
       verificationStatus: organizations.verificationStatus,
       verifiedEmailDomains: organizations.verifiedEmailDomains,
       verifiedAt: organizations.verifiedAt,
@@ -242,7 +282,7 @@ export async function listOrganizationsForAdmin(
   }
 
   const orgIds = rows.map((row) => row.id);
-  const [jobCounts, memberCounts] = await Promise.all([
+  const [jobCounts, memberCounts, ownerRows] = await Promise.all([
     db
       .select({
         organizationId: jobs.organizationId,
@@ -259,15 +299,33 @@ export async function listOrganizationsForAdmin(
       .from(members)
       .where(inArray(members.organizationId, orgIds))
       .groupBy(members.organizationId),
+    db
+      .select({
+        organizationId: members.organizationId,
+        name: users.name,
+        email: users.email,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(and(inArray(members.organizationId, orgIds), eq(members.role, "owner")))
+      .orderBy(asc(members.createdAt)),
   ]);
 
   const jobCountByOrg = new Map(jobCounts.map((row) => [row.organizationId, row.total]));
   const memberCountByOrg = new Map(memberCounts.map((row) => [row.organizationId, row.total]));
+  const ownerByOrg = new Map<string, { name: string; email: string }>();
+  for (const owner of ownerRows) {
+    if (!ownerByOrg.has(owner.organizationId)) {
+      ownerByOrg.set(owner.organizationId, { name: owner.name, email: owner.email });
+    }
+  }
 
   return rows.map((row) => ({
     ...row,
+    descriptionHtml: row.descriptionHtml ? sanitizeRichHtml(row.descriptionHtml) : null,
     jobsCount: jobCountByOrg.get(row.id) ?? 0,
     membersCount: memberCountByOrg.get(row.id) ?? 0,
+    owner: ownerByOrg.get(row.id) ?? null,
   }));
 }
 
@@ -276,7 +334,11 @@ export async function listJobsForAdmin(
   limit = 100
 ): Promise<AdminJobListItem[]> {
   const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 200);
-  const filters = [isNull(jobs.deletedAt), isNull(organizations.deletedAt)];
+  const filters = [
+    isNull(jobs.deletedAt),
+    isNull(organizations.deletedAt),
+    ne(jobs.status, "draft"),
+  ];
 
   if (status && status !== "all") {
     filters.push(eq(jobs.status, status));
@@ -300,6 +362,8 @@ export async function listJobsForAdmin(
       hiredCount: jobs.hiredCount,
       pausedByEmployer: jobs.pausedByEmployer,
       moderationReason: jobs.moderationReason,
+      descriptionHtml: jobs.descriptionHtml,
+      benefits: jobs.benefits,
       publishedAt: jobs.publishedAt,
       firstPublishedAt: jobs.firstPublishedAt,
       deadlineAt: jobs.deadlineAt,
@@ -327,21 +391,48 @@ export async function listJobsForAdmin(
   }
 
   const jobIds = rows.map((row) => row.id);
-  const scamRows = await db
-    .select({
-      jobId: aiAnalysisCache.jobId,
-      modelName: aiAnalysisCache.modelName,
-      resultJson: aiAnalysisCache.resultJson,
-      createdAt: aiAnalysisCache.createdAt,
-    })
-    .from(aiAnalysisCache)
-    .where(
-      and(
-        eq(aiAnalysisCache.analysisType, "scam_moderation"),
-        inArray(aiAnalysisCache.jobId, jobIds)
+  const [scamRows, skillRows, questionRows] = await Promise.all([
+    db
+      .select({
+        jobId: aiAnalysisCache.jobId,
+        modelName: aiAnalysisCache.modelName,
+        resultJson: aiAnalysisCache.resultJson,
+        createdAt: aiAnalysisCache.createdAt,
+      })
+      .from(aiAnalysisCache)
+      .where(
+        and(
+          eq(aiAnalysisCache.analysisType, "scam_moderation"),
+          inArray(aiAnalysisCache.jobId, jobIds)
+        )
       )
-    )
-    .orderBy(desc(aiAnalysisCache.createdAt));
+      .orderBy(desc(aiAnalysisCache.createdAt)),
+    db
+      .select({
+        jobId: jobSkills.jobId,
+        skillId: skills.id,
+        skillName: skills.name,
+        requirementType: jobSkills.requirementType,
+      })
+      .from(jobSkills)
+      .innerJoin(skills, eq(skills.id, jobSkills.skillId))
+      .where(inArray(jobSkills.jobId, jobIds))
+      .orderBy(asc(skills.name)),
+    db
+      .select({
+        id: jobScreeningQuestions.id,
+        jobId: jobScreeningQuestions.jobId,
+        questionText: jobScreeningQuestions.questionText,
+        answerType: jobScreeningQuestions.answerType,
+        optionsJson: jobScreeningQuestions.optionsJson,
+        isRequired: jobScreeningQuestions.isRequired,
+        isKnockout: jobScreeningQuestions.isKnockout,
+        knockoutExpectedAnswer: jobScreeningQuestions.knockoutExpectedAnswer,
+      })
+      .from(jobScreeningQuestions)
+      .where(inArray(jobScreeningQuestions.jobId, jobIds))
+      .orderBy(asc(jobScreeningQuestions.sortOrder)),
+  ]);
 
   const latestScamByJobId = new Map<string, AdminJobScamSummary>();
   for (const scamRow of scamRows) {
@@ -351,6 +442,32 @@ export async function listJobsForAdmin(
         parseScamAssessment(scamRow.resultJson, scamRow.modelName, scamRow.createdAt)
       );
     }
+  }
+
+  const skillsByJobId = new Map<string, AdminJobSkillItem[]>();
+  for (const row of skillRows) {
+    const list = skillsByJobId.get(row.jobId) ?? [];
+    list.push({
+      id: row.skillId,
+      name: row.skillName,
+      requirementType: row.requirementType,
+    });
+    skillsByJobId.set(row.jobId, list);
+  }
+
+  const questionsByJobId = new Map<string, AdminJobScreeningQuestionItem[]>();
+  for (const row of questionRows) {
+    const list = questionsByJobId.get(row.jobId) ?? [];
+    list.push({
+      id: row.id,
+      questionText: row.questionText,
+      answerType: row.answerType,
+      optionsJson: row.optionsJson,
+      isRequired: row.isRequired,
+      isKnockout: row.isKnockout,
+      knockoutExpectedAnswer: row.knockoutExpectedAnswer,
+    });
+    questionsByJobId.set(row.jobId, list);
   }
 
   return rows.map((row) => ({
@@ -370,6 +487,10 @@ export async function listJobsForAdmin(
     hiredCount: row.hiredCount,
     pausedByEmployer: row.pausedByEmployer,
     moderationReason: row.moderationReason,
+    descriptionHtml: sanitizeRichHtml(row.descriptionHtml),
+    benefits: row.benefits,
+    skills: skillsByJobId.get(row.id) ?? [],
+    screeningQuestions: questionsByJobId.get(row.id) ?? [],
     publishedAt: row.publishedAt,
     firstPublishedAt: row.firstPublishedAt,
     deadlineAt: row.deadlineAt,

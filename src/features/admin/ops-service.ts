@@ -13,6 +13,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
 import {
@@ -102,6 +103,10 @@ export interface AdminReportFeedbackItem {
   type: ReportFeedbackType;
   targetType: string | null;
   targetId: string | null;
+  targetTitle?: string | null;
+  targetOrganizationName?: string | null;
+  targetStatus?: string | null;
+  moderationHref?: string | null;
   descriptionPlain: string;
   status: ReportFeedbackStatus;
   resolvedByUserId: string | null;
@@ -851,6 +856,9 @@ export async function listReportsForAdmin(
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
   const offset = (filter.page - 1) * filter.pageSize;
 
+  const jobOrgs = alias(organizations, "report_job_org");
+  const directOrgs = alias(organizations, "report_direct_org");
+
   const [[countRow], rows] = await Promise.all([
     db.select({ total: count() }).from(reportsFeedbacks).where(whereClause),
     db
@@ -863,6 +871,11 @@ export async function listReportsForAdmin(
         type: reportsFeedbacks.type,
         targetType: reportsFeedbacks.targetType,
         targetId: reportsFeedbacks.targetId,
+        jobTitle: jobs.title,
+        jobStatus: jobs.status,
+        jobOrgName: jobOrgs.name,
+        directOrgName: directOrgs.name,
+        directOrgStatus: directOrgs.verificationStatus,
         descriptionPlain: reportsFeedbacks.descriptionPlain,
         status: reportsFeedbacks.status,
         resolvedByUserId: reportsFeedbacks.resolvedByUserId,
@@ -872,6 +885,18 @@ export async function listReportsForAdmin(
       })
       .from(reportsFeedbacks)
       .leftJoin(users, eq(users.id, reportsFeedbacks.reporterUserId))
+      .leftJoin(
+        jobs,
+        and(eq(reportsFeedbacks.targetType, "job"), eq(jobs.id, reportsFeedbacks.targetId))
+      )
+      .leftJoin(jobOrgs, eq(jobOrgs.id, jobs.organizationId))
+      .leftJoin(
+        directOrgs,
+        and(
+          eq(reportsFeedbacks.targetType, "organization"),
+          eq(directOrgs.id, reportsFeedbacks.targetId)
+        )
+      )
       .where(whereClause)
       .orderBy(
         sql`CASE ${reportsFeedbacks.status} WHEN 'open' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END`,
@@ -903,6 +928,36 @@ export async function listReportsForAdmin(
 
   const items: AdminReportFeedbackItem[] = rows.map((row) => {
     const resolver = row.resolvedByUserId ? resolverMap.get(row.resolvedByUserId) : undefined;
+    let targetTitle: string | null = null;
+    let targetOrganizationName: string | null = null;
+    let targetStatus: string | null = null;
+    let moderationHref: string | null = null;
+
+    if (row.targetType === "job" && row.jobTitle) {
+      targetTitle = row.jobTitle;
+      targetOrganizationName = row.jobOrgName ?? null;
+      targetStatus = row.jobStatus ?? null;
+      const validJobFilter =
+        row.jobStatus === "pending_moderation" ||
+        row.jobStatus === "published" ||
+        row.jobStatus === "paused" ||
+        row.jobStatus === "rejected_moderation"
+          ? row.jobStatus
+          : "all";
+      moderationHref = `/admin/jobs?status=${validJobFilter}`;
+    } else if (row.targetType === "organization" && row.directOrgName) {
+      targetTitle = row.directOrgName;
+      targetOrganizationName = row.directOrgName;
+      targetStatus = row.directOrgStatus ?? null;
+      const validOrgFilter =
+        row.directOrgStatus === "pending" ||
+        row.directOrgStatus === "verified" ||
+        row.directOrgStatus === "rejected" ||
+        row.directOrgStatus === "suspended"
+          ? row.directOrgStatus
+          : "all";
+      moderationHref = `/admin/organizations?status=${validOrgFilter}`;
+    }
 
     return {
       id: row.id,
@@ -912,6 +967,10 @@ export async function listReportsForAdmin(
       type: row.type,
       targetType: row.targetType,
       targetId: row.targetId,
+      targetTitle,
+      targetOrganizationName,
+      targetStatus,
+      moderationHref,
       descriptionPlain: row.descriptionPlain,
       status: row.status,
       resolvedByUserId: row.resolvedByUserId,

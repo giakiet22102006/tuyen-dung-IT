@@ -9,6 +9,7 @@ import {
   Building2,
   CheckCircle2,
   ExternalLink,
+  FileText,
   Globe,
   Hash,
   Info,
@@ -16,14 +17,24 @@ import {
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
+  User,
   Users,
   XCircle,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   approveOrganizationAction,
   rejectOrganizationAction,
@@ -34,8 +45,9 @@ import {
 import { updateOrganizationQuotaAction } from "@/features/admin/ops-actions";
 import type { AdminOrganizationListItem } from "@/features/admin/queries";
 import type { OrgStatusFilter } from "@/features/admin/schemas";
-import type { OrgVerificationStatus } from "@/db/schema";
+import type { CompanyModel, CompanySize, OrgVerificationStatus } from "@/db/schema";
 import { ADMIN_MAX_QUOTA_LIMIT } from "@/lib/constants";
+import { formatVnDateTime } from "@/lib/datetime";
 import { t } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
@@ -81,18 +93,20 @@ const ORG_FILTER_TABS: ReadonlyArray<{
   { value: "all", label: "Tất cả" },
 ];
 
-const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+const COMPANY_MODEL_LABELS: Record<CompanyModel, string> = {
+  product: "Product",
+  outsourcing: "Outsourcing",
+  startup: "Startup",
+  enterprise: "Enterprise",
+};
 
-function formatDate(date: Date | string): string {
-  const parsed = date instanceof Date ? date : new Date(date);
-  return Number.isNaN(parsed.getTime()) ? "—" : DATE_FORMATTER.format(parsed);
-}
+const COMPANY_SIZE_LABELS: Record<CompanySize, string> = {
+  "1_49": "1 – 49 nhân sự",
+  "50_149": "50 – 149 nhân sự",
+  "150_499": "150 – 499 nhân sự",
+  "500_999": "500 – 999 nhân sự",
+  "1000_plus": "Trên 1.000 nhân sự",
+};
 
 function getOrgStatusBadge(status: OrgVerificationStatus): {
   variant: "warning" | "success" | "danger" | "outline";
@@ -122,6 +136,7 @@ export function OrgModerationList({
   const [reasonDraft, setReasonDraft] = React.useState<ReasonDraft | null>(null);
   const [quotaDraft, setQuotaDraft] = React.useState<QuotaDraft | null>(null);
   const [feedbackByOrg, setFeedbackByOrg] = React.useState<Record<string, RowFeedback>>({});
+  const [previewOrg, setPreviewOrg] = React.useState<AdminOrganizationListItem | null>(null);
 
   async function executeAction(
     orgId: string,
@@ -332,16 +347,43 @@ export function OrgModerationList({
               <Card key={org.id} className="transition-colors duration-150 hover:border-[var(--border-strong)]">
                 <CardContent className="flex flex-col gap-4 p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                          {org.name}
-                        </h2>
-                        <span className="font-mono text-xs text-[var(--text-muted)]">
-                          /{org.slug}
-                        </span>
-                        <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-                      </div>
+                    <div className="flex items-start gap-3">
+                      <CompanyLogo
+                        name={org.name}
+                        slug={org.slug}
+                        logoUrl={org.logoUrl}
+                        size="md"
+                        className="mt-0.5"
+                      />
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                            {org.name}
+                          </h2>
+                          <span className="font-mono text-xs text-[var(--text-muted)]">
+                            /{org.slug}
+                          </span>
+                          <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                        </div>
+
+                        {org.owner ? (
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-secondary)]">
+                            <span className="inline-flex items-center gap-1">
+                              <User
+                                className="h-3.5 w-3.5 text-[var(--text-muted)]"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Chủ sở hữu:</span>
+                              <span className="font-medium text-[var(--text-primary)]">
+                                {org.owner.name}
+                              </span>
+                            </span>
+                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                              ({org.owner.email})
+                            </span>
+                          </div>
+                        ) : null}
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
                         {org.citySlug ? (
@@ -404,7 +446,7 @@ export function OrgModerationList({
                           </Badge>
                         )}
                         <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                          Cập nhật: {formatDate(org.updatedAt)}
+                          Cập nhật: {formatVnDateTime(org.updatedAt)}
                         </span>
                       </div>
 
@@ -413,18 +455,29 @@ export function OrgModerationList({
                         aria-label="Hạn mức doanh nghiệp hiện tại"
                       >
                         <Badge variant="outline" className="text-[11px] tabular-nums">
-                          Active: {org.freeActiveJobLimit}
+                          Tin đang mở: {org.freeActiveJobLimit}
                         </Badge>
                         <Badge variant="outline" className="text-[11px] tabular-nums">
-                          30d publish: {org.freeMonthlyPublishCap}
+                          Đăng trong 30 ngày: {org.freeMonthlyPublishCap}
                         </Badge>
                         <Badge variant="outline" className="text-[11px] tabular-nums">
-                          Talent invite/ngày: {org.dailyTalentInviteCap}
+                          Lời mời ứng viên/ngày: {org.dailyTalentInviteCap}
                         </Badge>
+                      </div>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPreviewOrg(org)}
+                      >
+                        <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Xem hồ sơ doanh nghiệp</span>
+                      </Button>
+
                       <Button
                         size="sm"
                         variant="outline"
@@ -455,7 +508,9 @@ export function OrgModerationList({
                         </Button>
                       ) : null}
 
-                      {!isSuspended && org.verificationStatus !== "rejected" ? (
+                      {!isSuspended &&
+                      org.verificationStatus !== "rejected" &&
+                      org.verificationStatus !== "verified" ? (
                         <Button
                           size="sm"
                           variant="outline"
@@ -702,6 +757,135 @@ export function OrgModerationList({
           })}
         </div>
       )}
+
+      <Sheet
+        open={previewOrg !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPreviewOrg(null);
+          }
+        }}
+      >
+        <SheetContent side="right" className="max-w-2xl">
+          {previewOrg ? (
+            <>
+              <SheetHeader>
+                <div className="flex items-start gap-3">
+                  <CompanyLogo
+                    name={previewOrg.name}
+                    slug={previewOrg.slug}
+                    logoUrl={previewOrg.logoUrl}
+                    size="lg"
+                  />
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SheetTitle>{previewOrg.name}</SheetTitle>
+                      <Badge variant={getOrgStatusBadge(previewOrg.verificationStatus).variant}>
+                        {getOrgStatusBadge(previewOrg.verificationStatus).label}
+                      </Badge>
+                    </div>
+                    <SheetDescription>
+                      /{previewOrg.slug} · MST: {previewOrg.taxCode ?? "Chưa cung cấp"} · Cập nhật:{" "}
+                      {formatVnDateTime(previewOrg.updatedAt)}
+                    </SheetDescription>
+                  </div>
+                </div>
+              </SheetHeader>
+
+              <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-4 text-sm">
+                <dl className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-4 text-xs sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[var(--text-muted)]">Chủ sở hữu (Owner)</dt>
+                    <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                      {previewOrg.owner
+                        ? `${previewOrg.owner.name} (${previewOrg.owner.email})`
+                        : "Chưa gán chủ sở hữu"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--text-muted)]">Mô hình / Quy mô</dt>
+                    <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                      {previewOrg.companyModel
+                        ? COMPANY_MODEL_LABELS[previewOrg.companyModel]
+                        : "Chưa cập nhật"}{" "}
+                      ·{" "}
+                      {previewOrg.companySize
+                        ? COMPANY_SIZE_LABELS[previewOrg.companySize]
+                        : "Chưa cập nhật"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--text-muted)]">Địa chỉ văn phòng</dt>
+                    <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                      {[
+                        previewOrg.address,
+                        previewOrg.citySlug ? formatCityLabel(previewOrg.citySlug) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "Chưa cập nhật"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--text-muted)]">Giờ làm việc / Chính sách OT</dt>
+                    <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                      {[previewOrg.workingTime, previewOrg.overtimePolicy]
+                        .filter(Boolean)
+                        .join(" · ") || "Chưa cập nhật"}
+                    </dd>
+                  </div>
+                </dl>
+
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Tên miền email đã xác minh
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {previewOrg.verifiedEmailDomains.length > 0 ? (
+                      previewOrg.verifiedEmailDomains.map((domain) => (
+                        <Badge key={domain} variant="sky" className="font-mono text-[11px]">
+                          <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>@{domain}</span>
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-xs text-[var(--text-muted)]">
+                        Chưa xác minh tên miền email doanh nghiệp.
+                      </span>
+                    )}
+                  </div>
+                </section>
+
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Giới thiệu doanh nghiệp
+                  </h3>
+                  {previewOrg.descriptionHtml ? (
+                    <div
+                      className="prose prose-sm max-w-none rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-4 text-sm leading-relaxed text-[var(--text-primary)] [&_h2]:mt-4 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:text-sm [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
+                      dangerouslySetInnerHTML={{ __html: previewOrg.descriptionHtml }}
+                    />
+                  ) : (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Doanh nghiệp chưa cập nhật mô tả giới thiệu.
+                    </p>
+                  )}
+                </section>
+              </div>
+
+              <SheetFooter>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPreviewOrg(null)}
+                >
+                  <span>{t("common.close")}</span>
+                </Button>
+              </SheetFooter>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
