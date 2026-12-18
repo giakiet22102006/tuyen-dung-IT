@@ -158,9 +158,12 @@ export function AtsWorkspace({
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[var(--bg-canvas)] xl:h-[calc(100dvh-3.5rem)] xl:overflow-hidden">
       {/* Top ATS Action Bar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <div className="flex min-w-0 max-w-full flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] sm:max-w-[360px]">
+      <div
+        data-testid="ats-top-action-bar"
+        className="flex shrink-0 flex-col items-stretch gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+      >
+        <div className="flex min-w-0 flex-1 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-2.5">
+          <div className="flex w-full min-w-0 max-w-full flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] sm:max-w-[360px]">
             <Briefcase
               className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
               strokeWidth={1.75}
@@ -184,7 +187,7 @@ export function AtsWorkspace({
             </select>
           </div>
 
-          <Badge variant="sky" className="shrink-0 text-xs tabular-nums">
+          <Badge variant="sky" className="w-fit shrink-0 text-xs tabular-nums">
             Tuyển {activeJob.hiredCount}/{activeJob.headcount}
           </Badge>
         </div>
@@ -218,8 +221,8 @@ export function AtsWorkspace({
         </div>
       </div>
 
-      {/* 3-Pane Responsive Grid */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(380px,1fr)_320px] 2xl:grid-cols-[320px_minmax(480px,1fr)_360px]">
+      {/* 3-Pane Responsive Grid — center CV pane >= 560px at 1280x720 with 64px collapsed sidebar */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[256px_minmax(0,1fr)_316px] 2xl:grid-cols-[300px_minmax(0,1fr)_360px]">
         {/* Left Pane: Applicant List */}
         <div
           className={cn(

@@ -71,12 +71,24 @@ const LIFECYCLE_LABEL_KEY: Record<ApplicationLifecycleState, MessageKey> = {
   offer_declined: "applications.lifecycle.offer_declined",
 };
 
-function formatScreeningAnswer(answer: string | number | boolean | null): string {
+export function formatScreeningAnswer(
+  answer: string | number | boolean | null | undefined,
+): string {
   if (answer === null || answer === undefined) {
     return "Chưa trả lời";
   }
   if (typeof answer === "boolean") {
     return answer ? "Có" : "Không";
+  }
+  if (typeof answer === "string") {
+    const normalized = answer.trim().toLowerCase();
+    if (normalized === "yes" || normalized === "true") {
+      return "Có";
+    }
+    if (normalized === "no" || normalized === "false") {
+      return "Không";
+    }
+    return answer.trim() || "Chưa trả lời";
   }
   return String(answer);
 }
@@ -91,8 +103,8 @@ export function AtsCvPane({
 }: AtsCvPaneProps) {
   const [stageOverride, setStageOverride] = React.useState<string | null>(null);
   const [stageBusy, setStageBusy] = React.useState(false);
-  const [pdfLoaded, setPdfLoaded] = React.useState(false);
-  const [pdfErrored, setPdfErrored] = React.useState(false);
+  const [pdfLoadedUrl, setPdfLoadedUrl] = React.useState<string | null>(null);
+  const [pdfErroredUrl, setPdfErroredUrl] = React.useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [rejectReason, setRejectReason] = React.useState<RejectionReasonCode | "">("");
   const [rejectNote, setRejectNote] = React.useState("");
@@ -104,6 +116,25 @@ export function AtsCvPane({
   } | null>(null);
 
   const selectedStageId = stageOverride ?? application?.currentStageId ?? "";
+  const resolvedCvUrl = application
+    ? application.cvSnapshotUrl
+      ? application.cvSnapshotUrl
+      : `/api/workspace/${orgSlug}/applications/${application.id}/cv`
+    : null;
+
+  const pdfLoaded = Boolean(resolvedCvUrl) && pdfLoadedUrl === resolvedCvUrl;
+  const pdfErrored = Boolean(resolvedCvUrl) && pdfErroredUrl === resolvedCvUrl;
+
+  // Fallback timer so PDF loading overlay never gets stuck if Chromium/Safari skips iframe.onLoad
+  React.useEffect(() => {
+    if (!application?.hasCvSnapshot || !resolvedCvUrl) {
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      setPdfLoadedUrl(resolvedCvUrl);
+    }, 1800);
+    return () => window.clearTimeout(timeoutId);
+  }, [application?.id, application?.hasCvSnapshot, resolvedCvUrl]);
 
   if (!application) {
     return (
@@ -132,9 +163,7 @@ export function AtsCvPane({
   const movableStages = application.stages.filter(
     (s) => s.stageType !== "hired" && s.stageType !== "rejected" && s.stageType !== "withdrawn"
   );
-  const cvUrl = application.cvSnapshotUrl
-    ? application.cvSnapshotUrl
-    : `/api/workspace/${orgSlug}/applications/${application.id}/cv`;
+  const cvUrl = resolvedCvUrl ?? `/api/workspace/${orgSlug}/applications/${application.id}/cv`;
 
   const handleStageChange = async (nextStageId: string) => {
     if (!nextStageId || nextStageId === application.currentStageId) {
@@ -431,10 +460,55 @@ export function AtsCvPane({
             <CardContent className="pt-0">
               {application.hasCvSnapshot ? (
                 <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]">
-                  <div className="relative min-h-[520px] bg-[var(--bg-subtle)]">
+                  {/* Mobile fallback card: mobile browsers do not render inline PDF iframes */}
+                  <div
+                    data-testid="mobile-pdf-fallback"
+                    className="flex flex-col items-center justify-center gap-3 bg-[var(--bg-subtle)] px-5 py-8 text-center md:hidden"
+                  >
+                    <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-sky)] shadow-[0_1px_2px_rgba(9,9,11,0.06)]">
+                      <FileText className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        Xem CV PDF trên thiết bị di động
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        Mở CV trong tab mới hoặc tải xuống PDF để xem sắc nét toàn màn hình.
+                      </p>
+                    </div>
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                      <a
+                        href={cvUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                          buttonVariants({ variant: "default", size: "sm" }),
+                          "min-h-[40px] w-full sm:w-auto",
+                        )}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{t("ats.openCvNewTab")}</span>
+                      </a>
+                      <a
+                        href={cvUrl}
+                        download={application.cvSnapshotFilename ?? `cv-v${application.cvVersionNo}.pdf`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "min-h-[40px] w-full sm:w-auto",
+                        )}
+                      >
+                        <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Tải xuống PDF</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Desktop inline PDF viewer with 1800ms overlay fallback */}
+                  <div className="relative hidden min-h-[520px] bg-[var(--bg-subtle)] md:block">
                     {!pdfLoaded && !pdfErrored ? (
                       <div
                         role="status"
+                        data-testid="pdf-loading-overlay"
                         className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[var(--bg-subtle)] px-6 text-center"
                       >
                         <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-sky)] shadow-[0_1px_2px_rgba(9,9,11,0.06)]">
@@ -482,7 +556,7 @@ export function AtsCvPane({
                             className={buttonVariants({ variant: "outline", size: "sm" })}
                           >
                             <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Tải PDF</span>
+                            <span>Tải xuống PDF</span>
                           </a>
                         </div>
                       </div>
@@ -490,8 +564,8 @@ export function AtsCvPane({
                       <iframe
                         src={cvUrl}
                         title={`CV PDF - ${application.candidate.name}`}
-                        onLoad={() => setPdfLoaded(true)}
-                        onError={() => setPdfErrored(true)}
+                        onLoad={() => setPdfLoadedUrl(cvUrl)}
+                        onError={() => setPdfErroredUrl(cvUrl)}
                         className="block h-[520px] w-full bg-[var(--bg-subtle)]"
                       />
                     )}
@@ -558,7 +632,7 @@ export function AtsCvPane({
                     </p>
                     {item.isKnockout && item.knockoutExpectedAnswer ? (
                       <p className="mt-1 text-xs text-[var(--text-muted)]">
-                        Đáp án kỳ vọng: {item.knockoutExpectedAnswer}
+                        Đáp án kỳ vọng: {formatScreeningAnswer(item.knockoutExpectedAnswer)}
                       </p>
                     ) : null}
                   </div>

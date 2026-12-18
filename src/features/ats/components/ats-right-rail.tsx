@@ -66,12 +66,14 @@ import type {
   ApplicationScorecardsSummary,
   RoundScorecardsView,
 } from "@/features/ats/scorecards/schemas";
+import { formatSalaryInput, parseSalaryInput } from "@/features/workspace/salary-input";
 import { useRealtimeChannel } from "@/hooks/use-realtime-channel";
 import {
   ATS_CHAT_MAX_LENGTH,
   DEFAULT_INTERVIEW_MIN_NOTICE_HOURS,
   DEFAULT_OFFER_EXPIRY_DAYS,
 } from "@/lib/constants";
+import { formatVnDateTime, formatVnMonthDay, VN_TIME_ZONE } from "@/lib/datetime";
 import { t, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -167,21 +169,7 @@ const RECOMMENDATION_BADGE: Record<ScorecardRecommendation, BadgeProps["variant"
 };
 
 function formatDateTimeVn(value: Date | string | null): string {
-  if (!value) {
-    return "";
-  }
-  const parsed = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return "";
-  }
-  return new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(parsed);
+  return formatVnDateTime(value, "");
 }
 
 function formatTimeRangeVn(start: Date | string, end: Date | string): string {
@@ -190,20 +178,18 @@ function formatTimeRangeVn(start: Date | string, end: Date | string): string {
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) {
     return "";
   }
-  const datePart = new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    day: "2-digit",
-    month: "2-digit",
-  }).format(s);
+  const datePart = formatVnMonthDay(s, "");
   const startTime = new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone: VN_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   }).format(s);
   const endTime = new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone: VN_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   }).format(e);
   return `${datePart} · ${startTime}–${endTime}`;
 }
@@ -1435,8 +1421,8 @@ function OfferTab({
   const handleSendOffer = async (event: React.FormEvent) => {
     event.preventDefault();
     setFeedback(null);
-    const amount = Number(salaryAmount);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const amount = parseSalaryInput(salaryAmount);
+    if (amount === null || amount <= 0) {
       setFeedback({ type: "error", message: "Mức lương đề nghị phải lớn hơn 0." });
       return;
     }
@@ -1590,16 +1576,16 @@ function OfferTab({
             </Label>
             <Input
               id="offer-salary-amount"
-              type="number"
-              min={1}
+              type="text"
+              inputMode="numeric"
               value={salaryAmount}
-              onChange={(e) => setSalaryAmount(e.target.value)}
-              placeholder="45000000"
+              onChange={(e) => setSalaryAmount(formatSalaryInput(e.target.value))}
+              placeholder={salaryCurrency === "VND" ? "45.000.000" : "3.000"}
               className="h-9 text-xs tabular-nums"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 items-end gap-2">
             <div className="flex flex-col gap-1">
               <Label htmlFor="offer-currency" className="text-xs">
                 {t("offer.salaryCurrencyLabel")}
@@ -1631,7 +1617,7 @@ function OfferTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 items-end gap-2">
             <div className="flex flex-col gap-1">
               <Label htmlFor="offer-start-date" className="text-xs">
                 {t("offer.startDateLabel")}
