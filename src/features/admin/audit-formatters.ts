@@ -1,0 +1,109 @@
+export type AuditBadgeVariant = "success" | "warning" | "danger" | "sky" | "outline";
+
+export interface AuditActionDisplay {
+  label: string;
+  variant: AuditBadgeVariant;
+}
+
+const AUDIT_ACTION_MAP: Record<string, AuditActionDisplay> = {
+  "admin.job.approved": { label: "Phê duyệt tin tuyển dụng", variant: "success" },
+  "admin.job.restored": { label: "Khôi phục tin tuyển dụng", variant: "success" },
+  "admin.job.hidden": { label: "Tạm ẩn tin tuyển dụng", variant: "warning" },
+  "admin.job.rejected": { label: "Từ chối tin tuyển dụng", variant: "danger" },
+  "admin.organization.approved": { label: "Phê duyệt doanh nghiệp", variant: "success" },
+  "admin.organization.unbanned": { label: "Mở khóa doanh nghiệp", variant: "success" },
+  "admin.organization.rejected": { label: "Từ chối doanh nghiệp", variant: "danger" },
+  "admin.organization.suspended": { label: "Tạm khóa doanh nghiệp", variant: "danger" },
+  "organization.quota_updated": { label: "Điều chỉnh hạn mức doanh nghiệp", variant: "warning" },
+  "organization.update_profile": { label: "Cập nhật hồ sơ doanh nghiệp", variant: "warning" },
+  "organization.submit_verification": { label: "Gửi yêu cầu xác thực doanh nghiệp", variant: "warning" },
+  "organization.verify_domain": { label: "Xác minh tên miền doanh nghiệp", variant: "success" },
+  "organization.request_domain_otp": { label: "Gửi mã OTP tên miền", variant: "sky" },
+  "organization.upload_logo": { label: "Tải lên logo doanh nghiệp", variant: "warning" },
+  "organization.remove_logo": { label: "Xóa logo doanh nghiệp", variant: "danger" },
+  "job.create": { label: "Tạo tin tuyển dụng", variant: "success" },
+  "job.update": { label: "Cập nhật tin tuyển dụng", variant: "warning" },
+  "job.pause": { label: "Tạm dừng tin tuyển dụng", variant: "warning" },
+  "job.resume": { label: "Mở lại tin tuyển dụng", variant: "success" },
+  "job.close": { label: "Đóng tin tuyển dụng", variant: "warning" },
+  "job.moderation_downgrade": { label: "Chuyển tin về chờ kiểm duyệt", variant: "warning" },
+  "skill.created": { label: "Thêm kỹ năng mới", variant: "success" },
+  "skill.updated": { label: "Cập nhật kỹ năng", variant: "warning" },
+  "skill.merged": { label: "Gộp kỹ năng", variant: "warning" },
+  "skill.deleted": { label: "Xóa kỹ năng", variant: "danger" },
+  "report.status_updated": { label: "Cập nhật trạng thái báo cáo", variant: "warning" },
+  "user.account_deleted": { label: "Xóa tài khoản người dùng", variant: "danger" },
+  ats_applicants_csv_exported: { label: "Xuất danh sách ứng viên (CSV)", variant: "sky" },
+};
+
+const AUDIT_TARGET_TYPE_MAP: Record<string, string> = {
+  organization: "Doanh nghiệp",
+  job: "Tin tuyển dụng",
+  job_skills: "Kỹ năng trên tin tuyển dụng",
+  skill: "Kỹ năng",
+  report_feedback: "Báo cáo & Góp ý",
+  user: "Người dùng",
+  application: "Đơn ứng tuyển",
+  offer: "Thư mời nhận việc",
+};
+
+function inferAuditVariant(action: string): AuditBadgeVariant {
+  const lower = action.toLowerCase();
+  if (
+    lower.includes("reject") ||
+    lower.includes("ban") ||
+    lower.includes("suspend") ||
+    lower.includes("delete") ||
+    lower.includes("remove")
+  ) {
+    return "danger";
+  }
+  if (
+    lower.includes("approve") ||
+    lower.includes("create") ||
+    lower.includes("restore") ||
+    lower.includes("unban") ||
+    lower.includes("verify") ||
+    lower.includes("resume")
+  ) {
+    return "success";
+  }
+  if (
+    lower.includes("update") ||
+    lower.includes("pause") ||
+    lower.includes("hide") ||
+    lower.includes("hidden") ||
+    lower.includes("merge") ||
+    lower.includes("downgrade") ||
+    lower.includes("close")
+  ) {
+    return "warning";
+  }
+  return "sky";
+}
+
+export function formatAuditAction(action: string): AuditActionDisplay {
+  const known = AUDIT_ACTION_MAP[action];
+  if (known) {
+    return known;
+  }
+  return {
+    label: action.replace(/[._]+/g, " "),
+    variant: inferAuditVariant(action),
+  };
+}
+
+export function formatAuditTargetType(targetType: string): string {
+  return AUDIT_TARGET_TYPE_MAP[targetType] ?? targetType;
+}
+
+export function formatShortUuid(id: string | null | undefined): string | null {
+  if (!id) {
+    return null;
+  }
+  const trimmed = id.trim();
+  if (!trimmed) {
+    return null;
+  }
+  return `#${trimmed.slice(0, 8)}`;
+}

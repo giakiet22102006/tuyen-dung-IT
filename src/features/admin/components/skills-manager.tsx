@@ -112,6 +112,7 @@ export function SkillsManager({
   const [feedback, setFeedback] = React.useState<BannerFeedback | null>(null);
   const [skillDialog, setSkillDialog] = React.useState<SkillFormState | null>(null);
   const [mergeDialog, setMergeDialog] = React.useState<MergeFormState | null>(null);
+  const [deleteConfirmSkill, setDeleteConfirmSkill] = React.useState<AdminSkillItem | null>(null);
 
   const filteredSkills = React.useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -160,10 +161,9 @@ export function SkillsManager({
 
   function openMergeDialog(preselectedSourceId?: string) {
     const sourceId = preselectedSourceId ?? skills[0]?.id ?? "";
-    const fallbackTarget = skills.find((item) => item.id !== sourceId)?.id ?? "";
     setMergeDialog({
       sourceSkillId: sourceId,
-      targetSkillId: fallbackTarget,
+      targetSkillId: "",
       error: null,
     });
   }
@@ -225,15 +225,21 @@ export function SkillsManager({
     }
   }
 
-  async function handleDeleteSkill(skill: AdminSkillItem) {
+  async function handleConfirmDeleteSkill() {
+    if (!deleteConfirmSkill) {
+      return;
+    }
+    const skill = deleteConfirmSkill;
     setBusyKey(`delete-${skill.id}`);
     setFeedback(null);
     try {
       const result = await deleteSkillAction({ skillId: skill.id });
       if (!result.ok) {
         setFeedback({ type: "error", message: result.error });
+        setDeleteConfirmSkill(null);
         return;
       }
+      setDeleteConfirmSkill(null);
       setFeedback({
         type: "success",
         message: `Đã xóa kỹ năng "${skill.name}" khỏi danh mục.`,
@@ -469,7 +475,7 @@ export function SkillsManager({
                           ? "Xóa kỹ năng chưa được dùng"
                           : "Kỹ năng đang gắn với tin tuyển dụng — hãy dùng Gộp kỹ năng"
                       }
-                      onClick={() => handleDeleteSkill(skill)}
+                      onClick={() => setDeleteConfirmSkill(skill)}
                       className={
                         canDelete
                           ? "text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)]"
@@ -653,9 +659,9 @@ export function SkillsManager({
               <DialogHeader>
                 <DialogTitle>{t("adminOps.mergeDialogTitle")}</DialogTitle>
                 <DialogDescription>
-                  Toàn bộ liên kết <code className="font-mono text-xs">job_skills</code> của kỹ năng
-                  nguồn sẽ chuyển đồng bộ sang kỹ năng đích (ưu tiên giữ mức kỹ năng bắt buộc nếu
-                  trùng), gộp tên/slug/bí danh nguồn vào kỹ năng đích và xóa bản ghi nguồn.
+                  Toàn bộ tin tuyển dụng đang gắn kỹ năng này sẽ được chuyển đồng bộ sang kỹ năng
+                  đích (ưu tiên giữ mức kỹ năng bắt buộc nếu trùng), gộp tên/slug/bí danh nguồn
+                  vào kỹ năng đích và xóa bản ghi nguồn.
                 </DialogDescription>
               </DialogHeader>
 
@@ -665,13 +671,18 @@ export function SkillsManager({
                   <select
                     id="merge-source-select"
                     value={mergeDialog.sourceSkillId}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const nextSourceId = event.target.value;
                       setMergeDialog({
                         ...mergeDialog,
-                        sourceSkillId: event.target.value,
+                        sourceSkillId: nextSourceId,
+                        targetSkillId:
+                          mergeDialog.targetSkillId === nextSourceId
+                            ? ""
+                            : mergeDialog.targetSkillId,
                         error: null,
-                      })
-                    }
+                      });
+                    }}
                     className={SELECT_CLASS}
                   >
                     {skills.map((skill) => (
@@ -696,11 +707,14 @@ export function SkillsManager({
                     }
                     className={SELECT_CLASS}
                   >
-                    {skills.map((skill) => (
-                      <option key={skill.id} value={skill.id}>
-                        {skill.name} ({skill.canonicalSlug}) — {skill.jobReferencesCount} tin
-                      </option>
-                    ))}
+                    <option value="">-- Chọn kỹ năng đích cần giữ lại --</option>
+                    {skills
+                      .filter((skill) => skill.id !== mergeDialog.sourceSkillId)
+                      .map((skill) => (
+                        <option key={skill.id} value={skill.id}>
+                          {skill.name} ({skill.canonicalSlug}) — {skill.jobReferencesCount} tin
+                        </option>
+                      ))}
                   </select>
                 </div>
 
@@ -749,6 +763,51 @@ export function SkillsManager({
                 </Button>
               </DialogFooter>
             </form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteConfirmSkill !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteConfirmSkill(null);
+          }
+        }}
+      >
+        <DialogContent>
+          {deleteConfirmSkill ? (
+            <div className="flex flex-col gap-4">
+              <DialogHeader>
+                <DialogTitle>Xác nhận xóa kỹ năng</DialogTitle>
+                <DialogDescription>
+                  Bạn có chắc chắn muốn xóa vĩnh viễn kỹ năng{" "}
+                  <strong className="text-[var(--text-primary)]">{deleteConfirmSkill.name}</strong>{" "}
+                  (<span className="font-mono">{deleteConfirmSkill.canonicalSlug}</span>) khỏi danh
+                  mục chuẩn hóa? Hành động này không thể hoàn tác.
+                </DialogDescription>
+              </DialogHeader>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busyKey === `delete-${deleteConfirmSkill.id}`}
+                  onClick={() => setDeleteConfirmSkill(null)}
+                >
+                  <span>{t("common.cancel")}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busyKey === `delete-${deleteConfirmSkill.id}`}
+                  onClick={handleConfirmDeleteSkill}
+                >
+                  <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Xác nhận xóa</span>
+                </Button>
+              </DialogFooter>
+            </div>
           ) : null}
         </DialogContent>
       </Dialog>

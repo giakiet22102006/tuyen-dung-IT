@@ -25,12 +25,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  formatAuditAction,
+  formatAuditTargetType,
+  formatShortUuid,
+} from "@/features/admin/audit-formatters";
 import { getAdminModerationSummary, listRecentAuditLogs } from "@/features/admin/queries";
 import {
   ForbiddenError,
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
+import { formatVnDateTime } from "@/lib/datetime";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -42,18 +48,6 @@ export const metadata: Metadata = {
     follow: false,
   },
 };
-
-const AUDIT_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function formatAuditTime(date: Date): string {
-  return Number.isNaN(date.getTime()) ? "—" : AUDIT_DATE_FORMATTER.format(date);
-}
 
 function extractAuditDetail(metadataJson: Record<string, unknown> | null): string {
   if (!metadataJson) {
@@ -99,6 +93,7 @@ export default async function AdminDashboardPage() {
   const metrics = [
     {
       label: t("moderation.pendingOrgsCount"),
+      href: "/admin/organizations?status=pending",
       value: summary.pendingOrgsCount,
       subtext: `Tổng ${summary.totalOrgsCount} tổ chức`,
       sticker: KpiPendingOrgsSticker,
@@ -111,6 +106,7 @@ export default async function AdminDashboardPage() {
     },
     {
       label: t("moderation.pendingJobsCount"),
+      href: "/admin/jobs?status=pending_moderation",
       value: summary.pendingJobsCount,
       subtext: `${summary.pausedJobsCount} tin đang tạm dừng`,
       sticker: KpiPendingJobsSticker,
@@ -123,6 +119,7 @@ export default async function AdminDashboardPage() {
     },
     {
       label: t("moderation.verifiedOrgsCount"),
+      href: "/admin/organizations?status=verified",
       value: summary.verifiedOrgsCount,
       subtext: `${summary.suspendedOrgsCount} đang tạm khóa`,
       sticker: KpiVerifiedOrgsSticker,
@@ -131,6 +128,7 @@ export default async function AdminDashboardPage() {
     },
     {
       label: t("moderation.activeJobsCount"),
+      href: "/admin/jobs?status=published",
       value: summary.activeJobsCount,
       subtext: `Tổng ${summary.totalJobsCount} tin · ${summary.totalUsersCount} người dùng`,
       sticker: KpiActiveJobsSticker,
@@ -191,28 +189,33 @@ export default async function AdminDashboardPage() {
       </section>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map(({ label, value, subtext, sticker: Sticker, iconWellClass, hoverBorderClass }) => (
-          <Card
+        {metrics.map(({ label, href, value, subtext, sticker: Sticker, iconWellClass, hoverBorderClass }) => (
+          <Link
             key={label}
-            className={`vn-spring-lift shadow-[var(--shadow-crisp)] ${hoverBorderClass}`}
+            href={href}
+            className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2"
           >
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-              <CardDescription className="text-xs font-semibold text-[var(--text-secondary)]">
-                {label}
-              </CardDescription>
-              <span
-                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWellClass}`}
-              >
-                <Sticker className="h-8 w-8" />
-              </span>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-1">
-              <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-                {value}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] tabular-nums">{subtext}</p>
-            </CardContent>
-          </Card>
+            <Card
+              className={`h-full vn-spring-lift shadow-[var(--shadow-crisp)] transition-colors duration-150 ${hoverBorderClass}`}
+            >
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardDescription className="text-xs font-semibold text-[var(--text-secondary)]">
+                  {label}
+                </CardDescription>
+                <span
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWellClass}`}
+                >
+                  <Sticker className="h-8 w-8" />
+                </span>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-1">
+                <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                  {value}
+                </p>
+                <p className="text-xs text-[var(--text-muted)] tabular-nums">{subtext}</p>
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </div>
 
@@ -250,44 +253,54 @@ export default async function AdminDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-default)] bg-[var(--bg-surface)]">
-                  {recentLogs.map((log) => (
-                    <tr
-                      key={log.id}
-                      className="transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50"
-                    >
-                      <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-[var(--text-secondary)] tabular-nums">
-                        {formatAuditTime(log.createdAt)}
-                      </td>
-                      <td className="whitespace-nowrap px-3.5 py-2.5">
-                        <Badge variant="sky" className="font-mono text-[11px]">
-                          {log.action}
-                        </Badge>
-                      </td>
-                      <td className="px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
-                        <div className="font-medium">
-                          {log.organizationName ?? log.targetType}
-                        </div>
-                        {log.targetId ? (
-                          <div className="font-mono text-[11px] text-[var(--text-muted)]">
-                            {log.targetType}:{log.targetId.slice(0, 8)}
+                  {recentLogs.map((log) => {
+                    const actionDisplay = formatAuditAction(log.action);
+                    const targetLabel = formatAuditTargetType(log.targetType);
+                    const shortId = formatShortUuid(log.targetId);
+
+                    return (
+                      <tr
+                        key={log.id}
+                        className="transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50"
+                      >
+                        <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-[var(--text-secondary)] tabular-nums">
+                          {formatVnDateTime(log.createdAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-2.5">
+                          <Badge variant={actionDisplay.variant} className="text-[11px]">
+                            {actionDisplay.label}
+                          </Badge>
+                        </td>
+                        <td className="px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+                          <div className="font-medium">
+                            {log.organizationName ?? targetLabel}
                           </div>
-                        ) : null}
-                      </td>
-                      <td className="px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
-                        <div className="font-medium text-[var(--text-primary)]">
-                          {log.actorName ?? "Hệ thống"}
-                        </div>
-                        {log.actorEmail ? (
-                          <div className="font-mono text-[11px] text-[var(--text-muted)]">
-                            {log.actorEmail}
+                          {shortId ? (
+                            <div
+                              title={log.targetId ?? undefined}
+                              className="text-[11px] text-[var(--text-muted)]"
+                            >
+                              {targetLabel}{" "}
+                              <span className="font-mono">{shortId}</span>
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+                          <div className="font-medium text-[var(--text-primary)]">
+                            {log.actorName ?? "Hệ thống"}
                           </div>
-                        ) : null}
-                      </td>
-                      <td className="max-w-[320px] truncate px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
-                        {extractAuditDetail(log.metadataJson)}
-                      </td>
-                    </tr>
-                  ))}
+                          {log.actorEmail ? (
+                            <div className="font-mono text-[11px] text-[var(--text-muted)]">
+                              {log.actorEmail}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="max-w-[320px] truncate px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+                          {extractAuditDetail(log.metadataJson)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
