@@ -128,7 +128,7 @@ export default async function SearchPage({
         <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <div>
             <div className="flex items-center justify-between gap-2 text-sm">
-              <p className="inline-flex items-center gap-2 font-mono font-medium tabular-nums text-[var(--text-primary)]">
+              <p className="inline-flex items-center gap-2 font-medium tabular-nums text-[var(--text-primary)]">
                 <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
                 {t("jobs.resultsCount", { count: result.total })}
               </p>

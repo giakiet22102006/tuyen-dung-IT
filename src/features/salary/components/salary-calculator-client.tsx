@@ -76,7 +76,7 @@ const USD_FORMATTER = new Intl.NumberFormat("en-US", {
 });
 
 function formatVnd(amount: number): string {
-  return `${VND_FORMATTER.format(Math.round(amount))} ₫`;
+  return `${VND_FORMATTER.format(Math.round(amount))}\u00A0₫`;
 }
 
 function formatUsdFromVnd(vndAmount: number, rate: number): string {
@@ -625,128 +625,137 @@ export function SalaryCalculatorClient({
                 <CardTitle>{t("salaryPage.breakdownTitle")}</CardTitle>
               </div>
             </CardHeader>
-            <CardContent className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-left text-xs font-medium text-[var(--text-muted)]">
-                    <th className="rounded-tl-lg px-3 py-2.5">Khoản mục</th>
-                    <th className="rounded-tr-lg px-3 py-2.5 text-right">Số tiền (VND)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-default)]">
-                  <tr>
-                    <td className="px-3 py-2.5 font-semibold text-[var(--text-primary)]">
-                      {t("salaryPage.resultGrossLabel")}
-                    </td>
-                    <td
-                      data-testid="breakdown-gross"
-                      className="px-3 py-2.5 text-right font-semibold tabular-nums text-[var(--text-primary)]"
-                    >
-                      {formatVnd(breakdown.grossVnd)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                      <span>{t("salaryPage.bhxhEmployee")}</span>
-                      {isSiHiCapped ? (
-                        <span className="ml-2 text-xs text-[var(--text-muted)]">
-                          (trần {formatVnd(breakdown.policy.siHiCap)})
-                        </span>
-                      ) : null}
-                    </td>
-                    <td
-                      data-testid="breakdown-bhxh"
-                      className="px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
-                    >
-                      -{formatVnd(breakdown.socialInsuranceVnd)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                      {t("salaryPage.bhytEmployee")}
-                    </td>
-                    <td
-                      data-testid="breakdown-bhyt"
-                      className="px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
-                    >
-                      -{formatVnd(breakdown.healthInsuranceVnd)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                      <span>{t("salaryPage.bhtnEmployee")}</span>
-                      {isUiCapped ? (
-                        <span className="ml-2 text-xs text-[var(--text-muted)]">
-                          (trần Vùng {region}: {formatVnd(uiCap)})
-                        </span>
-                      ) : null}
-                    </td>
-                    <td
-                      data-testid="breakdown-bhtn"
-                      className="px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
-                    >
-                      -{formatVnd(breakdown.unemploymentInsuranceVnd)}
-                    </td>
-                  </tr>
-                  <tr className="bg-[var(--bg-subtle)]/50">
-                    <td className="px-3 py-2.5 font-medium text-[var(--text-primary)]">
-                      {t("salaryPage.incomeBeforeTax")}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]">
-                      {formatVnd(breakdown.incomeBeforeTaxVnd)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                      {t("salaryPage.personalDeduction")}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
-                      -{formatVnd(breakdown.personalDeductionVnd)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                      {t("salaryPage.dependentDeduction")} ({dependents} người)
-                    </td>
-                    <td
-                      data-testid="breakdown-dependent-deduction"
-                      className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]"
-                    >
-                      -{formatVnd(breakdown.dependentDeductionVnd)}
-                    </td>
-                  </tr>
-                  <tr className="bg-[var(--bg-subtle)]/50">
-                    <td className="px-3 py-2.5 font-medium text-[var(--text-primary)]">
-                      {t("salaryPage.taxableIncome")}
-                    </td>
-                    <td
-                      data-testid="breakdown-taxable-income"
-                      className="px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]"
-                    >
-                      {formatVnd(breakdown.taxableIncomeVnd)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                      {t("salaryPage.resultTaxLabel")}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-medium tabular-nums text-[var(--accent-coral-text)]">
-                      -{formatVnd(breakdown.pitVnd)}
-                    </td>
-                  </tr>
-                  <tr className="bg-[var(--status-success-soft)]/70">
-                    <td className="px-3 py-3 font-bold text-[var(--status-success-text)]">
-                      {t("salaryPage.resultNetLabel")}
-                    </td>
-                    <td
-                      data-testid="breakdown-net"
-                      className="px-3 py-3 text-right text-base font-bold tabular-nums text-[var(--status-success-text)]"
-                    >
-                      {formatVnd(breakdown.netVnd)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <CardContent>
+              <div
+                role="region"
+                aria-label={t("salaryPage.breakdownTitle")}
+                tabIndex={0}
+                className="overflow-x-auto"
+              >
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-left text-xs font-medium text-[var(--text-muted)]">
+                      <th className="rounded-tl-lg px-3 py-2.5">Khoản mục</th>
+                      <th className="whitespace-nowrap rounded-tr-lg px-3 py-2.5 text-right">
+                        Số tiền (VND)
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-default)]">
+                    <tr>
+                      <td className="px-3 py-2.5 font-semibold text-[var(--text-primary)]">
+                        {t("salaryPage.resultGrossLabel")}
+                      </td>
+                      <td
+                        data-testid="breakdown-gross"
+                        className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-[var(--text-primary)]"
+                      >
+                        {formatVnd(breakdown.grossVnd)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
+                        <span>{t("salaryPage.bhxhEmployee")}</span>
+                        {isSiHiCapped ? (
+                          <span className="ml-2 inline-block text-xs text-[var(--text-muted)]">
+                            (trần {formatVnd(breakdown.policy.siHiCap)})
+                          </span>
+                        ) : null}
+                      </td>
+                      <td
+                        data-testid="breakdown-bhxh"
+                        className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
+                      >
+                        -{formatVnd(breakdown.socialInsuranceVnd)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
+                        {t("salaryPage.bhytEmployee")}
+                      </td>
+                      <td
+                        data-testid="breakdown-bhyt"
+                        className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
+                      >
+                        -{formatVnd(breakdown.healthInsuranceVnd)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
+                        <span>{t("salaryPage.bhtnEmployee")}</span>
+                        {isUiCapped ? (
+                          <span className="ml-2 inline-block text-xs text-[var(--text-muted)]">
+                            (trần Vùng {region}: {formatVnd(uiCap)})
+                          </span>
+                        ) : null}
+                      </td>
+                      <td
+                        data-testid="breakdown-bhtn"
+                        className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--accent-sky-text)]"
+                      >
+                        -{formatVnd(breakdown.unemploymentInsuranceVnd)}
+                      </td>
+                    </tr>
+                    <tr className="bg-[var(--bg-subtle)]/50">
+                      <td className="px-3 py-2.5 font-medium text-[var(--text-primary)]">
+                        {t("salaryPage.incomeBeforeTax")}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]">
+                        {formatVnd(breakdown.incomeBeforeTaxVnd)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
+                        {t("salaryPage.personalDeduction")}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
+                        -{formatVnd(breakdown.personalDeductionVnd)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
+                        {t("salaryPage.dependentDeduction")} ({dependents} người)
+                      </td>
+                      <td
+                        data-testid="breakdown-dependent-deduction"
+                        className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]"
+                      >
+                        -{formatVnd(breakdown.dependentDeductionVnd)}
+                      </td>
+                    </tr>
+                    <tr className="bg-[var(--bg-subtle)]/50">
+                      <td className="px-3 py-2.5 font-medium text-[var(--text-primary)]">
+                        {t("salaryPage.taxableIncome")}
+                      </td>
+                      <td
+                        data-testid="breakdown-taxable-income"
+                        className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]"
+                      >
+                        {formatVnd(breakdown.taxableIncomeVnd)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
+                        {t("salaryPage.resultTaxLabel")}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-[var(--accent-coral-text)]">
+                        -{formatVnd(breakdown.pitVnd)}
+                      </td>
+                    </tr>
+                    <tr className="bg-[var(--status-success-soft)]/70">
+                      <td className="px-3 py-3 font-bold text-[var(--status-success-text)]">
+                        {t("salaryPage.resultNetLabel")}
+                      </td>
+                      <td
+                        data-testid="breakdown-net"
+                        className="whitespace-nowrap px-3 py-3 text-right text-base font-bold tabular-nums text-[var(--status-success-text)]"
+                      >
+                        {formatVnd(breakdown.netVnd)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </CardContent>
           </Card>
 
@@ -758,51 +767,120 @@ export function SalaryCalculatorClient({
                 Biểu thuế lũy tiến từng phần mới theo Luật 109/2025/QH15 &amp; NQ 110/2025/UBTVQH15.
               </CardDescription>
             </CardHeader>
-            <CardContent className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-left text-xs font-medium text-[var(--text-muted)]">
-                    <th className="rounded-tl-lg px-3 py-2.5">{t("salaryPage.bracketHeaderRange")}</th>
-                    <th className="px-3 py-2.5 text-right">{t("salaryPage.bracketHeaderRate")}</th>
-                    <th className="px-3 py-2.5 text-right">{t("salaryPage.bracketHeaderTaxable")}</th>
-                    <th className="rounded-tr-lg px-3 py-2.5 text-right">{t("salaryPage.bracketHeaderAmount")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-default)]">
-                  {breakdown.pitBreakdown.map((bracket, index) => {
-                    const isActive = bracket.taxableAmountVnd > 0;
-                    return (
-                      <tr
-                        key={bracket.fromVnd}
-                        className={cn(isActive ? "bg-[var(--accent-coral-soft)]/55" : "")}
-                      >
-                        <td className="px-3 py-2.5 text-[var(--text-primary)]">
-                          <span className="font-medium">Bậc {index + 1}:</span>{" "}
-                          <span className="text-[var(--text-secondary)]">
-                            {formatBracketRange(bracket)}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
-                          {Math.round(bracket.rate * 100)}%
-                        </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
-                          {formatVnd(bracket.taxableAmountVnd)}
-                        </td>
-                        <td
-                          className={cn(
-                            "px-3 py-2.5 text-right tabular-nums",
-                            isActive
-                              ? "font-semibold text-[var(--accent-coral-text)]"
-                              : "text-[var(--text-muted)]"
-                          )}
+            <CardContent>
+              {/* Mobile stacked cards (< sm) */}
+              <div className="space-y-2.5 sm:hidden" data-testid="pit-brackets-mobile">
+                {breakdown.pitBreakdown.map((bracket, index) => {
+                  const isActive = bracket.taxableAmountVnd > 0;
+                  return (
+                    <div
+                      key={bracket.fromVnd}
+                      className={cn(
+                        "rounded-lg border p-3 text-sm",
+                        isActive
+                          ? "border-[#fed7aa] bg-[var(--accent-coral-soft)]/45"
+                          : "border-[var(--border-default)] bg-[var(--bg-surface)]"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          Bậc {index + 1}: {formatBracketRange(bracket)}
+                        </span>
+                        <Badge
+                          variant={isActive ? "coral" : "secondary"}
+                          className="shrink-0 tabular-nums"
                         >
-                          {formatVnd(bracket.taxAmountVnd)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          {Math.round(bracket.rate * 100)}%
+                        </Badge>
+                      </div>
+                      <dl className="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--border-default)]/70 pt-2 text-xs">
+                        <div>
+                          <dt className="text-[var(--text-muted)]">
+                            {t("salaryPage.bracketHeaderTaxable")}
+                          </dt>
+                          <dd className="mt-0.5 whitespace-nowrap font-medium tabular-nums text-[var(--text-secondary)]">
+                            {formatVnd(bracket.taxableAmountVnd)}
+                          </dd>
+                        </div>
+                        <div className="text-right">
+                          <dt className="text-[var(--text-muted)]">
+                            {t("salaryPage.bracketHeaderAmount")}
+                          </dt>
+                          <dd
+                            className={cn(
+                              "mt-0.5 whitespace-nowrap tabular-nums",
+                              isActive
+                                ? "font-semibold text-[var(--accent-coral-text)]"
+                                : "text-[var(--text-muted)]"
+                            )}
+                          >
+                            {formatVnd(bracket.taxAmountVnd)}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table (>= sm) */}
+              <div
+                role="region"
+                aria-label={t("salaryPage.taxBracketsTitle")}
+                tabIndex={0}
+                className="hidden overflow-x-auto sm:block"
+              >
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-left text-xs font-medium text-[var(--text-muted)]">
+                      <th className="rounded-tl-lg px-3 py-2.5">{t("salaryPage.bracketHeaderRange")}</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                        {t("salaryPage.bracketHeaderRate")}
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                        {t("salaryPage.bracketHeaderTaxable")}
+                      </th>
+                      <th className="whitespace-nowrap rounded-tr-lg px-3 py-2.5 text-right">
+                        {t("salaryPage.bracketHeaderAmount")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-default)]">
+                    {breakdown.pitBreakdown.map((bracket, index) => {
+                      const isActive = bracket.taxableAmountVnd > 0;
+                      return (
+                        <tr
+                          key={bracket.fromVnd}
+                          className={cn(isActive ? "bg-[var(--accent-coral-soft)]/55" : "")}
+                        >
+                          <td className="px-3 py-2.5 text-[var(--text-primary)]">
+                            <span className="font-medium">Bậc {index + 1}:</span>{" "}
+                            <span className="text-[var(--text-secondary)]">
+                              {formatBracketRange(bracket)}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
+                            {Math.round(bracket.rate * 100)}%
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
+                            {formatVnd(bracket.taxableAmountVnd)}
+                          </td>
+                          <td
+                            className={cn(
+                              "whitespace-nowrap px-3 py-2.5 text-right tabular-nums",
+                              isActive
+                                ? "font-semibold text-[var(--accent-coral-text)]"
+                                : "text-[var(--text-muted)]"
+                            )}
+                          >
+                            {formatVnd(bracket.taxAmountVnd)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </CardContent>
           </Card>
 
@@ -818,38 +896,90 @@ export function SalaryCalculatorClient({
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="divide-y divide-[var(--border-default)] rounded-lg border border-[var(--border-default)]">
-                <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
+              {/* Mobile stacked summary (< sm) */}
+              <div className="space-y-2 sm:hidden" data-testid="employer-cost-mobile">
+                {[
+                  {
+                    label: t("salaryPage.resultGrossLabel"),
+                    amount: breakdown.grossVnd,
+                    emphasis: true,
+                  },
+                  {
+                    label: t("salaryPage.employerBhxh"),
+                    amount: breakdown.employerSocialInsuranceVnd,
+                    emphasis: false,
+                  },
+                  {
+                    label: t("salaryPage.employerBhyt"),
+                    amount: breakdown.employerHealthInsuranceVnd,
+                    emphasis: false,
+                  },
+                  {
+                    label: t("salaryPage.employerBhtn"),
+                    amount: breakdown.employerUnemploymentInsuranceVnd,
+                    emphasis: false,
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex flex-col gap-0.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm"
+                  >
+                    <span className="text-xs text-[var(--text-muted)]">{row.label}</span>
+                    <span
+                      className={cn(
+                        "whitespace-nowrap tabular-nums",
+                        row.emphasis
+                          ? "font-semibold text-[var(--text-primary)]"
+                          : "font-medium text-[var(--text-secondary)]"
+                      )}
+                    >
+                      {formatVnd(row.amount)}
+                    </span>
+                  </div>
+                ))}
+                <div className="flex flex-col gap-0.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-3 text-sm">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                    {t("salaryPage.employerTotalCost")}
+                  </span>
+                  <span className="whitespace-nowrap text-base font-bold tabular-nums text-[var(--text-primary)]">
+                    {formatVnd(breakdown.employerTotalCostVnd)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Desktop table list (>= sm) */}
+              <div className="hidden divide-y divide-[var(--border-default)] rounded-lg border border-[var(--border-default)] sm:block">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.resultGrossLabel")}</span>
-                  <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                  <span className="whitespace-nowrap font-medium tabular-nums text-[var(--text-primary)]">
                     {formatVnd(breakdown.grossVnd)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.employerBhxh")}</span>
-                  <span className="tabular-nums text-[var(--text-secondary)]">
+                  <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                     {formatVnd(breakdown.employerSocialInsuranceVnd)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.employerBhyt")}</span>
-                  <span className="tabular-nums text-[var(--text-secondary)]">
+                  <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                     {formatVnd(breakdown.employerHealthInsuranceVnd)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
                   <span className="text-[var(--text-secondary)]">{t("salaryPage.employerBhtn")}</span>
-                  <span className="tabular-nums text-[var(--text-secondary)]">
+                  <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                     {formatVnd(breakdown.employerUnemploymentInsuranceVnd)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between bg-[var(--bg-subtle)] px-3.5 py-3 text-sm">
+                <div className="flex items-center justify-between gap-3 bg-[var(--bg-subtle)] px-3.5 py-3 text-sm">
                   <span className="font-bold text-[var(--text-primary)]">
                     {t("salaryPage.employerTotalCost")}
                   </span>
                   <span
                     data-testid="employer-total-cost"
-                    className="text-base font-bold tabular-nums text-[var(--text-primary)]"
+                    className="whitespace-nowrap text-base font-bold tabular-nums text-[var(--text-primary)]"
                   >
                     {formatVnd(breakdown.employerTotalCostVnd)}
                   </span>
