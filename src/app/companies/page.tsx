@@ -95,7 +95,7 @@ export default async function CompaniesPage({
             <VerifiedSealIcon className="h-4 w-4" />
             <span>Xác minh tên miền · Đo SLA phản hồi 90 ngày</span>
           </div>
-          <h1 className="font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[40px]">
+          <h1 className="font-display text-[28px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[var(--text-primary)] sm:text-[38px]">
             {t("companies.title")}
           </h1>
           <p className="mt-2.5 max-w-[64ch] text-[15px] leading-relaxed text-[var(--text-secondary)]">

@@ -104,8 +104,8 @@ export function PlayfulHeroStage() {
           className="vn-float-a inline-flex items-center gap-2 rounded-2xl border border-[#fed7aa] bg-[#fff7ed]/95 px-3.5 py-2 text-xs font-semibold text-[var(--accent-coral-text)] shadow-[0_12px_28px_-14px_rgba(234,88,12,0.35)] backdrop-blur-sm transition-transform duration-300 hover:rotate-0 sm:rotate-[3deg]"
         >
           <SlaPulseStampIcon className="h-7 w-7" />
-          <span className="flex flex-col leading-tight">
-            <span className="text-[13px] font-bold tracking-[-0.01em] tabular-nums">94% · ~18h</span>
+          <span className="flex flex-col gap-0.5 leading-snug">
+            <span className="text-[13px] font-bold tabular-nums">94% · ~18h</span>
             <span className="text-xs font-medium text-[var(--accent-coral-text)]/85">
               SLA phản hồi thật
             </span>
@@ -130,7 +130,7 @@ export function PlayfulHeroStage() {
                   Verified
                 </span>
               </div>
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-[var(--text-muted)]">
+              <p className="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)]">
                 <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>TP. Hồ Chí Minh · Hybrid</span>
               </p>
@@ -162,14 +162,14 @@ export function PlayfulHeroStage() {
           </button>
         </div>
 
-        <h2 className="mt-4 font-display text-lg font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)]">
+        <h2 className="mt-4 font-display text-lg font-bold leading-relaxed tracking-[-0.008em] text-[var(--text-primary)]">
           Senior Fullstack Engineer (Next.js / TypeScript)
         </h2>
 
         {/* Vivid Emerald Salary Pill */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#a7f3d0]/80 bg-[#ecfdf5]/70 px-3.5 py-2.5">
-          <div>
-            <p className="text-lg font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)]">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#a7f3d0]/80 bg-[#ecfdf5]/70 px-4 py-3">
+          <div className="space-y-0.5">
+            <p className="text-lg font-bold tabular-nums text-[var(--accent-primary)]">
               45 – 65 triệu
             </p>
             <p className="text-xs font-medium text-[#065f46]/85">
@@ -222,13 +222,13 @@ export function PlayfulHeroStage() {
         <div className="vn-parallax-far relative z-20 sm:absolute sm:-bottom-2 sm:-left-3">
           <div className="vn-float-b flex items-center gap-2.5 rounded-2xl border border-[#bae6fd] bg-white/95 px-3.5 py-2.5 shadow-[0_14px_30px_-16px_rgba(2,132,199,0.32)] backdrop-blur-sm transition-transform duration-300 hover:rotate-0 sm:-rotate-[3deg]">
             <FitGaugeDialIcon className="h-9 w-9" />
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-sky-text)]">
+                <span className="text-sm font-bold tabular-nums text-[var(--accent-sky-text)]">
                   88% Fit AI
                 </span>
               </div>
-              <p className="text-xs font-medium text-[var(--text-muted)]">
+              <p className="text-xs font-medium leading-snug text-[var(--text-muted)]">
                 Gợi ý 3 điểm nâng CV trước khi nộp
               </p>
             </div>

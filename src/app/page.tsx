@@ -130,13 +130,13 @@ function SectionHeading({
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-[60ch]">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
+          <h2 className="font-display text-[26px] font-bold leading-[1.25] tracking-[-0.012em] text-[var(--text-primary)] sm:text-[31px]">
             {title}
           </h2>
           {badge}
         </div>
         {description ? (
-          <p className="mt-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">{description}</p>
+          <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">{description}</p>
         ) : null}
       </div>
       {action}
@@ -513,11 +513,11 @@ export default async function HomePage() {
                           >
                             {getCompanyInitials(company.name)}
                           </span>
-                          <div className="min-w-0">
-                            <h3 className="truncate text-base font-semibold text-[var(--text-primary)]">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="truncate text-base font-semibold leading-snug text-[var(--text-primary)]">
                               {company.name}
                             </h3>
-                            <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[var(--text-muted)]">
+                            <p className="flex items-center gap-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
                               <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                               <span className="truncate">
                                 {company.citySlug ? formatCityLabel(company.citySlug) : "Việt Nam"}
@@ -573,11 +573,11 @@ export default async function HomePage() {
             >
               Free Beta · 0₫ / tháng
             </span>
-            <div className="mx-auto mt-4 flex max-w-[60ch] flex-col items-center gap-5">
-              <h2 className="font-display text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[38px]">
+            <div className="mx-auto mt-5 flex max-w-[60ch] flex-col items-center gap-5">
+              <h2 className="font-display text-[26px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[var(--text-primary)] sm:text-[36px]">
                 {t("home.ctaTitle")}
               </h2>
-              <p className="max-w-[50ch] text-base text-[var(--text-secondary)]">
+              <p className="max-w-[50ch] text-base leading-relaxed text-[var(--text-secondary)]">
                 {t("home.ctaSubtitle")}
               </p>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-4">

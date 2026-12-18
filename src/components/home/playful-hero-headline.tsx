@@ -39,10 +39,10 @@ export function PlayfulHeroHeadline({ lead }: { lead: string }) {
     <h1
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="font-display text-[clamp(2.25rem,4.3vw,3.65rem)] font-extrabold leading-[1.09] tracking-[-0.035em] text-[var(--text-primary)]"
+      className="font-display text-[clamp(2.15rem,4.1vw,3.45rem)] font-extrabold leading-[1.22] tracking-[-0.015em] text-[var(--text-primary)]"
     >
       <span className="block">{lead}</span>
-      <span className="relative mt-1 inline-block">
+      <span className="relative mt-1.5 inline-block">
         <span
           key={activePhrase}
           className="vn-word-swap inline-block bg-gradient-to-r from-[#059669] via-[#0284c7] to-[#0ea5e9] bg-clip-text text-transparent"

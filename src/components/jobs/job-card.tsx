@@ -113,7 +113,7 @@ export function JobCard({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold leading-snug tracking-[-0.01em] text-[var(--text-primary)]">
+            <h3 className="text-base font-semibold leading-relaxed text-[var(--text-primary)]">
               <Link
                 href={`/jobs/${job.slug}`}
                 className="inline-flex items-center gap-1 transition-colors duration-150 group-hover:text-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
@@ -134,7 +134,7 @@ export function JobCard({
             ) : null}
           </div>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-secondary)]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
             <Link
               href={`/companies/${job.organization.slug}`}
               className="font-medium text-[var(--text-primary)] transition-colors duration-150 hover:text-[var(--accent-primary)]"
@@ -218,10 +218,10 @@ export function JobCard({
           isGrid ? "w-full" : "sm:flex-col sm:items-end sm:border-t-0 sm:pt-0",
         )}
       >
-        <div className={isGrid ? "text-left" : "sm:text-right"}>
+        <div className={cn("space-y-0.5", isGrid ? "text-left" : "sm:text-right")}>
           <p
             className={cn(
-              "text-base font-bold tracking-[-0.015em] tabular-nums",
+              "text-base font-bold tabular-nums",
               salary.typeLabel
                 ? "text-[var(--accent-primary)]"
                 : "text-[var(--text-secondary)]",

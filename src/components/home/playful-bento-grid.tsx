@@ -81,11 +81,11 @@ export function PlayfulBentoGrid() {
             <PlayfulTouchIcon className="h-4 w-4" />
             <span>Chạm thử trực tiếp</span>
           </span>
-          <h2 className="mt-2.5 font-display text-[28px] font-extrabold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
+          <h2 className="mt-3 font-display text-[26px] font-extrabold leading-[1.26] tracking-[-0.012em] text-[var(--text-primary)] sm:text-[31px]">
             Mọi công cụ tuyển &amp; tìm việc IT gói gọn trong một chạm
           </h2>
         </div>
-        <p className="max-w-[38ch] text-sm text-[var(--text-secondary)]">
+        <p className="max-w-[38ch] text-sm leading-relaxed text-[var(--text-secondary)]">
           Kéo thử thanh lương 2026, bấm chốt lịch phỏng vấn hay gọi Trợ lý AI ngay bên dưới.
         </p>
       </div>
@@ -96,13 +96,13 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         <article className="vn-spring-lift group relative flex flex-col justify-between gap-5 overflow-hidden rounded-[22px] border border-[#a7f3d0] bg-gradient-to-br from-[#ecfdf5] via-[#f0fdf9] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
               <SalaryCoinsIcon className="h-11 w-11 transition-transform duration-300 group-hover:-rotate-6 motion-reduce:transform-none" />
-              <div>
-                <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-[var(--text-primary)]">
                   Tính nhanh Gross → Net 2026
                 </h3>
-                <p className="text-xs font-medium text-[#065f46]/80">
+                <p className="text-xs font-medium leading-relaxed text-[#065f46]/85">
                   Biểu thuế 5 bậc mới · Giảm trừ bản thân 15,5 triệu
                 </p>
               </div>
@@ -159,20 +159,20 @@ export function PlayfulBentoGrid() {
               ))}
             </div>
 
-            <div className="mt-4 grid gap-3 border-t border-[var(--border-default)]/70 pt-3.5 sm:grid-cols-3">
-              <div>
+            <div className="mt-4 grid gap-3.5 border-t border-[var(--border-default)]/70 pt-4 sm:grid-cols-3">
+              <div className="space-y-1">
                 <p className="text-xs font-medium text-[var(--text-muted)]">Thực nhận Net</p>
-                <p className="text-lg font-bold tracking-[-0.02em] tabular-nums text-[var(--accent-primary)]">
+                <p className="text-lg font-bold tabular-nums text-[var(--accent-primary)]">
                   {formatVnd(salary.netVnd)}
                 </p>
               </div>
-              <div>
+              <div className="space-y-1">
                 <p className="text-xs font-medium text-[var(--text-muted)]">BHXH / YT / TN</p>
                 <p className="text-sm font-semibold tabular-nums text-[var(--accent-sky-text)]">
                   -{formatVnd(salary.totalInsuranceVnd)}
                 </p>
               </div>
-              <div>
+              <div className="space-y-1">
                 <p className="text-xs font-medium text-[var(--text-muted)]">Thuế TNCN</p>
                 <p className="text-sm font-semibold tabular-nums text-[var(--accent-coral-text)]">
                   -{formatVnd(salary.pitVnd)}
@@ -206,13 +206,13 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         <article className="vn-spring-lift group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#fed7aa] bg-gradient-to-br from-[#fff7ed] via-[#fffaf5] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
               <CalendarPinIcon className="h-11 w-11 transition-transform duration-300 group-hover:rotate-6 motion-reduce:transform-none" />
-              <div>
-                <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-[var(--text-primary)]">
                   Tự chọn lịch phỏng vấn
                 </h3>
-                <p className="text-xs font-medium text-[var(--accent-coral-text)]/80">
+                <p className="text-xs font-medium leading-relaxed text-[var(--accent-coral-text)]/85">
                   Khóa slot chống trùng · Gửi ngay file .ics
                 </p>
               </div>
@@ -236,8 +236,8 @@ export function PlayfulBentoGrid() {
                       : "border-[#fed7aa]/80 bg-white/70 hover:bg-white",
                   )}
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold leading-snug text-[var(--text-primary)]">
                       {slot.day} · <span className="tabular-nums">{slot.time}</span>
                     </p>
                     <p className="text-xs text-[var(--text-muted)]">{slot.host}</p>
@@ -274,13 +274,13 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         <article className="vn-spring-lift group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#bae6fd] bg-gradient-to-br from-[#f0f9ff] via-[#f8fcff] to-white p-6 shadow-[var(--shadow-crisp)] hover:shadow-[var(--shadow-raised)] lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
               <CopilotPrismIcon className="h-11 w-11 transition-transform duration-300 group-hover:rotate-12 motion-reduce:transform-none" />
-              <div>
-                <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-[var(--text-primary)]">
                   Hỏi nhanh AI Copilot
                 </h3>
-                <p className="text-xs font-medium text-[var(--accent-sky-text)]/80">
+                <p className="text-xs font-medium leading-relaxed text-[var(--accent-sky-text)]/85">
                   Khóa đúng miền IT · Dẫn link việc làm thật
                 </p>
               </div>
@@ -325,13 +325,13 @@ export function PlayfulBentoGrid() {
         {/* ============================================================ */}
         <article className="vn-spring-lift group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] border border-[#1e293b] bg-[#111827] p-6 text-[#f8fafc] shadow-[0_20px_50px_-28px_rgba(15,23,42,0.45)] lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
               <ScorecardBoardIcon className="h-11 w-11 transition-transform duration-300 group-hover:-rotate-3 motion-reduce:transform-none" />
-              <div>
-                <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-white">
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-white">
                   Mini-ATS 3 cột &amp; Blind Scorecard
                 </h3>
-                <p className="text-xs text-[#94a3b8]">
+                <p className="text-xs leading-relaxed text-[#94a3b8]">
                   Chấm điểm độc lập chống hiệu ứng mỏ neo · Mở khóa sau khi nộp
                 </p>
               </div>

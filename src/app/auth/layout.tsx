@@ -38,7 +38,7 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
             <span>Miễn phí 100% · Phase 1 Beta</span>
           </span>
-          <p className="font-display text-[34px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] xl:text-[40px]">
+          <p className="font-display text-[32px] font-extrabold leading-[1.28] tracking-[-0.015em] text-[var(--text-primary)] xl:text-[38px]">
             Tuyển và tìm việc IT{" "}
             <span className="relative inline-block bg-gradient-to-r from-[#059669] to-[#0284c7] bg-clip-text text-transparent">
               minh bạch
@@ -60,7 +60,7 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
             </span>{" "}
             ngay từ dòng đầu tiên.
           </p>
-          <p className="mt-4 text-[15px] leading-relaxed text-[var(--text-secondary)]">
+          <p className="mt-5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
             Lương Gross/Net công khai, doanh nghiệp xác minh tên miền, phản hồi đo bằng dữ liệu thật.
           </p>
         </div>

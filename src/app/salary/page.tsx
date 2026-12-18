@@ -44,7 +44,7 @@ export default function SalaryCalculatorPage() {
             </span>
           </div>
 
-          <h1 className="font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[40px]">
+          <h1 className="font-display text-[28px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[var(--text-primary)] sm:text-[38px]">
             {t("salaryPage.title")}
           </h1>
 
