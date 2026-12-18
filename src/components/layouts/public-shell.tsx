@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   User,
   LayoutDashboard,
   Shield,
   ChevronDown,
   LogOut,
+  Menu,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
@@ -24,6 +25,13 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -49,10 +57,39 @@ export interface PublicShellProps {
 }
 
 const PUBLIC_NAV_ITEMS = [
-  { href: "/search", labelKey: "nav.jobs" as const },
-  { href: "/companies", labelKey: "nav.companies" as const },
-  { href: "/salary", labelKey: "nav.salary" as const },
+  {
+    href: "/search",
+    labelKey: "nav.jobs" as const,
+    matchPrefixes: ["/search", "/jobs", "/viec-lam-it"] as const,
+  },
+  {
+    href: "/companies",
+    labelKey: "nav.companies" as const,
+    matchPrefixes: ["/companies"] as const,
+  },
+  {
+    href: "/salary",
+    labelKey: "nav.salary" as const,
+    matchPrefixes: ["/salary"] as const,
+  },
+  {
+    href: "/blog",
+    labelKey: "nav.blog" as const,
+    matchPrefixes: ["/blog"] as const,
+  },
 ];
+
+export function isPublicNavActive(
+  pathname: string | null | undefined,
+  matchPrefixes: readonly string[],
+): boolean {
+  if (!pathname) {
+    return false;
+  }
+  return matchPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 const SCROLL_THRESHOLD_PX = 12;
 
@@ -100,13 +137,52 @@ function SignOutMenuItem() {
   );
 }
 
+/** Isolated so `useRouter` is only required when a signed-in user is rendered. */
+function SignOutActionButton({
+  onAfterSignOut,
+  className,
+}: {
+  onAfterSignOut?: () => void;
+  className?: string;
+}) {
+  const router = useRouter();
+
+  async function handleSignOut() {
+    try {
+      await authClient.signOut();
+    } catch {
+      toast.error("Không thể đăng xuất lúc này. Vui lòng thử lại.");
+      return;
+    }
+    onAfterSignOut?.();
+    router.push("/");
+    router.refresh();
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleSignOut}
+      className={cn(
+        "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--status-danger-text)] transition-colors hover:bg-[var(--status-danger-soft)]",
+        className,
+      )}
+    >
+      <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+      <span>{t("common.signOut")}</span>
+    </button>
+  );
+}
+
 export function PublicShell({
   children,
   user,
   heroTone = "light",
   fullBleed = false,
 }: PublicShellProps) {
+  const pathname = usePathname();
   const [copilotOpen, setCopilotOpen] = React.useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const isScrolled = useIsScrolled();
   const isDark = heroTone === "dark" && !isScrolled;
 
@@ -116,12 +192,17 @@ export function PublicShell({
     return () => window.removeEventListener("vnitjobs:open-copilot", onOpenCopilot);
   }, []);
 
-  const navLinkClass = cn(
-    "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors duration-150",
-    isDark
-      ? "text-[var(--stage-text-muted)] hover:bg-white/[0.06] hover:text-[var(--stage-text)]"
-      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
-  );
+  const getNavLinkClass = (isActive: boolean) =>
+    cn(
+      "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors duration-150",
+      isActive
+        ? isDark
+          ? "border-white/20 bg-white/[0.12] font-semibold text-[var(--stage-text)]"
+          : "border-[#a7f3d0] bg-[var(--accent-primary-soft)] font-semibold text-[var(--status-success-text)]"
+        : isDark
+          ? "border-transparent font-medium text-[var(--stage-text-muted)] hover:bg-white/[0.06] hover:text-[var(--stage-text)]"
+          : "border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+    );
 
   const chromeButtonClass = cn(
     "inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[13px] font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] motion-reduce:active:scale-100",
@@ -155,11 +236,19 @@ export function PublicShell({
             </Link>
 
             <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 md:flex">
-              {PUBLIC_NAV_ITEMS.map(({ href, labelKey }) => (
-                <Link key={href} href={href} className={navLinkClass}>
-                  <span>{t(labelKey)}</span>
-                </Link>
-              ))}
+              {PUBLIC_NAV_ITEMS.map(({ href, labelKey, matchPrefixes }) => {
+                const isActive = isPublicNavActive(pathname, matchPrefixes);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={getNavLinkClass(isActive)}
+                  >
+                    <span>{t(labelKey)}</span>
+                  </Link>
+                );
+              })}
             </nav>
           </div>
 
@@ -222,7 +311,7 @@ export function PublicShell({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="hidden items-center gap-1.5 md:flex">
                 <Link
                   href="/auth/sign-in"
                   className={cn(
@@ -238,9 +327,116 @@ export function PublicShell({
                 </Link>
               </div>
             )}
+
+            <button
+              type="button"
+              aria-label="Mở menu điều hướng"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen(true)}
+              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 md:hidden")}
+            >
+              <Menu className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </header>
+
+      <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+        <SheetContent side="right" className="w-full max-w-[320px] p-0">
+          <SheetHeader>
+            <div className="flex items-center gap-2.5">
+              <BrandMark variant="light" size={28} animated={false} />
+              <SheetTitle className="font-display">VN.ITJobs</SheetTitle>
+            </div>
+            <SheetDescription>Điều hướng nhanh danh mục việc làm & công cụ IT 2026</SheetDescription>
+          </SheetHeader>
+
+          <nav aria-label="Điều hướng di động" className="flex flex-1 flex-col gap-1.5 p-4">
+            {PUBLIC_NAV_ITEMS.map(({ href, labelKey, matchPrefixes }) => {
+              const isActive = isPublicNavActive(pathname, matchPrefixes);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    "flex min-h-[44px] items-center justify-between rounded-lg border px-3.5 text-sm transition-colors",
+                    isActive
+                      ? "border-[#a7f3d0] bg-[var(--accent-primary-soft)] font-semibold text-[var(--status-success-text)]"
+                      : "border-transparent font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]",
+                  )}
+                >
+                  <span>{t(labelKey)}</span>
+                  {isActive ? (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-[var(--accent-primary)]"
+                    />
+                  ) : null}
+                </Link>
+              );
+            })}
+
+            <div className="my-2 border-t border-[var(--border-default)]" />
+
+            {user ? (
+              <div className="flex flex-col gap-1">
+                <div className="px-3 py-1.5">
+                  <div className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                    {user.name}
+                  </div>
+                  <div className="truncate text-xs text-[var(--text-muted)]">{user.email}</div>
+                </div>
+                <Link
+                  href="/candidate"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <User className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("nav.candidate")}</span>
+                </Link>
+                <Link
+                  href="/workspace"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <LayoutDashboard className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("nav.workspace")}</span>
+                </Link>
+                {user.platformRole === "admin" || user.platformRole === "superadmin" ? (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    <Shield className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t("nav.admin")}</span>
+                  </Link>
+                ) : null}
+                <SignOutActionButton onAfterSignOut={() => setMobileMenuOpen(false)} />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 pt-1">
+                <Link
+                  href="/auth/sign-in"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(buttonVariants({ variant: "outline", size: "default" }), "w-full justify-center")}
+                >
+                  {t("common.signIn")}
+                </Link>
+                <Link
+                  href="/auth/sign-up"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(buttonVariants({ variant: "default", size: "default" }), "w-full justify-center")}
+                >
+                  {t("common.signUp")}
+                </Link>
+              </div>
+            )}
+          </nav>
+        </SheetContent>
+      </Sheet>
 
       <main
         className={cn(

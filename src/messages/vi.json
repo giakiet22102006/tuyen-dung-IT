@@ -12,12 +12,13 @@
     "signIn": "Đăng nhập",
     "signUp": "Đăng ký",
     "signOut": "Đăng xuất",
-    "freeBeta": "Miễn phí 100% — Phase 1 Free Beta"
+    "freeBeta": "Miễn phí 100% — Free Beta"
   },
   "nav": {
     "jobs": "Việc làm IT",
     "companies": "Công ty",
     "salary": "Tính lương 2026",
+    "blog": "Cẩm nang IT",
     "aiCopilot": "Trợ lý AI",
     "aiShortcut": "⌘K",
     "workspace": "Workspace HR",
@@ -25,6 +26,7 @@
     "admin": "Quản trị hệ thống"
   },
   "candidate": {
+    "overview": "Tổng quan",
     "profileAndCv": "Hồ sơ & CV",
     "cvVault": "Kho CV",
     "applications": "Đơn ứng tuyển",
@@ -58,7 +60,8 @@
     "nameLabel": "Họ và tên",
     "continueWithGoogle": "Tiếp tục với Google",
     "twoFactorTitle": "Xác thực hai lớp (2FA)",
-    "verifyEmailTitle": "Xác thực email"
+    "verifyEmailTitle": "Xác thực email",
+    "forgotPasswordTitle": "Đặt lại mật khẩu"
   },
   "copilot": {
     "title": "Trợ lý nghề nghiệp AI",
@@ -298,10 +301,10 @@
   "blog": {
     "title": "Góc chia sẻ nghề nghiệp IT",
     "subtitle": "Tổng hợp kiến thức phỏng vấn, lương thưởng 2026 và xây dựng sự nghiệp phần mềm tại Việt Nam.",
-    "phaseOneNotice": "Chuyên mục bài viết biên tập sâu sẽ ra mắt sau giai đoạn Phase 1 Free Beta. Trong thời gian này, bạn có thể khám phá việc làm IT minh bạch và công cụ tính lương 2026.",
+    "phaseOneNotice": "Khám phá các bài viết chuyên sâu về thuế TNCN 2026, cách viết CV IT chuẩn ATS và chiến lược đàm phán lương.",
     "backToJobs": "Khám phá việc làm IT",
     "featuredTopicsTitle": "Chủ đề đang được cộng đồng quan tâm",
-    "redirectNotice": "Bài viết cũ đã được gom về trung tâm tài nguyên VN.ITJobs v2."
+    "redirectNotice": "Bài viết đã được cập nhật tại Cẩm nang IT VN.ITJobs."
   },
   "candidateProfile": {
     "title": "Hồ sơ IT thông minh",
@@ -438,7 +441,7 @@
     "timelineTitle": "Lịch sử tiến trình (Minh bạch)",
     "cvVersionLabel": "CV đã nộp (v{version})",
     "downloadSnapshot": "Xem bản CV đã nộp",
-    "swapCvAction": "Đổi CV (In-Place Swap)",
+    "swapCvAction": "Cập nhật CV mới",
     "swapCvHint": "Chỉ cho phép cập nhật CV khi hồ sơ còn ở bước Đã nộp (Applied).",
     "swapCvDisabled": "Hồ sơ đã chuyển sang bước tiếp theo nên không thể đổi CV.",
     "withdrawAction": "Rút hồ sơ",
@@ -458,7 +461,7 @@
   "jdCvFit": {
     "title": "Phân tích mức độ phù hợp JD – CV (AI)",
     "subtitle": "Kiểm tra nhanh kỹ năng khớp/thiếu và 3 gợi ý chỉnh sửa CV cụ thể trước khi bấm ứng tuyển.",
-    "privacyNotice": "Phase 1 Free Tier: Mọi email, số điện thoại, CCCD, địa chỉ và họ tên đều được tự động che bằng redactCvPii() trước khi gửi tới Gemini AI.",
+    "privacyNotice": "Mọi email, số điện thoại, CCCD, địa chỉ và họ tên trong CV đều được tự động che ẩn danh trước khi gửi tới trợ lý AI phân tích.",
     "optInLabel": "Tôi đồng ý phân tích nội dung CV (đã ẩn thông tin định danh cá nhân) để so khớp với mô tả công việc này.",
     "analyzeButton": "Phân tích mức độ phù hợp",
     "analyzing": "Đang phân tích JD – CV...",
@@ -795,7 +798,7 @@
   },
   "staticPages": {
     "aboutTitle": "Về VN.ITJobs — Nền tảng tuyển dụng IT minh bạch",
-    "aboutSubtitle": "Xây dựng cho cộng đồng lập trình viên và nhà tuyển dụng kỹ thuật tại Việt Nam — 100% miễn phí ở giai đoạn Phase 1 Free Beta.",
+    "aboutSubtitle": "Xây dựng cho cộng đồng lập trình viên và nhà tuyển dụng kỹ thuật tại Việt Nam — miễn phí 100% trong giai đoạn Free Beta.",
     "contactTitle": "Liên hệ & Góp ý",
     "contactSubtitle": "Gửi phản hồi sản phẩm, báo lỗi kỹ thuật hoặc báo cáo tin tuyển dụng đáng ngờ tới đội ngũ vận hành VN.ITJobs.",
     "contactCategoryLabel": "Phân loại",
@@ -806,7 +809,7 @@
     "contactSuccess": "Cảm ơn bạn! Phản hồi của bạn đã được ghi nhận vào hàng đợi xử lý của quản trị viên.",
     "privacyTitle": "Chính sách bảo mật & Tuân thủ Luật 91/2025/QH15",
     "privacySubtitle": "Minh bạch tuyệt đối cách VN.ITJobs thu thập, bảo vệ, ẩn danh PII trước khi gọi AI và tự động hủy CV không trúng tuyển sau 30 ngày.",
-    "docsTitle": "Tài liệu Developer & AI Agent Readiness v2",
+    "docsTitle": "Tài liệu API công khai & Tích hợp AI Agent",
     "docsSubtitle": "Tích hợp tìm kiếm việc làm IT công khai, tính lương 2026 chuẩn pháp lý và giao thức MCP / OpenAPI 3.1 / RFC 9727 trên vnitjobs.me."
   },
   "jobAlerts": {
