@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, count, eq, gte, isNull, lt } from "drizzle-orm";
 import {
+  CalendarClock,
+  CheckCircle2,
   Clock,
   Plus,
   ShieldAlert,
   UserPlus,
+  Users,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import {
   KpiActiveJobsSticker,
   KpiPublishVelocitySticker,
@@ -28,16 +32,20 @@ import {
   jobs,
   organizations,
   talentInvites,
-  type OrgRole,
   type OrgVerificationStatus,
 } from "@/db/schema";
 import { ForbiddenError, requireOrgMember } from "@/features/auth/guards";
+import {
+  WORKSPACE_ROLE_BADGE_VARIANTS,
+  WORKSPACE_ROLE_LABEL_KEYS,
+} from "@/features/workspace/role-meta";
 import {
   DAILY_TALENT_INVITE_CAP,
   FREE_ACTIVE_JOB_LIMIT,
   FREE_MONTHLY_PUBLISH_CAP,
 } from "@/lib/constants";
-import { t, type MessageKey } from "@/lib/i18n";
+import { getVnStartOfDay } from "@/lib/datetime";
+import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
   title: t("workspace.overview"),
@@ -47,19 +55,23 @@ interface WorkspaceOverviewPageProps {
   params: Promise<{ orgSlug: string }>;
 }
 
-const ROLE_LABEL_KEYS: Record<OrgRole, MessageKey> = {
-  owner: "workspace.roles.owner",
-  company_admin: "workspace.roles.company_admin",
-  recruiter: "workspace.roles.recruiter",
-  hiring_manager: "workspace.roles.hiring_manager",
-};
-
-function renderVerificationBadge(status: OrgVerificationStatus) {
-  if (status === "verified") {
+function renderVerificationBadge(
+  status: OrgVerificationStatus,
+  verifiedEmailDomains: readonly string[],
+) {
+  if (status === "verified" && verifiedEmailDomains.length > 0) {
     return (
       <Badge variant="sky" className="gap-1">
         <VerifiedSealIcon className="h-3.5 w-3.5" />
         <span>Verified Domain</span>
+      </Badge>
+    );
+  }
+  if (status === "verified") {
+    return (
+      <Badge variant="success" className="gap-1">
+        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        <span>Doanh nghiệp đã xác minh</span>
       </Badge>
     );
   }
@@ -96,13 +108,13 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
 
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const startOfToday = new Date(now);
-  startOfToday.setUTCHours(0, 0, 0, 0);
+  const startOfToday = getVnStartOfDay(now);
 
   const [[orgDetails], [activeJobsAgg], [monthlyPublishedAgg], [dailyInvitesAgg]] =
     await Promise.all([
       db
         .select({
+          logoUrl: organizations.logoUrl,
           freeActiveJobLimit: organizations.freeActiveJobLimit,
           freeMonthlyPublishCap: organizations.freeMonthlyPublishCap,
           dailyTalentInviteCap: organizations.dailyTalentInviteCap,
@@ -149,9 +161,15 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
   const activeJobsCount = activeJobsAgg?.total ?? 0;
   const monthlyPublishedCount = monthlyPublishedAgg?.total ?? 0;
   const dailyInvitesCount = dailyInvitesAgg?.total ?? 0;
+  const verifiedDomains = orgDetails?.verifiedEmailDomains ?? [];
+
+  const isHiringManager = ctx.member.role === "hiring_manager";
+  const canManageTeam = ctx.member.role === "owner" || ctx.member.role === "company_admin";
+  const basePath = `/workspace/${ctx.organization.slug}`;
 
   const quotaMeters = [
     {
+      href: `${basePath}/jobs`,
       label: "Tin tuyển dụng đang mở",
       used: activeJobsCount,
       limit: activeJobLimit,
@@ -162,6 +180,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       hoverBorderClass: "hover:border-[#6ee7b7]",
     },
     {
+      href: `${basePath}/jobs`,
       label: "Lượt đăng mới trong 30 ngày",
       used: monthlyPublishedCount,
       limit: monthlyPublishCap,
@@ -171,16 +190,21 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       barColor: "bg-[var(--accent-coral)]",
       hoverBorderClass: "hover:border-[#fdba74]",
     },
-    {
-      label: "Lời mời Talent Pool hôm nay",
-      used: dailyInvitesCount,
-      limit: dailyInviteCap,
-      unitText: `${dailyInvitesCount}/${dailyInviteCap} lời mời Talent Pool / ngày`,
-      sticker: KpiTalentRadarSticker,
-      iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
-      barColor: "bg-[var(--accent-sky)]",
-      hoverBorderClass: "hover:border-[#7dd3fc]",
-    },
+    ...(!isHiringManager
+      ? [
+          {
+            href: `${basePath}/talent`,
+            label: "Lời mời Talent Pool hôm nay",
+            used: dailyInvitesCount,
+            limit: dailyInviteCap,
+            unitText: `${dailyInvitesCount}/${dailyInviteCap} lời mời Talent Pool / ngày`,
+            sticker: KpiTalentRadarSticker,
+            iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
+            barColor: "bg-[var(--accent-sky)]",
+            hoverBorderClass: "hover:border-[#7dd3fc]",
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -191,81 +215,133 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
           className="vn-daylight-mesh pointer-events-none absolute inset-0 opacity-75"
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <Badge variant="success" className="gap-1.5">
-                <NavOverviewCraftIcon className="h-3.5 w-3.5" />
-                <span>Tổng quan Workspace</span>
-              </Badge>
-              {renderVerificationBadge(ctx.organization.verificationStatus)}
-              <Badge variant="secondary">{t(ROLE_LABEL_KEYS[ctx.member.role])}</Badge>
+          <div className="flex min-w-0 items-start gap-3.5">
+            <CompanyLogo
+              name={ctx.organization.name}
+              slug={ctx.organization.slug}
+              logoUrl={orgDetails?.logoUrl ?? null}
+              size="lg"
+              className="mt-0.5"
+            />
+            <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <Badge variant="success" className="gap-1.5">
+                  <NavOverviewCraftIcon className="h-3.5 w-3.5" />
+                  <span>Tổng quan Workspace</span>
+                </Badge>
+                {renderVerificationBadge(ctx.organization.verificationStatus, verifiedDomains)}
+                <Badge variant={WORKSPACE_ROLE_BADGE_VARIANTS[ctx.member.role]}>
+                  {t(WORKSPACE_ROLE_LABEL_KEYS[ctx.member.role])}
+                </Badge>
+              </div>
+              <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
+                {ctx.organization.name}
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                Hạn mức Phase 1 Free Beta và tình trạng vận hành tuyển dụng của{" "}
+                <span className="font-semibold text-[var(--text-primary)]">
+                  {ctx.organization.name}
+                </span>
+                .
+              </p>
             </div>
-            <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
-              {ctx.organization.name}
-            </h1>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Hạn mức Phase 1 Free Beta và tình trạng vận hành của workspace{" "}
-              <span className="font-mono text-xs">/workspace/{ctx.organization.slug}</span>.
-            </p>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Link
-              href={`/workspace/${ctx.organization.slug}/team`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Quản lý thành viên</span>
-            </Link>
-            <Link
-              href={`/workspace/${ctx.organization.slug}/jobs/new`}
-              className={buttonVariants({ variant: "default", size: "sm" })}
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Đăng tin mới</span>
-            </Link>
+            {isHiringManager ? (
+              <>
+                <Link
+                  href={`${basePath}/availability`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <CalendarClock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Cập nhật lịch trống PV</span>
+                </Link>
+                <Link
+                  href={`${basePath}/applicants`}
+                  className={buttonVariants({ variant: "default", size: "sm" })}
+                >
+                  <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Mở danh sách ứng viên (ATS)</span>
+                </Link>
+              </>
+            ) : (
+              <>
+                {canManageTeam ? (
+                  <Link
+                    href={`${basePath}/team`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Quản lý thành viên</span>
+                  </Link>
+                ) : null}
+                <Link
+                  href={`${basePath}/jobs/new`}
+                  className={buttonVariants({ variant: "default", size: "sm" })}
+                >
+                  <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Đăng tin mới</span>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={isHiringManager ? "grid gap-4 md:grid-cols-2" : "grid gap-4 md:grid-cols-3"}>
         {quotaMeters.map(
-          ({ label, used, limit, unitText, sticker: Sticker, iconWellClass, barColor, hoverBorderClass }) => {
+          ({
+            href,
+            label,
+            used,
+            limit,
+            unitText,
+            sticker: Sticker,
+            iconWellClass,
+            barColor,
+            hoverBorderClass,
+          }) => {
             const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
             return (
-              <Card
+              <Link
                 key={label}
-                className={`vn-spring-lift shadow-[var(--shadow-crisp)] ${hoverBorderClass}`}
+                href={href}
+                className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/30"
               >
-                <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
-                  <CardDescription className="text-xs font-semibold text-[var(--text-secondary)]">
-                    {label}
-                  </CardDescription>
-                  <span
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWellClass}`}
-                  >
-                    <Sticker className="h-8 w-8" />
-                  </span>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  <p className="font-display text-lg font-bold text-[var(--text-primary)] tabular-nums">
-                    {unitText}
-                  </p>
-                  <div
-                    role="progressbar"
-                    aria-label={label}
-                    aria-valuenow={used}
-                    aria-valuemin={0}
-                    aria-valuemax={limit}
-                    className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
-                  >
+                <Card
+                  className={`vn-spring-lift h-full shadow-[var(--shadow-crisp)] ${hoverBorderClass}`}
+                >
+                  <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+                    <CardDescription className="text-xs font-semibold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+                      {label}
+                    </CardDescription>
+                    <span
+                      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWellClass}`}
+                    >
+                      <Sticker className="h-8 w-8" />
+                    </span>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-3">
+                    <p className="font-display text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                      {unitText}
+                    </p>
                     <div
-                      className={`h-full rounded-full ${barColor}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
+                      role="progressbar"
+                      aria-label={label}
+                      aria-valuenow={used}
+                      aria-valuemin={0}
+                      aria-valuemax={limit}
+                      className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+                    >
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             );
           },
         )}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   Clock,
   Loader2,
@@ -15,12 +16,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { TalentInviteStatus } from "@/db/schema";
 import { cancelTalentInviteAction } from "@/features/talent-pool/actions";
 import type { OrgSentTalentInviteItem } from "@/features/talent-pool/schemas";
+import { formatVnDate } from "@/lib/datetime";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export interface SentInvitesTableProps {
   orgSlug: string;
@@ -49,13 +52,7 @@ function getStatusBadgeConfig(status: TalentInviteStatus): {
 }
 
 function formatDateVn(value: Date | string): string {
-  const date = typeof value === "string" ? new Date(value) : value;
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
+  return formatVnDate(value);
 }
 
 export function SentInvitesTable({
@@ -242,10 +239,17 @@ export function SentInvitesTable({
                         <span>{t("talentPool.cancelInviteAction")}</span>
                       </Button>
                     ) : invite.status === "accepted" && invite.resultingApplicationId ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--status-success-text)]">
+                      <Link
+                        href={`/workspace/${orgSlug}/jobs/${invite.jobId}/ats?appId=${encodeURIComponent(invite.resultingApplicationId)}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "border-[#a7f3d0] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)] hover:bg-[var(--accent-primary-soft)]/80",
+                        )}
+                      >
                         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>Đã tạo hồ sơ ATS</span>
-                      </span>
+                        <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
                     ) : (
                       <span className="text-xs text-[var(--text-muted)]">—</span>
                     )}
