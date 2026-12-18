@@ -284,12 +284,15 @@ describe("Track 5 — PWA Service Worker v4, Offline Fallback & Root Manifest", 
     }
 
     const offlineHtml = readFileSync(path.join(root, "public/offline.html"), "utf8");
-    expect(offlineHtml).toContain("#FAFAF8");
+    expect(offlineHtml).toContain("#0B101B");
+    expect(offlineHtml).toContain("#FAFAFA");
     expect(offlineHtml).toContain("#FFFFFF");
-    expect(offlineHtml).toContain("#E7E5E4");
-    expect(offlineHtml).toContain("#1D4ED8");
-    expect(offlineHtml).toContain("#1C1917");
+    expect(offlineHtml).toContain("#E4E4E7");
+    expect(offlineHtml).toContain("#059669");
+    expect(offlineHtml).toContain("#09090B");
     expect(offlineHtml).toContain("/icons/icon-192.png");
+    expect(offlineHtml).not.toContain("#1D4ED8");
+    expect(offlineHtml).not.toContain("#FAFAF8");
     expect(offlineHtml).not.toContain("#000071");
     expect(offlineHtml).not.toContain("#0088FF");
     expect(offlineHtml).not.toContain("/assets/images/");

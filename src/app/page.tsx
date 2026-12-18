@@ -297,26 +297,28 @@ export default async function HomePage() {
                 aria-label="Chỉ số minh bạch"
                 className="vn-reveal grid divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-crisp)] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
               >
-                <div className="flex items-baseline gap-2.5 px-5 py-4">
-                  <span className="h-2 w-2 self-center rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-primary)]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
+                  <span className="whitespace-nowrap font-mono text-2xl font-semibold tabular-nums text-[var(--accent-primary)]">
                     {stats.activeJobsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">vị trí IT đang tuyển</span>
                 </div>
-                <div className="flex items-baseline gap-2.5 px-5 py-4">
-                  <span className="h-2 w-2 self-center rounded-full bg-[var(--accent-sky)]" aria-hidden="true" />
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky-text)]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-sky)]" aria-hidden="true" />
+                  <span className="whitespace-nowrap font-mono text-2xl font-semibold tabular-nums text-[var(--accent-sky-text)]">
                     {stats.verifiedOrgsCount}
                   </span>
                   <span className="text-sm text-[var(--text-secondary)]">doanh nghiệp đã xác thực</span>
                 </div>
-                <div className="flex items-baseline gap-2.5 px-5 py-4">
-                  <span className="h-2 w-2 self-center rounded-full bg-[var(--accent-coral)]" aria-hidden="true" />
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-coral-text)]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-coral)]" aria-hidden="true" />
+                  <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
                     {slaDisplay}
                   </span>
-                  <span className="text-sm text-[var(--text-secondary)]">phản hồi 90 ngày</span>
+                  <span className="whitespace-nowrap text-sm text-[var(--text-secondary)]">
+                    phản hồi 90 ngày
+                  </span>
                 </div>
               </section>
 

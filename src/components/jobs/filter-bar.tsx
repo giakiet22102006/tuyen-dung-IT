@@ -56,7 +56,7 @@ interface ActiveToken {
 }
 
 const SELECT_CLASS =
-  "h-10 min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
+  "h-10 min-h-[40px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 sm:w-auto";
 
 export function FilterBar({
   filters,
@@ -333,7 +333,7 @@ export function FilterBar({
           aria-pressed={filters.verifiedDomainOnly}
           onClick={() => applyFilters({ verifiedDomainOnly: !filters.verifiedDomainOnly })}
           className={cn(
-            "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+            "inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 sm:w-auto sm:justify-start",
             filters.verifiedDomainOnly
               ? "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]"
               : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-sky)]/50 hover:bg-[var(--accent-sky-soft)]/40 hover:text-[var(--accent-sky-text)]",
