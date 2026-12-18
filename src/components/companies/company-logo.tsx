@@ -16,12 +16,12 @@ export interface CompanyLogoProps {
   decorative?: boolean;
 }
 
-const SIZE_CLASSES: Record<CompanyLogoSize, { box: string; text: string }> = {
-  xs: { box: "h-9 w-9 rounded-[10px]", text: "text-xs" },
-  sm: { box: "h-11 w-11 rounded-[11px]", text: "text-xs" },
-  md: { box: "h-12 w-12 rounded-[12px]", text: "text-sm" },
-  lg: { box: "h-14 w-14 rounded-[13px]", text: "text-base" },
-  xl: { box: "h-16 w-16 rounded-[14px]", text: "text-lg" },
+const SIZE_CLASSES: Record<CompanyLogoSize, { box: string; pad: string; text: string }> = {
+  xs: { box: "h-9 w-9 rounded-[10px]", pad: "p-1", text: "text-xs" },
+  sm: { box: "h-11 w-11 rounded-[11px]", pad: "p-1.5", text: "text-xs" },
+  md: { box: "h-12 w-12 rounded-[12px]", pad: "p-1.5", text: "text-sm" },
+  lg: { box: "h-14 w-14 rounded-[13px]", pad: "p-2", text: "text-base" },
+  xl: { box: "h-16 w-16 rounded-[14px]", pad: "p-2", text: "text-lg" },
 };
 
 const PATTERN_ACCENT_BY_TONE: Record<
@@ -112,7 +112,7 @@ export function CompanyLogo({
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden border select-none",
         sizeSpec.box,
         showImage
-          ? "border-[var(--border-default)] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+          ? cn("border-[var(--border-default)] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]", sizeSpec.pad)
           : cn(tone.className, "shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"),
         interactive &&
           "transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105 motion-reduce:transform-none",

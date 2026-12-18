@@ -7,6 +7,7 @@ import {
 } from "@/components/companies/company-logo";
 import { buildJobPostingJsonLd } from "@/features/seo/json-ld";
 import { updateCompanyProfileSchema } from "@/features/workspace/verification/schemas";
+import { isPortfolioDemoOrg, isShowcaseOrg } from "@/lib/demo-showcase";
 import { sniffCompanyLogoImage } from "@/lib/image-sniff";
 import { extractManagedLogoStorageKey } from "@/lib/storage";
 
@@ -171,5 +172,18 @@ describe("extractManagedLogoStorageKey & company profile schema", () => {
 
     const org = jsonLd.hiringOrganization as Record<string, unknown>;
     expect(org.logo).toBe("https://vnitjobs.me/logos/companies/techviet-labs.svg");
+  });
+
+  it("identifies real-brand portfolio demo orgs separately from legacy test seed orgs", () => {
+    expect(isPortfolioDemoOrg("vng-corporation")).toBe(true);
+    expect(isPortfolioDemoOrg("fpt-software")).toBe(true);
+    expect(isPortfolioDemoOrg("momo")).toBe(true);
+    expect(isPortfolioDemoOrg("shopee-vietnam")).toBe(true);
+    expect(isPortfolioDemoOrg("viettel-solutions")).toBe(true);
+    expect(isPortfolioDemoOrg("grab-vietnam")).toBe(true);
+    expect(isPortfolioDemoOrg("techviet-labs")).toBe(false);
+    expect(isShowcaseOrg("techviet-labs")).toBe(true);
+    expect(isShowcaseOrg("vng-corporation")).toBe(true);
+    expect(isShowcaseOrg("real-employer-xyz")).toBe(false);
   });
 });

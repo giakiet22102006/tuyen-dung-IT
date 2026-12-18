@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { COMPANY_MODELS, type CompanyModel } from "@/db/schema";
 import { listVerifiedCompanies } from "@/features/companies/queries";
+import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
 import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
@@ -199,6 +200,11 @@ export default async function CompaniesPage({
                           <Badge variant="sky">
                             <VerifiedSealIcon className="h-3.5 w-3.5" />
                             Verified Domain
+                          </Badge>
+                        ) : null}
+                        {isPortfolioDemoOrg(company.slug) ? (
+                          <Badge variant="outline" className="text-[var(--text-muted)]">
+                            {PORTFOLIO_DEMO_BADGE_LABEL}
                           </Badge>
                         ) : null}
                       </div>

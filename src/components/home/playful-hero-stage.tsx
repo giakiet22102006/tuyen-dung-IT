@@ -119,20 +119,23 @@ export function PlayfulHeroStage() {
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <CompanyLogo
-              name="TechViet Labs"
-              slug="techviet-labs"
-              logoUrl="/logos/companies/techviet-labs.svg"
+              name="VNG Corporation"
+              slug="vng-corporation"
+              logoUrl="/logos/companies/vng-corporation.svg"
               size="md"
               decorative
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-sm font-semibold text-[var(--text-primary)]">
-                  TechViet Labs
+                  VNG Corporation
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-sky-text)]">
                   <VerifiedSealIcon className="h-3.5 w-3.5" />
                   Verified
+                </span>
+                <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                  Demo
                 </span>
               </div>
               <p className="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)]">

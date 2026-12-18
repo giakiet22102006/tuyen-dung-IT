@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   HelpCircle,
+  Info,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
@@ -24,6 +25,7 @@ import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-
 import { auth } from "@/lib/auth";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { APP_URL_DEFAULT } from "@/lib/constants";
+import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 import { t } from "@/lib/i18n";
@@ -59,9 +61,10 @@ export async function generateMetadata({
     alternates: {
       canonical: `${APP_URL_DEFAULT}/jobs/${job.slug}`,
     },
-    robots: job.isAcceptingApplications
-      ? { index: true, follow: true }
-      : { index: false, follow: true },
+    robots:
+      job.isAcceptingApplications && !isPortfolioDemoOrg(job.organization.slug)
+        ? { index: true, follow: true }
+        : { index: false, follow: false },
   };
 }
 
@@ -114,9 +117,11 @@ export default async function JobDetailPage({
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
 
-  const jsonLdScript = job.isAcceptingApplications
-    ? serializeJsonLdSafe(buildJobPostingJsonLd(job))
-    : null;
+  const isDemoJob = isPortfolioDemoOrg(job.organization.slug);
+  const jsonLdScript =
+    job.isAcceptingApplications && !isDemoJob
+      ? serializeJsonLdSafe(buildJobPostingJsonLd(job))
+      : null;
 
   return (
     <PublicShellServer>
@@ -139,6 +144,21 @@ export default async function JobDetailPage({
         <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         <span className="truncate font-medium text-[var(--text-primary)]">{job.title}</span>
       </nav>
+
+      {/* Portfolio Demo Disclaimer */}
+      {isDemoJob ? (
+        <div
+          role="note"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)]/70 px-4 py-3 text-sm text-[var(--accent-sky-text)]"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong>{PORTFOLIO_DEMO_BADGE_LABEL}:</strong> Tin tuyển dụng, khung lương và tốc độ
+            phản hồi này là <strong>dữ liệu minh họa</strong> cho dự án VN.ITJobs, không phải thông
+            báo tuyển dụng chính thức từ {job.organization.name}.
+          </p>
+        </div>
+      ) : null}
 
       {/* Graceful Closed / Paused Banner */}
       {!job.isAcceptingApplications ? (

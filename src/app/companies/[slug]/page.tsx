@@ -11,6 +11,7 @@ import {
   Briefcase,
   ChevronRight,
   ExternalLink,
+  Info,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
@@ -25,6 +26,7 @@ import {
 import { getPublicCompanyBySlug } from "@/features/companies/queries";
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
+import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
@@ -59,6 +61,9 @@ export async function generateMetadata({
     alternates: {
       canonical: `${APP_URL_DEFAULT}/companies/${company.slug}`,
     },
+    ...(isPortfolioDemoOrg(company.slug)
+      ? { robots: { index: false, follow: false } }
+      : {}),
   };
 }
 
@@ -116,6 +121,7 @@ export default async function CompanyDetailPage({
     ? sanitizeRichHtml(company.descriptionHtml)
     : "";
   const safeWebsiteUrl = toSafeHttpUrl(company.websiteUrl);
+  const isDemoOrg = isPortfolioDemoOrg(company.slug);
 
   return (
     <PublicShellServer>
@@ -131,6 +137,20 @@ export default async function CompanyDetailPage({
         <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         <span className="truncate font-medium text-[var(--text-primary)]">{company.name}</span>
       </nav>
+
+      {isDemoOrg ? (
+        <div
+          role="note"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)]/70 px-4 py-3 text-sm text-[var(--accent-sky-text)]"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong>{PORTFOLIO_DEMO_BADGE_LABEL}:</strong> Hồ sơ doanh nghiệp, chỉ số phản hồi SLA
+            và danh sách vị trí tuyển dụng tại đây là <strong>dữ liệu minh họa</strong> cho dự án
+            VN.ITJobs, không phải thông báo tuyển dụng chính thức của {company.name}.
+          </p>
+        </div>
+      ) : null}
 
       {/* Company Header */}
       <Card className="mb-6 shadow-[var(--shadow-crisp)]">

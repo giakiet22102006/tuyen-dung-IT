@@ -8,6 +8,7 @@ import { SaveJobButton } from "@/features/candidate/engagement/components/save-j
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import type { PublicJobCardItem } from "@/features/jobs/queries";
 import { getSkillCategoryTone } from "@/lib/brand-color";
+import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,7 @@ export function JobCard({
   const levelLabel = t(`jobs.levels.${job.level}`);
 
   const isGrid = layout === "grid";
+  const isDemoListing = isPortfolioDemoOrg(job.organization.slug);
 
   return (
     <article
@@ -109,6 +111,11 @@ export function JobCard({
               <Badge variant="sky">
                 <VerifiedSealIcon className="h-3.5 w-3.5" />
                 Verified Domain
+              </Badge>
+            ) : null}
+            {isDemoListing ? (
+              <Badge variant="outline" className="text-[var(--text-muted)]">
+                {PORTFOLIO_DEMO_BADGE_LABEL}
               </Badge>
             ) : null}
           </div>

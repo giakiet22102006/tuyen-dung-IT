@@ -37,6 +37,11 @@ import {
 } from "@/features/jobs/queries";
 import { listVerifiedCompanies } from "@/features/companies/queries";
 import { getSkillCategoryTone } from "@/lib/brand-color";
+import {
+  isPortfolioDemoOrg,
+  isShowcaseOrg,
+  PORTFOLIO_DEMO_BADGE_LABEL,
+} from "@/lib/demo-showcase";
 import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT, FREE_ACTIVE_JOB_LIMIT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
@@ -103,8 +108,6 @@ const QUICK_CHIPS = [
   },
 ];
 
-const SHOWCASE_ORG_SLUGS = new Set(["techviet-labs", "saigoncloud", "hanoi-ai-labs"]);
-
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
@@ -169,7 +172,7 @@ export default async function HomePage() {
 
   const hasLiveJobs = stats.activeJobsCount > 0;
   const hasShowcaseData = featuredJobsResult.items.some((job) =>
-    SHOWCASE_ORG_SLUGS.has(job.organization.slug)
+    isShowcaseOrg(job.organization.slug)
   );
   const slaDisplay =
     stats.avgResponseRate !== null && stats.medianResponseHours !== null
@@ -521,12 +524,19 @@ export default async function HomePage() {
                           </div>
                         </div>
 
-                        {company.hasVerifiedDomain ? (
-                          <Badge variant="sky" className="shrink-0">
-                            <VerifiedSealIcon className="h-3.5 w-3.5" />
-                            Verified
-                          </Badge>
-                        ) : null}
+                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                          {company.hasVerifiedDomain ? (
+                            <Badge variant="sky">
+                              <VerifiedSealIcon className="h-3.5 w-3.5" />
+                              Verified
+                            </Badge>
+                          ) : null}
+                          {isPortfolioDemoOrg(company.slug) ? (
+                            <Badge variant="outline" className="text-[var(--text-muted)]">
+                              {PORTFOLIO_DEMO_BADGE_LABEL}
+                            </Badge>
+                          ) : null}
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between border-t border-[var(--border-default)] pt-3 text-[13px]">
