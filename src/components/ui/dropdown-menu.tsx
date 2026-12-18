@@ -3,9 +3,13 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+type PendingFocusTarget = "first" | "last" | null;
+
 interface DropdownMenuContextValue {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: (open: boolean, options?: { restoreFocus?: boolean }) => void;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  pendingFocusRef: React.MutableRefObject<PendingFocusTarget>;
 }
 
 const DropdownMenuContext = React.createContext<DropdownMenuContextValue | null>(null);
@@ -18,6 +22,17 @@ function useDropdownMenuContext(): DropdownMenuContextValue {
   return ctx;
 }
 
+function getEnabledMenuItems(menu: HTMLElement | null): HTMLElement[] {
+  if (!menu) {
+    return [];
+  }
+  return Array.from(
+    menu.querySelectorAll<HTMLElement>(
+      '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])',
+    ),
+  );
+}
+
 export interface DropdownMenuProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -27,15 +42,20 @@ export interface DropdownMenuProps {
 export function DropdownMenu({ open, onOpenChange, children }: DropdownMenuProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const pendingFocusRef = React.useRef<PendingFocusTarget>(null);
   const isControlled = open !== undefined;
   const currentOpen = isControlled ? open : uncontrolledOpen;
 
   const setOpen = React.useCallback(
-    (next: boolean) => {
+    (next: boolean, options?: { restoreFocus?: boolean }) => {
       if (!isControlled) {
         setUncontrolledOpen(next);
       }
       onOpenChange?.(next);
+      if (!next && options?.restoreFocus && triggerRef.current?.isConnected) {
+        triggerRef.current.focus();
+      }
     },
     [isControlled, onOpenChange],
   );
@@ -53,7 +73,8 @@ export function DropdownMenu({ open, onOpenChange, children }: DropdownMenuProps
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setOpen(false);
+        event.preventDefault();
+        setOpen(false, { restoreFocus: true });
       }
     };
 
@@ -66,8 +87,10 @@ export function DropdownMenu({ open, onOpenChange, children }: DropdownMenuProps
   }, [currentOpen, setOpen]);
 
   return (
-    <DropdownMenuContext.Provider value={{ open: currentOpen, setOpen }}>
-      <div ref={containerRef} className="relative inline-block text-left">
+    <DropdownMenuContext.Provider
+      value={{ open: currentOpen, setOpen, triggerRef, pendingFocusRef }}
+    >
+      <div ref={containerRef} className="relative inline-block min-w-0 max-w-full text-left">
         {children}
       </div>
     </DropdownMenuContext.Provider>
@@ -77,12 +100,14 @@ export function DropdownMenu({ open, onOpenChange, children }: DropdownMenuProps
 export function DropdownMenuTrigger({
   className,
   onClick,
+  onKeyDown,
   children,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { open, setOpen } = useDropdownMenuContext();
+  const { open, setOpen, triggerRef, pendingFocusRef } = useDropdownMenuContext();
   return (
     <button
+      ref={triggerRef}
       type="button"
       aria-haspopup="menu"
       aria-expanded={open}
@@ -90,7 +115,23 @@ export function DropdownMenuTrigger({
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) {
+          pendingFocusRef.current = null;
           setOpen(!open);
+        }
+      }}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.defaultPrevented) {
+          return;
+        }
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          pendingFocusRef.current = "first";
+          setOpen(true);
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          pendingFocusRef.current = "last";
+          setOpen(true);
         }
       }}
       {...props}
@@ -107,17 +148,80 @@ export interface DropdownMenuContentProps extends React.HTMLAttributes<HTMLDivEl
 export function DropdownMenuContent({
   align = "end",
   className,
+  onKeyDown,
   children,
   ...props
 }: DropdownMenuContentProps) {
-  const { open } = useDropdownMenuContext();
+  const { open, setOpen, pendingFocusRef } = useDropdownMenuContext();
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open || !pendingFocusRef.current) {
+      return;
+    }
+    const items = getEnabledMenuItems(menuRef.current);
+    const target =
+      pendingFocusRef.current === "last" ? items[items.length - 1] : items[0];
+    pendingFocusRef.current = null;
+    target?.focus();
+  }, [open, pendingFocusRef]);
+
   if (!open) {
     return null;
   }
 
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented) {
+      return;
+    }
+
+    const items = getEnabledMenuItems(menuRef.current);
+    if (items.length === 0) {
+      return;
+    }
+
+    const activeIndex = items.findIndex((item) => item === document.activeElement);
+
+    switch (event.key) {
+      case "ArrowDown": {
+        event.preventDefault();
+        const nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % items.length;
+        items[nextIndex]?.focus();
+        break;
+      }
+      case "ArrowUp": {
+        event.preventDefault();
+        const prevIndex =
+          activeIndex < 0 ? items.length - 1 : (activeIndex - 1 + items.length) % items.length;
+        items[prevIndex]?.focus();
+        break;
+      }
+      case "Home": {
+        event.preventDefault();
+        items[0]?.focus();
+        break;
+      }
+      case "End": {
+        event.preventDefault();
+        items[items.length - 1]?.focus();
+        break;
+      }
+      case "Escape": {
+        event.preventDefault();
+        setOpen(false, { restoreFocus: true });
+        break;
+      }
+      default:
+        break;
+    }
+  };
+
   return (
     <div
+      ref={menuRef}
       role="menu"
+      onKeyDown={handleMenuKeyDown}
       className={cn(
         "vn-panel-in absolute z-40 mt-1.5 min-w-[220px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 shadow-[0_0_0_1px_rgba(9,9,11,0.03),0_16px_40px_-12px_rgba(9,9,11,0.22)]",
         align === "end" ? "right-0" : "left-0",
@@ -183,12 +287,14 @@ export function DropdownMenuItem({
     React.isValidElement<{
       className?: string;
       role?: string;
+      tabIndex?: number;
       onClick?: React.MouseEventHandler<HTMLElement>;
     }>(children)
   ) {
     const childOnClick = children.props.onClick;
     return React.cloneElement(children, {
       role: "menuitem",
+      tabIndex: children.props.tabIndex ?? -1,
       className: cn(mergedClassName, children.props.className),
       onClick: (event: React.MouseEvent<HTMLElement>) => {
         childOnClick?.(event);
@@ -204,11 +310,12 @@ export function DropdownMenuItem({
     <button
       type="button"
       role="menuitem"
+      tabIndex={-1}
       className={mergedClassName}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) {
-          setOpen(false);
+          setOpen(false, { restoreFocus: true });
         }
       }}
       {...props}
