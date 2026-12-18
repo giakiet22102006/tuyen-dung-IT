@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { verifyPassword } from "better-auth/crypto";
+import { symmetricDecrypt, verifyPassword } from "better-auth/crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { closeDb, db } from "@/db";
@@ -13,6 +13,7 @@ import {
   SEED_ORG_IDS,
   SEED_USER_IDS,
 } from "@/db/seed/users-orgs.seed";
+import { getServerEnv } from "@/lib/env";
 
 afterAll(async () => {
   await closeDb();
@@ -83,7 +84,14 @@ describe("Vietnamese IT seed idempotency, credentials, and production guard", ()
       .select({ secret: twoFactors.secret, verified: twoFactors.verified })
       .from(twoFactors)
       .where(eq(twoFactors.userId, SEED_USER_IDS.admin));
-    expect(adminTwoFactor).toEqual({ secret: SEED_ADMIN_TOTP_SECRET, verified: true });
+    expect(adminTwoFactor).toBeDefined();
+    expect(adminTwoFactor?.verified).toBe(true);
+    expect(adminTwoFactor?.secret).not.toBe(SEED_ADMIN_TOTP_SECRET);
+    const decryptedSecret = await symmetricDecrypt({
+      key: getServerEnv().BETTER_AUTH_SECRET,
+      data: adminTwoFactor?.secret ?? "",
+    });
+    expect(decryptedSecret).toBe(SEED_ADMIN_TOTP_SECRET);
 
     const techLeadOrgs = await db
       .select({ organizationId: members.organizationId, role: members.role })
