@@ -7,10 +7,13 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  ImageUp,
   Save,
   Send,
   ShieldAlert,
+  Trash2,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +36,7 @@ import {
   submitOrgForVerificationAction,
   updateCompanyProfileAction,
 } from "@/features/workspace/verification/actions";
+import { MAX_COMPANY_LOGO_SIZE_BYTES } from "@/lib/constants";
 import { t, type MessageKey } from "@/lib/i18n";
 import { VN_LOCATIONS } from "@/lib/locations";
 import { cn } from "@/lib/utils";
@@ -41,6 +45,7 @@ export interface CompanySettingsInitialData {
   id: string;
   slug: string;
   name: string;
+  logoUrl: string | null;
   websiteUrl: string | null;
   citySlug: string | null;
   address: string | null;
@@ -116,6 +121,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
     organization.verificationStatus
   );
   const [name, setName] = React.useState(organization.name);
+  const [logoUrl, setLogoUrl] = React.useState(organization.logoUrl ?? "");
   const [websiteUrl, setWebsiteUrl] = React.useState(organization.websiteUrl ?? "");
   const [citySlug, setCitySlug] = React.useState(organization.citySlug ?? "");
   const [address, setAddress] = React.useState(organization.address ?? "");
@@ -128,12 +134,86 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
   const [descriptionHtml, setDescriptionHtml] = React.useState(organization.descriptionHtml ?? "");
 
   const [isSaving, setIsSaving] = React.useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = React.useState(false);
+  const [isRemovingLogo, setIsRemovingLogo] = React.useState(false);
   const [isSubmittingVerification, setIsSubmittingVerification] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
+  const logoFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const canSubmitForVerification =
     verificationStatus === "unverified" || verificationStatus === "rejected";
+
+  const handleLogoFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (file.size > MAX_COMPANY_LOGO_SIZE_BYTES) {
+      setErrorMessage("Ảnh logo vượt quá giới hạn dung lượng 1 MB. Vui lòng chọn tệp nhỏ hơn.");
+      return;
+    }
+
+    setIsUploadingLogo(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch(`/api/workspace/${encodeURIComponent(orgSlug)}/logo`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        logoUrl?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.logoUrl) {
+        setErrorMessage(payload.error ?? "Không thể tải logo công ty lên. Vui lòng thử lại.");
+        return;
+      }
+
+      setLogoUrl(payload.logoUrl);
+      setSuccessMessage("Đã cập nhật logo công ty thành công.");
+      router.refresh();
+    } catch {
+      setErrorMessage("Lỗi kết nối khi tải logo công ty lên. Vui lòng thử lại.");
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsRemovingLogo(true);
+
+    try {
+      const response = await fetch(`/api/workspace/${encodeURIComponent(orgSlug)}/logo`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Không thể xóa logo công ty lúc này.");
+        return;
+      }
+
+      setLogoUrl("");
+      setSuccessMessage("Đã gỡ logo công ty.");
+      router.refresh();
+    } catch {
+      setErrorMessage("Lỗi kết nối khi xóa logo công ty.");
+    } finally {
+      setIsRemovingLogo(false);
+    }
+  };
 
   const handleProfileSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -144,6 +224,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
     try {
       const result = await updateCompanyProfileAction(orgSlug, {
         name: name.trim(),
+        logoUrl: logoUrl.trim() || null,
         websiteUrl: websiteUrl.trim() || null,
         citySlug: citySlug || null,
         address: address.trim() || null,
@@ -242,6 +323,75 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
               <span>{successMessage}</span>
             </div>
           ) : null}
+
+          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <CompanyLogo
+                  name={name || organization.name}
+                  slug={organization.slug}
+                  logoUrl={logoUrl || null}
+                  size="xl"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">Logo công ty</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                    Hỗ trợ ảnh PNG, JPG hoặc WebP (tối đa 1 MB, tỷ lệ vuông 1:1 cho hiển thị đẹp nhất).
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={logoFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => void handleLogoFileChange(e)}
+                  className="sr-only"
+                  aria-label="Chọn tệp ảnh logo công ty"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isUploadingLogo || isRemovingLogo}
+                  onClick={() => logoFileInputRef.current?.click()}
+                >
+                  <ImageUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isUploadingLogo ? "Đang tải lên..." : "Tải ảnh logo lên"}</span>
+                </Button>
+                {logoUrl.trim().length > 0 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isUploadingLogo || isRemovingLogo}
+                    onClick={() => void handleRemoveLogo()}
+                    className="text-[var(--status-danger-text)] hover:bg-[var(--status-danger-soft)]"
+                  >
+                    <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{isRemovingLogo ? "Đang xóa..." : "Gỡ logo"}</span>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="mt-3.5 flex flex-col gap-1.5">
+              <Label htmlFor="company-logo-url" className="text-xs text-[var(--text-secondary)]">
+                Hoặc dán liên kết ảnh logo (HTTPS)
+              </Label>
+              <Input
+                id="company-logo-url"
+                name="logoUrl"
+                type="text"
+                value={logoUrl}
+                onChange={(e) => setLogoUrl(e.target.value)}
+                placeholder="https://cdn.congty.vn/logo.png"
+                spellCheck={false}
+                className="bg-[var(--bg-surface)]"
+              />
+            </div>
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5 sm:col-span-2">

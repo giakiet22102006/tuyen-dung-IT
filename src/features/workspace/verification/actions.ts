@@ -197,6 +197,7 @@ export async function updateCompanyProfileAction(
         updatedAt: now,
       };
 
+      if (data.logoUrl !== undefined) updateValues.logoUrl = data.logoUrl;
       if (data.websiteUrl !== undefined) updateValues.websiteUrl = data.websiteUrl;
       if (data.citySlug !== undefined) updateValues.citySlug = data.citySlug;
       if (data.address !== undefined) updateValues.address = data.address;
@@ -234,6 +235,9 @@ export async function updateCompanyProfileAction(
       return { ok: false, error: "Không tìm thấy tổ chức.", code: "ORG_NOT_FOUND", statusCode: 404 };
     }
 
+    revalidatePath("/");
+    revalidatePath("/search");
+    revalidatePath("/companies");
     revalidatePath(`/workspace/${orgSlug}/settings`);
     revalidatePath(`/companies/${orgSlug}`);
     return { ok: true, organization: updated };
@@ -613,6 +617,9 @@ export async function confirmDomainVerificationOtpAction(
 
     await clearOtpFailedAttempts(verificationRow.id);
 
+    revalidatePath("/");
+    revalidatePath("/search");
+    revalidatePath("/companies");
     revalidatePath(`/workspace/${orgSlug}/settings`);
     revalidatePath(`/companies/${orgSlug}`);
     return { ok: true, domain, verifiedEmailDomains: verifiedDomains };

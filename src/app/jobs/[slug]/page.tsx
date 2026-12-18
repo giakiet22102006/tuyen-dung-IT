@@ -10,7 +10,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   HelpCircle,
+  Info,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { JobDetailSidebar } from "@/components/jobs/job-detail-sidebar";
@@ -21,8 +23,9 @@ import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import { getPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/queries";
 import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
 import { auth } from "@/lib/auth";
-import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
+import { getSkillCategoryTone } from "@/lib/brand-color";
 import { APP_URL_DEFAULT } from "@/lib/constants";
+import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 import { t } from "@/lib/i18n";
@@ -58,17 +61,11 @@ export async function generateMetadata({
     alternates: {
       canonical: `${APP_URL_DEFAULT}/jobs/${job.slug}`,
     },
-    robots: job.isAcceptingApplications
-      ? { index: true, follow: true }
-      : { index: false, follow: true },
+    robots:
+      job.isAcceptingApplications && !isPortfolioDemoOrg(job.organization.slug)
+        ? { index: true, follow: true }
+        : { index: false, follow: false },
   };
-}
-
-function buildMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "IT";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
 }
 
 async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
@@ -119,11 +116,12 @@ export default async function JobDetailPage({
   const cityLabel = formatCityLabel(job.citySlug);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
-  const monogramTone = getCompanyMonogramTone(job.organization.slug || job.organization.name);
 
-  const jsonLdScript = job.isAcceptingApplications
-    ? serializeJsonLdSafe(buildJobPostingJsonLd(job))
-    : null;
+  const isDemoJob = isPortfolioDemoOrg(job.organization.slug);
+  const jsonLdScript =
+    job.isAcceptingApplications && !isDemoJob
+      ? serializeJsonLdSafe(buildJobPostingJsonLd(job))
+      : null;
 
   return (
     <PublicShellServer>
@@ -146,6 +144,21 @@ export default async function JobDetailPage({
         <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         <span className="truncate font-medium text-[var(--text-primary)]">{job.title}</span>
       </nav>
+
+      {/* Portfolio Demo Disclaimer */}
+      {isDemoJob ? (
+        <div
+          role="note"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)]/70 px-4 py-3 text-sm text-[var(--accent-sky-text)]"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong>{PORTFOLIO_DEMO_BADGE_LABEL}:</strong> Tin tuyển dụng, khung lương và tốc độ
+            phản hồi này là <strong>dữ liệu minh họa</strong> cho dự án VN.ITJobs, không phải thông
+            báo tuyển dụng chính thức từ {job.organization.name}.
+          </p>
+        </div>
+      ) : null}
 
       {/* Graceful Closed / Paused Banner */}
       {!job.isAcceptingApplications ? (
@@ -182,23 +195,14 @@ export default async function JobDetailPage({
               <div className="flex items-start gap-4">
                 <Link
                   href={`/companies/${job.organization.slug}`}
-                  className={cn(
-                    "flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-base font-semibold",
-                    job.organization.logoUrl
-                      ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
-                      : monogramTone.className,
-                  )}
+                  className="shrink-0"
                 >
-                  {job.organization.logoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={job.organization.logoUrl}
-                      alt={job.organization.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span aria-hidden="true">{buildMonogram(job.organization.name)}</span>
-                  )}
+                  <CompanyLogo
+                    name={job.organization.name}
+                    slug={job.organization.slug}
+                    logoUrl={job.organization.logoUrl}
+                    size="lg"
+                  />
                 </Link>
 
                 <div className="min-w-0 flex-1">

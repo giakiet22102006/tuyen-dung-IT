@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { MapPin, Clock, Briefcase, ArrowUpRight } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { TechLogo } from "@/components/icons/tech-logos";
 import { Badge } from "@/components/ui/badge";
 import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import type { PublicJobCardItem } from "@/features/jobs/queries";
-import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
+import { getSkillCategoryTone } from "@/lib/brand-color";
+import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -22,20 +24,6 @@ export interface JobCardProps {
 }
 
 const MAX_VISIBLE_SKILLS = 4;
-
-function buildMonogram(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => word.length > 0);
-  if (words.length === 0) {
-    return "IT";
-  }
-  if (words.length === 1) {
-    return words[0]!.slice(0, 2).toUpperCase();
-  }
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
-}
 
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
@@ -74,9 +62,9 @@ export function JobCard({
   const cityLabel = formatCityLabel(job.citySlug);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
-  const monogramTone = getCompanyMonogramTone(job.organization.slug || job.organization.name);
 
   const isGrid = layout === "grid";
+  const isDemoListing = isPortfolioDemoOrg(job.organization.slug);
 
   return (
     <article
@@ -92,23 +80,16 @@ export function JobCard({
           href={`/companies/${job.organization.slug}`}
           aria-hidden="true"
           tabIndex={-1}
-          className={cn(
-            "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105 motion-reduce:transform-none",
-            job.organization.logoUrl
-              ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
-              : monogramTone.className,
-          )}
+          className="shrink-0"
         >
-          {job.organization.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={job.organization.logoUrl}
-              alt={job.organization.name}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span aria-hidden="true">{buildMonogram(job.organization.name)}</span>
-          )}
+          <CompanyLogo
+            name={job.organization.name}
+            slug={job.organization.slug}
+            logoUrl={job.organization.logoUrl}
+            size="md"
+            interactive
+            decorative
+          />
         </Link>
 
         <div className="min-w-0 flex-1">
@@ -130,6 +111,11 @@ export function JobCard({
               <Badge variant="sky">
                 <VerifiedSealIcon className="h-3.5 w-3.5" />
                 Verified Domain
+              </Badge>
+            ) : null}
+            {isDemoListing ? (
+              <Badge variant="outline" className="text-[var(--text-muted)]">
+                {PORTFOLIO_DEMO_BADGE_LABEL}
               </Badge>
             ) : null}
           </div>

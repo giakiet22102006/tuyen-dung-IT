@@ -9,6 +9,7 @@ import {
   ChevronRight,
   RotateCcw,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { Badge } from "@/components/ui/badge";
@@ -16,11 +17,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { COMPANY_MODELS, type CompanyModel } from "@/db/schema";
 import { listVerifiedCompanies } from "@/features/companies/queries";
-import { getCompanyMonogramTone } from "@/lib/brand-color";
+import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
 import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -43,13 +43,6 @@ function pickFirst(value: string | string[] | undefined): string {
 
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-function buildMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "IT";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
 }
 
 export default async function CompaniesPage({
@@ -170,33 +163,27 @@ export default async function CompaniesPage({
                 Boolean(trust?.sampleQualified) &&
                 trust?.responseRate90d !== null &&
                 trust?.medianResponseHours90d !== null;
-              const monogramTone = getCompanyMonogramTone(company.slug || company.name);
 
               return (
                 <article
                   key={company.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)]"
+                  className="group flex flex-col justify-between gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raised)]"
                 >
                   <div className="flex items-start gap-3.5">
                     <Link
                       href={`/companies/${company.slug}`}
-                      className={cn(
-                        "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border font-mono text-sm font-semibold",
-                        company.logoUrl
-                          ? "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
-                          : monogramTone.className,
-                      )}
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      className="shrink-0"
                     >
-                      {company.logoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={company.logoUrl}
-                          alt={company.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span aria-hidden="true">{buildMonogram(company.name)}</span>
-                      )}
+                      <CompanyLogo
+                        name={company.name}
+                        slug={company.slug}
+                        logoUrl={company.logoUrl}
+                        size="md"
+                        interactive
+                        decorative
+                      />
                     </Link>
 
                     <div className="min-w-0 flex-1">
@@ -213,6 +200,11 @@ export default async function CompaniesPage({
                           <Badge variant="sky">
                             <VerifiedSealIcon className="h-3.5 w-3.5" />
                             Verified Domain
+                          </Badge>
+                        ) : null}
+                        {isPortfolioDemoOrg(company.slug) ? (
+                          <Badge variant="outline" className="text-[var(--text-muted)]">
+                            {PORTFOLIO_DEMO_BADGE_LABEL}
                           </Badge>
                         ) : null}
                       </div>

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
 import { jobs, jobSkills, organizations, skills } from "@/db/schema";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS, SITEMAP_JOBS_PAGE_SIZE } from "@/lib/constants";
+import { isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { getServerEnv } from "@/lib/env";
 import { getLocationBySlug } from "@/lib/locations";
 
@@ -141,6 +142,7 @@ export async function buildJobsSitemapXml(
   const rows = await db
     .select({
       slug: jobs.slug,
+      orgSlug: organizations.slug,
       updatedAt: jobs.updatedAt,
       publishedAt: jobs.publishedAt,
     })
@@ -155,12 +157,14 @@ export async function buildJobsSitemapXml(
     return null;
   }
 
-  const entries: SitemapUrlEntry[] = rows.map((row) => ({
-    loc: `${origin}/jobs/${encodeURIComponent(row.slug)}`,
-    lastmod: toIsoDate(row.updatedAt ?? row.publishedAt, now),
-    changefreq: "daily",
-    priority: "0.8",
-  }));
+  const entries: SitemapUrlEntry[] = rows
+    .filter((row) => !isPortfolioDemoOrg(row.orgSlug))
+    .map((row) => ({
+      loc: `${origin}/jobs/${encodeURIComponent(row.slug)}`,
+      lastmod: toIsoDate(row.updatedAt ?? row.publishedAt, now),
+      changefreq: "daily",
+      priority: "0.8",
+    }));
 
   return renderUrlSetXml(entries);
 }
@@ -186,12 +190,14 @@ export async function buildCompaniesSitemapXml(
     )
     .orderBy(asc(organizations.slug));
 
-  const entries: SitemapUrlEntry[] = rows.map((row) => ({
-    loc: `${origin}/companies/${encodeURIComponent(row.slug)}`,
-    lastmod: toIsoDate(row.updatedAt, now),
-    changefreq: "weekly",
-    priority: "0.7",
-  }));
+  const entries: SitemapUrlEntry[] = rows
+    .filter((row) => !isPortfolioDemoOrg(row.slug))
+    .map((row) => ({
+      loc: `${origin}/companies/${encodeURIComponent(row.slug)}`,
+      lastmod: toIsoDate(row.updatedAt, now),
+      changefreq: "weekly",
+      priority: "0.7",
+    }));
 
   return renderUrlSetXml(entries);
 }

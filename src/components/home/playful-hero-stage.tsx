@@ -9,6 +9,7 @@ import {
   Clock,
   MapPin,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import {
   FitGaugeDialIcon,
   SlaPulseStampIcon,
@@ -117,17 +118,24 @@ export function PlayfulHeroStage() {
       <div className="relative z-10 rounded-[22px] border border-[#e2e8f0] bg-white p-5 shadow-[0_28px_64px_-28px_rgba(15,23,42,0.18),0_0_0_1px_rgba(15,23,42,0.03)] transition-transform duration-300 sm:-rotate-[1.25deg] sm:hover:rotate-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] font-mono text-sm font-bold text-[#065f46]">
-              TL
-            </span>
+            <CompanyLogo
+              name="VNG Corporation"
+              slug="vng-corporation"
+              logoUrl="/logos/companies/vng-corporation.svg"
+              size="md"
+              decorative
+            />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-sm font-semibold text-[var(--text-primary)]">
-                  TechViet Labs
+                  VNG Corporation
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-sky-text)]">
                   <VerifiedSealIcon className="h-3.5 w-3.5" />
                   Verified
+                </span>
+                <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                  Demo
                 </span>
               </div>
               <p className="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)]">

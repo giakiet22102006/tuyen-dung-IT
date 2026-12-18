@@ -24,6 +24,14 @@ export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024;
 export const MAX_CV_COUNT_PER_CANDIDATE = 5;
 export const MAX_CV_EXTRACTED_TEXT_BYTES = 30 * 1024;
 
+export const MAX_COMPANY_LOGO_SIZE_BYTES = 1 * 1024 * 1024;
+export const DEFAULT_COMPANY_LOGO_BUCKET = "company-logos" as const;
+export const ALLOWED_COMPANY_LOGO_MIME_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+] as const;
+
 export const PROFILE_COMPLETENESS_HIGH_TIER = 60;
 export const APPLY_LIMIT_HIGH_24H = 10;
 export const APPLY_LIMIT_HIGH_7D = 30;

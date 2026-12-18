@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   APP_URL_DEFAULT,
+  DEFAULT_COMPANY_LOGO_BUCKET,
   DEFAULT_CV_BUCKET,
   DEFAULT_USD_TO_VND_RATE,
   DEV_DEFAULT_BETTER_AUTH_SECRET,
@@ -59,6 +60,10 @@ const serverEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: emptyToUndefined(z.string().min(1)),
   SUPABASE_CV_BUCKET: z.preprocess(
     (value) => (value === "" || value === undefined ? DEFAULT_CV_BUCKET : value),
+    z.string().min(1)
+  ),
+  SUPABASE_LOGO_BUCKET: z.preprocess(
+    (value) => (value === "" || value === undefined ? DEFAULT_COMPANY_LOGO_BUCKET : value),
     z.string().min(1)
   ),
   LOCAL_CV_STORAGE_DIR: emptyToUndefined(z.string().min(1)),
