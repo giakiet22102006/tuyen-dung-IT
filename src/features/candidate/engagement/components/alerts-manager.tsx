@@ -12,6 +12,7 @@ import {
 } from "@/features/candidate/engagement/actions";
 import { JobAlertForm } from "@/features/candidate/engagement/components/job-alert-form";
 import type { UserJobAlertItem } from "@/features/candidate/engagement/queries";
+import { formatVnDateTime } from "@/lib/datetime";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 
@@ -19,14 +20,6 @@ export interface AlertsManagerProps {
   initialAlerts: UserJobAlertItem[];
   userEmail: string;
 }
-
-const VI_DATE_TIME = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 function describeAlertFilters(alert: UserJobAlertItem): string[] {
   const chips: string[] = [];
@@ -168,7 +161,7 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
                           <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           <span>
                             {alert.lastSentAt
-                              ? `Gửi gần nhất: ${VI_DATE_TIME.format(new Date(alert.lastSentAt))}`
+                              ? `Gửi gần nhất: ${formatVnDateTime(alert.lastSentAt)}`
                               : "Chưa gửi lần nào"}
                           </span>
                         </span>

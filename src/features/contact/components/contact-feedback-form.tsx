@@ -25,6 +25,14 @@ export interface ContactFeedbackFormProps {
   isAuthenticated?: boolean;
 }
 
+/**
+ * Shortens a raw receipt UUID into a human-friendly 8-character ticket reference (`#XXXXXXXX`).
+ */
+export function formatShortReceiptCode(reportId: string): string {
+  const compact = reportId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
+  return `#${compact || reportId.slice(0, 8).toUpperCase()}`;
+}
+
 export function ContactFeedbackForm({
   initialEmail = null,
   isAuthenticated = false,
@@ -89,7 +97,14 @@ export function ContactFeedbackForm({
           <div className="space-y-1">
             <p className="font-semibold">{t("staticPages.contactSuccess")}</p>
             <p className="text-xs">
-              Mã tiếp nhận: <span className="font-mono">{submittedReportId}</span>
+              Mã tiếp nhận:{" "}
+              <span
+                className="font-mono font-semibold"
+                title={submittedReportId}
+                data-testid="contact-receipt-code"
+              >
+                {formatShortReceiptCode(submittedReportId)}
+              </span>
             </p>
           </div>
         </div>

@@ -42,6 +42,7 @@ import {
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import { MAX_CV_COUNT_PER_CANDIDATE, MAX_CV_SIZE_BYTES } from "@/lib/constants";
 import { t } from "@/lib/i18n";
+import { formatVnDate } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 export interface CvVaultManagerProps {
@@ -64,15 +65,7 @@ function formatFileSize(bytes: number): string {
 }
 
 function formatDateVi(value: Date | string): string {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  return date.toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+  return formatVnDate(value, "");
 }
 
 function sortCvs(items: CandidateCvItem[]): CandidateCvItem[] {

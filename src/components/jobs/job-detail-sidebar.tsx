@@ -30,6 +30,7 @@ import {
 } from "@/features/salary/calculator-2026";
 import type { PublicJobDetail } from "@/features/jobs/queries";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
+import { formatVnDate } from "@/lib/datetime";
 import { getLocationBySlug } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { t } from "@/lib/i18n";
@@ -44,11 +45,6 @@ export interface JobDetailSidebarProps {
 }
 
 const VI_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
-const VI_DATE = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 function formatVndMillions(amount: number): string {
   return `${VI_DECIMAL.format(amount / 1_000_000)} triệu`;
@@ -203,7 +199,7 @@ export function JobDetailSidebar({
                   <span>{t("jobs.deadlineLabel")}</span>
                 </span>
                 <span className="text-xs font-medium tabular-nums text-[var(--text-primary)]">
-                  {VI_DATE.format(new Date(job.deadlineAt))}
+                  {formatVnDate(job.deadlineAt)}
                 </span>
               </div>
             ) : null}
@@ -243,7 +239,7 @@ export function JobDetailSidebar({
                 <span>{t("apply.cooldownBanner")}</span>
               </div>
               <p className="text-[11px] tabular-nums">
-                Mở lại từ {VI_DATE.format(cooldownDate)}
+                Mở lại từ {formatVnDate(cooldownDate)}
               </p>
               <Button type="button" disabled className="min-h-[40px] w-full">
                 {t("jobs.applyNow")}

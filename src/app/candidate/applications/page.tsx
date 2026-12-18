@@ -16,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ApplicationLifecycleState } from "@/db/schema";
 import { listCandidateApplications } from "@/features/applications/queries";
 import { requireSession } from "@/features/auth/guards";
+import { formatVnDate } from "@/lib/datetime";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -25,12 +26,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: t("applications.title"),
 };
-
-const VI_DATE = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 function getLifecycleVariant(
   state: ApplicationLifecycleState,
@@ -143,7 +138,7 @@ export default async function CandidateApplicationsPage() {
                       </span>
                       <span className="inline-flex items-center gap-1 tabular-nums text-[var(--text-muted)]">
                         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Nộp {VI_DATE.format(new Date(app.createdAt))}</span>
+                        <span>Nộp {formatVnDate(app.createdAt)}</span>
                       </span>
                     </div>
                   </div>

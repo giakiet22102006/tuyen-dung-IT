@@ -76,7 +76,30 @@ const WORKING_FORM_LABELS: Readonly<Record<CopilotJobCard["workingForm"], string
 const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
 
 function formatVnd(amount: number): string {
-  return `${VND_FORMATTER.format(Math.round(amount))} ₫`;
+  return `${VND_FORMATTER.format(Math.round(amount))}\u00A0₫`;
+}
+
+const SALARY_BULLET_LINE_RE =
+  /^\s*(?:[-•*]|\d+\.)\s*(?:Lương\s+Gross|Lương\s+Net|Thực\s+nhận|BHXH|BHYT|BHTN|Bảo\s+hiểm|Thuế\s+TNCN|Tổng\s+chi\s+phí)/i;
+
+/**
+ * Strips duplicated Gross/Net/BHXH/PIT bullet lines from the assistant text bubble
+ * when the structured `<CopilotSalarySummaryCard />` is rendered right below it.
+ */
+export function stripRedundantSalaryBullets(
+  content: string,
+  hasSalaryCard: boolean,
+): string {
+  if (!hasSalaryCard) {
+    return content;
+  }
+  const lines = content.split(/\r?\n/);
+  const kept = lines.filter((line) => !SALARY_BULLET_LINE_RE.test(line));
+  const cleaned = kept
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return cleaned.length > 0 ? cleaned : (lines[0]?.trim() ?? content);
 }
 
 function CopilotJobCardItem({
@@ -301,6 +324,18 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
   }, [open, onOpenChange]);
 
   React.useEffect(() => {
+    const handleOpenEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ prompt?: string }>).detail;
+      if (detail?.prompt && typeof detail.prompt === "string") {
+        setInputValue(detail.prompt);
+      }
+    };
+
+    window.addEventListener("vnitjobs:open-copilot", handleOpenEvent);
+    return () => window.removeEventListener("vnitjobs:open-copilot", handleOpenEvent);
+  }, []);
+
+  React.useEffect(() => {
     if (open) {
       document.getElementById("copilot-drawer-input")?.focus();
     }
@@ -389,13 +424,13 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full sm:max-w-[420px]">
-        <SheetHeader className="border-b border-[var(--border-default)] bg-gradient-to-b from-[var(--accent-sky-soft)]/45 to-[var(--bg-surface)]">
+        <SheetHeader className="border-b border-[var(--border-default)] bg-gradient-to-b from-[var(--accent-sky-soft)]/45 to-[var(--bg-surface)] px-4 py-3 pr-12 sm:px-5 sm:py-4 sm:pr-14">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)]">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)]">
                 <CopilotCompassMark className="h-4 w-4" />
               </span>
-              <SheetTitle className="font-display">{t("copilot.title")}</SheetTitle>
+              <SheetTitle className="truncate font-display">{t("copilot.title")}</SheetTitle>
               <kbd className="hidden min-w-[28px] items-center justify-center rounded-[5px] border border-[var(--border-default)] border-b-2 border-b-[var(--border-strong)] bg-[var(--bg-surface)] px-1.5 py-px font-mono text-[10px] font-medium leading-4 text-[var(--text-muted)] sm:inline-flex">
                 {t("nav.aiShortcut")}
               </kbd>
@@ -407,15 +442,15 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                 size="sm"
                 onClick={handleClearChat}
                 disabled={isSending}
-                className="min-h-[36px] px-2 text-xs text-[var(--text-secondary)]"
+                className="min-h-[36px] shrink-0 px-2 text-xs text-[var(--text-secondary)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>{t("copilot.clearAction")}</span>
+                <span className="hidden sm:inline">{t("copilot.clearAction")}</span>
               </Button>
             ) : null}
           </div>
-          <SheetDescription>{t("copilot.scopeNotice")}</SheetDescription>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <SheetDescription className="hidden sm:block">{t("copilot.scopeNotice")}</SheetDescription>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:mt-1.5">
             <Badge variant="sky" className="text-[11px]">
               <VerifiedSealIcon className="h-3.5 w-3.5" />
               <span>{t("copilot.domainLockedBadge")}</span>
@@ -519,7 +554,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                     ) : (
                       <div className="flex flex-col gap-2.5">
                         <div className="rounded-xl rounded-tl-sm border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
-                          {msg.content}
+                          {stripRedundantSalaryBullets(msg.content, Boolean(res?.salarySummary))}
                         </div>
 
                         {res?.salarySummary ? (

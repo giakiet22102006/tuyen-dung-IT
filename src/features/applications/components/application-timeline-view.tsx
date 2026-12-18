@@ -47,6 +47,7 @@ import type { ApplicationMessagesThreadResult } from "@/features/ats/messages/sc
 import type { OfferDto } from "@/features/ats/offers/schemas";
 import type { CandidateInterviewRoundItem } from "@/features/ats/scheduling/schemas";
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
+import { formatVnDateTime } from "@/lib/datetime";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -60,14 +61,6 @@ export interface ApplicationTimelineViewProps {
   onSwapCv?: (input: SwapApplicationCvInput) => Promise<SwapApplicationCvActionResult>;
   onWithdraw?: (input: WithdrawApplicationInput) => Promise<WithdrawApplicationActionResult>;
 }
-
-const VI_DATE_TIME = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 function getLifecycleBadgeVariant(
   state: ApplicationLifecycleState,
@@ -95,7 +88,7 @@ function formatEventTitle(eventType: string): string {
     case "cv_viewed":
       return "Nhà tuyển dụng đã xem CV";
     case "cv_updated":
-      return "Đã cập nhật phiên bản CV mới (In-Place Swap)";
+      return "Đã cập nhật phiên bản CV mới";
     case "stage_changed":
       return "Chuyển vòng tuyển dụng";
     case "interview_invited":
@@ -177,7 +170,7 @@ function formatEventSubtitle(
     const title = readStringField(payload, "title");
     const scheduledStartAt = readStringField(payload, "scheduledStartAt");
     const timeLabel = scheduledStartAt
-      ? VI_DATE_TIME.format(new Date(scheduledStartAt))
+      ? formatVnDateTime(scheduledStartAt)
       : null;
     if (title && timeLabel) {
       return `${title} · ${timeLabel}`;
@@ -355,7 +348,7 @@ export function ApplicationTimelineView({
               {application.salarySummary}
             </p>
             <p className="mt-1 text-[11px] tabular-nums text-[var(--text-muted)]">
-              Nộp ngày {VI_DATE_TIME.format(new Date(application.createdAt))}
+              Nộp ngày {formatVnDateTime(application.createdAt)}
             </p>
           </div>
         </CardContent>
@@ -429,7 +422,7 @@ export function ApplicationTimelineView({
                             {formatEventTitle(ev.eventType)}
                           </p>
                           <time className="text-xs tabular-nums text-[var(--text-muted)]">
-                            {VI_DATE_TIME.format(new Date(ev.createdAt))}
+                            {formatVnDateTime(ev.createdAt)}
                           </time>
                         </div>
                         {subtitle ? (
