@@ -153,16 +153,109 @@ export function stripRedundantSalaryBullets(
   return cleaned.length > 0 ? cleaned : (lines[0]?.trim() ?? content);
 }
 
-function renderInlineFormattedText(text: string): React.ReactNode {
+const SAFE_INTERNAL_COPILOT_HREF_RE =
+  /^\/(?:jobs|companies|salary|search)(?:(?:\/[a-zA-Z0-9._~/?=&%+-]*)|(?:\?[a-zA-Z0-9._~=&%+-]+))?$/;
+
+const INLINE_MARKDOWN_TOKEN_RE = /(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^\s)\n]+\))/g;
+const MARKDOWN_LINK_TOKEN_RE = /(\[[^\]\n]+\]\([^\s)\n]+\))/g;
+const MARKDOWN_LINK_PARTS_RE = /^\[([^\]\n]+)\]\(([^\s)\n]+)\)$/;
+
+function isSafeInternalCopilotHref(rawHref: string): boolean {
+  const href = rawHref.trim();
+  if (!href) {
+    return false;
+  }
+  if (
+    href.includes("..") ||
+    href.includes("//") ||
+    href.includes("\\") ||
+    /(?:^|[/?=&])(?:https?|javascript|data):/i.test(href)
+  ) {
+    return false;
+  }
+  return SAFE_INTERNAL_COPILOT_HREF_RE.test(href);
+}
+
+function renderBoldOnly(text: string, keyPrefix: string): React.ReactNode {
   const parts = text.split(/(\*\*[^*\n]+\*\*)/g);
   return parts.map((segment, index) => {
     if (segment.startsWith("**") && segment.endsWith("**") && segment.length > 4) {
       return (
-        <strong key={index} className="font-semibold text-[var(--text-primary)]">
+        <strong key={`${keyPrefix}-b-${index}`} className="font-semibold text-[var(--text-primary)]">
           {segment.slice(2, -2)}
         </strong>
       );
     }
+    return <React.Fragment key={`${keyPrefix}-t-${index}`}>{segment}</React.Fragment>;
+  });
+}
+
+function renderLinksOnly(
+  text: string,
+  keyPrefix: string,
+  onNavigate?: () => void
+): React.ReactNode {
+  const parts = text.split(MARKDOWN_LINK_TOKEN_RE);
+  return parts.map((segment, index) => {
+    const match = MARKDOWN_LINK_PARTS_RE.exec(segment);
+    if (match?.[1] && match[2]) {
+      const label = match[1];
+      const href = match[2].trim();
+      if (isSafeInternalCopilotHref(href)) {
+        return (
+          <Link
+            key={`${keyPrefix}-l-${index}`}
+            href={href}
+            onClick={onNavigate}
+            className="font-medium text-[var(--accent-sky-text)] underline decoration-[#7dd3fc] underline-offset-2 transition-colors hover:text-[var(--accent-sky)]"
+          >
+            {label}
+          </Link>
+        );
+      }
+    }
+    return <React.Fragment key={`${keyPrefix}-p-${index}`}>{segment}</React.Fragment>;
+  });
+}
+
+/**
+ * Pure React inline renderer for Copilot assistant replies (NO `dangerouslySetInnerHTML`).
+ * Supports `**bold**`, allowlisted internal relative links (`/jobs/*`, `/companies/*`, `/salary`, `/search`),
+ * and nested bold+link combinations (`**[Label](/jobs/slug)**` or `[**Label**](/jobs/slug)`).
+ * Unsafe or external links are rendered safely as plain text.
+ */
+export function renderInlineFormattedText(
+  text: string,
+  onNavigate?: () => void
+): React.ReactNode {
+  const parts = text.split(INLINE_MARKDOWN_TOKEN_RE);
+  return parts.map((segment, index) => {
+    if (segment.startsWith("**") && segment.endsWith("**") && segment.length > 4) {
+      return (
+        <strong key={index} className="font-semibold text-[var(--text-primary)]">
+          {renderLinksOnly(segment.slice(2, -2), `bold-${index}`, onNavigate)}
+        </strong>
+      );
+    }
+
+    const linkMatch = MARKDOWN_LINK_PARTS_RE.exec(segment);
+    if (linkMatch?.[1] && linkMatch[2]) {
+      const label = linkMatch[1];
+      const href = linkMatch[2].trim();
+      if (isSafeInternalCopilotHref(href)) {
+        return (
+          <Link
+            key={index}
+            href={href}
+            onClick={onNavigate}
+            className="font-medium text-[var(--accent-sky-text)] underline decoration-[#7dd3fc] underline-offset-2 transition-colors hover:text-[var(--accent-sky)]"
+          >
+            {renderBoldOnly(label, `link-${index}`)}
+          </Link>
+        );
+      }
+    }
+
     return <React.Fragment key={index}>{segment}</React.Fragment>;
   });
 }
@@ -650,7 +743,8 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                       <div className="flex flex-col gap-2.5">
                         <div className="rounded-xl rounded-tl-sm border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
                           {renderInlineFormattedText(
-                            stripRedundantSalaryBullets(msg.content, Boolean(res?.salarySummary))
+                            stripRedundantSalaryBullets(msg.content, Boolean(res?.salarySummary)),
+                            closeDrawer
                           )}
                         </div>
 

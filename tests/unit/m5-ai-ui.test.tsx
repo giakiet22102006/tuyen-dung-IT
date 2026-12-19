@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PublicShell } from "@/components/layouts/public-shell";
-import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
+import {
+  CopilotDrawer,
+  renderInlineFormattedText,
+} from "@/features/ai/components/copilot-drawer";
 import type { CopilotResponse } from "@/features/ai/copilot";
 import { lintJdQuality, type JdGenerationResult, type JdLintResult } from "@/features/ai/jd-assistant";
 import { JdCvFitPanel } from "@/features/applications/components/jd-cv-fit-panel";
@@ -256,6 +259,85 @@ describe("PublicShell footer & CopilotDrawer (M5)", () => {
     // Clear chat resets back to sample prompt chips
     fireEvent.click(screen.getByRole("button", { name: /Cuộc trò chuyện mới/i }));
     expect(screen.getByText(/Gợi ý câu hỏi nhanh/i)).toBeInTheDocument();
+  });
+
+  it("renders bold, safe internal links, nested bold links, and blocks unsafe links as plain text", () => {
+    const onNavigate = vi.fn();
+
+    render(
+      <div data-testid="inline-md-sample">
+        {renderInlineFormattedText(
+          "Xem **Lương Net**, [Senior Go](/jobs/senior-go-1), **[TechViet](/companies/techviet)**, [Tính lương](/salary), [Tìm việc](/search?q=go) — chặn [XSS](javascript:alert(1)), [Evil](https://evil.com), [Proto](//evil.com), [Data](data:text/html,hi), [Trav](/jobs/../admin), [Priv](/admin/users).",
+          onNavigate
+        )}
+      </div>
+    );
+
+    const container = screen.getByTestId("inline-md-sample");
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(4);
+
+    const jobLink = screen.getByRole("link", { name: "Senior Go" });
+    expect(jobLink).toHaveAttribute("href", "/jobs/senior-go-1");
+
+    const companyLink = screen.getByRole("link", { name: "TechViet" });
+    expect(companyLink).toHaveAttribute("href", "/companies/techviet");
+    expect(companyLink.closest("strong")).not.toBeNull();
+
+    const salaryLink = screen.getByRole("link", { name: "Tính lương" });
+    expect(salaryLink).toHaveAttribute("href", "/salary");
+
+    const searchLink = screen.getByRole("link", { name: "Tìm việc" });
+    expect(searchLink).toHaveAttribute("href", "/search?q=go");
+
+    // Clicking a safe internal link triggers onNavigate (drawer close)
+    fireEvent.click(companyLink);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+
+    // Unsafe links must NOT render as anchor elements and remain plain text
+    expect(screen.queryByRole("link", { name: "XSS" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Evil" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Proto" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Data" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Trav" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Priv" })).toBeNull();
+    expect(container).toHaveTextContent("[XSS](javascript:alert(1))");
+    expect(container).toHaveTextContent("[Evil](https://evil.com)");
+    expect(container).toHaveTextContent("[Proto](//evil.com)");
+  });
+
+  it("closes CopilotDrawer when clicking a safe internal markdown link inside assistant reply", async () => {
+    const replyWithLink: CopilotResponse = {
+      blocked: false,
+      blockReason: "in_domain",
+      reply: "Gợi ý xem **[Senior Rust](/jobs/senior-rust-hn)** hoặc [Bảng lương](/salary).",
+      interactionId: "int-md-link",
+      quickActions: [],
+      jobs: [],
+      salarySummary: null,
+      companies: [],
+      toolsUsed: ["search_active_jobs"],
+      source: "gemini",
+      redactedPiiApplied: true,
+    };
+
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ok: true, data: replyWithLink }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const onOpenChange = vi.fn();
+    render(<CopilotDrawer open={true} onOpenChange={onOpenChange} />);
+
+    const input = screen.getByRole("textbox", { name: /Trợ lý nghề nghiệp AI/i });
+    fireEvent.change(input, { target: { value: "Tìm việc Rust" } });
+    fireEvent.click(screen.getByRole("button", { name: /Gửi câu hỏi/i }));
+
+    const rustLink = await screen.findByRole("link", { name: "Senior Rust" });
+    expect(rustLink).toHaveAttribute("href", "/jobs/senior-rust-hn");
+    fireEvent.click(rustLink);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
 
