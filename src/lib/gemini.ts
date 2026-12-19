@@ -59,3 +59,48 @@ export function llmBoundedString(minLen: number, maxLen: number) {
     .transform((val) => val.trim().slice(0, maxLen).trim())
     .pipe(z.string().min(minLen));
 }
+
+/**
+ * Returns true when a Gemini API error is a transient capacity/rate spike (`503` / `429`),
+ * allowing a single bounded fallback from the Smart reasoning tier to the Lite tier.
+ */
+export function isTransientGeminiCapacityError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const record = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    code?: unknown;
+    message?: unknown;
+    error?: { error?: { code?: unknown; message?: unknown } };
+  };
+
+  if (
+    record.status === 503 ||
+    record.status === 429 ||
+    record.statusCode === 503 ||
+    record.statusCode === 429
+  ) {
+    return true;
+  }
+
+  const nestedCode = record.error?.error?.code;
+  if (
+    record.code === "service_unavailable" ||
+    record.code === "resource_exhausted" ||
+    nestedCode === "service_unavailable" ||
+    nestedCode === "resource_exhausted"
+  ) {
+    return true;
+  }
+
+  const message =
+    typeof record.message === "string"
+      ? record.message
+      : typeof record.error?.error?.message === "string"
+        ? record.error.error.message
+        : "";
+  return /\b(?:503|429|service_unavailable|resource_exhausted)\b|high demand/i.test(message);
+}

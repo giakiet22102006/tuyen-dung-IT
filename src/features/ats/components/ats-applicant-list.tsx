@@ -148,7 +148,7 @@ export function AtsApplicantList({
               aria-label="Lọc theo vòng tuyển dụng"
               value={selectedStageId ?? ""}
               onChange={(event) => onSelectStage(event.target.value || null)}
-              className="h-9 w-full cursor-pointer appearance-none whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 w-full cursor-pointer appearance-none overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
             >
               <option value="" data-testid="stage-count-all" className="tabular-nums">
                 Tất cả vòng ({totalStageCount})

@@ -19,6 +19,7 @@ import {
   DEFAULT_GEMINI_SMART_MODEL,
   createBoundedGeminiClient,
   getGeminiRequestOptions,
+  isTransientGeminiCapacityError,
   llmBoundedString,
   resolveGeminiModel,
 } from "@/lib/gemini";
@@ -254,6 +255,28 @@ describe("shared Gemini client factory, timeouts, and llmBoundedString", () => {
 
     expect(() => schema.parse("   ")).toThrow();
     expect(() => schema.parse("ngắn")).toThrow();
+  });
+
+  it("detects transient 503/429 Gemini capacity errors while ignoring auth/validation errors", () => {
+    expect(isTransientGeminiCapacityError({ status: 503 })).toBe(true);
+    expect(isTransientGeminiCapacityError({ statusCode: 429 })).toBe(true);
+    expect(
+      isTransientGeminiCapacityError({
+        error: { error: { code: "service_unavailable", message: "high demand" } },
+      })
+    ).toBe(true);
+    expect(
+      isTransientGeminiCapacityError(
+        new Error("503 gemini-4-hydrogen is currently experiencing high demand")
+      )
+    ).toBe(true);
+    expect(isTransientGeminiCapacityError({ status: 400, message: "Invalid argument" })).toBe(
+      false
+    );
+    expect(isTransientGeminiCapacityError({ status: 401, message: "API key not valid" })).toBe(
+      false
+    );
+    expect(isTransientGeminiCapacityError(null)).toBe(false);
   });
 });
 

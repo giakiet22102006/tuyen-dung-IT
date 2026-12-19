@@ -208,7 +208,7 @@ export function AtsWorkspace({
                 aria-label={t("ats.selectJobPlaceholder")}
                 value={activeJob.id}
                 onChange={(event) => handleJobSwitch(event.target.value)}
-                className="h-9 w-full min-w-0 cursor-pointer appearance-none whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-sm font-semibold leading-normal text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                className="h-9 w-full min-w-0 cursor-pointer appearance-none overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-sm font-semibold leading-normal text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               >
                 {jobs.map((job) => (
                   <option key={job.id} value={job.id}>

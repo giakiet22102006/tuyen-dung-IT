@@ -37,6 +37,7 @@ import {
   COPILOT_MAX_MESSAGE_CHARS,
   COPILOT_MAX_TOOL_TURNS,
   DEFAULT_USD_TO_VND_RATE,
+  GEMINI_LITE_TIMEOUT_MS,
   GEMINI_SMART_TIMEOUT_MS,
 } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
@@ -44,6 +45,7 @@ import {
   DEFAULT_GEMINI_SMART_MODEL,
   createBoundedGeminiClient,
   getGeminiRequestOptions,
+  isTransientGeminiCapacityError,
   resolveGeminiModel,
 } from "@/lib/gemini";
 import { formatCityLabel, isValidCitySlug, type VnRegionCode } from "@/lib/locations";
@@ -730,21 +732,52 @@ function toSdkInteractionParams(
 }
 
 function createDefaultGeminiCopilotClient(apiKey: string): GeminiCopilotClient {
-  const ai = createBoundedGeminiClient(apiKey, GEMINI_SMART_TIMEOUT_MS);
+  const smartAi = createBoundedGeminiClient(apiKey, GEMINI_SMART_TIMEOUT_MS);
+  const liteAi = createBoundedGeminiClient(apiKey, GEMINI_LITE_TIMEOUT_MS);
+  const liteModel = resolveGeminiModel("lite");
+  // Pin subsequent tool-calling turns of the same request to lite if Turn 1 fell back on 503/429
+  let activeModelOverride: string | null = null;
 
   return {
     async createInteraction(
       params: CopilotInteractionRequest
     ): Promise<CopilotInteractionResponse> {
-      const interaction = await ai.interactions.create(
-        toSdkInteractionParams(params),
-        getGeminiRequestOptions(GEMINI_SMART_TIMEOUT_MS)
-      );
-      return {
-        id: interaction.id,
-        output_text: interaction.output_text,
-        steps: interaction.steps as CopilotInteractionStep[] | undefined,
-      };
+      const effectiveParams: CopilotInteractionRequest = activeModelOverride
+        ? { ...params, model: activeModelOverride }
+        : params;
+      const isLite = effectiveParams.model === liteModel;
+      const primaryClient = isLite ? liteAi : smartAi;
+      const primaryTimeout = isLite ? GEMINI_LITE_TIMEOUT_MS : GEMINI_SMART_TIMEOUT_MS;
+
+      try {
+        const interaction = await primaryClient.interactions.create(
+          toSdkInteractionParams(effectiveParams),
+          getGeminiRequestOptions(primaryTimeout)
+        );
+        return {
+          id: interaction.id,
+          output_text: interaction.output_text,
+          steps: interaction.steps as CopilotInteractionStep[] | undefined,
+        };
+      } catch (err) {
+        if (!isLite && isTransientGeminiCapacityError(err)) {
+          logger.warn(
+            { primaryModel: effectiveParams.model, fallbackModel: liteModel },
+            "Gemini Copilot smart model hit transient 503/429; falling back once to lite model"
+          );
+          activeModelOverride = liteModel;
+          const fallbackInteraction = await liteAi.interactions.create(
+            toSdkInteractionParams({ ...effectiveParams, model: liteModel }),
+            getGeminiRequestOptions(GEMINI_LITE_TIMEOUT_MS)
+          );
+          return {
+            id: fallbackInteraction.id,
+            output_text: fallbackInteraction.output_text,
+            steps: fallbackInteraction.steps as CopilotInteractionStep[] | undefined,
+          };
+        }
+        throw err;
+      }
     },
   };
 }
@@ -999,7 +1032,7 @@ async function runJobContextFallback(params: {
       : job.descriptionSummary;
 
   const lines = [
-    `Thông tin vị trí **${job.title}** tại ${job.company.name} (${job.cityLabel}, ${job.workingForm}):`,
+    `Thông tin vị trí ${job.title} tại ${job.company.name} (${job.cityLabel}, ${job.workingForm}):`,
     `• Mức lương: ${job.salaryDisplay}${job.salaryTypeLabel ? ` (${job.salaryTypeLabel})` : ""}`,
     `• Kỹ năng bắt buộc: ${mustHaveText}`,
     `• Kỹ năng ưu tiên: ${niceToHaveText}`,

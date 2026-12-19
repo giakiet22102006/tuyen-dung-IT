@@ -37,6 +37,7 @@ import {
   DEFAULT_GEMINI_LITE_MODEL,
   DEFAULT_GEMINI_SMART_MODEL,
   getGeminiRequestOptions,
+  isTransientGeminiCapacityError,
   llmBoundedString,
   resolveGeminiModel,
 } from "@/lib/gemini";
@@ -484,53 +485,80 @@ function createDefaultInterviewKitClient(
   apiKey: string,
   modelName: string
 ): GeminiInterviewKitClient {
-  const ai = createBoundedGeminiClient(apiKey, GEMINI_SMART_TIMEOUT_MS);
+  const smartAi = createBoundedGeminiClient(apiKey, GEMINI_SMART_TIMEOUT_MS);
+  const liteAi = createBoundedGeminiClient(apiKey, GEMINI_LITE_TIMEOUT_MS);
+  const liteModel = resolveGeminiModel("lite");
+
+  const requestBodyBase = {
+    system_instruction: INTERVIEW_KIT_SYSTEM_INSTRUCTION,
+    generation_config: {
+      // Strictly "medium" for Interview Kit on Smart reasoning tier (gemini-4-hydrogen)
+      thinking_level: "medium" as const,
+    },
+    response_format: {
+      type: "text" as const,
+      mime_type: "application/json" as const,
+      schema: {
+        type: "object",
+        properties: {
+          questions: {
+            type: "array",
+            minItems: 5,
+            maxItems: 5,
+            items: {
+              type: "object",
+              properties: {
+                question: { type: "string" },
+                targetCvProjectOrGap: { type: "string" },
+                whatGoodLooksLike: { type: "string" },
+                followUpProbe: { type: "string" },
+              },
+              required: [
+                "question",
+                "targetCvProjectOrGap",
+                "whatGoodLooksLike",
+                "followUpProbe",
+              ],
+            },
+          },
+        },
+        required: ["questions"],
+      },
+    },
+    store: false as const,
+  };
 
   return {
     async generateKit(payload: GeminiInterviewKitPayload): Promise<GeminiInterviewKitOutput> {
-      const interaction = await ai.interactions.create(
-        {
-          model: modelName,
-          system_instruction: INTERVIEW_KIT_SYSTEM_INSTRUCTION,
-          input: buildInterviewKitPrompt(payload),
-          generation_config: {
-            // Strictly "medium" for Interview Kit on Smart reasoning tier (gemini-4-hydrogen)
-            thinking_level: "medium",
+      const prompt = buildInterviewKitPrompt(payload);
+      let interaction;
+      try {
+        interaction = await smartAi.interactions.create(
+          {
+            model: modelName,
+            input: prompt,
+            ...requestBodyBase,
           },
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: {
-              type: "object",
-              properties: {
-                questions: {
-                  type: "array",
-                  minItems: 5,
-                  maxItems: 5,
-                  items: {
-                    type: "object",
-                    properties: {
-                      question: { type: "string" },
-                      targetCvProjectOrGap: { type: "string" },
-                      whatGoodLooksLike: { type: "string" },
-                      followUpProbe: { type: "string" },
-                    },
-                    required: [
-                      "question",
-                      "targetCvProjectOrGap",
-                      "whatGoodLooksLike",
-                      "followUpProbe",
-                    ],
-                  },
-                },
-              },
-              required: ["questions"],
+          getGeminiRequestOptions(GEMINI_SMART_TIMEOUT_MS)
+        );
+      } catch (err) {
+        if (modelName !== liteModel && isTransientGeminiCapacityError(err)) {
+          logger.warn(
+            { primaryModel: modelName, fallbackModel: liteModel },
+            "Gemini Interview Kit smart model hit transient 503/429; falling back once to lite model"
+          );
+          interaction = await liteAi.interactions.create(
+            {
+              model: liteModel,
+              input: prompt,
+              ...requestBodyBase,
             },
-          },
-          store: false,
-        },
-        getGeminiRequestOptions(GEMINI_SMART_TIMEOUT_MS)
-      );
+            getGeminiRequestOptions(GEMINI_LITE_TIMEOUT_MS)
+          );
+        } else {
+          throw err;
+        }
+      }
 
       const rawOutput = interaction.output_text?.trim();
       if (!rawOutput) {
