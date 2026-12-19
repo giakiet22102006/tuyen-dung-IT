@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Circle,
   FileDown,
+  FileUp,
   FolderGit2,
   GraduationCap,
   Languages,
@@ -19,7 +20,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { FitGaugeDialIcon } from "@/components/icons/craft-icons";
+import { CopilotCompassMark, FitGaugeDialIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,10 +32,18 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { JOB_LEVELS, WORKING_FORMS, type JobLevel, type WorkingForm } from "@/db/schema/jobs";
+import type { CvProfileDraft } from "@/features/ai/cv-profile-autofill";
+import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import {
   generateProfileCvAction,
   upsertCandidateProfileAction,
 } from "@/features/candidate/profile/actions";
+import {
+  CvAutofillDialog,
+  mergeProfileDraftIntoState,
+  type CvAutofillMergeMode,
+  type SelectedAutofillSections,
+} from "@/features/candidate/profile/components/cv-autofill-dialog";
 import {
   computeProfileCompleteness,
   type CandidateCertificateItem,
@@ -64,6 +73,8 @@ export interface SkillOption {
 export interface CandidateProfileFormProps {
   initialView: CandidateProfileView;
   availableSkills: SkillOption[];
+  availableCvs?: CandidateCvItem[];
+  initialHasAiConsent?: boolean;
 }
 
 type FeedbackState =
@@ -161,6 +172,8 @@ export function resolveSkillDisplayName(
 export function CandidateProfileForm({
   initialView,
   availableSkills,
+  availableCvs = [],
+  initialHasAiConsent = false,
 }: CandidateProfileFormProps) {
   const skillNameBySlug = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -230,6 +243,9 @@ export function CandidateProfileForm({
   const [isSaving, setIsSaving] = React.useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
   const [feedback, setFeedback] = React.useState<FeedbackState>(null);
+  const [autofillOpen, setAutofillOpen] = React.useState(false);
+  const [hasAiConsent, setHasAiConsent] = React.useState(initialHasAiConsent);
+  const [autofillAppliedNotice, setAutofillAppliedNotice] = React.useState(false);
 
   const formSnapshot = React.useMemo(
     () =>
@@ -411,7 +427,49 @@ export function CandidateProfileForm({
     setCvCount(res.data.view.cvCount);
     setSavedOpenToWork(openToWork);
     setSavedSnapshot(formSnapshot);
+    setAutofillAppliedNotice(false);
     return { ok: true, consentLogged: res.data.consentLogged };
+  }
+
+  function handleApplyAutofillDraft(
+    draft: CvProfileDraft,
+    selectedSections: SelectedAutofillSections,
+    mode: CvAutofillMergeMode
+  ) {
+    const merged = mergeProfileDraftIntoState(
+      {
+        headline,
+        level,
+        yearsOfExperience,
+        bio,
+        githubUrl,
+        linkedinUrl,
+        skills,
+        workExperience,
+        projects,
+        education,
+        certificates,
+        languages,
+      },
+      draft,
+      selectedSections,
+      mode
+    );
+
+    setHeadline(merged.headline);
+    setLevel(merged.level);
+    setYearsOfExperience(merged.yearsOfExperience);
+    setBio(merged.bio);
+    setGithubUrl(merged.githubUrl);
+    setLinkedinUrl(merged.linkedinUrl);
+    setSkills(merged.skills);
+    setWorkExperience(normalizeWorkExperienceItems(merged.workExperience));
+    setProjects(merged.projects);
+    setEducation(normalizeEducationItems(merged.education));
+    setCertificates(merged.certificates);
+    setLanguages(merged.languages);
+    setAutofillAppliedNotice(true);
+    setFeedback(null);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -488,7 +546,52 @@ export function CandidateProfileForm({
     : "bg-[var(--status-warning)]";
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      {/* AI CV Auto-Fill Entry Bar */}
+      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-2.5">
+          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-info-soft)] text-[var(--accent-info)]">
+            <CopilotCompassMark className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              {t("cvAutofill.dialogTitle")}
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              Trích xuất kỹ năng, kinh nghiệm và học vấn từ CV PDF trong Kho CV vào biểu mẫu để bạn
+              rà soát trước khi lưu.
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setAutofillOpen(true)}
+          data-testid="open-cv-autofill-btn"
+          className="shrink-0"
+        >
+          <FileUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("cvAutofill.button")}</span>
+        </Button>
+      </div>
+
+      {/* Applied Draft Banner (Never auto-saves to DB) */}
+      {autofillAppliedNotice ? (
+        <div
+          role="status"
+          data-testid="cv-autofill-applied-banner"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--accent-info)]/30 bg-[var(--accent-info-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
+        >
+          <CheckCircle2
+            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-info)]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span>{t("cvAutofill.appliedBanner")}</span>
+        </div>
+      ) : null}
+
       {/* Live Completeness Progress Meter */}
       <Card>
         <CardHeader>
@@ -1507,5 +1610,15 @@ export function CandidateProfileForm({
         </div>
       </div>
     </form>
+
+    <CvAutofillDialog
+      open={autofillOpen}
+      onOpenChange={setAutofillOpen}
+      availableCvs={availableCvs}
+      hasAiConsent={hasAiConsent}
+      onConsentGranted={() => setHasAiConsent(true)}
+      onApplyDraft={handleApplyAutofillDraft}
+    />
+    </>
   );
 }

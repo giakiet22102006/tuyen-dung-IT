@@ -3,6 +3,8 @@ import Link from "next/link";
 import { FolderKanban } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { requireSession } from "@/features/auth/guards";
+import { listCandidateCvs } from "@/features/candidate/cvs/service";
+import { getCandidateAiCvConsentStatus } from "@/features/candidate/privacy/ai-consent";
 import { CandidateProfileForm } from "@/features/candidate/profile/components/candidate-profile-form";
 import { getCandidateProfile } from "@/features/candidate/profile/service";
 import { listSkillsWithActiveCounts } from "@/features/jobs/queries";
@@ -17,9 +19,11 @@ export const metadata: Metadata = {
 export default async function CandidateProfilePage() {
   const session = await requireSession();
 
-  const [profileView, skills] = await Promise.all([
+  const [profileView, skills, candidateCvs, aiConsentStatus] = await Promise.all([
     getCandidateProfile(session.user.id),
     listSkillsWithActiveCounts(),
+    listCandidateCvs(session.user.id),
+    getCandidateAiCvConsentStatus(session.user.id),
   ]);
 
   const skillOptions = skills.map((item) => ({
@@ -49,7 +53,12 @@ export default async function CandidateProfilePage() {
         </Link>
       </div>
 
-      <CandidateProfileForm initialView={profileView} availableSkills={skillOptions} />
+      <CandidateProfileForm
+        initialView={profileView}
+        availableSkills={skillOptions}
+        availableCvs={candidateCvs}
+        initialHasAiConsent={aiConsentStatus.granted}
+      />
     </div>
   );
 }
