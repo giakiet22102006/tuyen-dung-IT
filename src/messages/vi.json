@@ -722,7 +722,95 @@
     "warningsTitle": "Cảnh báo cải thiện JD",
     "noWarnings": "JD rõ ràng, minh bạch lương và yêu cầu hợp lý.",
     "geminiSourceBadge": "Gemini AI",
-    "fallbackSourceBadge": "Bản mẫu tất định"
+    "fallbackSourceBadge": "Bản mẫu tất định",
+    "knockoutTitle": "Câu hỏi sàng lọc Knockout gợi ý",
+    "knockoutSubtitle": "Gợi ý 2–3 câu hỏi khách quan (Có/Không, số năm, chọn 1 phương án) giúp lọc hồ sơ tự động mà không đánh rớt oan ứng viên.",
+    "knockoutSuggestAction": "Gợi ý câu hỏi Knockout (AI)",
+    "knockoutSuggesting": "Đang gợi ý câu hỏi...",
+    "knockoutAddOneAction": "+ Thêm câu này",
+    "knockoutAddedState": "Đã thêm",
+    "knockoutAddAllAction": "+ Thêm tất cả",
+    "knockoutAllAddedAction": "Đã thêm tất cả",
+    "knockoutAddedNotice": "Đã thêm {added} câu hỏi vào danh sách sàng lọc.",
+    "knockoutExpectedLabel": "Đáp án đạt kỳ vọng",
+    "knockoutEmptyNotice": "Chưa có câu hỏi Knockout mới để thêm (các gợi ý đã có sẵn hoặc đã đạt giới hạn 15 câu)."
+  },
+  "cvAutofill": {
+    "button": "Tự điền từ CV PDF (AI)",
+    "dialogTitle": "Tự điền Hồ sơ IT từ CV PDF",
+    "dialogDescription": "Trích xuất tự động thông tin nghề nghiệp từ CV trong Kho CV của bạn. Mọi thông tin định danh cá nhân (email, số điện thoại, CCCD, địa chỉ) đều được che ẩn danh trước khi gửi AI.",
+    "cvSelectLabel": "Chọn CV PDF để phân tích",
+    "noCvTextWarning": "CV này chưa trích xuất được văn bản (có thể là bản ảnh scan). Hãy chọn CV khác có lớp chữ hoặc tải lại bản PDF chuẩn.",
+    "consentCheckboxLabel": "Tôi đồng ý cho phép AI phân tích nội dung CV đã ẩn danh PII để điền gợi ý vào Hồ sơ IT (Luật 91/2025/QH15).",
+    "analyzeAction": "Phân tích CV bằng AI",
+    "analyzing": "Đang phân tích CV...",
+    "retryAiAction": "Thử lại bằng AI",
+    "sourceBadges": {
+      "gemini": "Gemini AI",
+      "cache": "Bộ nhớ đệm",
+      "deterministic_fallback": "Phân tích tất định"
+    },
+    "mergeModeLabel": "Chế độ áp dụng vào biểu mẫu",
+    "mergeEmptyLabel": "Chỉ điền mục trống (An toàn)",
+    "mergeEmptyHint": "Giữ nguyên các trường bạn đã nhập tay; chỉ bổ sung trường còn trống và gộp thêm mục chưa trùng.",
+    "replaceSelectedLabel": "Thay thế các nhóm đã chọn",
+    "replaceSelectedHint": "Ghi đè dữ liệu trong biểu mẫu ở các nhóm bạn tích chọn bên dưới (chưa lưu vào hệ thống cho tới khi bạn bấm Lưu thay đổi).",
+    "sections": {
+      "basic": "Thông tin cơ bản & Giới thiệu",
+      "links": "Liên kết GitHub / LinkedIn",
+      "skills": "Kỹ năng IT",
+      "workExperience": "Kinh nghiệm làm việc",
+      "projects": "Dự án nổi bật",
+      "educationCertsLangs": "Học vấn, Chứng chỉ & Ngoại ngữ"
+    },
+    "applyAction": "Áp dụng vào biểu mẫu",
+    "appliedBanner": "Đã điền bản nháp từ CV vào biểu mẫu. Hãy rà soát lại các mục và bấm \"Lưu thay đổi\" để cập nhật hồ sơ."
+  },
+  "interviewPrep": {
+    "cardTitle": "Bộ ôn tập phỏng vấn cá nhân hóa (AI)",
+    "cardSubtitle": "Tổng hợp trọng tâm vòng phỏng vấn, 5 câu hỏi luyện tập theo JD và hồ sơ của bạn cùng danh sách kiểm tra trước buổi phỏng vấn.",
+    "lockedHint": "Tính năng ôn tập phỏng vấn mở khóa khi hồ sơ bước vào vòng phỏng vấn.",
+    "consentCheckboxLabel": "Tôi đồng ý cho phép AI phân tích nội dung CV/Hồ sơ đã ẩn danh PII để tạo bộ ôn tập phỏng vấn cho đơn này (Luật 91/2025/QH15).",
+    "generateAction": "Tạo bộ ôn tập phỏng vấn AI",
+    "generating": "Đang tạo bộ ôn tập...",
+    "retryAiAction": "Thử lại bằng AI",
+    "sourceBadges": {
+      "gemini": "Gemini AI",
+      "cache": "Bộ nhớ đệm",
+      "deterministic_fallback": "Phân tích tất định"
+    },
+    "roundSummaryTitle": "Trọng tâm vòng phỏng vấn",
+    "focusAreasTitle": "Chủ đề kỹ thuật ưu tiên",
+    "strengthTag": "Thế mạnh cần đào sâu",
+    "gapTag": "Khoảng trống cần bù",
+    "practiceQuestionsTitle": "5 câu hỏi luyện tập trọng tâm",
+    "whyAskedLabel": "Vì sao hội đồng hay hỏi",
+    "answerFrameworkLabel": "Khung trả lời gợi ý",
+    "pitfallLabel": "Lỗi cần tránh",
+    "questionsToAskTitle": "Câu hỏi nên hỏi ngược nhà tuyển dụng",
+    "checklistTitle": "Danh sách chuẩn bị trước buổi phỏng vấn"
+  },
+  "aiDrafter": {
+    "rejectButton": "Soạn nháp AI",
+    "rejectDrafting": "Đang soạn nháp...",
+    "rejectSelectReasonHint": "Chọn lý do từ chối trước để AI soạn sát ngữ cảnh.",
+    "rejectUndoAction": "Hoàn tác",
+    "rejectTones": {
+      "warm": "Ấm áp",
+      "concise": "Ngắn gọn",
+      "constructive": "Góp ý phát triển"
+    },
+    "inviteButton": "Soạn nháp AI",
+    "inviteDrafting": "Đang soạn lời mời...",
+    "inviteUndoAction": "Hoàn tác",
+    "inviteTones": {
+      "friendly": "Thân thiện",
+      "direct": "Trực diện",
+      "executive": "Cấp quản lý"
+    },
+    "sourceGemini": "Gemini AI",
+    "sourceFallback": "Bản mẫu tất định",
+    "editBeforeSendHint": "Bản nháp chỉ mang tính gợi ý — hãy rà soát và chỉnh sửa trước khi gửi."
   },
   "salaryPage": {
     "metaTitle": "Tính lương Gross ↔ Net 2026 chuẩn Luật Thuế TNCN mới",

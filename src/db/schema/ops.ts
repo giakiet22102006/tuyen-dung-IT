@@ -20,6 +20,8 @@ export const AI_ANALYSIS_TYPES = [
   "interview_kit",
   "jd_linter",
   "scam_moderation",
+  "cv_profile_autofill",
+  "interview_prep",
 ] as const;
 export type AiAnalysisType = (typeof AI_ANALYSIS_TYPES)[number];
 
@@ -58,7 +60,7 @@ export const aiAnalysisCache = pgTable(
     index("idx_ai_cache_app_lookup").on(t.applicationId, t.cvVersionNo),
     check(
       "chk_ai_analysis_cache_type",
-      sql`${t.analysisType} IN ('jd_cv_fit', 'screening_summary', 'interview_kit', 'jd_linter', 'scam_moderation')`
+      sql`${t.analysisType} IN ('jd_cv_fit', 'screening_summary', 'interview_kit', 'jd_linter', 'scam_moderation', 'cv_profile_autofill', 'interview_prep')`
     ),
   ]
 );

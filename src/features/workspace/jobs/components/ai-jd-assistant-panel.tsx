@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Info,
+  ListChecks,
   Loader2,
+  Plus,
   Wand2,
 } from "lucide-react";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
@@ -25,13 +27,17 @@ import { Label } from "@/components/ui/label";
 import type { JobLevel, SalaryCurrency, SalaryType, WorkingForm } from "@/db/schema/jobs";
 import type {
   JdGenerationResult,
+  JdGenerationSource,
   JdLintGrade,
   JdLintResult,
   JdLintSeverity,
+  KnockoutAllowedAnswerType,
+  SuggestedKnockoutQuestion,
 } from "@/features/ai/jd-assistant";
 import {
   generateJdFromBulletsAction,
   lintJdQualityAction,
+  suggestKnockoutQuestionsAction,
 } from "@/features/ai/jd-assistant-actions";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -59,10 +65,36 @@ export interface AiJdApplyPayload {
   benefits: string[];
 }
 
+export interface AppendScreeningQuestionsResult {
+  added: number;
+  skippedDuplicate: number;
+  skippedCap: number;
+}
+
 export interface AiJdAssistantPanelProps {
   orgSlug: string;
   currentFormValues: AiJdCurrentFormValues;
   onApplyGenerated: (payload: AiJdApplyPayload) => void;
+  onAppendScreeningQuestions?: (
+    questions: readonly SuggestedKnockoutQuestion[]
+  ) => AppendScreeningQuestionsResult;
+  existingQuestionTexts?: readonly string[];
+}
+
+const KNOCKOUT_TYPE_LABELS: Record<KnockoutAllowedAnswerType, string> = {
+  yes_no: "Có / Không",
+  number: "Số năm / Số lượng",
+  single_choice: "Chọn 1 đáp án",
+};
+
+function formatKnockoutExpectedLabel(q: SuggestedKnockoutQuestion): string {
+  if (q.answerType === "yes_no") {
+    return q.knockoutExpectedAnswer === "no" ? "Không (no)" : "Có (yes)";
+  }
+  if (q.answerType === "number") {
+    return `>= ${q.knockoutExpectedAnswer}`;
+  }
+  return q.knockoutExpectedAnswer;
 }
 
 const GRADE_BADGE_VARIANT: Record<JdLintGrade, BadgeProps["variant"]> = {
@@ -79,6 +111,10 @@ const WARNING_BOX_STYLES: Record<JdLintSeverity, string> = {
     "border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]",
   info: "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]",
 };
+
+function normalizeQuestionKey(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, " ");
+}
 
 function parseBulletLines(raw: string): string[] {
   return raw
@@ -111,14 +147,38 @@ export function AiJdAssistantPanel({
   orgSlug,
   currentFormValues,
   onApplyGenerated,
+  onAppendScreeningQuestions,
+  existingQuestionTexts = [],
 }: AiJdAssistantPanelProps) {
   const [bulletsText, setBulletsText] = React.useState("");
   const [generating, setGenerating] = React.useState(false);
   const [linting, setLinting] = React.useState(false);
+  const [suggestingKnockout, setSuggestingKnockout] = React.useState(false);
   const [generatedResult, setGeneratedResult] = React.useState<JdGenerationResult | null>(null);
+  const [knockoutSuggestions, setKnockoutSuggestions] = React.useState<SuggestedKnockoutQuestion[]>(
+    []
+  );
+  const [knockoutSource, setKnockoutSource] = React.useState<JdGenerationSource | null>(null);
+  const [knockoutNotice, setKnockoutNotice] = React.useState<string | null>(null);
   const [lintResult, setLintResult] = React.useState<JdLintResult | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [appliedNotice, setAppliedNotice] = React.useState(false);
+
+  const existingQuestionKeySet = React.useMemo(
+    () =>
+      new Set(
+        existingQuestionTexts.map(normalizeQuestionKey).filter((key) => key.length > 0)
+      ),
+    [existingQuestionTexts]
+  );
+
+  const remainingKnockoutCount = React.useMemo(
+    () =>
+      knockoutSuggestions.filter(
+        (q) => !existingQuestionKeySet.has(normalizeQuestionKey(q.questionText))
+      ).length,
+    [knockoutSuggestions, existingQuestionKeySet]
+  );
 
   const handleGenerateJd = async () => {
     if (generating) return;
@@ -159,10 +219,69 @@ export function AiJdAssistantPanel({
 
       setGeneratedResult(res.data);
       setLintResult(res.data.lintResult);
+      if (res.data.suggestedKnockoutQuestions && res.data.suggestedKnockoutQuestions.length > 0) {
+        setKnockoutSuggestions(res.data.suggestedKnockoutQuestions);
+        setKnockoutSource(res.data.source);
+        setKnockoutNotice(null);
+      }
     } catch {
       setErrorMessage("Không thể sinh JD bằng AI lúc này. Vui lòng thử lại.");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleSuggestKnockout = async () => {
+    if (suggestingKnockout) return;
+    setErrorMessage(null);
+    setKnockoutNotice(null);
+
+    const effectiveTitle = currentFormValues.title.trim();
+    if (effectiveTitle.length < 3) {
+      setErrorMessage(
+        "Vui lòng nhập tiêu đề công việc (tối thiểu 3 ký tự) trước khi gợi ý câu hỏi Knockout."
+      );
+      return;
+    }
+
+    setSuggestingKnockout(true);
+    try {
+      const res = await suggestKnockoutQuestionsAction(orgSlug, {
+        title: effectiveTitle,
+        level: currentFormValues.level,
+        workingForm: currentFormValues.workingForm,
+        citySlug: currentFormValues.citySlug,
+        descriptionHtml: currentFormValues.descriptionHtml,
+        mustHaveSkillIds: currentFormValues.mustHaveSkillIds,
+        existingQuestionTexts: [...existingQuestionTexts],
+      });
+
+      if (!res.ok) {
+        setErrorMessage(res.error);
+        return;
+      }
+
+      setKnockoutSuggestions(res.data.questions);
+      setKnockoutSource(res.data.source);
+      if (res.data.questions.length === 0) {
+        setKnockoutNotice(t("aiJd.knockoutEmptyNotice"));
+      }
+    } catch {
+      setErrorMessage("Không thể gợi ý câu hỏi Knockout lúc này. Vui lòng thử lại.");
+    } finally {
+      setSuggestingKnockout(false);
+    }
+  };
+
+  const handleAppendKnockouts = (items: readonly SuggestedKnockoutQuestion[]) => {
+    if (!onAppendScreeningQuestions || items.length === 0) {
+      return;
+    }
+    const outcome = onAppendScreeningQuestions(items);
+    if (outcome.added > 0) {
+      setKnockoutNotice(t("aiJd.knockoutAddedNotice", { added: outcome.added }));
+    } else {
+      setKnockoutNotice(t("aiJd.knockoutEmptyNotice"));
     }
   };
 
@@ -226,29 +345,59 @@ export function AiJdAssistantPanel({
             <CardTitle className="text-base">{t("aiJd.title")}</CardTitle>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={linting}
-            onClick={() => void handleLintQuality()}
-            className="min-h-[44px] sm:min-h-[36px]"
-          >
-            {linting ? (
-              <Loader2
-                className="h-4 w-4 motion-safe:animate-spin"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            ) : (
-              <ClipboardCheck
-                className="h-4 w-4 text-[var(--accent-sky)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            )}
-            <span>{linting ? t("aiJd.linting") : t("aiJd.lintAction")}</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={suggestingKnockout}
+              onClick={() => void handleSuggestKnockout()}
+              className="min-h-[44px] sm:min-h-[36px]"
+            >
+              {suggestingKnockout ? (
+                <Loader2
+                  className="h-4 w-4 motion-safe:animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              ) : (
+                <ListChecks
+                  className="h-4 w-4 text-[var(--accent-primary)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              )}
+              <span>
+                {suggestingKnockout
+                  ? t("aiJd.knockoutSuggesting")
+                  : t("aiJd.knockoutSuggestAction")}
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={linting}
+              onClick={() => void handleLintQuality()}
+              className="min-h-[44px] sm:min-h-[36px]"
+            >
+              {linting ? (
+                <Loader2
+                  className="h-4 w-4 motion-safe:animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              ) : (
+                <ClipboardCheck
+                  className="h-4 w-4 text-[var(--accent-sky)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              )}
+              <span>{linting ? t("aiJd.linting") : t("aiJd.lintAction")}</span>
+            </Button>
+          </div>
         </div>
         <CardDescription>{t("aiJd.subtitle")}</CardDescription>
       </CardHeader>
@@ -396,6 +545,158 @@ export function AiJdAssistantPanel({
                 </ul>
               </div>
             ) : null}
+          </div>
+        ) : null}
+
+        {knockoutSuggestions.length > 0 ? (
+          <div
+            data-testid="ai-jd-knockout-preview"
+            className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.02em] text-[var(--text-primary)]">
+                    {t("aiJd.knockoutTitle")}
+                  </p>
+                  {knockoutSource ? (
+                    <Badge
+                      data-testid="ai-jd-knockout-source-badge"
+                      variant={knockoutSource === "gemini" ? "sky" : "outline"}
+                    >
+                      {knockoutSource === "gemini"
+                        ? t("aiJd.geminiSourceBadge")
+                        : t("aiJd.fallbackSourceBadge")}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">{t("aiJd.knockoutSubtitle")}</p>
+              </div>
+
+              {onAppendScreeningQuestions ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={remainingKnockoutCount === 0}
+                  onClick={() => handleAppendKnockouts(knockoutSuggestions)}
+                  className={cn(
+                    "min-h-[40px] sm:min-h-[34px]",
+                    remainingKnockoutCount === 0 &&
+                      "border-[var(--status-success)]/30 bg-[var(--status-success-soft)] text-[var(--status-success-text)] opacity-90"
+                  )}
+                >
+                  {remainingKnockoutCount === 0 ? (
+                    <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>
+                    {remainingKnockoutCount === 0
+                      ? t("aiJd.knockoutAllAddedAction")
+                      : t("aiJd.knockoutAddAllAction")}
+                  </span>
+                </Button>
+              ) : null}
+            </div>
+
+            {knockoutNotice ? (
+              <div
+                role="status"
+                data-testid="ai-jd-knockout-notice"
+                className="flex items-start gap-2 rounded-lg border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] px-3 py-2 text-xs text-[var(--status-success-text)]"
+              >
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>{knockoutNotice}</span>
+              </div>
+            ) : null}
+
+            <ul className="flex flex-col gap-2.5">
+              {knockoutSuggestions.map((question, idx) => {
+                const isAlreadyAdded = existingQuestionKeySet.has(
+                  normalizeQuestionKey(question.questionText)
+                );
+                return (
+                  <li
+                    key={`${idx}-${question.questionText}`}
+                    data-testid={`ai-knockout-item-${idx + 1}`}
+                    className="flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <p className="text-sm font-medium text-[var(--text-primary)]">
+                          {question.questionText}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <Badge variant="outline">
+                            {KNOCKOUT_TYPE_LABELS[question.answerType]}
+                          </Badge>
+                          <Badge variant="danger">Knockout</Badge>
+                          <span className="text-[var(--text-secondary)]">
+                            {t("aiJd.knockoutExpectedLabel")}:{" "}
+                            <strong className="font-semibold text-[var(--text-primary)]">
+                              {formatKnockoutExpectedLabel(question)}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      {onAppendScreeningQuestions ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={isAlreadyAdded}
+                          onClick={() => handleAppendKnockouts([question])}
+                          className={cn(
+                            "shrink-0",
+                            isAlreadyAdded &&
+                              "border-[var(--status-success)]/30 bg-[var(--status-success-soft)] text-[var(--status-success-text)] opacity-90"
+                          )}
+                        >
+                          {isAlreadyAdded ? (
+                            <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                          ) : null}
+                          <span>
+                            {isAlreadyAdded
+                              ? t("aiJd.knockoutAddedState")
+                              : t("aiJd.knockoutAddOneAction")}
+                          </span>
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    {question.answerType === "single_choice" && question.options ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {question.options.map((opt) => (
+                          <span
+                            key={opt}
+                            className="rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                          >
+                            {opt}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    <p className="text-xs text-[var(--text-muted)]">{question.rationale}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : knockoutNotice ? (
+          <div
+            role="status"
+            data-testid="ai-jd-knockout-notice"
+            className="flex items-start gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+          >
+            <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{knockoutNotice}</span>
           </div>
         ) : null}
 

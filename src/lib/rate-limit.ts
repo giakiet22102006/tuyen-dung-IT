@@ -24,6 +24,9 @@ export type RateLimitBucket =
   | "ai_screening"
   | "ai_jd"
   | "ai_copilot"
+  | "ai_cv_autofill"
+  | "ai_interview_prep"
+  | "ai_hr_drafter"
   | "public_agent"
   | "contact_feedback"
   | "data_export";
@@ -57,6 +60,9 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   ai_screening: { limit: 30, windowMs: 3_600_000, upstashWindow: "3600 s" },
   ai_jd: { limit: 20, windowMs: 3_600_000, upstashWindow: "3600 s" },
   ai_copilot: { limit: 30, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  ai_cv_autofill: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  ai_interview_prep: { limit: 15, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  ai_hr_drafter: { limit: 30, windowMs: 3_600_000, upstashWindow: "3600 s" },
   public_agent: { limit: 60, windowMs: 60_000, upstashWindow: "60 s" },
   contact_feedback: { limit: 5, windowMs: 3_600_000, upstashWindow: "3600 s" },
   data_export: { limit: 5, windowMs: 3_600_000, upstashWindow: "1 h" },

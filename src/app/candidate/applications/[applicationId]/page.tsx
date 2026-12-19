@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ApplicationTimelineView } from "@/features/applications/components/application-timeline-view";
+import { getCachedInterviewPrep } from "@/features/ai/interview-prep";
 import { getCandidateApplicationDetail } from "@/features/applications/queries";
 import { listCandidateApplicationMessages } from "@/features/ats/messages/queries";
 import { listCandidateOffers } from "@/features/ats/offers/queries";
 import { listCandidateInterviewRounds } from "@/features/ats/scheduling/queries";
 import { requireSession } from "@/features/auth/guards";
 import { listCandidateCvs } from "@/features/candidate/cvs/service";
+import { getCandidateAiCvConsentStatus } from "@/features/candidate/privacy/ai-consent";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +29,26 @@ export default async function CandidateApplicationDetailPage({
   const { applicationId } = await params;
   const session = await requireSession();
 
-  const [detail, availableCvs, interviewRounds, offersResult, chatThread] = await Promise.all([
+  const [
+    detail,
+    availableCvs,
+    interviewRounds,
+    offersResult,
+    chatThread,
+    cachedInterviewPrep,
+    aiConsentStatus,
+  ] = await Promise.all([
     getCandidateApplicationDetail(session.user.id, applicationId),
     listCandidateCvs(session.user.id),
     listCandidateInterviewRounds(session.user.id, applicationId).catch(() => []),
     listCandidateOffers(session.user.id, applicationId).catch(() => null),
     listCandidateApplicationMessages(session.user.id, applicationId).catch(() => null),
+    getCachedInterviewPrep(session.user.id, applicationId).catch(() => null),
+    getCandidateAiCvConsentStatus(session.user.id).catch(() => ({
+      granted: false,
+      updatedAt: null,
+      policyVersion: null,
+    })),
   ]);
 
   if (!detail) {
@@ -57,6 +73,8 @@ export default async function CandidateApplicationDetailPage({
         interviewRounds={interviewRounds}
         offers={offersResult?.offers ?? []}
         chatThread={chatThread ?? undefined}
+        initialInterviewPrep={cachedInterviewPrep}
+        initialHasAiConsent={aiConsentStatus.granted}
       />
     </div>
   );

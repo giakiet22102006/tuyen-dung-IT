@@ -3,7 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Briefcase, Loader2, Send, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  Briefcase,
+  Loader2,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Wand2,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,17 +24,29 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { JobLevel, WorkingForm } from "@/db/schema";
+import {
+  TALENT_INVITE_DRAFT_TONES,
+  type HrDraftSource,
+  type TalentInviteDraftTone,
+} from "@/features/ai/hr-message-drafter-types";
+import { draftTalentInviteMessageAction } from "@/features/ai/hr-message-drafter-actions";
 import { sendTalentInviteAction } from "@/features/talent-pool/actions";
 import type {
   AnonymizedTalentCard,
   DailyTalentInviteQuota,
   SendTalentInviteResult,
 } from "@/features/talent-pool/schemas";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 
 const MAX_MESSAGE_LENGTH = 1000;
 const MIN_MESSAGE_LENGTH = 5;
+
+const INVITE_TONE_LABEL_KEYS: Record<TalentInviteDraftTone, MessageKey> = {
+  friendly: "aiDrafter.inviteTones.friendly",
+  direct: "aiDrafter.inviteTones.direct",
+  executive: "aiDrafter.inviteTones.executive",
+};
 
 export interface ActiveJobOption {
   id: string;
@@ -57,8 +78,25 @@ export function SendTalentInviteDialog({
   const router = useRouter();
   const [selectedJobId, setSelectedJobId] = React.useState<string>(() => activeJobs[0]?.id ?? "");
   const [messagePlain, setMessagePlain] = React.useState("");
+  const [inviteTone, setInviteTone] = React.useState<TalentInviteDraftTone>("friendly");
+  const [drafting, setDrafting] = React.useState(false);
+  const [draftSource, setDraftSource] = React.useState<HrDraftSource | null>(null);
+  const [previousMessagePlain, setPreviousMessagePlain] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
+
+  const currentCandidateId = candidate?.candidateId ?? null;
+  const [trackedCandidateId, setTrackedCandidateId] = React.useState<string | null>(
+    currentCandidateId
+  );
+  if (trackedCandidateId !== currentCandidateId) {
+    setTrackedCandidateId(currentCandidateId);
+    setInviteTone("friendly");
+    setDrafting(false);
+    setDraftSource(null);
+    setPreviousMessagePlain(null);
+    setErrorMessage(null);
+  }
 
   if (!candidate) {
     return null;
@@ -70,8 +108,11 @@ export function SendTalentInviteDialog({
   const trimmedLength = messagePlain.trim().length;
   const quotaExhausted = dailyQuota.remaining <= 0;
   const hasActiveJobs = activeJobs.length > 0;
+  const canDraftAi =
+    !isPending && !drafting && hasActiveJobs && !quotaExhausted && effectiveJobId.length > 0;
   const canSubmit =
     !isPending &&
+    !drafting &&
     hasActiveJobs &&
     !quotaExhausted &&
     effectiveJobId.length > 0 &&
@@ -81,9 +122,50 @@ export function SendTalentInviteDialog({
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
       setMessagePlain("");
+      setInviteTone("friendly");
+      setDrafting(false);
+      setDraftSource(null);
+      setPreviousMessagePlain(null);
       setErrorMessage(null);
     }
     onOpenChange(nextOpen);
+  }
+
+  async function handleDraftInviteMessage() {
+    if (!candidate || !canDraftAi) {
+      return;
+    }
+    setErrorMessage(null);
+    setDrafting(true);
+    try {
+      const response = await draftTalentInviteMessageAction(orgSlug, {
+        candidateUserId: candidate.candidateId,
+        jobId: effectiveJobId,
+        tone: inviteTone,
+      });
+
+      if (!response.ok) {
+        setErrorMessage(response.error);
+        return;
+      }
+
+      setPreviousMessagePlain(messagePlain);
+      setMessagePlain(response.data.messagePlain);
+      setDraftSource(response.data.source);
+    } catch {
+      setErrorMessage("Không thể soạn nháp lời mời AI lúc này. Vui lòng thử lại.");
+    } finally {
+      setDrafting(false);
+    }
+  }
+
+  function handleUndoInviteDraft() {
+    if (previousMessagePlain === null) {
+      return;
+    }
+    setMessagePlain(previousMessagePlain);
+    setPreviousMessagePlain(null);
+    setDraftSource(null);
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -222,6 +304,80 @@ export function SendTalentInviteDialog({
                     {messagePlain.length}/{MAX_MESSAGE_LENGTH}
                   </span>
                 </div>
+
+                <div
+                  data-testid="invite-ai-drafter-toolbar"
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-2"
+                >
+                  <select
+                    aria-label="Giọng văn lời mời AI"
+                    value={inviteTone}
+                    disabled={!canDraftAi}
+                    onChange={(event) =>
+                      setInviteTone(event.target.value as TalentInviteDraftTone)
+                    }
+                    className="h-8 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {TALENT_INVITE_DRAFT_TONES.map((tone) => (
+                      <option key={tone} value={tone}>
+                        {t(INVITE_TONE_LABEL_KEYS[tone])}
+                      </option>
+                    ))}
+                  </select>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!canDraftAi}
+                    onClick={() => void handleDraftInviteMessage()}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    {drafting ? (
+                      <Loader2
+                        className="h-3.5 w-3.5 motion-safe:animate-spin"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Wand2
+                        className="h-3.5 w-3.5 text-[var(--accent-sky)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {drafting ? t("aiDrafter.inviteDrafting") : t("aiDrafter.inviteButton")}
+                    </span>
+                  </Button>
+
+                  {previousMessagePlain !== null ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={isPending || drafting}
+                      onClick={handleUndoInviteDraft}
+                      className="h-8 px-2 text-xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{t("aiDrafter.inviteUndoAction")}</span>
+                    </Button>
+                  ) : null}
+
+                  {draftSource ? (
+                    <Badge
+                      data-testid="invite-draft-source-badge"
+                      variant={draftSource === "gemini" ? "sky" : "outline"}
+                      className="ml-auto text-[11px]"
+                    >
+                      {draftSource === "gemini"
+                        ? t("aiDrafter.sourceGemini")
+                        : t("aiDrafter.sourceFallback")}
+                    </Badge>
+                  ) : null}
+                </div>
+
                 <textarea
                   id="talent-invite-message"
                   rows={5}
@@ -232,6 +388,11 @@ export function SendTalentInviteDialog({
                   placeholder={t("talentPool.messagePlaceholder")}
                   className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors duration-150 focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15 disabled:cursor-not-allowed disabled:opacity-60"
                 />
+                {draftSource ? (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {t("aiDrafter.editBeforeSendHint")}
+                  </p>
+                ) : null}
                 <p className="text-xs text-[var(--text-muted)]">
                   Lời mời có hiệu lực trong{" "}
                   <span className="font-medium tabular-nums">14</span> ngày. Ứng viên có
