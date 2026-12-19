@@ -15,6 +15,7 @@ import {
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 45;
 
 export const metadata: Metadata = {
   title: t("ats.title"),

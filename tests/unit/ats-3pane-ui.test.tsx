@@ -1,11 +1,12 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import type {
   JobPipelineStageWithCount,
   WorkspaceApplicantListItem,
   WorkspaceApplicationDetail,
   WorkspaceAtsJobSummary,
 } from "@/features/ats/applicants/queries";
+import { AtsAiScreeningCard } from "@/features/ats/components/ats-ai-screening-card";
 import { AtsWorkspace, type AtsWorkspaceProps } from "@/features/ats/components/ats-workspace";
 import type { ApplicationMessagesThreadResult } from "@/features/ats/messages/schemas";
 import type { OfferDto } from "@/features/ats/offers/schemas";
@@ -69,6 +70,19 @@ vi.mock("@/features/ats/pipeline/actions", () => ({
 
 vi.mock("@/hooks/use-realtime-channel", () => ({
   useRealtimeChannel: () => ({ mode: "polling", connected: false }),
+}));
+
+const mockGetCachedScreeningAndKitAction = vi.fn();
+const mockGenerateScreeningSummaryAction = vi.fn();
+const mockGenerateInterviewKitAction = vi.fn();
+
+vi.mock("@/features/ai/screening-kit-actions", () => ({
+  getCachedScreeningAndKitAction: (...args: unknown[]) =>
+    mockGetCachedScreeningAndKitAction(...args),
+  generateScreeningSummaryAction: (...args: unknown[]) =>
+    mockGenerateScreeningSummaryAction(...args),
+  generateInterviewKitAction: (...args: unknown[]) =>
+    mockGenerateInterviewKitAction(...args),
 }));
 
 const STAGE_APPLIED_ID = "11111111-1111-4111-8111-111111111111";
@@ -510,6 +524,17 @@ function buildProps(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockGetCachedScreeningAndKitAction.mockResolvedValue({
+    ok: true,
+    data: {
+      applicationId: APP_1_ID,
+      cvVersionNo: 1,
+      cvPurged: false,
+      consentRestricted: false,
+      summary: null,
+      interviewKit: null,
+    },
+  });
 });
 
 afterEach(() => {
@@ -659,5 +684,190 @@ describe("AtsWorkspace (3-Pane Mini-ATS UI)", () => {
         rejectionNotePlain: "Cảm ơn bạn đã tham gia ứng tuyển.",
       });
     });
+  });
+
+  it("renders tabular-nums instant skill-match badges and sorts applicants by best_match vs newest", () => {
+    const olderHighMatch: WorkspaceApplicantListItem = {
+      ...SAMPLE_APPLICANTS[1]!,
+      id: APP_2_ID,
+      candidateName: "Trần Thị Lan",
+      createdAt: new Date("2026-08-19T09:00:00Z"),
+      skillMatch: {
+        score: 85,
+        mustHaveMatched: 3,
+        mustHaveTotal: 3,
+        niceToHaveMatched: 1,
+        niceToHaveTotal: 2,
+        hasSignal: true,
+      },
+    };
+    const newerLowMatch: WorkspaceApplicantListItem = {
+      ...SAMPLE_APPLICANTS[0]!,
+      id: APP_1_ID,
+      candidateName: "Nguyễn Minh Khoa",
+      createdAt: new Date("2026-08-20T09:00:00Z"),
+      skillMatch: {
+        score: 40,
+        mustHaveMatched: 1,
+        mustHaveTotal: 3,
+        niceToHaveMatched: 1,
+        niceToHaveTotal: 2,
+        hasSignal: true,
+      },
+    };
+
+    render(
+      <AtsWorkspace
+        {...buildProps({
+          applicants: [newerLowMatch, olderHighMatch],
+        })}
+      />
+    );
+
+    const highBadge = screen.getByTestId(`applicant-skill-match-${APP_2_ID}`);
+    expect(highBadge).toHaveTextContent("Khớp 4/5 · 85%");
+    expect(highBadge.className).toContain("tabular-nums");
+
+    const lowBadge = screen.getByTestId(`applicant-skill-match-${APP_1_ID}`);
+    expect(lowBadge).toHaveTextContent("Khớp 2/5 · 40%");
+
+    const listSection = screen.getByLabelText("Danh sách ứng viên");
+    const getApplicantOrder = () =>
+      within(listSection)
+        .getAllByRole("button")
+        .filter((btn) => /Nguyễn Minh Khoa|Trần Thị Lan/.test(btn.textContent ?? ""))
+        .map((btn) => (btn.textContent?.includes("Trần Thị Lan") ? "Lan" : "Khoa"));
+
+    // Default sort is "newest" -> Khoa (Aug 20) before Lan (Aug 19)
+    expect(getApplicantOrder()).toEqual(["Khoa", "Lan"]);
+
+    // Switch to "Độ khớp cao nhất" -> Lan (85%) before Khoa (40%)
+    fireEvent.click(screen.getByRole("button", { name: "Độ khớp cao nhất" }));
+    expect(getApplicantOrder()).toEqual(["Lan", "Khoa"]);
+
+    // Switch back to "Mới nhất"
+    fireEvent.click(screen.getByRole("button", { name: "Mới nhất" }));
+    expect(getApplicantOrder()).toEqual(["Khoa", "Lan"]);
+  });
+});
+
+describe("AtsAiScreeningCard (PDPL consentRestricted banner & Retry AI)", () => {
+  it("immediately shows PDPL consentRestricted banner from cache check and hides Retry AI button", async () => {
+    mockGetCachedScreeningAndKitAction.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        applicationId: APP_1_ID,
+        cvVersionNo: 1,
+        cvPurged: false,
+        consentRestricted: true,
+        summary: null,
+        interviewKit: null,
+      },
+    });
+    mockGenerateScreeningSummaryAction.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        executiveSummary: "Phân tích tất định không gọi LLM.",
+        estimatedYears: 5,
+        matchedHighlights: ["Go"],
+        redFlags: [],
+        verdict: "potential_fit",
+        source: "deterministic_fallback",
+        redactedPiiApplied: true,
+        cvVersionNo: 1,
+        modelName: "deterministic-screening-v1",
+        consentRestricted: true,
+      },
+    });
+
+    render(
+      <AtsAiScreeningCard
+        orgSlug="techviet"
+        applicationId={APP_1_ID}
+        hasCvSnapshot
+        cvVersionNo={1}
+      />
+    );
+
+    expect(await screen.findByTestId("ai-screening-consent-restricted")).toHaveTextContent(
+      /Luật PDPL 91\/2025\/QH15/i
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Tạo tóm tắt 30 giây/i }));
+    expect(await screen.findByTestId("ai-screening-summary-result")).toHaveTextContent(
+      "Phân tích tất định không gọi LLM."
+    );
+    expect(screen.queryByTestId("ai-screening-retry-summary")).toBeNull();
+  });
+
+  it("shows Retry AI button when fallback occurs with consent granted and retries Gemini on click", async () => {
+    mockGetCachedScreeningAndKitAction.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        applicationId: APP_1_ID,
+        cvVersionNo: 1,
+        cvPurged: false,
+        consentRestricted: false,
+        summary: null,
+        interviewKit: null,
+      },
+    });
+    mockGenerateScreeningSummaryAction
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          executiveSummary: "Fallback tạm thời khi Gemini timeout.",
+          estimatedYears: 5,
+          matchedHighlights: ["Go"],
+          redFlags: [],
+          verdict: "potential_fit",
+          source: "deterministic_fallback",
+          redactedPiiApplied: true,
+          cvVersionNo: 1,
+          modelName: "deterministic-screening-v1",
+          consentRestricted: false,
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          executiveSummary: "Tóm tắt trực tiếp từ Gemini AI.",
+          estimatedYears: 6,
+          matchedHighlights: ["Go", "PostgreSQL"],
+          redFlags: [],
+          verdict: "strong_fit",
+          source: "gemini",
+          redactedPiiApplied: true,
+          cvVersionNo: 1,
+          modelName: "gemini-3.5-flash-lite",
+          consentRestricted: false,
+        },
+      });
+
+    render(
+      <AtsAiScreeningCard
+        orgSlug="techviet"
+        applicationId={APP_1_ID}
+        hasCvSnapshot
+        cvVersionNo={1}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mockGetCachedScreeningAndKitAction).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByTestId("ai-screening-consent-restricted")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tạo tóm tắt 30 giây/i }));
+    const retryBtn = await screen.findByTestId("ai-screening-retry-summary");
+    expect(retryBtn).toHaveTextContent("Thử lại bằng AI");
+
+    fireEvent.click(retryBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId("ai-screening-summary-result")).toHaveTextContent(
+        "Tóm tắt trực tiếp từ Gemini AI."
+      );
+    });
+    expect(screen.queryByTestId("ai-screening-retry-summary")).toBeNull();
   });
 });

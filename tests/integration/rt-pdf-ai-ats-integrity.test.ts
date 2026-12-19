@@ -33,6 +33,7 @@ import type { GeminiScamClient } from "@/features/ai/scam-moderation";
 import {
   generateInterviewKit,
   generateScreeningSummary,
+  getCachedScreeningAndKit,
   type GeminiInterviewKitClient,
   type GeminiScreeningSummaryClient,
 } from "@/features/ai/screening-kit";
@@ -271,6 +272,14 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
       const summaryClient: GeminiScreeningSummaryClient = { summarize: summarySpy };
       const kitClient: GeminiInterviewKitClient = { generateKit: kitSpy };
 
+      // Before HR clicks generate: getCachedScreeningAndKit reports consentRestricted: true
+      const preConsentCache = await getCachedScreeningAndKit(org.slug, app!.id, {
+        headers: recruiter.headers,
+      });
+      expect(preConsentCache.consentRestricted).toBe(true);
+      expect(preConsentCache.summary).toBeNull();
+      expect(preConsentCache.interviewKit).toBeNull();
+
       // Without consent -> 0 Gemini calls, deterministic fallback, consentRestricted: true
       const noConsentSummary = await generateScreeningSummary(org.slug, app!.id, {
         headers: recruiter.headers,
@@ -291,7 +300,7 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
       expect(noConsentKit.consentRestricted).toBe(true);
       expect(noConsentKit.questions).toHaveLength(5);
 
-      // Grant ai_cv_processing consent -> Gemini IS invoked and returns consentRestricted: false
+      // Grant ai_cv_processing consent -> getCachedScreeningAndKit flips consentRestricted: false
       await db.insert(dataConsentLogs).values({
         userId: candidate.user.id,
         consentType: "ai_cv_processing",
@@ -299,14 +308,66 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
         granted: true,
       });
 
-      const consentedSummary = await generateScreeningSummary(org.slug, app!.id, {
+      const postConsentCache = await getCachedScreeningAndKit(org.slug, app!.id, {
         headers: recruiter.headers,
-        geminiClient: summaryClient,
+      });
+      expect(postConsentCache.consentRestricted).toBe(false);
+
+      // Failing Gemini client MUST NOT poison-cache deterministic_fallback
+      const failingSummaryClient: GeminiScreeningSummaryClient = {
+        summarize: vi.fn(async () => {
+          throw new Error("Simulated Gemini timeout");
+        }),
+      };
+      const failingKitClient: GeminiInterviewKitClient = {
+        generateKit: vi.fn(async () => {
+          throw new Error("Simulated Gemini timeout");
+        }),
+      };
+
+      const fallbackSummary = await generateScreeningSummary(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: failingSummaryClient,
         skipRateLimit: true,
       });
-      expect(summarySpy).toHaveBeenCalledTimes(1);
+      expect(fallbackSummary.source).toBe("deterministic_fallback");
+      expect(fallbackSummary.consentRestricted).toBe(false);
+
+      const fallbackKit = await generateInterviewKit(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: failingKitClient,
+        skipRateLimit: true,
+      });
+      expect(fallbackKit.source).toBe("deterministic_fallback");
+      expect(fallbackKit.consentRestricted).toBe(false);
+
+      // Confirm zero fallback rows written to ai_analysis_cache
+      const cacheAfterFallback = await db
+        .select({ id: aiAnalysisCache.id })
+        .from(aiAnalysisCache)
+        .where(eq(aiAnalysisCache.applicationId, app!.id));
+      expect(cacheAfterFallback).toHaveLength(0);
+
+      // Retry with working Gemini client (including long Vietnamese text > 500 chars) succeeds & caches
+      const longHighlight = "Kinh nghiệm thực tế xây dựng hệ thống Go chịu tải cao ".repeat(10);
+      const longSummaryClient: GeminiScreeningSummaryClient = {
+        summarize: vi.fn(async () => ({
+          executiveSummary: "Ứng viên phù hợp vị trí Go.",
+          estimatedYears: 5,
+          matchedHighlights: [longHighlight],
+          redFlags: [],
+          verdict: "strong_fit" as const,
+        })),
+      };
+
+      const consentedSummary = await generateScreeningSummary(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: longSummaryClient,
+        skipRateLimit: true,
+      });
       expect(consentedSummary.source).toBe("gemini");
       expect(consentedSummary.consentRestricted).toBe(false);
+      expect(consentedSummary.matchedHighlights[0]!.length).toBeLessThanOrEqual(300);
 
       const consentedKit = await generateInterviewKit(org.slug, app!.id, {
         headers: recruiter.headers,
@@ -316,6 +377,14 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
       expect(kitSpy).toHaveBeenCalledTimes(1);
       expect(consentedKit.source).toBe("gemini");
       expect(consentedKit.consentRestricted).toBe(false);
+
+      // Subsequent call hits cache without calling Gemini or burning rate limit
+      const cachedSummary = await generateScreeningSummary(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: summaryClient,
+      });
+      expect(cachedSummary.source).toBe("cache");
+      expect(summarySpy).not.toHaveBeenCalled();
 
       await db.delete(aiAnalysisCache).where(eq(aiAnalysisCache.applicationId, app!.id));
     });

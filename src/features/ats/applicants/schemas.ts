@@ -5,6 +5,9 @@ import { REJECTION_REASON_CODES } from "@/lib/constants";
 export const KNOCKOUT_FILTER_OPTIONS = ["all", "passed", "failed"] as const;
 export type KnockoutFilterOption = (typeof KNOCKOUT_FILTER_OPTIONS)[number];
 
+export const APPLICANT_SORT_OPTIONS = ["newest", "best_match"] as const;
+export type ApplicantSortOption = (typeof APPLICANT_SORT_OPTIONS)[number];
+
 export const LIFECYCLE_FILTER_OPTIONS = ["all", ...APPLICATION_LIFECYCLE_STATES] as const;
 export type LifecycleFilterOption = (typeof LIFECYCLE_FILTER_OPTIONS)[number];
 

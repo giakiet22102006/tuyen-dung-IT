@@ -20,7 +20,10 @@ import type {
   WorkspaceApplicationDetail,
   WorkspaceAtsJobSummary,
 } from "@/features/ats/applicants/queries";
-import type { KnockoutFilterOption } from "@/features/ats/applicants/schemas";
+import type {
+  ApplicantSortOption,
+  KnockoutFilterOption,
+} from "@/features/ats/applicants/schemas";
 import { AtsApplicantList } from "@/features/ats/components/ats-applicant-list";
 import { AtsCvPane } from "@/features/ats/components/ats-cv-pane";
 import { AtsRightRail } from "@/features/ats/components/ats-right-rail";
@@ -85,6 +88,7 @@ export function AtsWorkspace({
   const router = useRouter();
   const [selectedStageId, setSelectedStageId] = React.useState<string | null>(null);
   const [knockoutFilter, setKnockoutFilter] = React.useState<KnockoutFilterOption>("all");
+  const [sortBy, setSortBy] = React.useState<ApplicantSortOption>("newest");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedAppOverride, setSelectedAppOverride] = React.useState<string | null>(null);
   const [mobileStep, setMobileStep] = React.useState<"list" | "detail">(
@@ -107,7 +111,7 @@ export function AtsWorkspace({
 
   const filteredApplicants = React.useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return applicants.filter((item) => {
+    const filtered = applicants.filter((item) => {
       if (selectedStageId && item.currentStageId !== selectedStageId) {
         return false;
       }
@@ -126,7 +130,33 @@ export function AtsWorkspace({
       }
       return true;
     });
-  }, [applicants, selectedStageId, knockoutFilter, searchQuery]);
+
+    if (sortBy !== "best_match") {
+      return filtered;
+    }
+
+    return [...filtered].sort((a, b) => {
+      const aHasSignal = a.skillMatch?.hasSignal ? 1 : 0;
+      const bHasSignal = b.skillMatch?.hasSignal ? 1 : 0;
+      if (bHasSignal !== aHasSignal) {
+        return bHasSignal - aHasSignal;
+      }
+
+      const aScore = a.skillMatch?.hasSignal ? a.skillMatch.score : -1;
+      const bScore = b.skillMatch?.hasSignal ? b.skillMatch.score : -1;
+      if (bScore !== aScore) {
+        return bScore - aScore;
+      }
+
+      const aMust = a.skillMatch?.hasSignal ? a.skillMatch.mustHaveMatched : -1;
+      const bMust = b.skillMatch?.hasSignal ? b.skillMatch.mustHaveMatched : -1;
+      if (bMust !== aMust) {
+        return bMust - aMust;
+      }
+
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [applicants, selectedStageId, knockoutFilter, searchQuery, sortBy]);
 
   const handleJobSwitch = (nextJobId: string) => {
     if (!nextJobId || nextJobId === activeJob.id) {
@@ -244,6 +274,8 @@ export function AtsWorkspace({
             onSelectStage={setSelectedStageId}
             knockoutFilter={knockoutFilter}
             onKnockoutFilterChange={setKnockoutFilter}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
             searchQuery={searchQuery}
             onSearchQueryChange={setSearchQuery}
             selectedAppId={selectedAppId}

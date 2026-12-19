@@ -24,9 +24,11 @@ import {
   jobCollaborators,
   jobPipelineStages,
   jobs,
+  jobSkills,
   notifications,
   offers,
   sessions,
+  skills,
   users,
 } from "@/db/schema";
 import { runSeed } from "@/db/seed";
@@ -1029,5 +1031,89 @@ describe("ATS Pipeline, Collaborators, Applicants RBAC, Rejection Atomicity & CS
     expect(auditEntries).toHaveLength(1);
     expect(auditEntries[0]?.organizationId).toBe(SEED_ORG_IDS.techvietLabs);
     expect(auditEntries[0]?.metadataJson?.exportedRowsCount).toBe(1);
+  });
+
+  it("6. computes instant ATS skillMatch from CV snapshot + profile skillsJson without leaking raw cvExtractedTextSnapshot", async () => {
+    const testJob = await createIsolatedTestJob(SEED_ORG_IDS.techvietLabs, "skillmatch");
+
+    // Pick 2 seeded skills from catalog (e.g. typescript & postgresql)
+    const catalogSkills = await db
+      .select({ id: skills.id, name: skills.name, canonicalSlug: skills.canonicalSlug })
+      .from(skills)
+      .where(inArray(skills.canonicalSlug, ["typescript", "postgresql", "redis"]));
+
+    expect(catalogSkills.length).toBeGreaterThanOrEqual(2);
+    const mustSkill = catalogSkills[0]!;
+    const niceSkill = catalogSkills[1]!;
+
+    await db.insert(jobSkills).values([
+      { jobId: testJob.id, skillId: mustSkill.id, requirementType: "must_have" },
+      { jobId: testJob.id, skillId: niceSkill.id, requirementType: "nice_to_have" },
+    ]);
+
+    const candHigh = await createTestCandidate("match-high", "Nguyễn High Match");
+    const candLow = await createTestCandidate("match-low", "Trần Low Match");
+
+    // Put niceSkill in candidateProfiles.skillsJson for candHigh to verify CV + profile merging
+    await db
+      .update(candidateProfiles)
+      .set({ skillsJson: [{ name: niceSkill.name, slug: niceSkill.canonicalSlug }] })
+      .where(eq(candidateProfiles.userId, candHigh.user.id));
+
+    const highAppId = await createDirectApp({
+      jobId: testJob.id,
+      organizationId: SEED_ORG_IDS.techvietLabs,
+      candidateUserId: candHigh.user.id,
+      cvId: candHigh.cvId,
+    });
+    const lowAppId = await createDirectApp({
+      jobId: testJob.id,
+      organizationId: SEED_ORG_IDS.techvietLabs,
+      candidateUserId: candLow.user.id,
+      cvId: candLow.cvId,
+    });
+
+    await db
+      .update(applications)
+      .set({
+        cvExtractedTextSnapshot: `SECRET_CV_MARKER Senior engineer building ${mustSkill.name} microservices.`,
+      })
+      .where(eq(applications.id, highAppId));
+
+    await db
+      .update(applications)
+      .set({
+        cvExtractedTextSnapshot: "Kinh nghiệm quản lý bán hàng và kế toán nội bộ.",
+      })
+      .where(eq(applications.id, lowAppId));
+
+    hoisted.currentHeaders = recruiterHeaders;
+    const listed = await listJobApplicantsAction("techviet-labs", testJob.id, {});
+    expect(listed.ok).toBe(true);
+    if (!listed.ok) return;
+
+    const highItem = listed.data.applicants.find((a) => a.id === highAppId);
+    const lowItem = listed.data.applicants.find((a) => a.id === lowAppId);
+
+    expect(highItem?.skillMatch).toEqual({
+      score: 100,
+      mustHaveMatched: 1,
+      mustHaveTotal: 1,
+      niceToHaveMatched: 1,
+      niceToHaveTotal: 1,
+      hasSignal: true,
+    });
+    expect(lowItem?.skillMatch).toEqual({
+      score: 0,
+      mustHaveMatched: 0,
+      mustHaveTotal: 1,
+      niceToHaveMatched: 0,
+      niceToHaveTotal: 1,
+      hasSignal: true,
+    });
+
+    // CRITICAL: raw cvExtractedTextSnapshot MUST NOT be serialized to client payload
+    expect(highItem).not.toHaveProperty("cvExtractedTextSnapshot");
+    expect(JSON.stringify(highItem)).not.toContain("SECRET_CV_MARKER");
   });
 });

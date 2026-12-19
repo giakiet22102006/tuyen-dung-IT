@@ -11,6 +11,8 @@ import {
   FileWarning,
   HelpCircle,
   Loader2,
+  RefreshCw,
+  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
@@ -79,6 +81,10 @@ export function AtsAiScreeningCard({
     data: InterviewKitResult;
   } | null>(null);
   const [purgedAppId, setPurgedAppId] = React.useState<string | null>(null);
+  const [consentRestrictedState, setConsentRestrictedState] = React.useState<{
+    appId: string;
+    restricted: boolean;
+  } | null>(null);
   const [loadedCacheAppId, setLoadedCacheAppId] = React.useState<string | null>(null);
   const [summaryBusy, setSummaryBusy] = React.useState(false);
   const [kitBusy, setKitBusy] = React.useState(false);
@@ -91,6 +97,10 @@ export function AtsAiScreeningCard({
   const summary = summaryState?.appId === applicationId ? summaryState.data : null;
   const interviewKit = kitState?.appId === applicationId ? kitState.data : null;
   const cvPurged = !hasCvSnapshot || purgedAppId === applicationId;
+  const consentRestricted =
+    (consentRestrictedState?.appId === applicationId && consentRestrictedState.restricted) ||
+    Boolean(summary?.consentRestricted) ||
+    Boolean(interviewKit?.consentRestricted);
   const loadingCache = hasCvSnapshot && !cvPurged && loadedCacheAppId !== applicationId;
   const errorMessage = errorState?.appId === applicationId ? errorState.message : null;
 
@@ -112,6 +122,10 @@ export function AtsAiScreeningCard({
         if (res.data.cvPurged) {
           setPurgedAppId(applicationId);
         }
+        setConsentRestrictedState({
+          appId: applicationId,
+          restricted: Boolean(res.data.consentRestricted),
+        });
         if (res.data.summary) {
           setSummaryState({ appId: applicationId, data: res.data.summary });
         }
@@ -148,6 +162,12 @@ export function AtsAiScreeningCard({
         return;
       }
       setSummaryState({ appId: applicationId, data: res.data });
+      if (typeof res.data.consentRestricted === "boolean") {
+        setConsentRestrictedState({
+          appId: applicationId,
+          restricted: res.data.consentRestricted,
+        });
+      }
     } catch {
       setErrorState({
         appId: applicationId,
@@ -173,6 +193,12 @@ export function AtsAiScreeningCard({
         return;
       }
       setKitState({ appId: applicationId, data: res.data });
+      if (typeof res.data.consentRestricted === "boolean") {
+        setConsentRestrictedState({
+          appId: applicationId,
+          restricted: res.data.consentRestricted,
+        });
+      }
     } catch {
       setErrorState({
         appId: applicationId,
@@ -310,6 +336,21 @@ export function AtsAiScreeningCard({
           </div>
         )}
 
+        {!cvPurged && consentRestricted ? (
+          <div
+            role="status"
+            data-testid="ai-screening-consent-restricted"
+            className="flex items-start gap-2.5 rounded-lg border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3 text-xs leading-relaxed text-[var(--status-warning-text)]"
+          >
+            <ShieldAlert
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>{t("aiScreening.consentRestrictedNotice")}</span>
+          </div>
+        ) : null}
+
         {errorMessage ? (
           <div
             role="alert"
@@ -345,6 +386,24 @@ export function AtsAiScreeningCard({
                     {t("aiScreening.estimatedYearsLabel")}:{" "}
                     {t("aiScreening.yearsUnit", { years: summary.estimatedYears })}
                   </span>
+                ) : null}
+                {summary.source === "deterministic_fallback" && !consentRestricted ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={summaryBusy}
+                    data-testid="ai-screening-retry-summary"
+                    onClick={() => void handleGenerateSummary()}
+                    className="min-h-[32px] text-xs"
+                  >
+                    <RefreshCw
+                      className="h-3.5 w-3.5"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span>{t("aiScreening.retryAiAction")}</span>
+                  </Button>
                 ) : null}
               </div>
             </div>
@@ -412,26 +471,46 @@ export function AtsAiScreeningCard({
               <h3 className="text-xs font-semibold uppercase tracking-[0.02em] text-[var(--text-primary)]">
                 {t("aiScreening.interviewKitTitle")}
               </h3>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void handleCopyKit()}
-                className="min-h-[36px] text-xs"
-              >
-                {copied ? (
-                  <Check
-                    className="h-3.5 w-3.5 text-[var(--status-success)]"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <ClipboardCopy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                )}
-                <span>
-                  {copied ? t("aiScreening.copiedKit") : t("aiScreening.copyKitAction")}
-                </span>
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {interviewKit.source === "deterministic_fallback" && !consentRestricted ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={kitBusy}
+                    data-testid="ai-screening-retry-kit"
+                    onClick={() => void handleGenerateKit()}
+                    className="min-h-[36px] text-xs"
+                  >
+                    <RefreshCw
+                      className="h-3.5 w-3.5"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span>{t("aiScreening.retryAiAction")}</span>
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCopyKit()}
+                  className="min-h-[36px] text-xs"
+                >
+                  {copied ? (
+                    <Check
+                      className="h-3.5 w-3.5 text-[var(--status-success)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ClipboardCopy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>
+                    {copied ? t("aiScreening.copiedKit") : t("aiScreening.copyKitAction")}
+                  </span>
+                </Button>
+              </div>
             </div>
 
             <ol className="flex flex-col gap-3">
