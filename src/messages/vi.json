@@ -83,6 +83,13 @@
     },
     "quickActionJobs": "Tìm việc IT đang mở",
     "quickActionSalary": "Tính lương Gross ↔ Net 2026",
+    "contextBadgeJob": "Đang xem tin này",
+    "contextBadgeCompany": "Đang xem công ty này",
+    "sampleJobPrompts": {
+      "requirements": "Tóm tắt yêu cầu khó nhất của tin này",
+      "salary": "Tính lương Net 2026 cho vị trí này",
+      "interview": "Gợi ý các chủ đề kỹ thuật cần ôn cho vị trí này"
+    },
     "errorGeneric": "Không thể kết nối Trợ lý AI lúc này. Vui lòng thử lại sau ít phút."
   },
   "footer": {
@@ -355,7 +362,8 @@
     "emptyDescription": "Tải lên CV PDF của bạn hoặc tạo nhanh từ Hồ sơ IT để ứng tuyển 1 chạm.",
     "fileTooLarge": "Tệp PDF vượt quá giới hạn 4 MB.",
     "allowAiOcrLabel": "Cho phép AI OCR trích xuất chữ nếu CV là bản scan/ảnh (Luật 91/2025/QH15)",
-    "allowAiOcrHint": "Tùy chọn. Nếu không chọn, tệp PDF vẫn được lưu bình thường nhưng không gửi sang AI OCR.",
+    "allowAiOcrHint": "Tùy chọn. Nếu tệp PDF là ảnh scan không có lớp chữ, hệ thống sẽ gửi tệp PDF gốc lên Gemini Free Tier để nhận diện chữ (chưa thể ẩn danh PII trên ảnh scan trước khi OCR). PDF có lớp chữ sẵn sẽ không gọi OCR.",
+    "ocrOptInNotice": "Lưu ý minh bạch (Luật 91/2025/QH15): Với CV PDF dạng ảnh scan không có lớp chữ, tệp PDF gốc sẽ được gửi trực tiếp lên Gemini Free Tier để OCR nhận diện văn bản trước khi áp dụng ẩn danh PII.",
     "ocrSkippedNotice": "CV dạng ảnh/scan chưa trích xuất được văn bản. Bạn có thể tải bản PDF có lớp chữ hoặc bật tùy chọn AI OCR ở lần tải lên tiếp theo."
   },
   "privacy": {
@@ -427,6 +435,8 @@
     "coverLetterPlaceholder": "Chia sẻ ngắn gọn lý do bạn quan tâm vị trí này...",
     "pdplConsentLabel": "Tôi đồng ý cho phép doanh nghiệp xử lý hồ sơ và CV của tôi phục vụ mục đích tuyển dụng vị trí này (Luật 91/2025/QH15).",
     "retentionConsentLabel": "Cho phép lưu hồ sơ thêm cho các cơ hội phù hợp khác (không bắt buộc; mặc định xóa sau 30 ngày nếu không trúng tuyển).",
+    "aiConsentLabel": "Cho phép AI (đã ẩn danh PII) hỗ trợ HR sàng lọc nhanh hồ sơ (không bắt buộc — Luật 91/2025/QH15).",
+    "aiConsentAlreadyGranted": "Bạn đã bật quyền xử lý CV đã ẩn danh PII bằng AI. Có thể thay đổi hoặc thu hồi bất cứ lúc nào tại Cài đặt Riêng tư.",
     "blockedCompanyWarningTitle": "Bạn đang chặn công ty này trong cài đặt Riêng tư",
     "blockedCompanyWarningBody": "Nếu tiếp tục ứng tuyển, doanh nghiệp này sẽ nhận được hồ sơ và thông tin liên hệ của bạn cho vị trí này.",
     "blockedCompanyConfirmLabel": "Tôi hiểu và xác nhận vẫn muốn nộp hồ sơ vào công ty đang bị chặn.",
@@ -470,7 +480,11 @@
     "niceToHaveTitle": "Kỹ năng ưu tiên (30%)",
     "topFixesTitle": "3 gợi ý cải thiện CV trước khi nộp",
     "cachedBadge": "Kết quả đã lưu cache",
-    "deterministicBadge": "Phân tích tất định"
+    "deterministicBadge": "Phân tích tất định",
+    "sourceCvLabel": "Nguồn: CV PDF",
+    "sourceProfileLabel": "Nguồn: Hồ sơ IT",
+    "profileOptionLabel": "Hồ sơ IT trên VN.ITJobs (không cần PDF)",
+    "retryAiAction": "Thử lại bằng AI"
   },
   "engagement": {
     "savedTitle": "Việc làm đã lưu",
@@ -541,7 +555,10 @@
     "addStageAction": "Thêm vòng",
     "collaboratorsTitle": "Thành viên phụ trách tin (Job Collaborators)",
     "assignCollaboratorAction": "Gán cộng tác viên",
-    "removeCollaboratorAction": "Gỡ"
+    "removeCollaboratorAction": "Gỡ",
+    "sortNewest": "Mới nhất",
+    "sortBestMatch": "Độ khớp cao nhất",
+    "skillMatchBadge": "Khớp {matched}/{total} · {score}%"
   },
   "scheduling": {
     "availabilityTitle": "Quản lý lịch trống phỏng vấn",
@@ -684,7 +701,8 @@
     "targetProjectLabel": "Mục tiêu kiểm tra (Dự án / Khoảng trống CV)",
     "whatGoodLooksLikeLabel": "Tiêu chí câu trả lời tốt",
     "followUpProbeLabel": "Câu hỏi đào sâu (Follow-up)",
-    "consentRestrictedNotice": "Ứng viên chưa cấp quyền xử lý AI bên ngoài — đang hiển thị phân tích cục bộ an toàn (không gửi dữ liệu ra ngoài)."
+    "consentRestrictedNotice": "Ứng viên chưa bật đồng ý xử lý CV bằng AI theo Luật PDPL 91/2025/QH15. Hệ thống chỉ hiển thị phân tích kỹ năng tất định (không gửi CV lên LLM).",
+    "retryAiAction": "Thử lại bằng AI"
   },
   "aiJd": {
     "title": "Trợ lý viết JD & Kiểm tra chất lượng (AI)",
@@ -702,7 +720,9 @@
     "suggestedNiceToHaveLabel": "Kỹ năng ưu tiên gợi ý",
     "suggestedBenefitsLabel": "Phúc lợi gợi ý",
     "warningsTitle": "Cảnh báo cải thiện JD",
-    "noWarnings": "JD rõ ràng, minh bạch lương và yêu cầu hợp lý."
+    "noWarnings": "JD rõ ràng, minh bạch lương và yêu cầu hợp lý.",
+    "geminiSourceBadge": "Gemini AI",
+    "fallbackSourceBadge": "Bản mẫu tất định"
   },
   "salaryPage": {
     "metaTitle": "Tính lương Gross ↔ Net 2026 chuẩn Luật Thuế TNCN mới",
@@ -794,7 +814,13 @@
     "deleteConfirmPhraseHint": "Nhập chính xác cụm từ XOA TAI KHOAN để xác nhận:",
     "deleteConfirmPhrasePlaceholder": "XOA TAI KHOAN",
     "deleteConfirmAction": "Xóa tài khoản vĩnh viễn",
-    "deleteSoleOwnerError": "Bạn đang là Chủ sở hữu (Owner) duy nhất của một tổ chức còn hoạt động. Vui lòng chuyển quyền Owner trước khi xóa tài khoản."
+    "deleteSoleOwnerError": "Bạn đang là Chủ sở hữu (Owner) duy nhất của một tổ chức còn hoạt động. Vui lòng chuyển quyền Owner trước khi xóa tài khoản.",
+    "aiConsentTitle": "Quyền xử lý CV bằng AI (Luật PDPL 91/2025/QH15)",
+    "aiConsentDescription": "Cho phép AI phân tích nội dung CV đã được tự động ẩn danh PII (email, số điện thoại, CCCD, địa chỉ) cho tính năng JD–CV Fit và hỗ trợ HR sàng lọc. Bạn có thể bật hoặc thu hồi bất cứ lúc nào.",
+    "aiConsentGrantedBadge": "Đang bật",
+    "aiConsentRevokedBadge": "Đang tắt",
+    "aiConsentEnableAction": "Bật quyền xử lý CV bằng AI",
+    "aiConsentRevokeAction": "Thu hồi quyền xử lý CV bằng AI"
   },
   "staticPages": {
     "aboutTitle": "Về VN.ITJobs — Nền tảng tuyển dụng IT minh bạch",
