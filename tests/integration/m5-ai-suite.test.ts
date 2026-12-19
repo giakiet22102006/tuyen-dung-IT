@@ -14,7 +14,10 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(async () => requestHeaderState.headers),
 }));
 
-import { POST as copilotPostRoute } from "@/app/api/ai/copilot/route";
+import {
+  POST as copilotPostRoute,
+  maxDuration as copilotMaxDuration,
+} from "@/app/api/ai/copilot/route";
 import { POST as authPost } from "@/app/api/auth/[...all]/route";
 import { closeDb, db } from "@/db";
 import {
@@ -39,6 +42,7 @@ import {
   SEED_USER_IDS,
 } from "@/db/seed/users-orgs.seed";
 import {
+  COPILOT_MODEL,
   runCareerCopilot,
   type CopilotInteractionRequest,
   type CopilotInteractionResponse,
@@ -851,19 +855,171 @@ describe("Milestone 5 — Full Gemini AI Suite (Screening/5Q Kit, JD Assistant+L
       expect(resStored.reply).toContain("[EMAIL_REDACTED]");
       expect(resStored.reply).toContain("[SECRET_REDACTED]");
 
-      // Verify storeInteractions: false disables storage and omits previous_interaction_id
-      stepIndex = 0;
-      recordedRequests.length = 0;
+      // Verify storeInteractions: false disables storage, uses valid @google/genai@3.10.0 UserInputStep shape,
+      // and preserves thought steps (with signature) + function_call steps BEFORE function_result steps
+      const statelessRecorded: CopilotInteractionRequest[] = [];
+      let statelessTurn = 0;
+      const statelessClient: GeminiCopilotClient = {
+        async createInteraction(params): Promise<CopilotInteractionResponse> {
+          statelessRecorded.push(params);
+          statelessTurn += 1;
+          if (statelessTurn === 1) {
+            return {
+              id: "int_stateless_1",
+              steps: [
+                {
+                  type: "thought",
+                  signature: "thought_sig_v27_test",
+                  summary: [{ type: "text", text: "Need to search active jobs." }],
+                },
+                {
+                  type: "function_call",
+                  id: "call_jobs_stateless_1",
+                  name: "search_active_jobs",
+                  arguments: { query: uniqueToken, limit: 5 },
+                },
+              ],
+            };
+          }
+          return {
+            id: "int_stateless_2",
+            output_text: `Đã tìm thấy vị trí ${uniqueToken} cho bạn.`,
+          };
+        },
+      };
+
       const resNoStore = await runCareerCopilot(
         { message: `Tìm việc làm IT ${uniqueToken}` },
         {
-          geminiClient: mockCopilotClient,
+          geminiClient: statelessClient,
           storeInteractions: false,
         }
       );
       expect(resNoStore.interactionId).toBeNull();
-      expect(recordedRequests[0]!.store).toBe(false);
-      expect(recordedRequests[1]!.previous_interaction_id).toBeUndefined();
+      expect(COPILOT_MODEL).toBe("gemini-4-hydrogen");
+      expect(copilotMaxDuration).toBe(45);
+      expect(statelessRecorded).toHaveLength(2);
+      expect(statelessRecorded[0]!.store).toBe(false);
+      expect(statelessRecorded[1]!.previous_interaction_id).toBeUndefined();
+
+      const turn2Input = statelessRecorded[1]!.input;
+      expect(Array.isArray(turn2Input)).toBe(true);
+      if (Array.isArray(turn2Input)) {
+        expect(turn2Input).toHaveLength(4);
+        // Step 0: user_input with content: [{ type: "text", text }] (NOT bare `text`)
+        expect(turn2Input[0]).toMatchObject({
+          type: "user_input",
+          content: [{ type: "text", text: expect.stringContaining(uniqueToken) }],
+        });
+        expect("text" in turn2Input[0]!).toBe(false);
+        // Step 1: full thought step preserved with signature
+        expect(turn2Input[1]).toMatchObject({
+          type: "thought",
+          signature: "thought_sig_v27_test",
+        });
+        // Step 2: function_call before function_result
+        expect(turn2Input[2]).toMatchObject({
+          type: "function_call",
+          id: "call_jobs_stateless_1",
+          name: "search_active_jobs",
+        });
+        // Step 3: function_result after full model steps
+        expect(turn2Input[3]).toMatchObject({
+          type: "function_result",
+          call_id: "call_jobs_stateless_1",
+          name: "search_active_jobs",
+        });
+      }
+
+      // Verify 4th tool `get_job_details` + `pageContext` works with both Gemini tool calling and deterministic fallback
+      const activeJobSlug = `m5-ai-${TEST_RUN_ID}-copilot-active`;
+      const contextRecorded: CopilotInteractionRequest[] = [];
+      let contextTurn = 0;
+      const contextClient: GeminiCopilotClient = {
+        async createInteraction(params): Promise<CopilotInteractionResponse> {
+          contextRecorded.push(params);
+          contextTurn += 1;
+          if (contextTurn === 1) {
+            return {
+              id: "int_ctx_1",
+              steps: [
+                {
+                  type: "function_call",
+                  id: "call_job_detail_1",
+                  name: "get_job_details",
+                  arguments: { slug: activeJobSlug },
+                },
+              ],
+            };
+          }
+          return {
+            id: "int_ctx_2",
+            output_text: `Yêu cầu khó nhất của vị trí này là thiết kế hệ thống TypeScript/Next.js/PostgreSQL hiệu năng cao.`,
+          };
+        },
+      };
+
+      const contextRes = await runCareerCopilot(
+        {
+          message: "Tóm tắt yêu cầu khó nhất của tin này",
+          pageContext: {
+            pathname: `/jobs/${activeJobSlug}`,
+            jobSlug: activeJobSlug,
+          },
+        },
+        {
+          geminiClient: contextClient,
+          storeInteractions: false,
+        }
+      );
+      expect(contextRes.blocked).toBe(false);
+      expect(contextRes.source).toBe("gemini");
+      expect(contextRes.toolsUsed).toContain("get_job_details");
+      expect(contextRes.jobs.some((j) => j.slug === activeJobSlug)).toBe(true);
+      expect(String(contextRecorded[0]!.input)).toContain(`<page_context>`);
+      expect(String(contextRecorded[0]!.input)).toContain(`current_job_slug: ${activeJobSlug}`);
+      const ctxTurn2Input = contextRecorded[1]!.input;
+      expect(Array.isArray(ctxTurn2Input)).toBe(true);
+      if (Array.isArray(ctxTurn2Input)) {
+        const resultStep = ctxTurn2Input.find((s) => s.type === "function_result");
+        expect(resultStep).toBeDefined();
+        const toolJson = JSON.parse(String(resultStep?.result ?? "{}")) as {
+          found?: boolean;
+          job?: {
+            slug?: string;
+            mustHaveSkills?: string[];
+            descriptionSummary?: string;
+          };
+        };
+        expect(toolJson.found).toBe(true);
+        expect(toolJson.job?.slug).toBe(activeJobSlug);
+        expect(toolJson.job?.mustHaveSkills).toEqual(
+          expect.arrayContaining(["TypeScript", "Next.js", "PostgreSQL"])
+        );
+        expect(toolJson.job?.descriptionSummary).not.toContain("<p>");
+        expect((toolJson.job?.descriptionSummary ?? "").length).toBeLessThanOrEqual(2500);
+      }
+
+      // Deterministic fallback with pageContext.jobSlug uses getPublicJobBySlug
+      const fallbackJobRes = await runCareerCopilot({
+        message: "Tóm tắt yêu cầu khó nhất của tin này",
+        pageContext: {
+          pathname: `/jobs/${activeJobSlug}`,
+          jobSlug: activeJobSlug,
+        },
+      });
+      expect(fallbackJobRes.blocked).toBe(false);
+      expect(fallbackJobRes.source).toBe("deterministic_tool_fallback");
+      expect(fallbackJobRes.toolsUsed).toContain("get_job_details");
+      expect(fallbackJobRes.jobs.some((j) => j.slug === activeJobSlug)).toBe(true);
+
+      // Job search mentioning salary routes to search_active_jobs, NOT calculate_salary_2026
+      const jobSearchWithSalaryRes = await runCareerCopilot({
+        message: "Tìm việc React ở TP.HCM lương từ 20 triệu",
+      });
+      expect(jobSearchWithSalaryRes.blocked).toBe(false);
+      expect(jobSearchWithSalaryRes.toolsUsed).toContain("search_active_jobs");
+      expect(jobSearchWithSalaryRes.toolsUsed).not.toContain("calculate_salary_2026");
 
       // Verify tool loop is strictly capped at COPILOT_MAX_TOOL_TURNS (3) -> at most 1 initial + 3 follow-up = 4 calls
       let infiniteCalls = 0;

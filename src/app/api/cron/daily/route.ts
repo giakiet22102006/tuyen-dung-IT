@@ -1,7 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { dispatchDueJobAlerts } from "@/features/candidate/engagement/service";
-import { purgeExpiredRejectedCvs } from "@/features/pdpl/purge-service";
+import {
+  purgeExpiredAiAnalysisCache,
+  purgeExpiredRejectedCvs,
+} from "@/features/pdpl/purge-service";
 import {
   autoCloseExpiredJobs,
   recomputeCompanyTrustMetrics,
@@ -59,6 +62,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
     const trustMetrics = await recomputeCompanyTrustMetrics({ now });
     const skillCounts = await refreshSkillJobCounts(now);
     const pdplPurge = await purgeExpiredRejectedCvs(now);
+    const aiCachePurge = await purgeExpiredAiAnalysisCache(now);
     const jobAlerts = await dispatchDueJobAlerts(now);
 
     logger.info(
@@ -73,6 +77,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         pdplPurgePurged: pdplPurge.purgedCount,
         pdplPurgeStorageDeleted: pdplPurge.storageDeletedCount,
         pdplPurgeStorageFailed: pdplPurge.storageFailedCount,
+        expiredAiCacheDeletedCount: aiCachePurge.deletedCount,
       },
       "Daily cron completed"
     );
@@ -86,6 +91,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         skillCounts,
         jobAlerts,
         pdplPurge,
+        expiredAiCacheDeletedCount: aiCachePurge.deletedCount,
       },
       { status: 200 }
     );

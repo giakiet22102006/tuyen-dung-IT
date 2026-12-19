@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from "@/lib/constants";
 import {
   detectPromptInjection,
   normalizeForGuardrail,
@@ -91,15 +92,20 @@ const OFF_TOPIC_PATTERNS: readonly RegExp[] = [
   /\b(tu\s*van\s*tinh\s*cam|nguoi\s*yeu\s*cu|that\s*tinh|dating\s*advice|thuoc\s*chua|dau\s*dau|cam\s*cum|kham\s*benh|medical\s*advice|diagnose\s+my)\b/i,
 ];
 
+export interface ClassifyCopilotDomainOptions {
+  hasContext?: boolean;
+}
+
+const EXPLICIT_JOB_SEARCH_VERB_PATTERN =
+  /\b(tim\s*viec|viec\s*lam|tuyen\s*dung|ung\s*tuyen|dang\s*tuyen|co\s*viec)\b/i;
+
+const EXPLICIT_SALARY_CALC_PATTERN =
+  /\b(tinh\s*luong|doi\s*luong|quy\s*doi\s*luong|chuyen\s*luong|gross|net|thue\s*tncn|bhxh|bhyt|bhtn|bao\s*hiem|thuc\s*nhan|giam\s*tru\s*gia\s*canh|nguoi\s*phu\s*thuoc|luong\s*toi\s*thieu|luong\s*co\s*so|tax\s*2026|15[.,]5\s*tr|50[.,]6\s*tr|46[.,]8\s*tr)\b/i;
+
 const INTENT_PATTERNS: ReadonlyArray<{
   intent: Exclude<CopilotIntentHint, "blocked">;
   pattern: RegExp;
 }> = [
-  {
-    intent: "salary",
-    pattern:
-      /\b(luong|gross|net|thue\s*tncn|bhxh|bhyt|bhtn|bao\s*hiem|giam\s*tru\s*gia\s*canh|nguoi\s*phu\s*thuoc|luong\s*toi\s*thieu|luong\s*co\s*so|salary|compensation|tax\s*2026|thu\s*nhap|15[.,]5\s*tr|50[.,]6\s*tr|46[.,]8\s*tr)\b/i,
-  },
   {
     intent: "company_trust",
     pattern:
@@ -119,6 +125,10 @@ const INTENT_PATTERNS: ReadonlyArray<{
     intent: "job_search",
     pattern:
       /\b(viec\s*lam|tim\s*viec|tuyen\s*dung|ung\s*tuyen|jobs?|vi\s*tri|remote|hybrid|onsite|intern|fresher|junior|middle|senior|tech\s*lead|engineering\s*manager|backend|frontend|full[\s-]?stack|devops|sre|mobile|android|ios|flutter|react|next\.?js|vue|angular|node\.?js|typescript|javascript|python|golang|java|spring|kotlin|swift|rust|c\+\+|c#|\.net|php|laravel|sql|postgres(?:ql)?|mysql|mongodb|redis|docker|kubernetes|k8s|aws|gcp|azure|ai\s*engineer|ml\s*engineer|data\s*(?:engineer|scientist)|qa|qc|tester|pentest|security\s*engineer|embedded|firmware|ui\/ux|product\s*manager|lap\s*trinh|ky\s*su\s*phan\s*mem|developer|software\s*engineer|\bit\b)\b/i,
+  },
+  {
+    intent: "salary",
+    pattern: /\b(luong|salary|compensation|thu\s*nhap)\b/i,
   },
 ];
 
@@ -153,8 +163,10 @@ export function scrubAiOutput(raw: string): string {
       .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[SECRET_REDACTED]")
       .replace(/\bre_[A-Za-z0-9_]{16,}\b/g, "[SECRET_REDACTED]")
       .replace(/\bBearer\s+[A-Za-z0-9._~+/-]{12,}=*/gi, "Bearer [SECRET_REDACTED]")
-      // 3. Email addresses
-      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[EMAIL_REDACTED]")
+      // 3. Email addresses (preserve public platform support email CONTACT_EMAIL)
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, (match) =>
+        match.toLowerCase() === CONTACT_EMAIL.toLowerCase() ? match : "[EMAIL_REDACTED]"
+      )
       // 4. Standalone 12-digit Vietnamese CCCD starting with 0
       .replace(/\b0\d{11}\b/g, "[ID_REDACTED]")
       // 5. Vietnamese (+84 / 0...) & international phone numbers (guarded against mid-number matches)
@@ -171,7 +183,10 @@ export function scrubAiOutput(raw: string): string {
  * Enforces NFKC/zero-width normalization, prompt-injection defense, PII-harvest blocking,
  * and strict Vietnamese IT recruitment domain scoping.
  */
-export function classifyCopilotDomain(raw: string): CopilotDomainClassification {
+export function classifyCopilotDomain(
+  raw: string,
+  options?: ClassifyCopilotDomainOptions
+): CopilotDomainClassification {
   const normalized = normalizeForGuardrail(raw);
   if (!normalized) {
     return {
@@ -218,6 +233,24 @@ export function classifyCopilotDomain(raw: string): CopilotDomainClassification 
     };
   }
 
+  const hasExplicitJobSearchVerb =
+    EXPLICIT_JOB_SEARCH_VERB_PATTERN.test(normalized) ||
+    EXPLICIT_JOB_SEARCH_VERB_PATTERN.test(ascii);
+
+  // Explicit Gross/Net/Tax/Insurance calculation phrasing wins ONLY when there is no explicit job-search intent
+  if (
+    !hasExplicitJobSearchVerb &&
+    (EXPLICIT_SALARY_CALC_PATTERN.test(normalized) || EXPLICIT_SALARY_CALC_PATTERN.test(ascii))
+  ) {
+    return {
+      inDomain: true,
+      reason: "in_domain",
+      intentHint: "salary",
+      refusalReply: null,
+      quickActions: COPILOT_QUICK_ACTIONS,
+    };
+  }
+
   for (const entry of INTENT_PATTERNS) {
     if (entry.pattern.test(normalized) || entry.pattern.test(ascii)) {
       return {
@@ -228,6 +261,17 @@ export function classifyCopilotDomain(raw: string): CopilotDomainClassification 
         quickActions: COPILOT_QUICK_ACTIONS,
       };
     }
+  }
+
+  // Allow short contextual follow-ups once all hard security checks have passed
+  if (options?.hasContext === true) {
+    return {
+      inDomain: true,
+      reason: "in_domain",
+      intentHint: "career_cv",
+      refusalReply: null,
+      quickActions: COPILOT_QUICK_ACTIONS,
+    };
   }
 
   return {

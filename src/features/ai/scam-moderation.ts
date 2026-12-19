@@ -1,14 +1,21 @@
 import { createHash } from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { aiAnalysisCache } from "@/db/schema";
-import { GEMINI_INTERACTION_TIMEOUT_MS } from "@/lib/constants";
+import { GEMINI_LITE_TIMEOUT_MS } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
+import {
+  DEFAULT_GEMINI_LITE_MODEL,
+  createBoundedGeminiClient,
+  getGeminiRequestOptions,
+  llmBoundedString,
+  resolveGeminiModel,
+} from "@/lib/gemini";
 import { logger } from "@/lib/logger";
 
-export const SCAM_MODERATION_MODEL = "gemini-3.5-flash-lite" as const;
+export const SCAM_MODERATION_MODEL = DEFAULT_GEMINI_LITE_MODEL;
+const DETERMINISTIC_SCAM_MODEL_NAME = "deterministic-scam-rules" as const;
 const SCAM_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const SCAM_RISK_LEVELS = ["low", "medium", "high"] as const;
@@ -18,6 +25,7 @@ export type ScamDecision = "allow" | "require_moderation";
 export type ScamEvaluationSource =
   | "deterministic_override"
   | "deterministic_only"
+  | "deterministic_fallback"
   | "gemini"
   | "cache";
 
@@ -110,7 +118,7 @@ const DETERMINISTIC_SCAM_RULES: readonly DeterministicScamRule[] = [
 
 const geminiScamResponseSchema = z.object({
   riskLevel: z.enum(SCAM_RISK_LEVELS),
-  reasons: z.array(z.string().trim().min(1).max(240)).max(6).default([]),
+  reasons: z.array(llmBoundedString(1, 240)).max(6).default([]),
 });
 
 const SCAM_SYSTEM_INSTRUCTION = [
@@ -202,19 +210,14 @@ function buildUntrustedJobPrompt(payload: ScamScanPayload): string {
 }
 
 function createDefaultGeminiScamClient(apiKey: string): GeminiScamClient {
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
-      retryOptions: { attempts: 1 },
-    },
-  });
+  const ai = createBoundedGeminiClient(apiKey, GEMINI_LITE_TIMEOUT_MS);
+  const model = resolveGeminiModel("lite");
 
   return {
     async evaluate(payload: ScamScanPayload): Promise<GeminiScamAssessment> {
       const interaction = await ai.interactions.create(
         {
-          model: SCAM_MODERATION_MODEL,
+          model,
           system_instruction: SCAM_SYSTEM_INSTRUCTION,
           input: buildUntrustedJobPrompt(payload),
           generation_config: {
@@ -240,7 +243,7 @@ function createDefaultGeminiScamClient(apiKey: string): GeminiScamClient {
           },
           store: false,
         },
-        { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+        getGeminiRequestOptions(GEMINI_LITE_TIMEOUT_MS)
       );
 
       const rawOutput = interaction.output_text?.trim();
@@ -265,20 +268,34 @@ function resolveGeminiClient(injected?: GeminiScamClient): GeminiScamClient | nu
   return createDefaultGeminiScamClient(env.GEMINI_API_KEY);
 }
 
-async function readCachedScamAssessment(
-  cacheKey: string,
+interface CachedHashScamHit {
+  jobId: string | null;
+  modelName: string;
+  assessment: GeminiScamAssessment;
+}
+
+/**
+ * Deduplicates LLM calls across identical job content hashes while ignoring expired rows.
+ */
+async function readCachedScamAssessmentByHash(
+  contentHash: string,
   now: Date
-): Promise<GeminiScamAssessment | null> {
+): Promise<CachedHashScamHit | null> {
   const [cached] = await db
-    .select({ resultJson: aiAnalysisCache.resultJson })
+    .select({
+      jobId: aiAnalysisCache.jobId,
+      modelName: aiAnalysisCache.modelName,
+      resultJson: aiAnalysisCache.resultJson,
+    })
     .from(aiAnalysisCache)
     .where(
       and(
         eq(aiAnalysisCache.analysisType, "scam_moderation"),
-        eq(aiAnalysisCache.cacheKey, cacheKey),
+        eq(aiAnalysisCache.jobContentHash, contentHash),
         or(isNull(aiAnalysisCache.expiresAt), gt(aiAnalysisCache.expiresAt, now))
       )
     )
+    .orderBy(desc(aiAnalysisCache.createdAt))
     .limit(1);
 
   if (!cached) {
@@ -286,41 +303,62 @@ async function readCachedScamAssessment(
   }
 
   const parsed = geminiScamResponseSchema.safeParse(cached.resultJson);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) {
+    return null;
+  }
+
+  return {
+    jobId: cached.jobId,
+    modelName: cached.modelName,
+    assessment: parsed.data,
+  };
 }
 
-async function writeCachedScamAssessment(params: {
-  cacheKey: string;
+/**
+ * Persists full scam assessment metadata (`riskLevel`, `decision`, `deterministicOverride`,
+ * `matchedRules`, `reasons`) keyed per `jobId` when available (or per `contentHash` otherwise)
+ * so Admin Moderation UI always renders complete assessments for both deterministic and LLM results.
+ */
+async function persistJobScamAssessment(params: {
   jobId?: string;
   contentHash: string;
-  assessment: GeminiScamAssessment;
+  result: ScamEvaluationResult;
+  modelName: string;
   now: Date;
 }): Promise<void> {
+  const cacheKey = params.jobId
+    ? `scam_moderation:job:${params.jobId}`
+    : `scam_moderation:hash:${params.contentHash}`;
   const expiresAt = new Date(params.now.getTime() + SCAM_CACHE_TTL_MS);
   const resultJson: Record<string, unknown> = {
-    riskLevel: params.assessment.riskLevel,
-    reasons: params.assessment.reasons,
+    riskLevel: params.result.riskLevel,
+    decision: params.result.decision,
+    deterministicOverride: params.result.deterministicOverride,
+    matchedRules: params.result.matchedRules,
+    reasons: params.result.reasons,
   };
 
   await db
     .insert(aiAnalysisCache)
     .values({
       analysisType: "scam_moderation",
-      cacheKey: params.cacheKey,
+      cacheKey,
       jobId: params.jobId ?? null,
       jobContentHash: params.contentHash,
-      modelName: SCAM_MODERATION_MODEL,
+      modelName: params.modelName,
       resultJson,
       expiresAt,
+      createdAt: params.now,
     })
     .onConflictDoUpdate({
       target: aiAnalysisCache.cacheKey,
       set: {
         jobId: params.jobId ?? null,
         jobContentHash: params.contentHash,
-        modelName: SCAM_MODERATION_MODEL,
+        modelName: params.modelName,
         resultJson,
         expiresAt,
+        createdAt: params.now,
       },
     });
 }
@@ -343,15 +381,19 @@ function buildResultFromAssessment(
 
 /**
  * Evaluates a job posting for recruitment scam indicators.
- * Deterministic keyword matches ALWAYS override LLM output to prevent prompt-injection downgrade.
+ * Deterministic keyword matches ALWAYS override LLM output to prevent prompt-injection downgrade,
+ * and persist full assessment rows per `jobId` so Admin Moderation UI always has full evidence.
  */
 export async function evaluateJobForScam(
   payload: ScamScanPayload,
   options: EvaluateJobForScamOptions = {}
 ): Promise<ScamEvaluationResult> {
+  const now = options.now ?? new Date();
+  const contentHash = options.contentHash ?? computeScamPayloadHash(payload);
   const deterministic = runDeterministicScamScan(payload);
+
   if (deterministic.riskLevel === "high") {
-    return {
+    const overrideResult: ScamEvaluationResult = {
       riskLevel: "high",
       decision: "require_moderation",
       deterministicOverride: true,
@@ -361,6 +403,18 @@ export async function evaluateJobForScam(
       ],
       source: "deterministic_override",
     };
+
+    if (options.jobId && !options.skipCache) {
+      await persistJobScamAssessment({
+        jobId: options.jobId,
+        contentHash,
+        result: overrideResult,
+        modelName: DETERMINISTIC_SCAM_MODEL_NAME,
+        now,
+      });
+    }
+
+    return overrideResult;
   }
 
   const geminiClient = resolveGeminiClient(options.geminiClient);
@@ -375,33 +429,47 @@ export async function evaluateJobForScam(
     };
   }
 
-  const now = options.now ?? new Date();
-  const contentHash = options.contentHash ?? computeScamPayloadHash(payload);
-  const cacheKey = `scam_moderation:${contentHash}`;
-
   if (!options.skipCache) {
-    const cached = await readCachedScamAssessment(cacheKey, now);
+    const cached = await readCachedScamAssessmentByHash(contentHash, now);
     if (cached) {
-      return buildResultFromAssessment(cached, "cache");
+      const cachedResult = buildResultFromAssessment(cached.assessment, "cache");
+      // Ensure duplicate spam job postings get their own per-jobId cache row for Admin UI
+      // while spending 0 extra Gemini tokens.
+      if (options.jobId && cached.jobId !== options.jobId) {
+        await persistJobScamAssessment({
+          jobId: options.jobId,
+          contentHash,
+          result: cachedResult,
+          modelName: cached.modelName,
+          now,
+        });
+      }
+      return cachedResult;
     }
   }
+
+  const activeModel = resolveGeminiModel("lite");
 
   try {
     const rawAssessment = await geminiClient.evaluate(payload);
     const assessment = geminiScamResponseSchema.parse(rawAssessment);
-    await writeCachedScamAssessment({
-      cacheKey,
-      jobId: options.jobId,
-      contentHash,
-      assessment,
-      now,
-    });
-    return buildResultFromAssessment(assessment, "gemini");
+    const result = buildResultFromAssessment(assessment, "gemini");
+    if (!options.skipCache) {
+      await persistJobScamAssessment({
+        jobId: options.jobId,
+        contentHash,
+        result,
+        modelName: activeModel,
+        now,
+      });
+    }
+    return result;
   } catch (error) {
     logger.warn(
       { err: error, jobId: options.jobId },
       "Gemini scam moderation failed; routing job to manual moderation queue"
     );
+    // Never poison-cache Gemini errors/timeouts
     return {
       riskLevel: "medium",
       decision: "require_moderation",
@@ -410,7 +478,7 @@ export async function evaluateJobForScam(
       reasons: [
         "Không thể hoàn tất đánh giá an toàn tự động bằng AI; tin được chuyển kiểm duyệt thủ công.",
       ],
-      source: "gemini",
+      source: "deterministic_fallback",
     };
   }
 }

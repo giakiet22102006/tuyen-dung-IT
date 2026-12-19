@@ -157,3 +157,45 @@ export async function purgeExpiredRejectedCvs(
     failedApplicationIds,
   };
 }
+
+export interface ExpiredAiCachePurgeOptions {
+  batchSize?: number;
+}
+
+export interface ExpiredAiCachePurgeResult {
+  deletedCount: number;
+}
+
+/**
+ * Deletes expired rows from `ai_analysis_cache` (`expires_at IS NOT NULL AND expires_at <= now`)
+ * in a bounded deterministic batch so daily cron keeps cache storage lean without long table locks.
+ */
+export async function purgeExpiredAiAnalysisCache(
+  now: Date = new Date(),
+  options: ExpiredAiCachePurgeOptions = {}
+): Promise<ExpiredAiCachePurgeResult> {
+  const batchSize = Math.min(Math.max(Math.trunc(options.batchSize ?? 500), 1), 1_000);
+
+  const expiredRows = await db
+    .select({ id: aiAnalysisCache.id })
+    .from(aiAnalysisCache)
+    .where(and(isNotNull(aiAnalysisCache.expiresAt), lte(aiAnalysisCache.expiresAt, now)))
+    .orderBy(asc(aiAnalysisCache.expiresAt), asc(aiAnalysisCache.id))
+    .limit(batchSize);
+
+  if (expiredRows.length === 0) {
+    return { deletedCount: 0 };
+  }
+
+  const deleted = await db
+    .delete(aiAnalysisCache)
+    .where(
+      inArray(
+        aiAnalysisCache.id,
+        expiredRows.map((row) => row.id)
+      )
+    )
+    .returning({ id: aiAnalysisCache.id });
+
+  return { deletedCount: deleted.length };
+}
