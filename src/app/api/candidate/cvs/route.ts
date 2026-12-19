@@ -1,17 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
-import { dataConsentLogs } from "@/db/schema";
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
 import {
   CandidateCvServiceError,
   listCandidateCvs,
   uploadCandidateCv,
 } from "@/features/candidate/cvs/service";
-import { extractRequestConsentMeta } from "@/lib/consent-context";
+import { setCandidateAiCvConsent } from "@/features/candidate/privacy/ai-consent";
 import {
   MAX_CV_COUNT_PER_CANDIDATE,
   MAX_CV_SIZE_BYTES,
-  PDPL_POLICY_VERSION,
 } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -148,18 +145,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const allowAiOcr = parseBooleanFlag(formData.get("allowAiOcr"));
     const buffer = Buffer.from(await fileEntry.arrayBuffer());
 
-    if (allowAiOcr) {
-      const consentMeta = extractRequestConsentMeta(request.headers);
-      await db.insert(dataConsentLogs).values({
-        userId: session.user.id,
-        consentType: "ai_cv_processing",
-        policyVersion: PDPL_POLICY_VERSION,
-        granted: true,
-        ipHash: consentMeta.ipHash,
-        userAgent: consentMeta.userAgent,
-      });
-    }
-
     const cv = await uploadCandidateCv(
       session.user.id,
       {
@@ -172,6 +157,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         allowOcrFallback: allowAiOcr,
       }
     );
+
+    // Record ai_cv_processing consent ONLY when Vision OCR was actually invoked (idempotent)
+    if (cv.usedOcr) {
+      await setCandidateAiCvConsent({
+        userId: session.user.id,
+        granted: true,
+        targetEntityId: cv.id,
+        headers: request.headers,
+      });
+    }
 
     return NextResponse.json(
       { cv, ocrSkippedRequiresConsent: cv.ocrSkippedRequiresConsent },

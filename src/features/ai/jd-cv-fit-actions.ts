@@ -10,11 +10,17 @@ import {
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
 import { logger } from "@/lib/logger";
 
-const analyzeJdCvFitInputSchema = z.object({
-  jobId: z.string().uuid("Mã tin tuyển dụng không hợp lệ."),
-  cvId: z.string().uuid("Mã CV không hợp lệ."),
-  aiConsentGranted: z.boolean().optional().default(false),
-});
+const analyzeJdCvFitInputSchema = z
+  .object({
+    jobId: z.string().uuid("Mã tin tuyển dụng không hợp lệ."),
+    sourceType: z.enum(["cv", "profile"]).optional().default("cv"),
+    cvId: z.string().uuid("Mã CV không hợp lệ.").optional(),
+    aiConsentGranted: z.boolean().optional().default(false),
+  })
+  .refine((data) => data.sourceType === "profile" || Boolean(data.cvId), {
+    message: "Vui lòng chọn một CV hợp lệ từ Kho CV.",
+    path: ["cvId"],
+  });
 
 export type AnalyzeJdCvFitActionInput = z.input<typeof analyzeJdCvFitInputSchema>;
 
@@ -43,6 +49,7 @@ export async function analyzeJdCvFitAction(
       userId: session.user.id,
       jobId: parsed.data.jobId,
       cvId: parsed.data.cvId,
+      sourceType: parsed.data.sourceType,
       aiConsentGranted: parsed.data.aiConsentGranted,
       headers: reqHeaders,
     });

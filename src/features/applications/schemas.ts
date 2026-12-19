@@ -26,6 +26,7 @@ export const submitDirectApplicationSchema = z.object({
     .default({}),
   pdplConsent: z.boolean(),
   cvRetentionConsent: z.boolean().optional().default(false),
+  aiCvProcessingConsent: z.boolean().optional().default(false),
   confirmApplyToBlockedCompany: z.boolean().optional().default(false),
 });
 

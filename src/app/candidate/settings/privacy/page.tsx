@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/features/auth/guards";
+import { getCandidateAiCvConsentStatus } from "@/features/candidate/privacy/ai-consent";
 import { PdplAccountControls } from "@/features/candidate/privacy/components/pdpl-account-controls";
 import { PrivacyBlockManager } from "@/features/candidate/privacy/components/privacy-block-manager";
 import { listCandidatePrivacyBlocks } from "@/features/candidate/privacy/service";
@@ -15,9 +16,10 @@ export const metadata: Metadata = {
 export default async function CandidatePrivacySettingsPage() {
   const session = await requireSession();
 
-  const [blocks, verifiedCompaniesResult] = await Promise.all([
+  const [blocks, verifiedCompaniesResult, aiConsentStatus] = await Promise.all([
     listCandidatePrivacyBlocks(session.user.id),
     listVerifiedCompanies({ page: 1, pageSize: 50 }),
+    getCandidateAiCvConsentStatus(session.user.id),
   ]);
 
   const verifiedCompanies = verifiedCompaniesResult.items.map((company) => ({
@@ -41,7 +43,7 @@ export default async function CandidatePrivacySettingsPage() {
         verifiedCompanies={verifiedCompanies}
       />
 
-      <PdplAccountControls />
+      <PdplAccountControls initialAiConsent={aiConsentStatus} />
     </div>
   );
 }

@@ -14,7 +14,6 @@ import {
 } from "@/features/ai/jd-assistant";
 import { AuthGuardError, requireOrgMember } from "@/features/auth/guards";
 import { logger } from "@/lib/logger";
-import { checkRateLimit } from "@/lib/rate-limit";
 
 export type AiJdActionResult<T> =
   | { ok: true; data: T }
@@ -70,22 +69,9 @@ export async function lintJdQualityAction(
 ): Promise<AiJdActionResult<JdLintResult>> {
   try {
     const reqHeaders = await headers();
-    const orgCtx = await requireOrgMember(orgSlug, AI_JD_ALLOWED_ROLES, {
+    await requireOrgMember(orgSlug, AI_JD_ALLOWED_ROLES, {
       headers: reqHeaders,
     });
-
-    const rate = await checkRateLimit(
-      "ai_jd",
-      `ai-jd:${orgCtx.organization.id}:${orgCtx.session.user.id}`
-    );
-    if (!rate.allowed) {
-      return {
-        ok: false,
-        error: "Bạn đã vượt quá hạn mức kiểm tra JD trong giờ qua. Vui lòng thử lại sau.",
-        code: "AI_JD_RATE_LIMITED",
-        statusCode: 429,
-      };
-    }
 
     const parsed = jdLintInputSchema.safeParse(input);
     if (!parsed.success) {

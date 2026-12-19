@@ -70,6 +70,7 @@ export interface UploadCandidateCvOptions {
 }
 
 export interface UploadCandidateCvResult extends CandidateCvItem {
+  usedOcr: boolean;
   ocrSkippedRequiresConsent: boolean;
 }
 
@@ -333,6 +334,7 @@ export async function uploadCandidateCv(
 
     return {
       ...toCandidateCvItem(inserted),
+      usedOcr: extracted.usedOcr,
       ocrSkippedRequiresConsent: extracted.ocrSkippedRequiresConsent,
     };
   } catch (error) {

@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { PublicShell } from "@/components/layouts/public-shell";
 import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
 import type { CopilotResponse } from "@/features/ai/copilot";
-import type { JdGenerationResult, JdLintResult } from "@/features/ai/jd-assistant";
+import { lintJdQuality, type JdGenerationResult, type JdLintResult } from "@/features/ai/jd-assistant";
+import { JdCvFitPanel } from "@/features/applications/components/jd-cv-fit-panel";
 import type {
   InterviewKitResult,
   ScreeningSummaryResult,
@@ -439,6 +440,7 @@ describe("AiJdAssistantPanel (M5)", () => {
     expect(preview).toHaveTextContent(/Xây dựng microservice Go/i);
     expect(preview).toHaveTextContent("PostgreSQL");
     expect(preview).toHaveTextContent("Redis");
+    expect(screen.getByTestId("ai-jd-source-badge")).toHaveTextContent("Gemini AI");
 
     fireEvent.click(screen.getByRole("button", { name: /Áp dụng vào biểu mẫu tin/i }));
     expect(onApplyGenerated).toHaveBeenCalledWith({
@@ -458,5 +460,169 @@ describe("AiJdAssistantPanel (M5)", () => {
     expect(screen.getByTestId("jd-lint-grade")).toHaveTextContent("Hạng C");
     expect(screen.getByText(/Mô tả công việc quá ngắn/i)).toBeInTheDocument();
     expect(screen.getByText(/Công khai khoảng lương cụ thể/i)).toBeInTheDocument();
+  });
+
+  it("displays deterministic fallback source badge when JD is generated without Gemini", async () => {
+    const fallbackGenerated: JdGenerationResult = {
+      descriptionHtml: "<h3>Tổng quan</h3><p>Xây dựng hệ thống .NET Core backend.</p>",
+      suggestedMustHaveSkillIds: ["skill-1"],
+      suggestedNiceToHaveSkillIds: [],
+      suggestedMustHaveSkills: [
+        { id: "skill-1", name: ".NET", canonicalSlug: "dotnet", category: "framework" },
+      ],
+      suggestedNiceToHaveSkills: [],
+      suggestedBenefits: ["Lương tháng 13"],
+      lintResult: {
+        qualityScore: 86,
+        grade: "A",
+        warnings: [],
+        source: "deterministic",
+      },
+      source: "deterministic_fallback",
+    };
+
+    mockGenerateJdFromBulletsAction.mockResolvedValueOnce({
+      ok: true,
+      data: fallbackGenerated,
+    });
+
+    render(
+      <AiJdAssistantPanel
+        orgSlug="techviet"
+        currentFormValues={baseFormValues}
+        onApplyGenerated={vi.fn()}
+      />
+    );
+
+    const bulletsTextarea = screen.getByLabelText(/Gạch đầu dòng yêu cầu chính/i);
+    fireEvent.change(bulletsTextarea, {
+      target: {
+        value: [
+          "- Xây dựng dịch vụ ASP.NET Core Web API",
+          "- Tối ưu SQL Server và Redis",
+          "- Thiết kế giao diện sắc nét cho admin portal",
+        ].join("\n"),
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Sinh JD từ gạch đầu dòng/i }));
+
+    await screen.findByTestId("ai-jd-generated-preview");
+    expect(screen.getByTestId("ai-jd-source-badge")).toHaveTextContent("Bản mẫu tất định");
+  });
+
+  it("does not trigger false SALARY_TYPE_CONFLICT for .NET / ASP.NET or 'sắc nét' in Gross JDs", () => {
+    const dotnetResult = lintJdQuality({
+      title: "Senior .NET / ASP.NET Core Developer",
+      level: "senior",
+      workingForm: "hybrid",
+      citySlug: "ho-chi-minh",
+      descriptionHtml:
+        "<p>Phát triển hệ thống microservice bằng .NET 8, ASP.NET Core, C# và PostgreSQL. Thiết kế kiến trúc sắc nét, tối ưu hiệu năng cao, CI/CD tự động hóa đầy đủ cho đội ngũ kỹ sư phần mềm.</p>",
+      salaryCurrency: "VND",
+      salaryType: "gross",
+      salaryMin: 40_000_000,
+      salaryMax: 60_000_000,
+      isNegotiable: false,
+      mustHaveSkillIds: ["skill-dotnet"],
+      niceToHaveSkillIds: [],
+      benefits: ["Lương tháng 13"],
+    });
+
+    expect(dotnetResult.warnings.some((w) => w.code === "SALARY_TYPE_CONFLICT")).toBe(false);
+
+    const realConflict = lintJdQuality({
+      title: "Senior Backend Developer",
+      level: "senior",
+      workingForm: "hybrid",
+      citySlug: "ho-chi-minh",
+      descriptionHtml:
+        "<p>Phát triển hệ thống backend bằng Go và PostgreSQL. Thu nhập 45 triệu Net mỗi tháng, môi trường kỹ thuật minh bạch và review code chuẩn mực.</p>",
+      salaryCurrency: "VND",
+      salaryType: "gross",
+      salaryMin: 40_000_000,
+      salaryMax: 50_000_000,
+      isNegotiable: false,
+      mustHaveSkillIds: ["skill-go"],
+      niceToHaveSkillIds: [],
+      benefits: ["Lương tháng 13"],
+    });
+
+    expect(realConflict.warnings.some((w) => w.code === "SALARY_TYPE_CONFLICT")).toBe(true);
+  });
+});
+
+describe("JdCvFitPanel IT Profile Mode & AI Retry (v2.7-A)", () => {
+  it("allows JD–CV Fit using IT Profile when cvs is empty and shows Retry AI button on deterministic_only", async () => {
+    const onAnalyze = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true as const,
+        data: {
+          overallScore: 76,
+          deterministicScore: 76,
+          mustHaveMatched: ["TypeScript", "Next.js"],
+          mustHaveMissing: ["PostgreSQL"],
+          niceToHaveMatched: [],
+          niceToHaveMissing: ["Redis"],
+          top3ActionableFixes: ["Fix 1", "Fix 2", "Fix 3"] as [string, string, string],
+          summary: "Phân tích tất định từ Hồ sơ IT.",
+          source: "deterministic_only" as const,
+          redactedPiiApplied: true as const,
+          promptInjectionDetected: false,
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true as const,
+        data: {
+          overallScore: 82,
+          deterministicScore: 76,
+          mustHaveMatched: ["TypeScript", "Next.js"],
+          mustHaveMissing: ["PostgreSQL"],
+          niceToHaveMatched: [],
+          niceToHaveMissing: ["Redis"],
+          top3ActionableFixes: ["AI Fix 1", "AI Fix 2", "AI Fix 3"] as [string, string, string],
+          summary: "Phân tích Gemini AI từ Hồ sơ IT.",
+          source: "gemini" as const,
+          redactedPiiApplied: true as const,
+          promptInjectionDetected: false,
+        },
+      });
+
+    render(
+      <JdCvFitPanel
+        jobId="44444444-4444-4444-8444-444444444444"
+        jobTitle="Senior Fullstack Engineer"
+        cvs={[]}
+        hasPriorAiConsent={true}
+        hasItProfileForFit={true}
+        onAnalyze={onAnalyze}
+      />
+    );
+
+    expect(
+      screen.getByRole("option", { name: /Hồ sơ IT trên VN\.ITJobs/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Phân tích mức độ phù hợp/i }));
+
+    await waitFor(() => {
+      expect(onAnalyze).toHaveBeenCalledWith({
+        jobId: "44444444-4444-4444-8444-444444444444",
+        sourceType: "profile",
+        aiConsentGranted: true,
+      });
+    });
+
+    const retryBtn = await screen.findByRole("button", { name: /Thử lại bằng AI/i });
+    await waitFor(() => {
+      expect(retryBtn).toBeEnabled();
+    });
+    fireEvent.click(retryBtn);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("jd-cv-fit-score")).toHaveTextContent("82%");
+    });
+    expect(screen.queryByRole("button", { name: /Thử lại bằng AI/i })).toBeNull();
   });
 });

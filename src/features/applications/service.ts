@@ -605,6 +605,34 @@ export async function submitDirectApplication(
         });
       }
 
+      // Strictly sequential on tx (PM-011): only insert ai_cv_processing if not already granted
+      if (input.aiCvProcessingConsent) {
+        const [latestAiConsent] = await tx
+          .select({ granted: dataConsentLogs.granted })
+          .from(dataConsentLogs)
+          .where(
+            and(
+              eq(dataConsentLogs.userId, userId),
+              eq(dataConsentLogs.consentType, "ai_cv_processing")
+            )
+          )
+          .orderBy(desc(dataConsentLogs.createdAt), desc(dataConsentLogs.id))
+          .limit(1);
+
+        if (!latestAiConsent?.granted) {
+          consentRows.push({
+            userId,
+            consentType: "ai_cv_processing",
+            targetEntityId: applicationId,
+            policyVersion: PDPL_POLICY_VERSION,
+            granted: true,
+            ipHash: consentMeta.ipHash,
+            userAgent: consentMeta.userAgent,
+            createdAt: now,
+          });
+        }
+      }
+
       await tx.insert(dataConsentLogs).values(consentRows);
 
       // In-app notifications for candidate + org HR members

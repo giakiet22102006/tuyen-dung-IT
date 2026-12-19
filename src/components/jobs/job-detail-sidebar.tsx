@@ -298,6 +298,7 @@ export function JobDetailSidebar({
             jobTitle={job.title}
             cvs={applyContext.cvs}
             hasPriorAiConsent={applyContext.hasAiConsent}
+            hasItProfileForFit={applyContext.hasItProfileForFit}
           />
         ) : (
           <Card className="border-[#bae6fd] bg-gradient-to-b from-[var(--accent-sky-soft)]/35 to-[var(--bg-surface)] shadow-[var(--shadow-crisp)]">

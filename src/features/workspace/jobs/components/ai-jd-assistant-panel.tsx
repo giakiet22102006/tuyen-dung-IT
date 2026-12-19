@@ -323,9 +323,19 @@ export function AiJdAssistantPanel({
             className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.02em] text-[var(--text-primary)]">
-                Bản nháp JD gợi ý
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold uppercase tracking-[0.02em] text-[var(--text-primary)]">
+                  Bản nháp JD gợi ý
+                </p>
+                <Badge
+                  data-testid="ai-jd-source-badge"
+                  variant={generatedResult.source === "gemini" ? "sky" : "outline"}
+                >
+                  {generatedResult.source === "gemini"
+                    ? t("aiJd.geminiSourceBadge")
+                    : t("aiJd.fallbackSourceBadge")}
+                </Badge>
+              </div>
               <Button
                 type="button"
                 size="sm"

@@ -49,6 +49,11 @@ import {
   unblockCompanyAction,
   unblockDomainAction,
 } from "@/features/candidate/privacy/actions";
+import { updateAiCvConsentAction } from "@/features/candidate/privacy/account-actions";
+import {
+  getCandidateAiCvConsentStatus,
+  setCandidateAiCvConsent,
+} from "@/features/candidate/privacy/ai-consent";
 import { listCandidatePrivacyBlocks } from "@/features/candidate/privacy/service";
 import {
   generateProfileCvAction,
@@ -789,5 +794,78 @@ describe("M3 Track A · Candidate Profile, Multi-CV Vault (<=5) & Privacy Block 
       .from(candidateProfiles)
       .where(eq(candidateProfiles.userId, candidate.user.id));
     expect(Array.isArray(existingProfiles)).toBe(true);
+  });
+
+  it("manages PDPL ai_cv_processing consent idempotently (enable/revoke) and skips OCR consent log for text-layer PDFs", async () => {
+    const candidate = await signUpTestUser("ai-consent-v27", "Nguyễn Minh Thư");
+    setActiveRequestHeaders(candidate.headers);
+
+    const initial = await getCandidateAiCvConsentStatus(candidate.user.id);
+    expect(initial.granted).toBe(false);
+    expect(initial.updatedAt).toBeNull();
+
+    // Uploading a text-layer PDF with allowAiOcr=true must NOT log ai_cv_processing consent (usedOcr === false)
+    const validPdf = await buildValidSamplePdf("Thu");
+    const uploadForm = new FormData();
+    uploadForm.append(
+      "file",
+      new File([new Uint8Array(validPdf)], "cv-thu-text.pdf", {
+        type: "application/pdf",
+      })
+    );
+    uploadForm.append("label", "CV Text Layer");
+    uploadForm.append("allowAiOcr", "true");
+
+    const uploadRes = await uploadCvRoute(
+      new NextRequest("http://localhost:3000/api/candidate/cvs", {
+        method: "POST",
+        headers: { cookie: candidate.cookieHeader },
+        body: uploadForm,
+      })
+    );
+    expect(uploadRes.status).toBe(201);
+    const uploadPayload = (await uploadRes.json()) as {
+      cv: { storageKey: string; usedOcr: boolean };
+    };
+    createdStorageKeys.add(uploadPayload.cv.storageKey);
+    expect(uploadPayload.cv.usedOcr).toBe(false);
+
+    const statusAfterTextUpload = await getCandidateAiCvConsentStatus(candidate.user.id);
+    expect(statusAfterTextUpload.granted).toBe(false);
+
+    // Enable AI CV consent via Server Action
+    const enableRes = await updateAiCvConsentAction({ granted: true });
+    expect(enableRes.ok).toBe(true);
+    if (!enableRes.ok) return;
+    expect(enableRes.data.granted).toBe(true);
+    expect(enableRes.data.changed).toBe(true);
+
+    // Calling enable again must be idempotent (no duplicate row)
+    const duplicateRes = await setCandidateAiCvConsent({
+      userId: candidate.user.id,
+      granted: true,
+      headers: candidate.headers,
+    });
+    expect(duplicateRes.granted).toBe(true);
+    expect(duplicateRes.changed).toBe(false);
+
+    // Revoke via Server Action appends a second row (granted: false)
+    const revokeRes = await updateAiCvConsentAction({ granted: false });
+    expect(revokeRes.ok).toBe(true);
+    if (!revokeRes.ok) return;
+    expect(revokeRes.data.granted).toBe(false);
+    expect(revokeRes.data.changed).toBe(true);
+
+    const consentHistory = await db
+      .select()
+      .from(dataConsentLogs)
+      .where(
+        and(
+          eq(dataConsentLogs.userId, candidate.user.id),
+          eq(dataConsentLogs.consentType, "ai_cv_processing")
+        )
+      );
+    expect(consentHistory).toHaveLength(2);
+    expect(consentHistory.map((row) => row.granted)).toEqual([true, false]);
   });
 });

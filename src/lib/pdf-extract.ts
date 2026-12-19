@@ -1,10 +1,15 @@
 import crypto from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
 import { extractText } from "unpdf";
 import {
-  GEMINI_INTERACTION_TIMEOUT_MS,
+  GEMINI_LITE_TIMEOUT_MS,
   MAX_CV_EXTRACTED_TEXT_BYTES,
 } from "@/lib/constants";
+import { getServerEnv } from "@/lib/env";
+import {
+  createBoundedGeminiClient,
+  getGeminiRequestOptions,
+  resolveGeminiModel,
+} from "@/lib/gemini";
 
 export type PdfVisionOcrClient = (params: {
   pdfBase64: string;
@@ -20,7 +25,6 @@ export interface PdfExtractionResult {
 }
 
 const OCR_MIN_NON_WHITESPACE_CHARS = 40;
-const OCR_MODEL_ID = "gemini-3.5-flash-lite";
 
 function normalizeExtractedText(raw: string): string {
   return raw
@@ -49,16 +53,10 @@ function truncateUtf8Bytes(input: string, maxBytes: number): string {
 }
 
 async function runGeminiVisionOcr(buffer: Buffer, apiKey: string): Promise<string> {
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
-      retryOptions: { attempts: 1 },
-    },
-  });
+  const ai = createBoundedGeminiClient(apiKey, GEMINI_LITE_TIMEOUT_MS);
   const interaction = await ai.interactions.create(
     {
-      model: OCR_MODEL_ID,
+      model: resolveGeminiModel("lite"),
       store: false,
       input: [
         {
@@ -72,7 +70,7 @@ async function runGeminiVisionOcr(buffer: Buffer, apiKey: string): Promise<strin
         },
       ],
     },
-    { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+    getGeminiRequestOptions(GEMINI_LITE_TIMEOUT_MS)
   );
 
   return (interaction.output_text ?? "").trim();
@@ -99,7 +97,7 @@ async function tryRunOcrFallback(
     return { text: "", usedOcr: false, ocrSkippedRequiresConsent: true };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = getServerEnv().GEMINI_API_KEY;
   if (!apiKey) {
     return { text: "", usedOcr: false, ocrSkippedRequiresConsent: false };
   }

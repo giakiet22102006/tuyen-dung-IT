@@ -11,6 +11,7 @@ import {
   FileText,
   ArrowUpRight,
   Wrench,
+  RefreshCw,
 } from "lucide-react";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
@@ -26,11 +27,14 @@ import type { ApplyContextCvItem } from "@/features/applications/queries";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+const PROFILE_SOURCE_VALUE = "__it_profile__";
+
 export interface JdCvFitPanelProps {
   jobId: string;
   jobTitle: string;
   cvs: ApplyContextCvItem[];
   hasPriorAiConsent?: boolean;
+  hasItProfileForFit?: boolean;
   onAnalyze?: (input: AnalyzeJdCvFitActionInput) => Promise<AnalyzeJdCvFitActionResult>;
   className?: string;
 }
@@ -66,45 +70,61 @@ export function JdCvFitPanel({
   jobTitle,
   cvs,
   hasPriorAiConsent = false,
+  hasItProfileForFit = false,
   onAnalyze,
   className,
 }: JdCvFitPanelProps) {
   const selectId = React.useId();
   const consentId = React.useId();
 
-  const defaultCvId = React.useMemo(() => {
+  const defaultSelection = React.useMemo(() => {
     const def = cvs.find((cv) => cv.isDefault);
-    return def?.id ?? cvs[0]?.id ?? "";
-  }, [cvs]);
+    if (def?.id) return def.id;
+    if (cvs[0]?.id) return cvs[0].id;
+    return hasItProfileForFit ? PROFILE_SOURCE_VALUE : "";
+  }, [cvs, hasItProfileForFit]);
 
-  const [selectedCvId, setSelectedCvId] = React.useState(defaultCvId);
+  const [selectedSource, setSelectedSource] = React.useState(defaultSelection);
   const [aiConsentChecked, setAiConsentChecked] = React.useState(hasPriorAiConsent);
   const [result, setResult] = React.useState<JdCvFitResult | null>(null);
+  const [lastAnalyzedSourceType, setLastAnalyzedSourceType] = React.useState<"cv" | "profile">("cv");
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
 
-  const activeCvId = selectedCvId || defaultCvId;
-  const canAnalyze = Boolean(activeCvId) && aiConsentChecked && !isPending;
+  const activeSelection = selectedSource || defaultSelection;
+  const isProfileSelected = activeSelection === PROFILE_SOURCE_VALUE;
+  const hasAnySource = cvs.length > 0 || hasItProfileForFit;
+  const canAnalyze = Boolean(activeSelection) && aiConsentChecked && !isPending;
 
   function handleAnalyze() {
     if (!canAnalyze) {
       return;
     }
     setErrorMessage(null);
+    const currentIsProfile = activeSelection === PROFILE_SOURCE_VALUE;
 
     startTransition(async () => {
       const runner = onAnalyze ?? analyzeJdCvFitAction;
-      const response = await runner({
-        jobId,
-        cvId: activeCvId,
-        aiConsentGranted: aiConsentChecked,
-      });
+      const response = await runner(
+        currentIsProfile
+          ? {
+              jobId,
+              sourceType: "profile",
+              aiConsentGranted: aiConsentChecked,
+            }
+          : {
+              jobId,
+              cvId: activeSelection,
+              aiConsentGranted: aiConsentChecked,
+            }
+      );
 
       if (!response.ok) {
         setErrorMessage(response.error);
         return;
       }
 
+      setLastAnalyzedSourceType(currentIsProfile ? "profile" : "cv");
       setResult(response.data);
     });
   }
@@ -133,7 +153,7 @@ export function JdCvFitPanel({
           <p>{t("jdCvFit.privacyNotice")}</p>
         </div>
 
-        {cvs.length === 0 ? (
+        {!hasAnySource ? (
           <div className="flex flex-col gap-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3.5 text-xs text-[var(--text-secondary)]">
             <div className="flex items-start gap-2">
               <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
@@ -151,13 +171,13 @@ export function JdCvFitPanel({
           <>
             <div className="flex flex-col gap-1.5">
               <label htmlFor={selectId} className="text-xs font-medium text-[var(--text-primary)]">
-                {t("apply.selectCvLabel")}
+                {isProfileSelected ? t("jdCvFit.sourceProfileLabel") : t("apply.selectCvLabel")}
               </label>
               <select
                 id={selectId}
-                value={activeCvId}
+                value={activeSelection}
                 onChange={(event) => {
-                  setSelectedCvId(event.target.value);
+                  setSelectedSource(event.target.value);
                   setResult(null);
                   setErrorMessage(null);
                 }}
@@ -170,6 +190,11 @@ export function JdCvFitPanel({
                     {cv.isDefault ? ` (${t("cvVault.defaultBadge")})` : ""}
                   </option>
                 ))}
+                {hasItProfileForFit ? (
+                  <option value={PROFILE_SOURCE_VALUE}>
+                    {t("jdCvFit.profileOptionLabel")}
+                  </option>
+                ) : null}
               </select>
             </div>
 
@@ -239,6 +264,11 @@ export function JdCvFitPanel({
                       <p className={cn("mt-0.5 text-xs font-semibold", tone.text)}>
                         {tone.label}
                       </p>
+                      <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                        {lastAnalyzedSourceType === "profile"
+                          ? t("jdCvFit.sourceProfileLabel")
+                          : t("jdCvFit.sourceCvLabel")}
+                      </p>
                     </div>
                     <div className="text-right">
                       <span
@@ -274,6 +304,22 @@ export function JdCvFitPanel({
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                 {result.summary}
               </p>
+
+              {result.source === "deterministic_only" ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canAnalyze}
+                    onClick={handleAnalyze}
+                    className="min-h-[36px] w-full"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t("jdCvFit.retryAiAction")}</span>
+                  </Button>
+                </div>
+              ) : null}
 
               {/* Must-have Skills */}
               {(result.mustHaveMatched.length > 0 || result.mustHaveMissing.length > 0) ? (
