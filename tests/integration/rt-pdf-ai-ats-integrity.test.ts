@@ -57,6 +57,7 @@ import {
   PDPL_POLICY_VERSION,
 } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
+import * as geminiModule from "@/lib/gemini";
 import { resetInMemoryRateLimitStore } from "@/lib/rate-limit";
 import * as storageModule from "@/lib/storage";
 
@@ -956,34 +957,36 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
         );
       expect(consentsBefore).toHaveLength(0);
 
-      // 4. Matching Origin, allowAiOcr=true -> logs ai_cv_processing consent + ocrSkippedRequiresConsent: false
-      const optInForm = new FormData();
-      optInForm.append(
+      // 4a. Matching Origin, allowAiOcr=true WITHOUT Gemini OCR actually running (no key) -> 0 consent rows (no spurious global consent)
+      const optInNoKeyForm = new FormData();
+      optInNoKeyForm.append(
         "file",
-        new File([new Uint8Array(SCANNED_EMPTY_PDF)], "scan-with-ocr.pdf", {
+        new File([new Uint8Array(SCANNED_EMPTY_PDF)], "scan-no-key.pdf", {
           type: "application/pdf",
         })
       );
-      optInForm.append("allowAiOcr", "true");
-      const optInRes = await uploadCandidateCvRoute(
+      optInNoKeyForm.append("allowAiOcr", "true");
+      const optInNoKeyRes = await uploadCandidateCvRoute(
         new NextRequest("http://localhost:3000/api/candidate/cvs", {
           method: "POST",
           headers: {
             cookie: candidate.cookieHeader,
             origin: allowedOrigin,
             "x-forwarded-for": "203.0.113.55",
-            "user-agent": "Vitest-OCR-OptIn/1.0",
+            "user-agent": "Vitest-OCR-NoKey/1.0",
           },
-          body: optInForm,
+          body: optInNoKeyForm,
         })
       );
-      expect(optInRes.status).toBe(201);
-      const optInJson = (await optInRes.json()) as {
+      expect(optInNoKeyRes.status).toBe(201);
+      const optInNoKeyJson = (await optInNoKeyRes.json()) as {
+        cv: { usedOcr: boolean };
         ocrSkippedRequiresConsent: boolean;
       };
-      expect(optInJson.ocrSkippedRequiresConsent).toBe(false);
+      expect(optInNoKeyJson.cv.usedOcr).toBe(false);
+      expect(optInNoKeyJson.ocrSkippedRequiresConsent).toBe(false);
 
-      const consentsAfter = await db
+      const consentsWithoutOcr = await db
         .select()
         .from(dataConsentLogs)
         .where(
@@ -992,11 +995,65 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
             eq(dataConsentLogs.consentType, "ai_cv_processing")
           )
         );
-      expect(consentsAfter).toHaveLength(1);
-      expect(consentsAfter[0]?.granted).toBe(true);
-      expect(consentsAfter[0]?.policyVersion).toBe(PDPL_POLICY_VERSION);
-      expect(consentsAfter[0]?.ipHash).toMatch(/^[a-f0-9]{64}$/);
-      expect(consentsAfter[0]?.userAgent).toBe("Vitest-OCR-OptIn/1.0");
+      expect(consentsWithoutOcr).toHaveLength(0);
+
+      // 4b. Matching Origin, allowAiOcr=true WITH Gemini Vision OCR actually executing -> logs ai_cv_processing consent
+      process.env.GEMINI_API_KEY = "test-ocr-key-for-rt4";
+      const ocrCreateMock = vi.fn().mockResolvedValue({
+        output_text:
+          "Nguyễn Minh Anh — Senior Fullstack Engineer — TypeScript, Next.js, PostgreSQL, Docker (5 năm kinh nghiệm).",
+      });
+      vi.spyOn(geminiModule, "createBoundedGeminiClient").mockReturnValue({
+        interactions: { create: ocrCreateMock },
+      } as unknown as ReturnType<typeof geminiModule.createBoundedGeminiClient>);
+
+      try {
+        const optInForm = new FormData();
+        optInForm.append(
+          "file",
+          new File([new Uint8Array(SCANNED_EMPTY_PDF)], "scan-with-ocr.pdf", {
+            type: "application/pdf",
+          })
+        );
+        optInForm.append("allowAiOcr", "true");
+        const optInRes = await uploadCandidateCvRoute(
+          new NextRequest("http://localhost:3000/api/candidate/cvs", {
+            method: "POST",
+            headers: {
+              cookie: candidate.cookieHeader,
+              origin: allowedOrigin,
+              "x-forwarded-for": "203.0.113.55",
+              "user-agent": "Vitest-OCR-OptIn/1.0",
+            },
+            body: optInForm,
+          })
+        );
+        expect(optInRes.status).toBe(201);
+        const optInJson = (await optInRes.json()) as {
+          cv: { usedOcr: boolean };
+          ocrSkippedRequiresConsent: boolean;
+        };
+        expect(optInJson.cv.usedOcr).toBe(true);
+        expect(optInJson.ocrSkippedRequiresConsent).toBe(false);
+        expect(ocrCreateMock).toHaveBeenCalledTimes(1);
+
+        const consentsAfter = await db
+          .select()
+          .from(dataConsentLogs)
+          .where(
+            and(
+              eq(dataConsentLogs.userId, candidate.user.id),
+              eq(dataConsentLogs.consentType, "ai_cv_processing")
+            )
+          );
+        expect(consentsAfter).toHaveLength(1);
+        expect(consentsAfter[0]?.granted).toBe(true);
+        expect(consentsAfter[0]?.policyVersion).toBe(PDPL_POLICY_VERSION);
+        expect(consentsAfter[0]?.ipHash).toMatch(/^[a-f0-9]{64}$/);
+        expect(consentsAfter[0]?.userAgent).toBe("Vitest-OCR-OptIn/1.0");
+      } finally {
+        delete process.env.GEMINI_API_KEY;
+      }
     });
   });
 });
