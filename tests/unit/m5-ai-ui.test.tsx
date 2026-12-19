@@ -306,6 +306,34 @@ describe("PublicShell footer & CopilotDrawer (M5)", () => {
     expect(container).toHaveTextContent("[Proto](//evil.com)");
   });
 
+  it("renders single-asterisk italic, inline code, and auto-links safe internal route backticks without linking unsafe paths", () => {
+    const onNavigate = vi.fn();
+
+    render(
+      <div data-testid="inline-md-polish">
+        {renderInlineFormattedText(
+          "Công ty *TechViet Labs* đang mở `/jobs/techviet-senior-fullstack` dùng `Next.js 16` — không link `https://evil.com` hay `/admin/users` (2 * 3 = 6).",
+          onNavigate
+        )}
+      </div>
+    );
+
+    const container = screen.getByTestId("inline-md-polish");
+    const italicEl = container.querySelector("em");
+    expect(italicEl).not.toBeNull();
+    expect(italicEl?.textContent).toBe("TechViet Labs");
+
+    const autoJobLink = screen.getByRole("link", { name: "/jobs/techviet-senior-fullstack" });
+    expect(autoJobLink).toHaveAttribute("href", "/jobs/techviet-senior-fullstack");
+    fireEvent.click(autoJobLink);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+
+    const codeEls = Array.from(container.querySelectorAll("code")).map((el) => el.textContent);
+    expect(codeEls).toEqual(["Next.js 16", "https://evil.com", "/admin/users"]);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(container).toHaveTextContent("2 * 3 = 6");
+  });
+
   it("closes CopilotDrawer when clicking a safe internal markdown link inside assistant reply", async () => {
     const replyWithLink: CopilotResponse = {
       blocked: false,

@@ -112,6 +112,10 @@ const WARNING_BOX_STYLES: Record<JdLintSeverity, string> = {
   info: "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky-text)]",
 };
 
+function normalizeQuestionKey(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 function parseBulletLines(raw: string): string[] {
   return raw
     .split("\n")
@@ -159,6 +163,22 @@ export function AiJdAssistantPanel({
   const [lintResult, setLintResult] = React.useState<JdLintResult | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [appliedNotice, setAppliedNotice] = React.useState(false);
+
+  const existingQuestionKeySet = React.useMemo(
+    () =>
+      new Set(
+        existingQuestionTexts.map(normalizeQuestionKey).filter((key) => key.length > 0)
+      ),
+    [existingQuestionTexts]
+  );
+
+  const remainingKnockoutCount = React.useMemo(
+    () =>
+      knockoutSuggestions.filter(
+        (q) => !existingQuestionKeySet.has(normalizeQuestionKey(q.questionText))
+      ).length,
+    [knockoutSuggestions, existingQuestionKeySet]
+  );
 
   const handleGenerateJd = async () => {
     if (generating) return;
@@ -558,11 +578,24 @@ export function AiJdAssistantPanel({
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={remainingKnockoutCount === 0}
                   onClick={() => handleAppendKnockouts(knockoutSuggestions)}
-                  className="min-h-[40px] sm:min-h-[34px]"
+                  className={cn(
+                    "min-h-[40px] sm:min-h-[34px]",
+                    remainingKnockoutCount === 0 &&
+                      "border-[var(--status-success)]/30 bg-[var(--status-success-soft)] text-[var(--status-success-text)] opacity-90"
+                  )}
                 >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{t("aiJd.knockoutAddAllAction")}</span>
+                  {remainingKnockoutCount === 0 ? (
+                    <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>
+                    {remainingKnockoutCount === 0
+                      ? t("aiJd.knockoutAllAddedAction")
+                      : t("aiJd.knockoutAddAllAction")}
+                  </span>
                 </Button>
               ) : null}
             </div>
@@ -583,58 +616,77 @@ export function AiJdAssistantPanel({
             ) : null}
 
             <ul className="flex flex-col gap-2.5">
-              {knockoutSuggestions.map((question, idx) => (
-                <li
-                  key={`${idx}-${question.questionText}`}
-                  data-testid={`ai-knockout-item-${idx + 1}`}
-                  className="flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <p className="text-sm font-medium text-[var(--text-primary)]">
-                        {question.questionText}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <Badge variant="outline">{KNOCKOUT_TYPE_LABELS[question.answerType]}</Badge>
-                        <Badge variant="danger">Knockout</Badge>
-                        <span className="text-[var(--text-secondary)]">
-                          {t("aiJd.knockoutExpectedLabel")}:{" "}
-                          <strong className="font-semibold text-[var(--text-primary)]">
-                            {formatKnockoutExpectedLabel(question)}
-                          </strong>
-                        </span>
+              {knockoutSuggestions.map((question, idx) => {
+                const isAlreadyAdded = existingQuestionKeySet.has(
+                  normalizeQuestionKey(question.questionText)
+                );
+                return (
+                  <li
+                    key={`${idx}-${question.questionText}`}
+                    data-testid={`ai-knockout-item-${idx + 1}`}
+                    className="flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <p className="text-sm font-medium text-[var(--text-primary)]">
+                          {question.questionText}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <Badge variant="outline">
+                            {KNOCKOUT_TYPE_LABELS[question.answerType]}
+                          </Badge>
+                          <Badge variant="danger">Knockout</Badge>
+                          <span className="text-[var(--text-secondary)]">
+                            {t("aiJd.knockoutExpectedLabel")}:{" "}
+                            <strong className="font-semibold text-[var(--text-primary)]">
+                              {formatKnockoutExpectedLabel(question)}
+                            </strong>
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
-                    {onAppendScreeningQuestions ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleAppendKnockouts([question])}
-                        className="shrink-0"
-                      >
-                        <span>{t("aiJd.knockoutAddOneAction")}</span>
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  {question.answerType === "single_choice" && question.options ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {question.options.map((opt) => (
-                        <span
-                          key={opt}
-                          className="rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                      {onAppendScreeningQuestions ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={isAlreadyAdded}
+                          onClick={() => handleAppendKnockouts([question])}
+                          className={cn(
+                            "shrink-0",
+                            isAlreadyAdded &&
+                              "border-[var(--status-success)]/30 bg-[var(--status-success-soft)] text-[var(--status-success-text)] opacity-90"
+                          )}
                         >
-                          {opt}
-                        </span>
-                      ))}
+                          {isAlreadyAdded ? (
+                            <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                          ) : null}
+                          <span>
+                            {isAlreadyAdded
+                              ? t("aiJd.knockoutAddedState")
+                              : t("aiJd.knockoutAddOneAction")}
+                          </span>
+                        </Button>
+                      ) : null}
                     </div>
-                  ) : null}
 
-                  <p className="text-xs text-[var(--text-muted)]">{question.rationale}</p>
-                </li>
-              ))}
+                    {question.answerType === "single_choice" && question.options ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {question.options.map((opt) => (
+                          <span
+                            key={opt}
+                            className="rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                          >
+                            {opt}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    <p className="text-xs text-[var(--text-muted)]">{question.rationale}</p>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : knockoutNotice ? (

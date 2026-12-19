@@ -156,7 +156,8 @@ export function stripRedundantSalaryBullets(
 const SAFE_INTERNAL_COPILOT_HREF_RE =
   /^\/(?:jobs|companies|salary|search)(?:(?:\/[a-zA-Z0-9._~/?=&%+-]*)|(?:\?[a-zA-Z0-9._~=&%+-]+))?$/;
 
-const INLINE_MARKDOWN_TOKEN_RE = /(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^\s)\n]+\))/g;
+const INLINE_MARKDOWN_TOKEN_RE =
+  /(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^\s)\n]+\)|`[^`\n]+`|\*[^*\s\n](?:[^*\n]*[^*\s\n])?\*)/g;
 const MARKDOWN_LINK_TOKEN_RE = /(\[[^\]\n]+\]\([^\s)\n]+\))/g;
 const MARKDOWN_LINK_PARTS_RE = /^\[([^\]\n]+)\]\(([^\s)\n]+)\)$/;
 
@@ -220,7 +221,8 @@ function renderLinksOnly(
 
 /**
  * Pure React inline renderer for Copilot assistant replies (NO `dangerouslySetInnerHTML`).
- * Supports `**bold**`, allowlisted internal relative links (`/jobs/*`, `/companies/*`, `/salary`, `/search`),
+ * Supports `**bold**`, `*italic*`, `` `inline code` `` (auto-linking allowlisted internal routes),
+ * allowlisted internal relative links (`/jobs/*`, `/companies/*`, `/salary`, `/search`),
  * and nested bold+link combinations (`**[Label](/jobs/slug)**` or `[**Label**](/jobs/slug)`).
  * Unsafe or external links are rendered safely as plain text.
  */
@@ -254,6 +256,43 @@ export function renderInlineFormattedText(
           </Link>
         );
       }
+    }
+
+    if (segment.startsWith("`") && segment.endsWith("`") && segment.length > 2) {
+      const codeContent = segment.slice(1, -1).trim();
+      if (isSafeInternalCopilotHref(codeContent)) {
+        return (
+          <Link
+            key={index}
+            href={codeContent}
+            onClick={onNavigate}
+            className="font-mono text-[12px] font-medium text-[var(--accent-sky-text)] underline decoration-[#7dd3fc] underline-offset-2 transition-colors hover:text-[var(--accent-sky)]"
+          >
+            {codeContent}
+          </Link>
+        );
+      }
+      return (
+        <code
+          key={index}
+          className="rounded bg-[var(--bg-subtle)] px-1 py-0.5 font-mono text-[12px] text-[var(--text-primary)]"
+        >
+          {segment.slice(1, -1)}
+        </code>
+      );
+    }
+
+    if (
+      segment.startsWith("*") &&
+      segment.endsWith("*") &&
+      !segment.startsWith("**") &&
+      segment.length > 2
+    ) {
+      return (
+        <em key={index} className="italic text-[var(--text-primary)]">
+          {segment.slice(1, -1)}
+        </em>
+      );
     }
 
     return <React.Fragment key={index}>{segment}</React.Fragment>;

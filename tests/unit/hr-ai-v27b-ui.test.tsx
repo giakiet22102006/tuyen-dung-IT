@@ -231,18 +231,27 @@ describe("Feature 3 UI — Knockout Questions in JobForm & AiJdAssistantPanel", 
     expect(knockoutPreview).toHaveTextContent(/Go production/i);
     expect(screen.getByTestId("ai-jd-knockout-source-badge")).toHaveTextContent("Gemini AI");
 
-    // Append 1 question
+    // Pre-existing manual question (#2 Hybrid) should immediately render disabled "Đã thêm"
+    const alreadyAddedInitially = screen.getAllByRole("button", { name: /^Đã thêm$/i });
+    expect(alreadyAddedInitially).toHaveLength(1);
+    expect(alreadyAddedInitially[0]).toBeDisabled();
+
+    // Append 1 question (#1 Go)
     const addOneButtons = screen.getAllByRole("button", { name: /\+ Thêm câu này/i });
+    expect(addOneButtons).toHaveLength(2);
     fireEvent.click(addOneButtons[0]!);
     expect(screen.getByTestId("ai-jd-knockout-notice")).toHaveTextContent(
       "Đã thêm 1 câu hỏi vào danh sách sàng lọc."
     );
+    expect(screen.getAllByRole("button", { name: /^Đã thêm$/i })).toHaveLength(2);
 
     // Append all remaining (should dedupe both the existing manual question and the 1 just added -> adds only 1 more!)
     fireEvent.click(screen.getByRole("button", { name: /\+ Thêm tất cả/i }));
     expect(screen.getByTestId("ai-jd-knockout-notice")).toHaveTextContent(
       "Đã thêm 1 câu hỏi vào danh sách sàng lọc."
     );
+    expect(screen.getAllByRole("button", { name: /^Đã thêm$/i })).toHaveLength(3);
+    expect(screen.getByRole("button", { name: /Đã thêm tất cả/i })).toBeDisabled();
 
     // Total questions in JobForm = 1 manual + 2 unique AI = 3
     expect(screen.getByText("Câu hỏi #1")).toBeInTheDocument();

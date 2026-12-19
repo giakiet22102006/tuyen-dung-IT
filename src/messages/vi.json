@@ -728,7 +728,9 @@
     "knockoutSuggestAction": "Gợi ý câu hỏi Knockout (AI)",
     "knockoutSuggesting": "Đang gợi ý câu hỏi...",
     "knockoutAddOneAction": "+ Thêm câu này",
+    "knockoutAddedState": "Đã thêm",
     "knockoutAddAllAction": "+ Thêm tất cả",
+    "knockoutAllAddedAction": "Đã thêm tất cả",
     "knockoutAddedNotice": "Đã thêm {added} câu hỏi vào danh sách sàng lọc.",
     "knockoutExpectedLabel": "Đáp án đạt kỳ vọng",
     "knockoutEmptyNotice": "Chưa có câu hỏi Knockout mới để thêm (các gợi ý đã có sẵn hoặc đã đạt giới hạn 15 câu)."
