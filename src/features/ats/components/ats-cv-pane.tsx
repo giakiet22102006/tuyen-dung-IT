@@ -15,7 +15,9 @@ import {
   Mail,
   PanelRightOpen,
   Phone,
+  RotateCcw,
   UserX,
+  Wand2,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -30,6 +32,12 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { ApplicationLifecycleState, OrgRole } from "@/db/schema";
+import {
+  REJECTION_DRAFT_TONES,
+  type HrDraftSource,
+  type RejectionDraftTone,
+} from "@/features/ai/hr-message-drafter";
+import { draftPoliteRejectionNoteAction } from "@/features/ai/hr-message-drafter-actions";
 import {
   moveApplicationStageAction,
   rejectApplicationAction,
@@ -61,6 +69,12 @@ const LIFECYCLE_BADGE_VARIANT: Record<ApplicationLifecycleState, BadgeProps["var
   rejected: "danger",
   withdrawn: "secondary",
   offer_declined: "warning",
+};
+
+const REJECT_TONE_LABEL_KEYS: Record<RejectionDraftTone, MessageKey> = {
+  warm: "aiDrafter.rejectTones.warm",
+  concise: "aiDrafter.rejectTones.concise",
+  constructive: "aiDrafter.rejectTones.constructive",
 };
 
 const LIFECYCLE_LABEL_KEY: Record<ApplicationLifecycleState, MessageKey> = {
@@ -108,6 +122,11 @@ export function AtsCvPane({
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [rejectReason, setRejectReason] = React.useState<RejectionReasonCode | "">("");
   const [rejectNote, setRejectNote] = React.useState("");
+  const [rejectTone, setRejectTone] = React.useState<RejectionDraftTone>("warm");
+  const [rejectDrafting, setRejectDrafting] = React.useState(false);
+  const [rejectDraftSource, setRejectDraftSource] = React.useState<HrDraftSource | null>(null);
+  const [rejectDraftHint, setRejectDraftHint] = React.useState<string | null>(null);
+  const [previousRejectNote, setPreviousRejectNote] = React.useState<string | null>(null);
   const [rejectError, setRejectError] = React.useState<string | null>(null);
   const [rejectBusy, setRejectBusy] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
@@ -124,6 +143,21 @@ export function AtsCvPane({
 
   const pdfLoaded = Boolean(resolvedCvUrl) && pdfLoadedUrl === resolvedCvUrl;
   const pdfErrored = Boolean(resolvedCvUrl) && pdfErroredUrl === resolvedCvUrl;
+
+  const currentAppId = application?.id ?? null;
+  const [trackedAppId, setTrackedAppId] = React.useState<string | null>(currentAppId);
+  if (trackedAppId !== currentAppId) {
+    setTrackedAppId(currentAppId);
+    setRejectOpen(false);
+    setRejectReason("");
+    setRejectNote("");
+    setRejectTone("warm");
+    setRejectDrafting(false);
+    setRejectDraftSource(null);
+    setRejectDraftHint(null);
+    setPreviousRejectNote(null);
+    setRejectError(null);
+  }
 
   // Fallback timer so PDF loading overlay never gets stuck if Chromium/Safari skips iframe.onLoad
   React.useEffect(() => {
@@ -192,6 +226,69 @@ export function AtsCvPane({
     }
   };
 
+  const resetRejectDialogState = () => {
+    setRejectReason("");
+    setRejectNote("");
+    setRejectTone("warm");
+    setRejectDrafting(false);
+    setRejectDraftSource(null);
+    setRejectDraftHint(null);
+    setPreviousRejectNote(null);
+    setRejectError(null);
+  };
+
+  const handleRejectOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      resetRejectDialogState();
+    }
+    setRejectOpen(nextOpen);
+  };
+
+  const handleDraftRejectionNote = async () => {
+    if (rejectDrafting || rejectBusy) {
+      return;
+    }
+    setRejectError(null);
+    setRejectDraftHint(null);
+
+    if (!rejectReason) {
+      setRejectDraftHint(t("aiDrafter.rejectSelectReasonHint"));
+      return;
+    }
+
+    setRejectDrafting(true);
+    try {
+      const res = await draftPoliteRejectionNoteAction(orgSlug, {
+        applicationId: application.id,
+        rejectionReasonCode: rejectReason,
+        tone: rejectTone,
+        hrHint: rejectNote.trim() ? rejectNote.trim().slice(0, 200) : undefined,
+      });
+
+      if (!res.ok) {
+        setRejectError(res.error);
+        return;
+      }
+
+      setPreviousRejectNote(rejectNote);
+      setRejectNote(res.data.messagePlain);
+      setRejectDraftSource(res.data.source);
+    } catch {
+      setRejectError("Không thể soạn nháp ghi chú từ chối lúc này. Vui lòng thử lại.");
+    } finally {
+      setRejectDrafting(false);
+    }
+  };
+
+  const handleUndoRejectDraft = () => {
+    if (previousRejectNote === null) {
+      return;
+    }
+    setRejectNote(previousRejectNote);
+    setPreviousRejectNote(null);
+    setRejectDraftSource(null);
+  };
+
   const handleRejectSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setRejectError(null);
@@ -217,8 +314,7 @@ export function AtsCvPane({
         return;
       }
       setRejectOpen(false);
-      setRejectReason("");
-      setRejectNote("");
+      resetRejectDialogState();
       setFeedback({
         type: "success",
         message: "Đã từ chối hồ sơ ứng viên và cập nhật tiến trình.",
@@ -667,7 +763,7 @@ export function AtsCvPane({
       </div>
 
       {/* Reject Dialog */}
-      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+      <Dialog open={rejectOpen} onOpenChange={handleRejectOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("ats.rejectDialogTitle")}</DialogTitle>
@@ -680,7 +776,10 @@ export function AtsCvPane({
               <select
                 id="reject-reason-select"
                 value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value as RejectionReasonCode | "")}
+                onChange={(e) => {
+                  setRejectReason(e.target.value as RejectionReasonCode | "");
+                  setRejectDraftHint(null);
+                }}
                 className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               >
                 <option value="">-- Chọn lý do từ chối --</option>
@@ -706,6 +805,88 @@ export function AtsCvPane({
                   {rejectNote.trim().length}/{MAX_REJECTION_NOTE_LENGTH}
                 </span>
               </div>
+
+              <div
+                data-testid="reject-ai-drafter-toolbar"
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-2"
+              >
+                <select
+                  aria-label="Giọng văn soạn nháp từ chối"
+                  value={rejectTone}
+                  disabled={rejectDrafting || rejectBusy}
+                  onChange={(e) => setRejectTone(e.target.value as RejectionDraftTone)}
+                  className="h-8 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60"
+                >
+                  {REJECTION_DRAFT_TONES.map((tone) => (
+                    <option key={tone} value={tone}>
+                      {t(REJECT_TONE_LABEL_KEYS[tone])}
+                    </option>
+                  ))}
+                </select>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={rejectDrafting || rejectBusy}
+                  onClick={() => void handleDraftRejectionNote()}
+                  className="h-8 px-2.5 text-xs"
+                >
+                  {rejectDrafting ? (
+                    <Loader2
+                      className="h-3.5 w-3.5 motion-safe:animate-spin"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Wand2
+                      className="h-3.5 w-3.5 text-[var(--accent-sky)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {rejectDrafting ? t("aiDrafter.rejectDrafting") : t("aiDrafter.rejectButton")}
+                  </span>
+                </Button>
+
+                {previousRejectNote !== null ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={rejectDrafting || rejectBusy}
+                    onClick={handleUndoRejectDraft}
+                    className="h-8 px-2 text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t("aiDrafter.rejectUndoAction")}</span>
+                  </Button>
+                ) : null}
+
+                {rejectDraftSource ? (
+                  <Badge
+                    data-testid="reject-draft-source-badge"
+                    variant={rejectDraftSource === "gemini" ? "sky" : "outline"}
+                    className="ml-auto text-[11px]"
+                  >
+                    {rejectDraftSource === "gemini"
+                      ? t("aiDrafter.sourceGemini")
+                      : t("aiDrafter.sourceFallback")}
+                  </Badge>
+                ) : null}
+              </div>
+
+              {rejectDraftHint ? (
+                <p
+                  role="status"
+                  data-testid="reject-draft-reason-hint"
+                  className="text-xs text-[var(--status-warning-text)]"
+                >
+                  {rejectDraftHint}
+                </p>
+              ) : null}
+
               <textarea
                 id="reject-note-textarea"
                 rows={4}
@@ -714,6 +895,12 @@ export function AtsCvPane({
                 placeholder={t("ats.rejectNotePlaceholder")}
                 className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
+
+              {rejectDraftSource ? (
+                <p className="text-xs text-[var(--text-muted)]">
+                  {t("aiDrafter.editBeforeSendHint")}
+                </p>
+              ) : null}
             </div>
 
             {rejectError ? (
@@ -731,7 +918,7 @@ export function AtsCvPane({
                 type="button"
                 variant="outline"
                 disabled={rejectBusy}
-                onClick={() => setRejectOpen(false)}
+                onClick={() => handleRejectOpenChange(false)}
               >
                 {t("common.cancel")}
               </Button>
