@@ -37,7 +37,13 @@ import {
 } from "@/features/applications/actions";
 import { CandidateChatPanel } from "@/features/applications/components/candidate-chat-panel";
 import { CandidateInterviewPicker } from "@/features/applications/components/candidate-interview-picker";
+import { CandidateInterviewPrepCard } from "@/features/applications/components/candidate-interview-prep-card";
 import { CandidateOfferCard } from "@/features/applications/components/candidate-offer-card";
+import type { CandidateInterviewPrepResult } from "@/features/ai/interview-prep";
+import type {
+  GenerateCandidateInterviewPrepActionInput,
+  GenerateCandidateInterviewPrepActionResult,
+} from "@/features/ai/interview-prep-actions";
 import type { CandidateApplicationDetail } from "@/features/applications/queries";
 import type {
   SwapApplicationCvInput,
@@ -58,6 +64,11 @@ export interface ApplicationTimelineViewProps {
   interviewRounds?: CandidateInterviewRoundItem[];
   offers?: OfferDto[];
   chatThread?: ApplicationMessagesThreadResult;
+  initialInterviewPrep?: CandidateInterviewPrepResult | null;
+  initialHasAiConsent?: boolean;
+  onGenerateInterviewPrep?: (
+    input: GenerateCandidateInterviewPrepActionInput,
+  ) => Promise<GenerateCandidateInterviewPrepActionResult>;
   onSwapCv?: (input: SwapApplicationCvInput) => Promise<SwapApplicationCvActionResult>;
   onWithdraw?: (input: WithdrawApplicationInput) => Promise<WithdrawApplicationActionResult>;
 }
@@ -206,6 +217,9 @@ export function ApplicationTimelineView({
   interviewRounds,
   offers,
   chatThread,
+  initialInterviewPrep,
+  initialHasAiConsent,
+  onGenerateInterviewPrep,
   onSwapCv,
   onWithdraw,
 }: ApplicationTimelineViewProps) {
@@ -231,6 +245,16 @@ export function ApplicationTimelineView({
   const canSwapCv =
     lifecycleState === "active" && application.currentStageType === "applied";
   const canWithdraw = lifecycleState === "active";
+
+  // Post-Invite Interview Prep unlocks only when active AND in interview stage or has eligible round
+  const canShowInterviewPrep =
+    lifecycleState === "active" &&
+    (application.currentStageType === "interview" ||
+      (interviewRounds ?? []).some((round) =>
+        ["awaiting_slot_pick", "scheduled", "reschedule_requested", "completed"].includes(
+          round.status,
+        ),
+      ));
 
   // Double-guard: strictly render candidate_visible events only
   const visibleEvents = React.useMemo(
@@ -387,6 +411,15 @@ export function ApplicationTimelineView({
         <div className="flex flex-col gap-6 lg:col-span-8">
           {interviewRounds && interviewRounds.length > 0 ? (
             <CandidateInterviewPicker rounds={interviewRounds} />
+          ) : null}
+
+          {canShowInterviewPrep ? (
+            <CandidateInterviewPrepCard
+              applicationId={application.id}
+              initialPrep={initialInterviewPrep}
+              initialHasAiConsent={initialHasAiConsent}
+              onGeneratePrep={onGenerateInterviewPrep}
+            />
           ) : null}
 
           <Card>
