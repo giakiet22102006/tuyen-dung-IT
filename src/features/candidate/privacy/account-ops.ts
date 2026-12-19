@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   accounts,
@@ -28,6 +28,7 @@ import {
   twoFactors,
   users,
 } from "@/db/schema";
+import { buildCvAutofillCacheKeyPrefix } from "@/features/candidate/privacy/ai-consent";
 import { revokeUserSecondarySessions } from "@/lib/auth";
 import { PDPL_POLICY_VERSION } from "@/lib/constants";
 import { renderAccountDeletedEmail } from "@/lib/email-templates";
@@ -817,6 +818,35 @@ export async function deleteCandidateAccount(
         .where(inArray(applications.id, purgeableIds));
 
       await tx.delete(aiAnalysisCache).where(inArray(aiAnalysisCache.applicationId, purgeableIds));
+    }
+
+    // PDPL v2.7-B: Sequentially purge candidate-owned AI caches (CV autofill + interview prep
+    // across ALL applications including hired) on account deletion.
+    const autofillPrefix = buildCvAutofillCacheKeyPrefix(params.userId);
+    await tx
+      .delete(aiAnalysisCache)
+      .where(
+        and(
+          eq(aiAnalysisCache.analysisType, "cv_profile_autofill"),
+          like(aiAnalysisCache.cacheKey, `${autofillPrefix}%`)
+        )
+      );
+
+    const allCandidateApps = await tx
+      .select({ id: applications.id })
+      .from(applications)
+      .where(eq(applications.candidateUserId, params.userId));
+
+    if (allCandidateApps.length > 0) {
+      const allCandidateAppIds = allCandidateApps.map((app) => app.id);
+      await tx
+        .delete(aiAnalysisCache)
+        .where(
+          and(
+            eq(aiAnalysisCache.analysisType, "interview_prep"),
+            inArray(aiAnalysisCache.applicationId, allCandidateAppIds)
+          )
+        );
     }
 
     const cancelledInvites = await tx

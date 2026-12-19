@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, like } from "drizzle-orm";
 import { db } from "@/db";
 import { aiAnalysisCache, applications, dataConsentLogs } from "@/db/schema";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
@@ -21,6 +21,14 @@ export interface SetCandidateAiCvConsentParams {
 export interface SetCandidateAiCvConsentResult extends CandidateAiCvConsentStatus {
   changed: boolean;
   clearedCacheCount: number;
+}
+
+/**
+ * Builds the deterministic cache key prefix for CV-to-Profile Auto-Fill rows owned by `userId`.
+ * Matches partial index `idx_ai_cache_autofill_key` (`cache_key text_pattern_ops`).
+ */
+export function buildCvAutofillCacheKeyPrefix(userId: string): string {
+  return `cv_profile_autofill:${userId}:`;
 }
 
 /**
@@ -107,14 +115,27 @@ export async function setCandidateAiCvConsent(
       .from(applications)
       .where(eq(applications.candidateUserId, params.userId));
 
+    // Execute sequentially (PM-011): never pipeline concurrent queries on a single DB connection/tx.
     if (userApps.length > 0) {
       const appIds = userApps.map((app) => app.id);
-      const deleted = await db
+      const deletedAppCaches = await db
         .delete(aiAnalysisCache)
         .where(inArray(aiAnalysisCache.applicationId, appIds))
         .returning({ id: aiAnalysisCache.id });
-      clearedCacheCount = deleted.length;
+      clearedCacheCount += deletedAppCaches.length;
     }
+
+    const autofillPrefix = buildCvAutofillCacheKeyPrefix(params.userId);
+    const deletedAutofillCaches = await db
+      .delete(aiAnalysisCache)
+      .where(
+        and(
+          eq(aiAnalysisCache.analysisType, "cv_profile_autofill"),
+          like(aiAnalysisCache.cacheKey, `${autofillPrefix}%`)
+        )
+      )
+      .returning({ id: aiAnalysisCache.id });
+    clearedCacheCount += deletedAutofillCaches.length;
   }
 
   return {
