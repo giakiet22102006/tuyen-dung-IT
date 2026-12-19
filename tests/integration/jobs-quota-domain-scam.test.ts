@@ -32,6 +32,7 @@ import {
   users,
   verifications,
 } from "@/db/schema";
+import { listJobsForAdmin } from "@/features/admin/queries";
 import {
   evaluateJobForScam,
   normalizeForScamScan,
@@ -248,11 +249,13 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
         });
 
         const contentHash = `test-hash-${TEST_RUN_ID}`;
-        createdCacheKeys.push(`scam_moderation:${contentHash}`);
+        createdCacheKeys.push(`scam_moderation:hash:${contentHash}`);
 
+        const longVietnameseReason =
+          "Mô tả công việc thiếu thông tin sản phẩm cụ thể, yêu cầu liên hệ kênh cá nhân không minh bạch và đưa mức thu nhập bất thường so với mặt bằng chung của thị trường lập trình viên Việt Nam hiện nay — cần quản trị viên kiểm tra kỹ hồ sơ doanh nghiệp trước khi duyệt xuất bản.";
         const mockGeminiEvaluate = vi.fn(async () => ({
           riskLevel: "medium" as const,
-          reasons: ["Mô tả công việc thiếu thông tin sản phẩm cụ thể."],
+          reasons: [longVietnameseReason],
         }));
 
         const first = await evaluateJobForScam(cleanPayload, {
@@ -262,6 +265,8 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
         expect(first.source).toBe("gemini");
         expect(first.riskLevel).toBe("medium");
         expect(first.decision).toBe("require_moderation");
+        // llmBoundedString(1, 240) truncates valid long Vietnamese reason cleanly instead of throwing ZodError
+        expect(first.reasons[0]!.length).toBeLessThanOrEqual(240);
         expect(mockGeminiEvaluate).toHaveBeenCalledTimes(1);
 
         const second = await evaluateJobForScam(cleanPayload, {
@@ -272,11 +277,137 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
         expect(second.riskLevel).toBe("medium");
         expect(second.decision).toBe("require_moderation");
         expect(mockGeminiEvaluate).toHaveBeenCalledTimes(1);
+
+        // Gemini error/timeout returns deterministic_fallback and does NOT poison-cache
+        const failingHash = `test-fail-hash-${TEST_RUN_ID}`;
+        createdCacheKeys.push(`scam_moderation:hash:${failingHash}`);
+        const flakyGemini = vi
+          .fn<GeminiScamClient["evaluate"]>()
+          .mockRejectedValueOnce(new Error("Simulated Gemini timeout"))
+          .mockResolvedValueOnce({ riskLevel: "low", reasons: [] });
+
+        const failedEval = await evaluateJobForScam(cleanPayload, {
+          contentHash: failingHash,
+          geminiClient: { evaluate: flakyGemini },
+        });
+        expect(failedEval.source).toBe("deterministic_fallback");
+        expect(failedEval.decision).toBe("require_moderation");
+        expect(failedEval.riskLevel).toBe("medium");
+
+        const retriedEval = await evaluateJobForScam(cleanPayload, {
+          contentHash: failingHash,
+          geminiClient: { evaluate: flakyGemini },
+        });
+        expect(retriedEval.source).toBe("gemini");
+        expect(retriedEval.riskLevel).toBe("low");
+        expect(flakyGemini).toHaveBeenCalledTimes(2);
       } finally {
         if (prevKey !== undefined) {
           process.env.GEMINI_API_KEY = prevKey;
         }
       }
+    });
+
+    it("persists full scamAssessment per jobId for deterministic overrides and deduplicated duplicate-hash spam so Admin UI reads both", async () => {
+      const owner = await signUpTestUser("scam-admin-owner");
+      const org = await createTestOrg({
+        tag: "scam-admin",
+        verificationStatus: "verified",
+        verifiedEmailDomains: [`scamadmin-${TEST_RUN_ID}.vn`],
+      });
+      await db.insert(members).values({
+        organizationId: org.id,
+        userId: owner.user.id,
+        role: "owner",
+      });
+
+      setActiveRequestHeaders(owner.headers);
+
+      // 1. Deterministic scam job persisted per jobId on publish
+      const detJob = await createWorkspaceJobAction(
+        org.slug,
+        buildValidJobPayload({
+          title: `Tuyển gấp thu phí nhà cái ${TEST_RUN_ID}`,
+          descriptionHtml: "<p>Liên hệ ngay để nạp tiền nhận việc nhà cái.</p>",
+        })
+      );
+      expect(detJob.ok).toBe(true);
+      if (!detJob.ok) return;
+      createdCacheKeys.push(`scam_moderation:job:${detJob.job.id}`);
+
+      const detPub = await publishWorkspaceJobAction(org.slug, detJob.job.id);
+      expect(detPub.ok).toBe(true);
+      if (!detPub.ok) return;
+      expect(detPub.result.status).toBe("pending_moderation");
+
+      // 2. Two duplicate jobs evaluated via Gemini share the same contentHash -> 1 LLM call, 2 per-jobId rows
+      const dupJobA = await createWorkspaceJobAction(
+        org.slug,
+        buildValidJobPayload({
+          title: `Duplicate Suspect Role ${TEST_RUN_ID}`,
+          descriptionHtml: "<p>Mô tả công việc mơ hồ cần kiểm duyệt thủ công.</p>",
+        })
+      );
+      const dupJobB = await createWorkspaceJobAction(
+        org.slug,
+        buildValidJobPayload({
+          title: `Duplicate Suspect Role ${TEST_RUN_ID}`,
+          descriptionHtml: "<p>Mô tả công việc mơ hồ cần kiểm duyệt thủ công.</p>",
+        })
+      );
+      expect(dupJobA.ok && dupJobB.ok).toBe(true);
+      if (!dupJobA.ok || !dupJobB.ok) return;
+      createdCacheKeys.push(`scam_moderation:job:${dupJobA.job.id}`);
+      createdCacheKeys.push(`scam_moderation:job:${dupJobB.job.id}`);
+
+      const sharedHash = `dup-spam-hash-${TEST_RUN_ID}`;
+      const dupGemini = vi.fn(async () => ({
+        riskLevel: "medium" as const,
+        reasons: ["Nội dung tin thiếu chi tiết kỹ thuật và có dấu hiệu spam lặp lại."],
+      }));
+
+      const evalA = await evaluateJobForScam(
+        {
+          title: `Duplicate Suspect Role ${TEST_RUN_ID}`,
+          descriptionPlain: "Mô tả công việc mơ hồ cần kiểm duyệt thủ công.",
+        },
+        { jobId: dupJobA.job.id, contentHash: sharedHash, geminiClient: { evaluate: dupGemini } }
+      );
+      const evalB = await evaluateJobForScam(
+        {
+          title: `Duplicate Suspect Role ${TEST_RUN_ID}`,
+          descriptionPlain: "Mô tả công việc mơ hồ cần kiểm duyệt thủ công.",
+        },
+        { jobId: dupJobB.job.id, contentHash: sharedHash, geminiClient: { evaluate: dupGemini } }
+      );
+      expect(evalA.source).toBe("gemini");
+      expect(evalB.source).toBe("cache");
+      expect(dupGemini).toHaveBeenCalledTimes(1);
+
+      // Move dupJobA and dupJobB into pending_moderation so listJobsForAdmin surfaces them
+      await db
+        .update(jobs)
+        .set({ status: "pending_moderation" })
+        .where(inArray(jobs.id, [dupJobA.job.id, dupJobB.job.id]));
+
+      // Admin Moderation list reads complete scamAssessment for deterministic override AND both duplicate jobs
+      const adminList = await listJobsForAdmin("pending_moderation", 100);
+      const adminDet = adminList.find((item) => item.id === detJob.job.id);
+      const adminDupA = adminList.find((item) => item.id === dupJobA.job.id);
+      const adminDupB = adminList.find((item) => item.id === dupJobB.job.id);
+
+      expect(adminDet?.scamAssessment).not.toBeNull();
+      expect(adminDet?.scamAssessment?.riskLevel).toBe("high");
+      expect(adminDet?.scamAssessment?.decision).toBe("require_moderation");
+      expect(adminDet?.scamAssessment?.deterministicOverride).toBe(true);
+      expect(adminDet?.scamAssessment?.matchedRules).toEqual(
+        expect.arrayContaining(["fee_deposit:thu_phi", "gambling:nha_cai"])
+      );
+
+      expect(adminDupA?.scamAssessment?.riskLevel).toBe("medium");
+      expect(adminDupA?.scamAssessment?.decision).toBe("require_moderation");
+      expect(adminDupB?.scamAssessment?.riskLevel).toBe("medium");
+      expect(adminDupB?.scamAssessment?.decision).toBe("require_moderation");
     });
   });
 

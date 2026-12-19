@@ -19,7 +19,10 @@ import type {
   JobPipelineStageWithCount,
   WorkspaceApplicantListItem,
 } from "@/features/ats/applicants/queries";
-import type { KnockoutFilterOption } from "@/features/ats/applicants/schemas";
+import type {
+  ApplicantSortOption,
+  KnockoutFilterOption,
+} from "@/features/ats/applicants/schemas";
 import { formatVnDate } from "@/lib/datetime";
 import { t, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,6 +34,8 @@ export interface AtsApplicantListProps {
   onSelectStage: (stageId: string | null) => void;
   knockoutFilter: KnockoutFilterOption;
   onKnockoutFilterChange: (next: KnockoutFilterOption) => void;
+  sortBy?: ApplicantSortOption;
+  onSortByChange?: (next: ApplicantSortOption) => void;
   searchQuery: string;
   onSearchQueryChange: (next: string) => void;
   selectedAppId: string | null;
@@ -59,6 +64,21 @@ const KNOCKOUT_FILTERS: readonly { value: KnockoutFilterOption; label: string }[
   { value: "failed", label: "Không đạt" },
 ];
 
+const SORT_OPTIONS: readonly { value: ApplicantSortOption; labelKey: MessageKey }[] = [
+  { value: "newest", labelKey: "ats.sortNewest" },
+  { value: "best_match", labelKey: "ats.sortBestMatch" },
+];
+
+function getSkillMatchBadgeVariant(score: number): BadgeProps["variant"] {
+  if (score >= 75) {
+    return "success";
+  }
+  if (score >= 50) {
+    return "sky";
+  }
+  return "outline";
+}
+
 function getStageBadgeVariant(stageType: string | null): BadgeProps["variant"] {
   switch (stageType) {
     case "applied":
@@ -83,6 +103,8 @@ export function AtsApplicantList({
   onSelectStage,
   knockoutFilter,
   onKnockoutFilterChange,
+  sortBy = "newest",
+  onSortByChange,
   searchQuery,
   onSearchQueryChange,
   selectedAppId,
@@ -126,7 +148,7 @@ export function AtsApplicantList({
               aria-label="Lọc theo vòng tuyển dụng"
               value={selectedStageId ?? ""}
               onChange={(event) => onSelectStage(event.target.value || null)}
-              className="h-9 w-full cursor-pointer appearance-none whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 w-full cursor-pointer appearance-none overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
             >
               <option value="" data-testid="stage-count-all" className="tabular-nums">
                 Tất cả vòng ({totalStageCount})
@@ -175,6 +197,35 @@ export function AtsApplicantList({
             );
           })}
         </div>
+
+        {onSortByChange ? (
+          <div
+            role="group"
+            aria-label="Sắp xếp ứng viên"
+            data-testid="ats-applicant-sort-group"
+            className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1"
+          >
+            {SORT_OPTIONS.map((option) => {
+              const isActive = sortBy === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onSortByChange(option.value)}
+                  className={cn(
+                    "min-h-[36px] cursor-pointer whitespace-nowrap rounded-md px-1.5 text-[11px] font-medium transition-colors duration-150 lg:min-h-[28px] 2xl:px-2 2xl:text-xs",
+                    isActive
+                      ? "bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  )}
+                >
+                  {t(option.labelKey)}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
       {/* Scrollable Applicant Cards */}
@@ -239,6 +290,24 @@ export function AtsApplicantList({
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {applicant.skillMatch?.hasSignal ? (
+                    <Badge
+                      data-testid={`applicant-skill-match-${applicant.id}`}
+                      variant={getSkillMatchBadgeVariant(applicant.skillMatch.score)}
+                      className="px-2 py-0 text-[11px] tabular-nums"
+                    >
+                      {t("ats.skillMatchBadge", {
+                        matched:
+                          applicant.skillMatch.mustHaveMatched +
+                          applicant.skillMatch.niceToHaveMatched,
+                        total:
+                          applicant.skillMatch.mustHaveTotal +
+                          applicant.skillMatch.niceToHaveTotal,
+                        score: applicant.skillMatch.score,
+                      })}
+                    </Badge>
+                  ) : null}
+
                   <Badge
                     variant={applicant.source === "talent_invite" ? "sky" : "outline"}
                     className="px-2 py-0 text-[11px]"

@@ -8,6 +8,7 @@ import { maxDuration as dailyCronMaxDuration } from "@/app/api/cron/daily/route"
 import { maxDuration as interviewCronMaxDuration } from "@/app/api/cron/interview-reminders/route";
 import { closeDb, db } from "@/db";
 import {
+  aiAnalysisCache,
   applicationEvents,
   applications,
   jobAlerts,
@@ -20,7 +21,10 @@ import {
   createJobAlert,
   dispatchDueJobAlerts,
 } from "@/features/candidate/engagement/service";
-import { purgeExpiredRejectedCvs } from "@/features/pdpl/purge-service";
+import {
+  purgeExpiredAiAnalysisCache,
+  purgeExpiredRejectedCvs,
+} from "@/features/pdpl/purge-service";
 import { MAX_DAILY_JOB_ALERT_EMAILS } from "@/lib/constants";
 
 const TEST_RUN_ID = randomUUID().slice(0, 8);
@@ -29,6 +33,7 @@ const createdJobIds: string[] = [];
 const createdUserIds: string[] = [];
 const createdAppIds: string[] = [];
 const createdAlertIds: string[] = [];
+const createdCacheKeys: string[] = [];
 
 beforeAll(async () => {
   await runSeed();
@@ -38,6 +43,11 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.unstubAllEnvs();
   try {
+    if (createdCacheKeys.length > 0) {
+      await db
+        .delete(aiAnalysisCache)
+        .where(inArray(aiAnalysisCache.cacheKey, createdCacheKeys));
+    }
     if (createdAlertIds.length > 0) {
       await db.delete(jobAlerts).where(inArray(jobAlerts.id, createdAlertIds));
     }
@@ -242,6 +252,51 @@ describe("Track 5 — Job Alert Resend-Safe Daily Cap & Cron maxDuration", () =>
   it("exports maxDuration = 60 on both cron routes", () => {
     expect(dailyCronMaxDuration).toBe(60);
     expect(interviewCronMaxDuration).toBe(60);
+  });
+
+  it("purges expired ai_analysis_cache rows while preserving unexpired and null-expiry rows", async () => {
+    const now = new Date("2026-08-01T00:00:00Z");
+    const expiredKey = `rt-cache-expired-${TEST_RUN_ID}`;
+    const activeKey = `rt-cache-active-${TEST_RUN_ID}`;
+    const nullExpiryKey = `rt-cache-null-${TEST_RUN_ID}`;
+    createdCacheKeys.push(expiredKey, activeKey, nullExpiryKey);
+
+    await db.insert(aiAnalysisCache).values([
+      {
+        analysisType: "scam_moderation",
+        cacheKey: expiredKey,
+        modelName: "gemini-3.5-flash-lite",
+        resultJson: { riskLevel: "low", reasons: [] },
+        expiresAt: new Date("2026-07-15T00:00:00Z"),
+      },
+      {
+        analysisType: "scam_moderation",
+        cacheKey: activeKey,
+        modelName: "gemini-3.5-flash-lite",
+        resultJson: { riskLevel: "low", reasons: [] },
+        expiresAt: new Date("2026-08-15T00:00:00Z"),
+      },
+      {
+        analysisType: "scam_moderation",
+        cacheKey: nullExpiryKey,
+        modelName: "gemini-3.5-flash-lite",
+        resultJson: { riskLevel: "low", reasons: [] },
+        expiresAt: null,
+      },
+    ]);
+
+    const purgeRes = await purgeExpiredAiAnalysisCache(now);
+    expect(purgeRes.deletedCount).toBeGreaterThanOrEqual(1);
+
+    const remaining = await db
+      .select({ cacheKey: aiAnalysisCache.cacheKey })
+      .from(aiAnalysisCache)
+      .where(inArray(aiAnalysisCache.cacheKey, [expiredKey, activeKey, nullExpiryKey]));
+
+    const remainingKeys = remaining.map((row) => row.cacheKey);
+    expect(remainingKeys).not.toContain(expiredKey);
+    expect(remainingKeys).toContain(activeKey);
+    expect(remainingKeys).toContain(nullExpiryKey);
   });
 });
 

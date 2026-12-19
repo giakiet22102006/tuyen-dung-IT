@@ -70,6 +70,8 @@ export function ApplyJobDrawer({
   const coverLetterId = React.useId();
   const pdplConsentId = React.useId();
   const retentionConsentId = React.useId();
+  const aiConsentId = React.useId();
+  const aiConsentDescId = React.useId();
   const blockedConfirmId = React.useId();
 
   const defaultCvId = React.useMemo(() => {
@@ -84,6 +86,7 @@ export function ApplyJobDrawer({
   >({});
   const [pdplConsent, setPdplConsent] = React.useState(false);
   const [cvRetentionConsent, setCvRetentionConsent] = React.useState(false);
+  const [aiCvProcessingConsent, setAiCvProcessingConsent] = React.useState(false);
   const [confirmBlockedCompany, setConfirmBlockedCompany] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [submittedApplicationId, setSubmittedApplicationId] = React.useState<string | null>(
@@ -164,6 +167,7 @@ export function ApplyJobDrawer({
         screeningAnswers,
         pdplConsent,
         cvRetentionConsent,
+        aiCvProcessingConsent: applyContext.hasAiConsent ? false : aiCvProcessingConsent,
         confirmApplyToBlockedCompany: applyContext.isBlockedCompany
           ? confirmBlockedCompany
           : false,
@@ -563,6 +567,40 @@ export function ApplyJobDrawer({
                   />
                   <span>{t("apply.retentionConsentLabel")}</span>
                 </label>
+
+                {applyContext.hasAiConsent ? (
+                  <div
+                    data-testid="apply-ai-consent-granted-notice"
+                    className="flex flex-col gap-1 rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)]/60 p-3 text-xs leading-relaxed text-[var(--status-success-text)]"
+                  >
+                    <p>{t("apply.aiConsentAlreadyGranted")}</p>
+                    <Link
+                      href="/candidate/settings/privacy"
+                      className="w-fit font-medium underline underline-offset-4 hover:opacity-80"
+                    >
+                      {t("candidate.privacy")}
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2.5 rounded-lg border border-[var(--border-default)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <input
+                      id={aiConsentId}
+                      type="checkbox"
+                      checked={aiCvProcessingConsent}
+                      onChange={(event) => setAiCvProcessingConsent(event.target.checked)}
+                      aria-label="Cho phép AI (đã ẩn danh PII) hỗ trợ HR sàng lọc nhanh hồ sơ"
+                      aria-describedby={aiConsentDescId}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
+                    />
+                    <span
+                      id={aiConsentDescId}
+                      onClick={() => setAiCvProcessingConsent((prev) => !prev)}
+                      className="cursor-pointer"
+                    >
+                      {t("apply.aiConsentLabel")}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Error Banner */}

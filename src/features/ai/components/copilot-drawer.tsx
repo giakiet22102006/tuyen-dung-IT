@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -29,6 +30,7 @@ import {
 import type {
   CopilotCompanyTrustCard,
   CopilotJobCard,
+  CopilotPageContext,
   CopilotQuickAction,
   CopilotResponse,
   CopilotSalarySummary,
@@ -61,6 +63,55 @@ const SAMPLE_PROMPT_KEYS: readonly MessageKey[] = [
   "copilot.samplePrompts.company",
   "copilot.samplePrompts.cv",
 ] as const;
+
+const SAMPLE_JOB_PROMPT_KEYS: readonly MessageKey[] = [
+  "copilot.sampleJobPrompts.requirements",
+  "copilot.sampleJobPrompts.salary",
+  "copilot.sampleJobPrompts.interview",
+] as const;
+
+const RESERVED_JOB_PATH_SEGMENTS = new Set(["remote", "skill", "city", "new", "search"]);
+
+/**
+ * Extracts strictly public page context (`/jobs/[slug]` or `/companies/[slug]`) from pathname.
+ * Never emits query strings or private workspace/candidate/admin routes.
+ */
+export function deriveCopilotPageContext(
+  pathname: string | null | undefined
+): CopilotPageContext | undefined {
+  if (!pathname) {
+    return undefined;
+  }
+
+  const normalizedPath = pathname.split("?")[0]?.split("#")[0]?.replace(/\/+$/, "") ?? "";
+  if (!normalizedPath) {
+    return undefined;
+  }
+
+  const jobMatch = /^\/jobs\/([^/]+)$/.exec(normalizedPath);
+  if (jobMatch?.[1]) {
+    const slug = jobMatch[1].trim();
+    if (slug.length > 0 && slug.length <= 180 && !RESERVED_JOB_PATH_SEGMENTS.has(slug.toLowerCase())) {
+      return {
+        pathname: normalizedPath.slice(0, 240),
+        jobSlug: slug,
+      };
+    }
+  }
+
+  const companyMatch = /^\/companies\/([^/]+)$/.exec(normalizedPath);
+  if (companyMatch?.[1]) {
+    const slug = companyMatch[1].trim();
+    if (slug.length > 0 && slug.length <= 180) {
+      return {
+        pathname: normalizedPath.slice(0, 240),
+        companySlug: slug,
+      };
+    }
+  }
+
+  return undefined;
+}
 
 const DEFAULT_QUICK_ACTIONS: readonly CopilotQuickAction[] = [
   { label: t("copilot.quickActionJobs"), href: "/search" },
@@ -100,6 +151,20 @@ export function stripRedundantSalaryBullets(
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return cleaned.length > 0 ? cleaned : (lines[0]?.trim() ?? content);
+}
+
+function renderInlineFormattedText(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*\n]+\*\*)/g);
+  return parts.map((segment, index) => {
+    if (segment.startsWith("**") && segment.endsWith("**") && segment.length > 4) {
+      return (
+        <strong key={index} className="font-semibold text-[var(--text-primary)]">
+          {segment.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={index}>{segment}</React.Fragment>;
+  });
 }
 
 function CopilotJobCardItem({
@@ -303,6 +368,8 @@ function CopilotCompanyTrustCardItem({
 }
 
 export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
+  const pathname = usePathname();
+  const pageContext = React.useMemo(() => deriveCopilotPageContext(pathname), [pathname]);
   const [messages, setMessages] = React.useState<CopilotChatMessage[]>([]);
   const [inputValue, setInputValue] = React.useState("");
   const [interactionId, setInteractionId] = React.useState<string | null>(null);
@@ -369,6 +436,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
         body: JSON.stringify({
           message: trimmed,
           ...(interactionId ? { previousInteractionId: interactionId } : {}),
+          ...(pageContext ? { pageContext } : {}),
         }),
       });
 
@@ -423,17 +491,21 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-[420px]">
+      <SheetContent side="right" className="w-full sm:max-w-[460px]">
         <SheetHeader className="border-b border-[var(--border-default)] bg-gradient-to-b from-[var(--accent-sky-soft)]/45 to-[var(--bg-surface)] px-4 py-3 pr-12 sm:px-5 sm:py-4 sm:pr-14">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)]">
                 <CopilotCompassMark className="h-4 w-4" />
               </span>
-              <SheetTitle className="truncate font-display">{t("copilot.title")}</SheetTitle>
-              <kbd className="hidden min-w-[28px] items-center justify-center rounded-[5px] border border-[var(--border-default)] border-b-2 border-b-[var(--border-strong)] bg-[var(--bg-surface)] px-1.5 py-px font-mono text-[10px] font-medium leading-4 text-[var(--text-muted)] sm:inline-flex">
-                {t("nav.aiShortcut")}
-              </kbd>
+              <SheetTitle className="font-display text-base leading-snug">
+                {t("copilot.title")}
+              </SheetTitle>
+              {messages.length === 0 ? (
+                <kbd className="hidden min-w-[28px] shrink-0 items-center justify-center rounded-[5px] border border-[var(--border-default)] border-b-2 border-b-[var(--border-strong)] bg-[var(--bg-surface)] px-1.5 py-px font-mono text-[10px] font-medium leading-4 text-[var(--text-muted)] sm:inline-flex">
+                  {t("nav.aiShortcut")}
+                </kbd>
+              ) : null}
             </div>
             {messages.length > 0 ? (
               <Button
@@ -442,10 +514,12 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                 size="sm"
                 onClick={handleClearChat}
                 disabled={isSending}
+                aria-label={t("copilot.clearAction")}
+                title={t("copilot.clearAction")}
                 className="min-h-[36px] shrink-0 px-2 text-xs text-[var(--text-secondary)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span className="hidden sm:inline">{t("copilot.clearAction")}</span>
+                <span className="hidden sm:inline">Làm mới</span>
               </Button>
             ) : null}
           </div>
@@ -459,6 +533,25 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
               <Lock className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("copilot.piiProtectedBadge")}</span>
             </Badge>
+            {pageContext?.jobSlug ? (
+              <Badge
+                variant="secondary"
+                data-testid="copilot-context-badge"
+                className="text-[11px] text-[var(--accent-primary)]"
+              >
+                <Briefcase className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("copilot.contextBadgeJob")}</span>
+              </Badge>
+            ) : pageContext?.companySlug ? (
+              <Badge
+                variant="secondary"
+                data-testid="copilot-context-badge"
+                className="text-[11px] text-[var(--accent-sky-text)]"
+              >
+                <Building2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("copilot.contextBadgeCompany")}</span>
+              </Badge>
+            ) : null}
           </div>
         </SheetHeader>
 
@@ -471,25 +564,27 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
               <p className="text-xs font-medium text-[var(--text-muted)]">
                 {t("copilot.samplePromptsTitle")}
               </p>
-              {SAMPLE_PROMPT_KEYS.map((promptKey) => {
-                const promptText = t(promptKey);
-                return (
-                  <button
-                    key={promptKey}
-                    type="button"
-                    disabled={isSending}
-                    onClick={() => void sendMessage(promptText)}
-                    className="group flex min-h-[44px] w-full cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-sm leading-snug text-[var(--text-secondary)] shadow-[var(--shadow-crisp)] transition-colors duration-150 hover:border-[#7dd3fc] hover:bg-[var(--accent-sky-soft)]/35 hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <span>{promptText}</span>
-                    <ArrowUpRight
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--accent-sky)]"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
+              {(pageContext?.jobSlug ? SAMPLE_JOB_PROMPT_KEYS : SAMPLE_PROMPT_KEYS).map(
+                (promptKey) => {
+                  const promptText = t(promptKey);
+                  return (
+                    <button
+                      key={promptKey}
+                      type="button"
+                      disabled={isSending}
+                      onClick={() => void sendMessage(promptText)}
+                      className="group flex min-h-[44px] w-full cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-sm leading-snug text-[var(--text-secondary)] shadow-[var(--shadow-crisp)] transition-colors duration-150 hover:border-[#7dd3fc] hover:bg-[var(--accent-sky-soft)]/35 hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span>{promptText}</span>
+                      <ArrowUpRight
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--accent-sky)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                }
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-3.5">
@@ -554,7 +649,9 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                     ) : (
                       <div className="flex flex-col gap-2.5">
                         <div className="rounded-xl rounded-tl-sm border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
-                          {stripRedundantSalaryBullets(msg.content, Boolean(res?.salarySummary))}
+                          {renderInlineFormattedText(
+                            stripRedundantSalaryBullets(msg.content, Boolean(res?.salarySummary))
+                          )}
                         </div>
 
                         {res?.salarySummary ? (

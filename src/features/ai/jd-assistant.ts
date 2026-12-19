@@ -1,4 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
 import { asc } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -14,19 +13,30 @@ import {
   type WorkingForm,
 } from "@/db/schema";
 import { runDeterministicScamScan } from "@/features/ai/scam-moderation";
+import {
+  normalizeTextForSkillMatching,
+  textMatchesSkill,
+} from "@/features/ai/skill-matcher";
 import { requireOrgMember } from "@/features/auth/guards";
 import { scrubAiOutput, stripUntrustedTag } from "@/lib/ai-security";
 import {
   AI_JD_LINTER_MIN_DESCRIPTION_CHARS,
-  GEMINI_INTERACTION_TIMEOUT_MS,
+  GEMINI_LITE_TIMEOUT_MS,
 } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
+import {
+  createBoundedGeminiClient,
+  DEFAULT_GEMINI_LITE_MODEL,
+  getGeminiRequestOptions,
+  llmBoundedString,
+  resolveGeminiModel,
+} from "@/lib/gemini";
 import { formatCityLabel, isValidCitySlug } from "@/lib/locations";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 
-export const JD_ASSISTANT_MODEL = "gemini-3.5-flash-lite" as const;
+export const JD_ASSISTANT_MODEL = DEFAULT_GEMINI_LITE_MODEL;
 
 export const AI_JD_ALLOWED_ROLES: readonly OrgRole[] = [
   "owner",
@@ -168,10 +178,10 @@ export interface GenerateJdFromBulletsOptions {
 }
 
 const geminiJdOutputSchema = z.object({
-  descriptionHtml: z.string().trim().min(20).max(20_000),
+  descriptionHtml: llmBoundedString(20, 20_000),
   mustHaveSkillSlugs: z.array(z.string().trim().min(1)).max(12).default([]),
   niceToHaveSkillSlugs: z.array(z.string().trim().min(1)).max(12).default([]),
-  suggestedBenefits: z.array(z.string().trim().min(2).max(160)).max(10).default([]),
+  suggestedBenefits: z.array(llmBoundedString(2, 160)).max(10).default([]),
 });
 
 const JD_ASSISTANT_SYSTEM_INSTRUCTION = [
@@ -199,18 +209,6 @@ const LEVEL_LABELS: Readonly<Record<JobLevel, string>> = {
   manager: "Engineering Manager",
 };
 
-const AMBIGUOUS_LOWERCASE_SKILL_TERMS = new Set([
-  "go",
-  "next",
-  "express",
-  "spring",
-  "rust",
-  "swift",
-  "dart",
-  "spark",
-  "rest",
-]);
-
 const NON_IT_SIGNAL_PATTERNS: readonly RegExp[] = [
   /\b(ban\s*hang\s*da\s*cap|ctv\s*ban\s*hang|livestream\s*chot\s*don|moi\s*gioi\s*bat\s*dong\s*san|nhan\s*vien\s*phuc\s*vu|tai\s*xe\s*giao\s*hang|nhan\s*vien\s*kho\s*van|chay\s*ban|phuc\s*vu\s*ban)\b/i,
 ];
@@ -218,65 +216,8 @@ const NON_IT_SIGNAL_PATTERNS: readonly RegExp[] = [
 const IT_DOMAIN_SIGNAL_PATTERN =
   /\b(software|developer|engineer|backend|frontend|fullstack|full-stack|devops|sre|mobile|android|ios|flutter|react|next\.?js|vue|angular|node\.?js|typescript|javascript|python|golang|java|kotlin|swift|rust|php|laravel|dotnet|\.net|sql|postgres(?:ql)?|mysql|mongodb|redis|docker|kubernetes|k8s|aws|gcp|azure|cloud|microservice|api|ci\/cd|qa|qc|tester|automation|data\s*engineer|ai\s*engineer|ml|machine\s*learning|security|pentest|embedded|firmware|ui\/ux|system\s*design|lap\s*trinh|phan\s*mem|ky\s*su|he\s*thong|co\s*so\s*du\s*lieu)\b/i;
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function normalizeAsciiLower(raw: string): string {
-  return raw
-    .normalize("NFKC")
-    .replace(/[đĐ]/g, "d")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function buildBoundaryRegex(term: string, caseInsensitive: boolean): RegExp {
-  const trimmed = term.trim();
-  const escaped = escapeRegExp(trimmed).replace(/\s+/g, "\\s+");
-  const startsWord = /^[a-z0-9]/i.test(trimmed);
-  const endsWord = /[a-z0-9]$/i.test(trimmed);
-  const prefix = startsWord ? "(?<![a-z0-9+#.])" : "(?<![a-z0-9])";
-  const suffix = endsWord ? "(?![a-z0-9+#])" : "(?![a-z0-9])";
-  return new RegExp(`${prefix}${escaped}${suffix}`, caseInsensitive ? "i" : "");
-}
-
-function textMatchesSkill(
-  rawText: string,
-  normalizedText: string,
-  skill: CatalogSkill
-): boolean {
-  const candidates = new Set<string>([
-    skill.name,
-    skill.canonicalSlug,
-    skill.canonicalSlug.replace(/-/g, " "),
-    ...(skill.aliases ?? []),
-  ]);
-
-  for (const term of candidates) {
-    const cleaned = term.trim();
-    if (!cleaned) continue;
-    const lower = normalizeAsciiLower(cleaned);
-    if (!lower || lower === "next") continue;
-
-    if (AMBIGUOUS_LOWERCASE_SKILL_TERMS.has(lower)) {
-      const capitalized =
-        lower === "rest" ? "REST" : `${lower[0]!.toUpperCase()}${lower.slice(1)}`;
-      if (buildBoundaryRegex(capitalized, false).test(rawText)) {
-        return true;
-      }
-      continue;
-    }
-
-    if (buildBoundaryRegex(lower, true).test(normalizedText)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function extractMaxRequiredYears(combinedText: string): number | null {
-  const ascii = normalizeAsciiLower(combinedText);
+  const ascii = normalizeTextForSkillMatching(combinedText);
   const pattern =
     /(?:toi\s*thieu|it\s*nhat|tu|tren|yeu\s*cau|kinh\s*nghiem|at\s*least|min(?:imum)?|requires?|\b)?\s*(\d{1,2})\s*(?:\+|-\s*\d{1,2})?\s*(?:nam|years?|yrs?)\s*(?:kinh\s*nghiem|experience|lam\s*viec|trong\s*linh\s*vuc|of\s*experience)?/gi;
 
@@ -315,7 +256,7 @@ export function lintJdQuality(rawInput: JdLintInput): JdLintResult {
 
   const descriptionPlain = stripHtmlToPlainText(input.descriptionHtml);
   const combinedPlain = `${input.title} ${descriptionPlain}`.trim();
-  const normalizedCombined = normalizeAsciiLower(combinedPlain);
+  const normalizedCombined = normalizeTextForSkillMatching(combinedPlain);
 
   // (a) Negotiable or missing salary range
   const hasMin = typeof input.salaryMin === "number" && input.salaryMin > 0;
@@ -341,10 +282,12 @@ export function lintJdQuality(rawInput: JdLintInput): JdLintResult {
   }
 
   // (b) Gross/Net ambiguity between description text and salaryType
+  // Avoid false positives on `.NET`, `ASP.NET`, `dotnet`, or Vietnamese `"sắc nét"`.
   const mentionsGross = /\b(luong\s*gross|gross\s*salary|gross)\b/i.test(normalizedCombined);
-  const mentionsNet = /\b(luong\s*net|thuc\s*nhan\s*net|net\s*salary|\bnet\b)\b/i.test(
-    normalizedCombined
-  );
+  const mentionsNet =
+    /(?<![.\w])(?:luong\s*net|thuc\s*nhan\s*net|net\s*salary|muc\s*net|thu\s*nhap\s*net|net\s*(?:vnd|usd|trieu|tr\b)|\d+\s*(?:trieu|tr|usd|\$)?\s*net)\b/i.test(
+      normalizedCombined
+    );
 
   if (!input.isNegotiable && (hasMin || hasMax)) {
     if (input.salaryType === "gross" && mentionsNet && !mentionsGross) {
@@ -504,19 +447,14 @@ function buildJdAssistantPrompt(payload: GeminiJdGenerationPayload): string {
 }
 
 function createDefaultGeminiJdClient(apiKey: string): GeminiJdAssistantClient {
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      timeout: GEMINI_INTERACTION_TIMEOUT_MS,
-      retryOptions: { attempts: 1 },
-    },
-  });
+  const ai = createBoundedGeminiClient(apiKey, GEMINI_LITE_TIMEOUT_MS);
+  const modelName = resolveGeminiModel("lite");
 
   return {
     async generateJd(payload: GeminiJdGenerationPayload): Promise<GeminiJdGenerationOutput> {
       const interaction = await ai.interactions.create(
         {
-          model: JD_ASSISTANT_MODEL,
+          model: modelName,
           system_instruction: JD_ASSISTANT_SYSTEM_INSTRUCTION,
           input: buildJdAssistantPrompt(payload),
           generation_config: {
@@ -552,7 +490,7 @@ function createDefaultGeminiJdClient(apiKey: string): GeminiJdAssistantClient {
           },
           store: false,
         },
-        { timeout: GEMINI_INTERACTION_TIMEOUT_MS, maxRetries: 0 }
+        getGeminiRequestOptions(GEMINI_LITE_TIMEOUT_MS)
       );
 
       const rawOutput = interaction.output_text?.trim();
@@ -580,7 +518,7 @@ function matchCatalogSkillsDeterministically(
   catalog: readonly CatalogSkill[]
 ): { mustHave: CatalogSkill[]; niceToHave: CatalogSkill[] } {
   const rawCombined = `${title}\n${bullets.join("\n")}`;
-  const normalizedCombined = normalizeAsciiLower(rawCombined);
+  const normalizedCombined = normalizeTextForSkillMatching(rawCombined);
 
   const matched: CatalogSkill[] = [];
   for (const skill of catalog) {

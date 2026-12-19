@@ -32,6 +32,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 45;
 
 type JobDetailParams = Promise<{ slug: string }>;
 

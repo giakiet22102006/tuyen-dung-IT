@@ -6,9 +6,11 @@ import {
   AlertCircle,
   AlertTriangle,
   Download,
+  Loader2,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -21,19 +23,56 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { deleteCandidateAccountAction } from "@/features/candidate/privacy/account-actions";
+import {
+  deleteCandidateAccountAction,
+  updateAiCvConsentAction,
+} from "@/features/candidate/privacy/account-actions";
 import { t } from "@/lib/i18n";
 
 const DELETE_CONFIRMATION_PHRASE = "XOA TAI KHOAN";
 
-export function PdplAccountControls() {
+export interface PdplAccountControlsProps {
+  initialAiConsent?: {
+    granted: boolean;
+    updatedAt?: Date | string | null;
+    policyVersion?: string | null;
+  };
+}
+
+export function PdplAccountControls({ initialAiConsent }: PdplAccountControlsProps = {}) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [confirmationPhrase, setConfirmationPhrase] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [aiConsentGranted, setAiConsentGranted] = React.useState(
+    Boolean(initialAiConsent?.granted)
+  );
+  const [aiConsentPending, setAiConsentPending] = React.useState(false);
+  const [aiConsentError, setAiConsentError] = React.useState<string | null>(null);
 
   const isPhraseExactMatch = confirmationPhrase.trim() === DELETE_CONFIRMATION_PHRASE;
+
+  async function handleToggleAiConsent() {
+    if (aiConsentPending) return;
+    setAiConsentPending(true);
+    setAiConsentError(null);
+    const nextGranted = !aiConsentGranted;
+
+    try {
+      const result = await updateAiCvConsentAction({ granted: nextGranted });
+      if (!result.ok) {
+        setAiConsentError(result.error);
+        return;
+      }
+      setAiConsentGranted(result.data.granted);
+      router.refresh();
+    } catch {
+      setAiConsentError("Không thể cập nhật quyền xử lý CV bằng AI lúc này. Vui lòng thử lại.");
+    } finally {
+      setAiConsentPending(false);
+    }
+  }
 
   function handleOpenDialog() {
     setConfirmationPhrase("");
@@ -93,6 +132,63 @@ export function PdplAccountControls() {
           {t("privacyOps.sectionSubtitle")}
         </p>
       </div>
+
+      <Card data-testid="pdpl-ai-consent-card">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">{t("privacyOps.aiConsentTitle")}</CardTitle>
+            <Badge
+              data-testid="pdpl-ai-consent-badge"
+              variant={aiConsentGranted ? "success" : "outline"}
+            >
+              {aiConsentGranted
+                ? t("privacyOps.aiConsentGrantedBadge")
+                : t("privacyOps.aiConsentRevokedBadge")}
+            </Badge>
+          </div>
+          <CardDescription>{t("privacyOps.aiConsentDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div>
+            <Button
+              type="button"
+              variant={aiConsentGranted ? "outline" : "default"}
+              size="sm"
+              disabled={aiConsentPending}
+              onClick={() => void handleToggleAiConsent()}
+            >
+              {aiConsentPending ? (
+                <Loader2
+                  className="h-4 w-4 motion-safe:animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              ) : (
+                <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>
+                {aiConsentGranted
+                  ? t("privacyOps.aiConsentRevokeAction")
+                  : t("privacyOps.aiConsentEnableAction")}
+              </span>
+            </Button>
+          </div>
+
+          {aiConsentError ? (
+            <p
+              role="alert"
+              className="inline-flex items-start gap-1.5 text-xs font-medium text-[var(--status-danger)]"
+            >
+              <AlertCircle
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{aiConsentError}</span>
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>

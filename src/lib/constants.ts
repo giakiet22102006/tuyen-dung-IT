@@ -9,7 +9,9 @@ export const COPILOT_MAX_MESSAGE_CHARS = 1_000;
 export const COPILOT_MAX_TOOL_TURNS = 3;
 export const AI_SCREENING_CACHE_TTL_DAYS = 30;
 export const AI_JD_LINTER_MIN_DESCRIPTION_CHARS = 120;
-export const GEMINI_INTERACTION_TIMEOUT_MS = 10_000;
+export const GEMINI_LITE_TIMEOUT_MS = 12_000;
+export const GEMINI_SMART_TIMEOUT_MS = 22_000;
+export const GEMINI_INTERACTION_TIMEOUT_MS = GEMINI_LITE_TIMEOUT_MS;
 export const ADMIN_MAX_QUOTA_LIMIT = 500;
 export const DEV_DEFAULT_BETTER_AUTH_SECRET =
   "dev-only-replace-with-at-least-32-character-random-secret" as const;
@@ -26,11 +28,7 @@ export const MAX_CV_EXTRACTED_TEXT_BYTES = 30 * 1024;
 
 export const MAX_COMPANY_LOGO_SIZE_BYTES = 1 * 1024 * 1024;
 export const DEFAULT_COMPANY_LOGO_BUCKET = "company-logos" as const;
-export const ALLOWED_COMPANY_LOGO_MIME_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-] as const;
+export const ALLOWED_COMPANY_LOGO_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 export const PROFILE_COMPLETENESS_HIGH_TIER = 60;
 export const APPLY_LIMIT_HIGH_24H = 10;

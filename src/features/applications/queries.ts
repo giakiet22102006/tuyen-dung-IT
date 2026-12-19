@@ -56,6 +56,7 @@ export interface JobApplyContext {
   existingActiveApplicationId: string | null;
   cooldownUntil: Date | null;
   hasAiConsent: boolean;
+  hasItProfileForFit?: boolean;
 }
 
 export interface CandidateApplicationTimelineEvent {
@@ -164,7 +165,13 @@ export async function getJobApplyContext(
       .where(eq(candidateCvs.candidateUserId, userId))
       .orderBy(desc(candidateCvs.isDefault), desc(candidateCvs.createdAt)),
     db
-      .select({ profileCompletenessScore: candidateProfiles.profileCompletenessScore })
+      .select({
+        profileCompletenessScore: candidateProfiles.profileCompletenessScore,
+        headline: candidateProfiles.headline,
+        skillsJson: candidateProfiles.skillsJson,
+        workExperienceJson: candidateProfiles.workExperienceJson,
+        projectsJson: candidateProfiles.projectsJson,
+      })
       .from(candidateProfiles)
       .where(eq(candidateProfiles.userId, userId))
       .limit(1),
@@ -197,6 +204,15 @@ export async function getJobApplyContext(
   ]);
 
   const profileCompletenessScore = profileRow?.profileCompletenessScore ?? 0;
+  const hasItProfileForFit = Boolean(
+    profileRow &&
+      (profileCompletenessScore > 0 ||
+        Boolean(profileRow.headline && profileRow.headline.trim().length > 0) ||
+        (Array.isArray(profileRow.skillsJson) && profileRow.skillsJson.length > 0) ||
+        (Array.isArray(profileRow.workExperienceJson) &&
+          profileRow.workExperienceJson.length > 0) ||
+        (Array.isArray(profileRow.projectsJson) && profileRow.projectsJson.length > 0))
+  );
   const cooldownUntil = recentClosedApp?.closedAt
     ? new Date(recentClosedApp.closedAt.getTime() + COOLDOWN_MS)
     : null;
@@ -214,6 +230,7 @@ export async function getJobApplyContext(
     existingActiveApplicationId: activeApp?.id ?? null,
     cooldownUntil,
     hasAiConsent,
+    hasItProfileForFit,
   };
 }
 

@@ -5,6 +5,8 @@ import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+export const maxDuration = 45;
+
 async function resolveCopilotRateLimitKey(reqHeaders: Headers): Promise<string> {
   try {
     const session = await auth.api.getSession({ headers: reqHeaders });

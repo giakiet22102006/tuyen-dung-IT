@@ -12,7 +12,9 @@ import {
   jobPipelineStages,
   jobs,
   jobScreeningQuestions,
+  jobSkills,
   offers,
+  skills,
   users,
   type ApplicationEventVisibility,
   type ApplicationLifecycleState,
@@ -29,6 +31,7 @@ import {
   type ScreeningAnswerType,
   type WorkingForm,
 } from "@/db/schema";
+import { computeDeterministicSkillMatch } from "@/features/ai/skill-matcher";
 import {
   listJobApplicantsFilterSchema,
   type ListJobApplicantsFilterInput,
@@ -76,6 +79,15 @@ export interface JobPipelineStageWithCount {
   activeCount: number;
 }
 
+export interface ApplicantSkillMatchSummary {
+  score: number;
+  mustHaveMatched: number;
+  mustHaveTotal: number;
+  niceToHaveMatched: number;
+  niceToHaveTotal: number;
+  hasSignal: boolean;
+}
+
 export interface WorkspaceApplicantListItem {
   id: string;
   jobId: string;
@@ -104,6 +116,7 @@ export interface WorkspaceApplicantListItem {
   updatedAt: Date;
   interviewRoundsCount: number;
   pendingOfferId: string | null;
+  skillMatch?: ApplicantSkillMatchSummary;
 }
 
 export interface ListJobApplicantsResult {
@@ -258,6 +271,36 @@ export interface WorkspaceApplicationDetail {
 
 function escapeLikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+function serializeCandidateSkillsJsonForMatch(
+  skillsJson: readonly Record<string, unknown>[] | null | undefined
+): string {
+  if (!Array.isArray(skillsJson) || skillsJson.length === 0) {
+    return "";
+  }
+  const tokens: string[] = [];
+  for (const entry of skillsJson) {
+    if (!entry || typeof entry !== "object") {
+      continue;
+    }
+    const name = typeof entry.name === "string" ? entry.name.trim() : "";
+    const slug = typeof entry.slug === "string" ? entry.slug.trim() : "";
+    if (name) {
+      tokens.push(name);
+    }
+    if (slug && slug !== name) {
+      tokens.push(slug);
+    }
+    if (Array.isArray(entry.aliases)) {
+      for (const alias of entry.aliases) {
+        if (typeof alias === "string" && alias.trim()) {
+          tokens.push(alias.trim());
+        }
+      }
+    }
+  }
+  return tokens.join(", ");
 }
 
 /**
@@ -507,7 +550,7 @@ export async function listJobApplicants(
     ? [...baseConditions, eq(applications.currentStageId, parsedFilters.stageId)]
     : baseConditions;
 
-  const [stages, stageCountRows, applicantRows] = await Promise.all([
+  const [stages, stageCountRows, applicantRows, jobSkillRows] = await Promise.all([
     db
       .select({
         id: jobPipelineStages.id,
@@ -541,6 +584,7 @@ export async function listJobApplicants(
         candidateHeadline: candidateProfiles.headline,
         candidateLevel: candidateProfiles.level,
         candidateYearsOfExperience: candidateProfiles.yearsOfExperience,
+        candidateSkillsJson: candidateProfiles.skillsJson,
         source: applications.source,
         lifecycleState: applications.lifecycleState,
         currentStageId: applications.currentStageId,
@@ -549,6 +593,7 @@ export async function listJobApplicants(
         cvVersionNo: applications.cvVersionNo,
         cvSnapshotFilename: applications.cvSnapshotFilename,
         cvSnapshotStorageKey: applications.cvSnapshotStorageKey,
+        cvExtractedTextSnapshot: applications.cvExtractedTextSnapshot,
         cvPurgedAt: applications.cvPurgedAt,
         knockoutFailed: applications.knockoutFailed,
         firstViewedAt: applications.firstViewedAt,
@@ -564,6 +609,17 @@ export async function listJobApplicants(
       .leftJoin(jobPipelineStages, eq(applications.currentStageId, jobPipelineStages.id))
       .where(and(...applicantConditions))
       .orderBy(desc(applications.createdAt)),
+    db
+      .select({
+        name: skills.name,
+        canonicalSlug: skills.canonicalSlug,
+        aliases: skills.aliases,
+        requirementType: jobSkills.requirementType,
+      })
+      .from(jobSkills)
+      .innerJoin(skills, eq(jobSkills.skillId, skills.id))
+      .where(eq(jobSkills.jobId, job.id))
+      .orderBy(asc(skills.name)),
   ]);
 
   const stageCountsById = new Map<string, { total: number; active: number }>();
@@ -621,35 +677,54 @@ export async function listJobApplicants(
     }
   }
 
-  const applicants: WorkspaceApplicantListItem[] = applicantRows.map((row) => ({
-    id: row.id,
-    jobId: row.jobId,
-    candidateUserId: row.candidateUserId,
-    candidateName: row.candidateName,
-    candidateEmail: row.candidateEmail,
-    candidatePhone: row.candidatePhone,
-    candidateAvatarUrl: row.candidateAvatarUrl,
-    candidateHeadline: row.candidateHeadline ?? null,
-    candidateLevel: row.candidateLevel ?? null,
-    candidateYearsOfExperience: row.candidateYearsOfExperience ?? null,
-    source: row.source,
-    lifecycleState: row.lifecycleState,
-    currentStageId: row.currentStageId,
-    currentStageName: row.currentStageName ?? null,
-    currentStageType: row.currentStageType ?? null,
-    cvVersionNo: row.cvVersionNo,
-    cvSnapshotFilename: row.cvSnapshotFilename,
-    hasCvSnapshot: Boolean(row.cvSnapshotStorageKey && row.cvPurgedAt === null),
-    knockoutFailed: row.knockoutFailed,
-    firstViewedAt: row.firstViewedAt,
-    firstRespondedAt: row.firstRespondedAt,
-    rejectionReasonCode: row.rejectionReasonCode,
-    closedAt: row.closedAt,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    interviewRoundsCount: interviewCountByAppId.get(row.id) ?? 0,
-    pendingOfferId: pendingOfferIdByAppId.get(row.id) ?? null,
-  }));
+  const applicants: WorkspaceApplicantListItem[] = applicantRows.map((row) => {
+    const cvText =
+      row.cvPurgedAt === null ? (row.cvExtractedTextSnapshot?.trim() ?? "") : "";
+    const profileSkillsText = serializeCandidateSkillsJsonForMatch(row.candidateSkillsJson);
+    const combinedSkillText = [cvText, profileSkillsText].filter(Boolean).join("\n");
+    const computedMatch = computeDeterministicSkillMatch({
+      rawText: combinedSkillText,
+      jobSkills: jobSkillRows,
+    });
+
+    return {
+      id: row.id,
+      jobId: row.jobId,
+      candidateUserId: row.candidateUserId,
+      candidateName: row.candidateName,
+      candidateEmail: row.candidateEmail,
+      candidatePhone: row.candidatePhone,
+      candidateAvatarUrl: row.candidateAvatarUrl,
+      candidateHeadline: row.candidateHeadline ?? null,
+      candidateLevel: row.candidateLevel ?? null,
+      candidateYearsOfExperience: row.candidateYearsOfExperience ?? null,
+      source: row.source,
+      lifecycleState: row.lifecycleState,
+      currentStageId: row.currentStageId,
+      currentStageName: row.currentStageName ?? null,
+      currentStageType: row.currentStageType ?? null,
+      cvVersionNo: row.cvVersionNo,
+      cvSnapshotFilename: row.cvSnapshotFilename,
+      hasCvSnapshot: Boolean(row.cvSnapshotStorageKey && row.cvPurgedAt === null),
+      knockoutFailed: row.knockoutFailed,
+      firstViewedAt: row.firstViewedAt,
+      firstRespondedAt: row.firstRespondedAt,
+      rejectionReasonCode: row.rejectionReasonCode,
+      closedAt: row.closedAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      interviewRoundsCount: interviewCountByAppId.get(row.id) ?? 0,
+      pendingOfferId: pendingOfferIdByAppId.get(row.id) ?? null,
+      skillMatch: {
+        score: computedMatch.score,
+        mustHaveMatched: computedMatch.matchedMustCount,
+        mustHaveTotal: computedMatch.totalMustCount,
+        niceToHaveMatched: computedMatch.matchedNiceCount,
+        niceToHaveTotal: computedMatch.totalNiceCount,
+        hasSignal: computedMatch.hasSignal,
+      },
+    };
+  });
 
   return {
     job: {

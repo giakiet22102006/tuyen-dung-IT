@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as unsubscribeAlertGet } from "@/app/api/alerts/unsubscribe/route";
 import { POST as authPost } from "@/app/api/auth/[...all]/route";
@@ -548,6 +548,123 @@ describe("Review Focus #4 — Pre-Apply JD–CV Fit Analyzer", () => {
     expect(unrelatedResult.overallScore).toBeLessThanOrEqual(30);
     expect(unrelatedResult.mustHaveMatched).toHaveLength(0);
     expect(unrelatedResult.top3ActionableFixes).toHaveLength(3);
+  });
+
+  it("never poison-caches deterministic_only fallbacks, avoids duplicate consent rows, and supports IT Profile Fit without PDF", async () => {
+    const testStartedAt = new Date();
+    const candidate = await signUpCandidate("fit-profile-v27", "Lê Hoàng Nam");
+
+    await db.insert(candidateProfiles).values({
+      userId: candidate.user.id,
+      headline: "Senior Fullstack Engineer · TypeScript / Next.js / PostgreSQL",
+      level: "senior",
+      yearsOfExperience: 6,
+      bio: `Liên hệ nam.secret@gmail.com hoặc 0909 888 777. 6 năm phát triển React, Next.js, TypeScript, PostgreSQL và Redis. (${TEST_RUN_ID})`,
+      skillsJson: [
+        { slug: "typescript", name: "TypeScript", level: "expert", years: 6 },
+        { slug: "nextjs", name: "Next.js", level: "advanced", years: 4 },
+        { slug: "postgresql", name: "PostgreSQL", level: "advanced", years: 5 },
+      ],
+      workExperienceJson: [
+        {
+          company: "CloudViet",
+          role: "Senior Fullstack Engineer",
+          period: "2022 - 2026",
+          summary: `Xây dựng ứng dụng React/Next.js và tối ưu PostgreSQL + Redis (${TEST_RUN_ID}).`,
+        },
+      ],
+      profileCompletenessScore: 75,
+    });
+
+    // 0 PDFs uploaded, yet IT Profile Fit must be enabled in JobApplyContext
+    const applyCtx = await getJobApplyContext(candidate.user.id, SEED_JOB_IDS.tvSeniorFullstack);
+    expect(applyCtx).not.toBeNull();
+    expect(applyCtx?.cvs).toHaveLength(0);
+    expect(applyCtx?.hasItProfileForFit).toBe(true);
+
+    // 1. Call with failing Gemini client -> deterministic_only MUST NOT be written to ai_analysis_cache
+    const failingClient: GeminiJdCvFitClient = {
+      async analyze() {
+        throw new Error("Simulated Gemini 503 outage");
+      },
+    };
+    const fallbackRes = await analyzeJdCvFit(
+      {
+        userId: candidate.user.id,
+        jobId: SEED_JOB_IDS.tvSeniorFullstack,
+        sourceType: "profile",
+        aiConsentGranted: true,
+      },
+      { geminiClient: failingClient, skipRateLimit: true }
+    );
+    expect(fallbackRes.source).toBe("deterministic_only");
+    expect(fallbackRes.mustHaveMatched).toEqual(
+      expect.arrayContaining(["TypeScript", "Next.js", "PostgreSQL"])
+    );
+
+    // 2. Retry immediately with working Gemini client -> MUST invoke Gemini (not poisoned by cache!)
+    const receivedPayloads: GeminiJdCvFitPayload[] = [];
+    const workingClient: GeminiJdCvFitClient = {
+      async analyze(payload) {
+        receivedPayloads.push(payload);
+        return {
+          overallScore: 92,
+          summary: "Hồ sơ IT khớp tốt với yêu cầu Senior Fullstack.",
+          top3ActionableFixes: ["Fix A", "Fix B", "Fix C"],
+        };
+      },
+    };
+
+    const aiRes = await analyzeJdCvFit(
+      {
+        userId: candidate.user.id,
+        jobId: SEED_JOB_IDS.tvSeniorFullstack,
+        sourceType: "profile",
+        aiConsentGranted: true,
+      },
+      { geminiClient: workingClient, skipRateLimit: true }
+    );
+    expect(aiRes.source).toBe("gemini");
+    const insertedProfileCache = await db
+      .select({ cacheKey: aiAnalysisCache.cacheKey })
+      .from(aiAnalysisCache)
+      .where(
+        and(
+          eq(aiAnalysisCache.analysisType, "jd_cv_fit"),
+          like(aiAnalysisCache.cacheKey, "jd_cv_fit:profile:%"),
+          gte(aiAnalysisCache.createdAt, testStartedAt)
+        )
+      );
+    for (const row of insertedProfileCache) {
+      createdCacheKeys.push(row.cacheKey);
+    }
+    expect(receivedPayloads).toHaveLength(1);
+    expect(receivedPayloads[0]!.redactedCvText).not.toContain("nam.secret@gmail.com");
+    expect(receivedPayloads[0]!.redactedCvText).not.toContain("0909 888 777");
+
+    // 3. Third call hits cache (0 Gemini calls) and does not spam consent logs
+    const cachedRes = await analyzeJdCvFit(
+      {
+        userId: candidate.user.id,
+        jobId: SEED_JOB_IDS.tvSeniorFullstack,
+        sourceType: "profile",
+        aiConsentGranted: true,
+      },
+      { geminiClient: workingClient }
+    );
+    expect(cachedRes.source).toBe("cache");
+    expect(receivedPayloads).toHaveLength(1);
+
+    const aiConsentRows = await db
+      .select()
+      .from(dataConsentLogs)
+      .where(
+        and(
+          eq(dataConsentLogs.userId, candidate.user.id),
+          eq(dataConsentLogs.consentType, "ai_cv_processing")
+        )
+      );
+    expect(aiConsentRows).toHaveLength(1);
   });
 });
 

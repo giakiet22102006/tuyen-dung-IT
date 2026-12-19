@@ -33,6 +33,7 @@ import type { GeminiScamClient } from "@/features/ai/scam-moderation";
 import {
   generateInterviewKit,
   generateScreeningSummary,
+  getCachedScreeningAndKit,
   type GeminiInterviewKitClient,
   type GeminiScreeningSummaryClient,
 } from "@/features/ai/screening-kit";
@@ -56,6 +57,7 @@ import {
   PDPL_POLICY_VERSION,
 } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
+import * as geminiModule from "@/lib/gemini";
 import { resetInMemoryRateLimitStore } from "@/lib/rate-limit";
 import * as storageModule from "@/lib/storage";
 
@@ -271,6 +273,14 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
       const summaryClient: GeminiScreeningSummaryClient = { summarize: summarySpy };
       const kitClient: GeminiInterviewKitClient = { generateKit: kitSpy };
 
+      // Before HR clicks generate: getCachedScreeningAndKit reports consentRestricted: true
+      const preConsentCache = await getCachedScreeningAndKit(org.slug, app!.id, {
+        headers: recruiter.headers,
+      });
+      expect(preConsentCache.consentRestricted).toBe(true);
+      expect(preConsentCache.summary).toBeNull();
+      expect(preConsentCache.interviewKit).toBeNull();
+
       // Without consent -> 0 Gemini calls, deterministic fallback, consentRestricted: true
       const noConsentSummary = await generateScreeningSummary(org.slug, app!.id, {
         headers: recruiter.headers,
@@ -291,7 +301,7 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
       expect(noConsentKit.consentRestricted).toBe(true);
       expect(noConsentKit.questions).toHaveLength(5);
 
-      // Grant ai_cv_processing consent -> Gemini IS invoked and returns consentRestricted: false
+      // Grant ai_cv_processing consent -> getCachedScreeningAndKit flips consentRestricted: false
       await db.insert(dataConsentLogs).values({
         userId: candidate.user.id,
         consentType: "ai_cv_processing",
@@ -299,14 +309,66 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
         granted: true,
       });
 
-      const consentedSummary = await generateScreeningSummary(org.slug, app!.id, {
+      const postConsentCache = await getCachedScreeningAndKit(org.slug, app!.id, {
         headers: recruiter.headers,
-        geminiClient: summaryClient,
+      });
+      expect(postConsentCache.consentRestricted).toBe(false);
+
+      // Failing Gemini client MUST NOT poison-cache deterministic_fallback
+      const failingSummaryClient: GeminiScreeningSummaryClient = {
+        summarize: vi.fn(async () => {
+          throw new Error("Simulated Gemini timeout");
+        }),
+      };
+      const failingKitClient: GeminiInterviewKitClient = {
+        generateKit: vi.fn(async () => {
+          throw new Error("Simulated Gemini timeout");
+        }),
+      };
+
+      const fallbackSummary = await generateScreeningSummary(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: failingSummaryClient,
         skipRateLimit: true,
       });
-      expect(summarySpy).toHaveBeenCalledTimes(1);
+      expect(fallbackSummary.source).toBe("deterministic_fallback");
+      expect(fallbackSummary.consentRestricted).toBe(false);
+
+      const fallbackKit = await generateInterviewKit(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: failingKitClient,
+        skipRateLimit: true,
+      });
+      expect(fallbackKit.source).toBe("deterministic_fallback");
+      expect(fallbackKit.consentRestricted).toBe(false);
+
+      // Confirm zero fallback rows written to ai_analysis_cache
+      const cacheAfterFallback = await db
+        .select({ id: aiAnalysisCache.id })
+        .from(aiAnalysisCache)
+        .where(eq(aiAnalysisCache.applicationId, app!.id));
+      expect(cacheAfterFallback).toHaveLength(0);
+
+      // Retry with working Gemini client (including long Vietnamese text > 500 chars) succeeds & caches
+      const longHighlight = "Kinh nghiệm thực tế xây dựng hệ thống Go chịu tải cao ".repeat(10);
+      const longSummaryClient: GeminiScreeningSummaryClient = {
+        summarize: vi.fn(async () => ({
+          executiveSummary: "Ứng viên phù hợp vị trí Go.",
+          estimatedYears: 5,
+          matchedHighlights: [longHighlight],
+          redFlags: [],
+          verdict: "strong_fit" as const,
+        })),
+      };
+
+      const consentedSummary = await generateScreeningSummary(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: longSummaryClient,
+        skipRateLimit: true,
+      });
       expect(consentedSummary.source).toBe("gemini");
       expect(consentedSummary.consentRestricted).toBe(false);
+      expect(consentedSummary.matchedHighlights[0]!.length).toBeLessThanOrEqual(300);
 
       const consentedKit = await generateInterviewKit(org.slug, app!.id, {
         headers: recruiter.headers,
@@ -316,6 +378,14 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
       expect(kitSpy).toHaveBeenCalledTimes(1);
       expect(consentedKit.source).toBe("gemini");
       expect(consentedKit.consentRestricted).toBe(false);
+
+      // Subsequent call hits cache without calling Gemini or burning rate limit
+      const cachedSummary = await generateScreeningSummary(org.slug, app!.id, {
+        headers: recruiter.headers,
+        geminiClient: summaryClient,
+      });
+      expect(cachedSummary.source).toBe("cache");
+      expect(summarySpy).not.toHaveBeenCalled();
 
       await db.delete(aiAnalysisCache).where(eq(aiAnalysisCache.applicationId, app!.id));
     });
@@ -887,34 +957,36 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
         );
       expect(consentsBefore).toHaveLength(0);
 
-      // 4. Matching Origin, allowAiOcr=true -> logs ai_cv_processing consent + ocrSkippedRequiresConsent: false
-      const optInForm = new FormData();
-      optInForm.append(
+      // 4a. Matching Origin, allowAiOcr=true WITHOUT Gemini OCR actually running (no key) -> 0 consent rows (no spurious global consent)
+      const optInNoKeyForm = new FormData();
+      optInNoKeyForm.append(
         "file",
-        new File([new Uint8Array(SCANNED_EMPTY_PDF)], "scan-with-ocr.pdf", {
+        new File([new Uint8Array(SCANNED_EMPTY_PDF)], "scan-no-key.pdf", {
           type: "application/pdf",
         })
       );
-      optInForm.append("allowAiOcr", "true");
-      const optInRes = await uploadCandidateCvRoute(
+      optInNoKeyForm.append("allowAiOcr", "true");
+      const optInNoKeyRes = await uploadCandidateCvRoute(
         new NextRequest("http://localhost:3000/api/candidate/cvs", {
           method: "POST",
           headers: {
             cookie: candidate.cookieHeader,
             origin: allowedOrigin,
             "x-forwarded-for": "203.0.113.55",
-            "user-agent": "Vitest-OCR-OptIn/1.0",
+            "user-agent": "Vitest-OCR-NoKey/1.0",
           },
-          body: optInForm,
+          body: optInNoKeyForm,
         })
       );
-      expect(optInRes.status).toBe(201);
-      const optInJson = (await optInRes.json()) as {
+      expect(optInNoKeyRes.status).toBe(201);
+      const optInNoKeyJson = (await optInNoKeyRes.json()) as {
+        cv: { usedOcr: boolean };
         ocrSkippedRequiresConsent: boolean;
       };
-      expect(optInJson.ocrSkippedRequiresConsent).toBe(false);
+      expect(optInNoKeyJson.cv.usedOcr).toBe(false);
+      expect(optInNoKeyJson.ocrSkippedRequiresConsent).toBe(false);
 
-      const consentsAfter = await db
+      const consentsWithoutOcr = await db
         .select()
         .from(dataConsentLogs)
         .where(
@@ -923,11 +995,65 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
             eq(dataConsentLogs.consentType, "ai_cv_processing")
           )
         );
-      expect(consentsAfter).toHaveLength(1);
-      expect(consentsAfter[0]?.granted).toBe(true);
-      expect(consentsAfter[0]?.policyVersion).toBe(PDPL_POLICY_VERSION);
-      expect(consentsAfter[0]?.ipHash).toMatch(/^[a-f0-9]{64}$/);
-      expect(consentsAfter[0]?.userAgent).toBe("Vitest-OCR-OptIn/1.0");
+      expect(consentsWithoutOcr).toHaveLength(0);
+
+      // 4b. Matching Origin, allowAiOcr=true WITH Gemini Vision OCR actually executing -> logs ai_cv_processing consent
+      process.env.GEMINI_API_KEY = "test-ocr-key-for-rt4";
+      const ocrCreateMock = vi.fn().mockResolvedValue({
+        output_text:
+          "Nguyễn Minh Anh — Senior Fullstack Engineer — TypeScript, Next.js, PostgreSQL, Docker (5 năm kinh nghiệm).",
+      });
+      vi.spyOn(geminiModule, "createBoundedGeminiClient").mockReturnValue({
+        interactions: { create: ocrCreateMock },
+      } as unknown as ReturnType<typeof geminiModule.createBoundedGeminiClient>);
+
+      try {
+        const optInForm = new FormData();
+        optInForm.append(
+          "file",
+          new File([new Uint8Array(SCANNED_EMPTY_PDF)], "scan-with-ocr.pdf", {
+            type: "application/pdf",
+          })
+        );
+        optInForm.append("allowAiOcr", "true");
+        const optInRes = await uploadCandidateCvRoute(
+          new NextRequest("http://localhost:3000/api/candidate/cvs", {
+            method: "POST",
+            headers: {
+              cookie: candidate.cookieHeader,
+              origin: allowedOrigin,
+              "x-forwarded-for": "203.0.113.55",
+              "user-agent": "Vitest-OCR-OptIn/1.0",
+            },
+            body: optInForm,
+          })
+        );
+        expect(optInRes.status).toBe(201);
+        const optInJson = (await optInRes.json()) as {
+          cv: { usedOcr: boolean };
+          ocrSkippedRequiresConsent: boolean;
+        };
+        expect(optInJson.cv.usedOcr).toBe(true);
+        expect(optInJson.ocrSkippedRequiresConsent).toBe(false);
+        expect(ocrCreateMock).toHaveBeenCalledTimes(1);
+
+        const consentsAfter = await db
+          .select()
+          .from(dataConsentLogs)
+          .where(
+            and(
+              eq(dataConsentLogs.userId, candidate.user.id),
+              eq(dataConsentLogs.consentType, "ai_cv_processing")
+            )
+          );
+        expect(consentsAfter).toHaveLength(1);
+        expect(consentsAfter[0]?.granted).toBe(true);
+        expect(consentsAfter[0]?.policyVersion).toBe(PDPL_POLICY_VERSION);
+        expect(consentsAfter[0]?.ipHash).toMatch(/^[a-f0-9]{64}$/);
+        expect(consentsAfter[0]?.userAgent).toBe("Vitest-OCR-OptIn/1.0");
+      } finally {
+        delete process.env.GEMINI_API_KEY;
+      }
     });
   });
 });
