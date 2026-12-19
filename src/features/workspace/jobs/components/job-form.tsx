@@ -57,9 +57,11 @@ import {
   publishWorkspaceJobAction,
   updateWorkspaceJobAction,
 } from "@/features/workspace/jobs/actions";
+import type { SuggestedKnockoutQuestion } from "@/features/ai/jd-assistant";
 import {
   AiJdAssistantPanel,
   type AiJdApplyPayload,
+  type AppendScreeningQuestionsResult,
 } from "@/features/workspace/jobs/components/ai-jd-assistant-panel";
 import type { ScreeningQuestionInput } from "@/features/workspace/jobs/schemas";
 import type { WorkspaceJobDetail } from "@/features/workspace/jobs/service";
@@ -315,6 +317,10 @@ export function JobForm({
   const [questions, setQuestions] = React.useState<ScreeningQuestionDraft[]>(() =>
     toInitialQuestions(initialJob)
   );
+  const questionsRef = React.useRef<ScreeningQuestionDraft[]>(questions);
+  React.useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
   const nextQuestionIdRef = React.useRef(questions.length + 1);
 
   const [touchedFields, setTouchedFields] = React.useState<Record<string, boolean>>({});
@@ -437,6 +443,58 @@ export function JobForm({
 
   const removeQuestion = (clientId: string) => {
     setQuestions((prev) => prev.filter((item) => item.clientId !== clientId));
+  };
+
+  const handleAppendScreeningQuestions = (
+    suggested: readonly SuggestedKnockoutQuestion[]
+  ): AppendScreeningQuestionsResult => {
+    const current = questionsRef.current;
+    const seen = new Set(
+      current
+        .map((q) => q.questionText.trim().toLowerCase().replace(/\s+/g, " "))
+        .filter((k) => k.length > 0)
+    );
+
+    const toAppend: ScreeningQuestionDraft[] = [];
+    let skippedDuplicate = 0;
+    let skippedCap = 0;
+
+    for (const item of suggested) {
+      const normalizedKey = item.questionText.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!normalizedKey || seen.has(normalizedKey)) {
+        skippedDuplicate += 1;
+        continue;
+      }
+      if (current.length + toAppend.length >= 15) {
+        skippedCap += 1;
+        continue;
+      }
+      seen.add(normalizedKey);
+      const clientId = `q-${nextQuestionIdRef.current}`;
+      nextQuestionIdRef.current += 1;
+      toAppend.push({
+        clientId,
+        questionText: item.questionText.trim(),
+        answerType: item.answerType,
+        optionsText:
+          item.answerType === "single_choice" ? (item.options ?? []).join("\n") : "",
+        isRequired: item.isRequired,
+        isKnockout: true,
+        knockoutExpectedAnswer: item.knockoutExpectedAnswer,
+      });
+    }
+
+    if (toAppend.length > 0) {
+      const nextList = [...current, ...toAppend];
+      questionsRef.current = nextList;
+      setQuestions(nextList);
+    }
+
+    return {
+      added: toAppend.length,
+      skippedDuplicate,
+      skippedCap,
+    };
   };
 
   const handleApplyAiJd = (generated: AiJdApplyPayload) => {
@@ -1123,6 +1181,10 @@ export function JobForm({
             .filter((line) => line.length > 0),
         }}
         onApplyGenerated={handleApplyAiJd}
+        onAppendScreeningQuestions={handleAppendScreeningQuestions}
+        existingQuestionTexts={questions
+          .map((q) => q.questionText.trim())
+          .filter((text) => text.length > 0)}
       />
 
       <Card>

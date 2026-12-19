@@ -7,10 +7,13 @@ import {
   generateJdFromBullets,
   jdLintInputSchema,
   lintJdQuality,
+  suggestKnockoutQuestions,
   type JdGenerationInput,
   type JdGenerationResult,
   type JdLintInput,
   type JdLintResult,
+  type KnockoutSuggestionInput,
+  type KnockoutSuggestionResult,
 } from "@/features/ai/jd-assistant";
 import { AuthGuardError, requireOrgMember } from "@/features/auth/guards";
 import { logger } from "@/lib/logger";
@@ -87,5 +90,20 @@ export async function lintJdQualityAction(
     return { ok: true, data };
   } catch (error) {
     return handleJdActionError(error, "lintJdQualityAction");
+  }
+}
+
+export async function suggestKnockoutQuestionsAction(
+  orgSlug: string,
+  input: KnockoutSuggestionInput
+): Promise<AiJdActionResult<KnockoutSuggestionResult>> {
+  try {
+    const reqHeaders = await headers();
+    const data = await suggestKnockoutQuestions(orgSlug, input, {
+      headers: reqHeaders,
+    });
+    return { ok: true, data };
+  } catch (error) {
+    return handleJdActionError(error, "suggestKnockoutQuestionsAction");
   }
 }
