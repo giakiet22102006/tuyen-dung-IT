@@ -36,7 +36,7 @@ import {
   REJECTION_DRAFT_TONES,
   type HrDraftSource,
   type RejectionDraftTone,
-} from "@/features/ai/hr-message-drafter";
+} from "@/features/ai/hr-message-drafter-types";
 import { draftPoliteRejectionNoteAction } from "@/features/ai/hr-message-drafter-actions";
 import {
   moveApplicationStageAction,

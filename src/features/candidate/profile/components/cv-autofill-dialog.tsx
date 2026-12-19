@@ -33,7 +33,7 @@ import {
   type CvAutofillSource,
   type CvProfileAutofillResult,
   type CvProfileDraft,
-} from "@/features/ai/cv-profile-autofill";
+} from "@/features/ai/cv-profile-autofill-types";
 import { extractProfileDraftFromCvAction } from "@/features/ai/cv-profile-autofill-actions";
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import type {

@@ -28,7 +28,7 @@ import {
   TALENT_INVITE_DRAFT_TONES,
   type HrDraftSource,
   type TalentInviteDraftTone,
-} from "@/features/ai/hr-message-drafter";
+} from "@/features/ai/hr-message-drafter-types";
 import { draftTalentInviteMessageAction } from "@/features/ai/hr-message-drafter-actions";
 import { sendTalentInviteAction } from "@/features/talent-pool/actions";
 import type {

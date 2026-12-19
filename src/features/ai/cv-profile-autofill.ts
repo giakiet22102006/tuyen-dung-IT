@@ -4,6 +4,18 @@ import { db } from "@/db";
 import { aiAnalysisCache, candidateCvs, skills, users } from "@/db/schema";
 import { JOB_LEVELS, type JobLevel } from "@/db/schema/jobs";
 import {
+  MAX_AUTOFILL_CERTIFICATES,
+  MAX_AUTOFILL_EDUCATION,
+  MAX_AUTOFILL_LANGUAGES,
+  MAX_AUTOFILL_PROJECTS,
+  MAX_AUTOFILL_SKILLS,
+  MAX_AUTOFILL_WORK_EXPERIENCE,
+  type CvAutofillSource,
+  type CvProfileAutofillResult,
+  type CvProfileDraft,
+  type ExtractedProfileUrls,
+} from "@/features/ai/cv-profile-autofill-types";
+import {
   normalizeTextForSkillMatching,
   textMatchesSkill,
   type MatchableSkill,
@@ -42,12 +54,18 @@ const MIN_CV_EXTRACTED_TEXT_CHARS = 40;
 const MAX_CV_AUTOFILL_PROMPT_CHARS = 14_000;
 const CV_AUTOFILL_CACHE_TTL_MS = AI_CV_AUTOFILL_CACHE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
-export const MAX_AUTOFILL_SKILLS = 40;
-export const MAX_AUTOFILL_WORK_EXPERIENCE = 20;
-export const MAX_AUTOFILL_PROJECTS = 20;
-export const MAX_AUTOFILL_EDUCATION = 10;
-export const MAX_AUTOFILL_CERTIFICATES = 20;
-export const MAX_AUTOFILL_LANGUAGES = 10;
+export {
+  MAX_AUTOFILL_CERTIFICATES,
+  MAX_AUTOFILL_EDUCATION,
+  MAX_AUTOFILL_LANGUAGES,
+  MAX_AUTOFILL_PROJECTS,
+  MAX_AUTOFILL_SKILLS,
+  MAX_AUTOFILL_WORK_EXPERIENCE,
+  type CvAutofillSource,
+  type CvProfileAutofillResult,
+  type CvProfileDraft,
+  type ExtractedProfileUrls,
+};
 
 const RESERVED_GITHUB_PATHS: ReadonlySet<string> = new Set([
   "about",
@@ -94,38 +112,6 @@ export class CvAutofillError extends Error {
     this.statusCode = statusCode;
     this.code = code;
   }
-}
-
-export type CvAutofillSource = "gemini" | "cache" | "deterministic_fallback";
-
-export interface ExtractedProfileUrls {
-  githubUrl: string | null;
-  linkedinUrl: string | null;
-}
-
-export interface CvProfileDraft {
-  headline: string | null;
-  level: JobLevel | null;
-  yearsOfExperience: number | null;
-  bio: string | null;
-  githubUrl: string | null;
-  linkedinUrl: string | null;
-  skills: CandidateSkillItem[];
-  workExperience: CandidateWorkExperienceItem[];
-  projects: CandidateProjectItem[];
-  education: CandidateEducationItem[];
-  certificates: CandidateCertificateItem[];
-  languages: CandidateLanguageItem[];
-}
-
-export interface CvProfileAutofillResult {
-  draft: CvProfileDraft;
-  source: CvAutofillSource;
-  modelName: string;
-  cvId: string;
-  cvLabel: string;
-  redactedPiiApplied: true;
-  consentGrantedNow: boolean;
 }
 
 export interface GeminiCvAutofillPayload {

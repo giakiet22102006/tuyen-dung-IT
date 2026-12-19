@@ -41,27 +41,30 @@ import {
 import { formatCityLabel } from "@/lib/locations";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  REJECTION_DRAFT_TONES,
+  TALENT_INVITE_DRAFT_TONES,
+  type HrDraftSource,
+  type HrMessageDraftResult,
+  type RejectionDraftTone,
+  type TalentInviteDraftTone,
+} from "@/features/ai/hr-message-drafter-types";
 import { stripHtmlToPlainText } from "@/lib/sanitize-html";
+
+export {
+  REJECTION_DRAFT_TONES,
+  TALENT_INVITE_DRAFT_TONES,
+  type HrDraftSource,
+  type HrMessageDraftResult,
+  type RejectionDraftTone,
+  type TalentInviteDraftTone,
+};
 
 export const HR_DRAFTER_ALLOWED_ROLES: readonly OrgRole[] = [
   "owner",
   "company_admin",
   "recruiter",
 ] as const;
-
-export const REJECTION_DRAFT_TONES = ["warm", "concise", "constructive"] as const;
-export type RejectionDraftTone = (typeof REJECTION_DRAFT_TONES)[number];
-
-export const TALENT_INVITE_DRAFT_TONES = ["friendly", "direct", "executive"] as const;
-export type TalentInviteDraftTone = (typeof TALENT_INVITE_DRAFT_TONES)[number];
-
-export type HrDraftSource = "gemini" | "deterministic_fallback";
-
-export interface HrMessageDraftResult {
-  messagePlain: string;
-  source: HrDraftSource;
-  redactedPiiApplied: true;
-}
 
 export class HrMessageDrafterError extends Error {
   readonly statusCode: number;

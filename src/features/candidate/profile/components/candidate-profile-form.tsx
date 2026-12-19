@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { JOB_LEVELS, WORKING_FORMS, type JobLevel, type WorkingForm } from "@/db/schema/jobs";
-import type { CvProfileDraft } from "@/features/ai/cv-profile-autofill";
+import type { CvProfileDraft } from "@/features/ai/cv-profile-autofill-types";
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import {
   generateProfileCvAction,
