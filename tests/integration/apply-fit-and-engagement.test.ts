@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as unsubscribeAlertGet } from "@/app/api/alerts/unsubscribe/route";
 import { POST as authPost } from "@/app/api/auth/[...all]/route";
@@ -551,6 +551,7 @@ describe("Review Focus #4 — Pre-Apply JD–CV Fit Analyzer", () => {
   });
 
   it("never poison-caches deterministic_only fallbacks, avoids duplicate consent rows, and supports IT Profile Fit without PDF", async () => {
+    const testStartedAt = new Date();
     const candidate = await signUpCandidate("fit-profile-v27", "Lê Hoàng Nam");
 
     await db.insert(candidateProfiles).values({
@@ -558,7 +559,7 @@ describe("Review Focus #4 — Pre-Apply JD–CV Fit Analyzer", () => {
       headline: "Senior Fullstack Engineer · TypeScript / Next.js / PostgreSQL",
       level: "senior",
       yearsOfExperience: 6,
-      bio: "Liên hệ nam.secret@gmail.com hoặc 0909 888 777. 6 năm phát triển React, Next.js, TypeScript, PostgreSQL và Redis.",
+      bio: `Liên hệ nam.secret@gmail.com hoặc 0909 888 777. 6 năm phát triển React, Next.js, TypeScript, PostgreSQL và Redis. (${TEST_RUN_ID})`,
       skillsJson: [
         { slug: "typescript", name: "TypeScript", level: "expert", years: 6 },
         { slug: "nextjs", name: "Next.js", level: "advanced", years: 4 },
@@ -569,7 +570,7 @@ describe("Review Focus #4 — Pre-Apply JD–CV Fit Analyzer", () => {
           company: "CloudViet",
           role: "Senior Fullstack Engineer",
           period: "2022 - 2026",
-          summary: "Xây dựng ứng dụng React/Next.js và tối ưu PostgreSQL + Redis.",
+          summary: `Xây dựng ứng dụng React/Next.js và tối ưu PostgreSQL + Redis (${TEST_RUN_ID}).`,
         },
       ],
       profileCompletenessScore: 75,
@@ -624,6 +625,19 @@ describe("Review Focus #4 — Pre-Apply JD–CV Fit Analyzer", () => {
       { geminiClient: workingClient, skipRateLimit: true }
     );
     expect(aiRes.source).toBe("gemini");
+    const insertedProfileCache = await db
+      .select({ cacheKey: aiAnalysisCache.cacheKey })
+      .from(aiAnalysisCache)
+      .where(
+        and(
+          eq(aiAnalysisCache.analysisType, "jd_cv_fit"),
+          like(aiAnalysisCache.cacheKey, "jd_cv_fit:profile:%"),
+          gte(aiAnalysisCache.createdAt, testStartedAt)
+        )
+      );
+    for (const row of insertedProfileCache) {
+      createdCacheKeys.push(row.cacheKey);
+    }
     expect(receivedPayloads).toHaveLength(1);
     expect(receivedPayloads[0]!.redactedCvText).not.toContain("nam.secret@gmail.com");
     expect(receivedPayloads[0]!.redactedCvText).not.toContain("0909 888 777");
